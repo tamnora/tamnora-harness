@@ -1,0 +1,49 @@
+export { getEnv, envValue } from './env.js';
+export { MAX_TOOL_ROUNDS, runAgent, parseToolArguments } from './agent/runAgent.js';
+export {
+  PROVIDERS,
+  PROVIDER_META,
+  getProvider,
+  createCustomProvider,
+  resolveProviderRuntime,
+  listProviderModels,
+  testProviderConnection,
+  streamChat,
+} from './providers/index.js';
+export {
+  connectMcpServer,
+  connectMcpHttpServer,
+  connectMcpStdioServer,
+  buildMcpRegistry,
+  mcpTransport,
+  qualifiedToolName,
+  mcpToolToDefinition,
+} from './mcp/index.js';
+export {
+  loadConfig,
+  loadInstructions,
+  resolveModel,
+  resolveProvider,
+  databasePath,
+  STATE_DIR,
+  DEFAULT_CONFIG,
+} from './config/index.js';
+export { composeProviderSettings } from './config/providers.js';
+export {
+  createTools,
+  createToolRegistry,
+  TOOL_DEFINITIONS,
+  TOOL_NAMES,
+  DEFAULT_PERMISSIONS,
+  evaluatePermission,
+  resolveInRoot,
+  toRel,
+} from './tools/index.js';
+export { Store, openDatabase } from './storage/sqlite.js';
+export { runTask, resolveApiKey } from './eval/runTask.js';
+export { loadDataset } from './eval/dataset.js';
+export { runDataset, extractToolCalls } from './eval/runner.js';
+export { summarize } from './eval/report.js';
+export { runScorers, validateSchema, extractJson, SCORERS } from './eval/scorers.js';
+export { createJudge } from './eval/judge.js';
+export { createTaskWorkspace, normalizeExpect } from './eval/task.js';

@@ -1,0 +1,10 @@
+{
+  "name": "@tamnora/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Tamnora harness CLI (local, headless-first).",
+  "bin": {
+    "tamnora": "bin/tamnora.mjs"
+  }
+}

@@ -1,0 +1,121 @@
+// OpenAI-schema definitions for the local, workspace-scoped tools.
+// These are shared by the CLI and the harness runner and sent to the model.
+
+export const TOOL_DEFINITIONS = [
+  {
+    type: 'function',
+    function: {
+      name: 'read',
+      description:
+        'Read a text file from the workspace. Returns the file content with line numbers. Optionally read a slice with offset/limit.',
+      parameters: {
+        type: 'object',
+        properties: {
+          path: { type: 'string', description: 'Path relative to the workspace root' },
+          offset: { type: 'integer', description: '1-based first line to read' },
+          limit: { type: 'integer', description: 'Maximum number of lines' },
+        },
+        required: ['path'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'write',
+      description:
+        'Create or overwrite a file in the workspace. Missing parent directories are created.',
+      parameters: {
+        type: 'object',
+        properties: {
+          path: { type: 'string', description: 'Path relative to the workspace root' },
+          content: { type: 'string', description: 'Full file content' },
+        },
+        required: ['path', 'content'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'edit',
+      description:
+        'Replace an exact string in a file. By default oldString must be unique. Use replaceAll to replace every occurrence.',
+      parameters: {
+        type: 'object',
+        properties: {
+          path: { type: 'string', description: 'Path relative to the workspace root' },
+          oldString: { type: 'string', description: 'Exact text to replace' },
+          newString: { type: 'string', description: 'Replacement text' },
+          replaceAll: { type: 'boolean', description: 'Replace all occurrences' },
+        },
+        required: ['path', 'oldString', 'newString'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'list',
+      description: 'List files and folders in a workspace directory.',
+      parameters: {
+        type: 'object',
+        properties: {
+          path: { type: 'string', description: 'Directory relative to the workspace root (default: root)' },
+        },
+        required: [],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'glob',
+      description:
+        'Find files by glob pattern (supports **, * and ?). Returns paths relative to the workspace root.',
+      parameters: {
+        type: 'object',
+        properties: {
+          pattern: { type: 'string', description: 'Glob pattern, e.g. "src/**/*.js"' },
+          path: { type: 'string', description: 'Base directory (default: root)' },
+        },
+        required: ['pattern'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'grep',
+      description:
+        'Search file contents with a regular expression. Returns file:line matches (case-insensitive).',
+      parameters: {
+        type: 'object',
+        properties: {
+          pattern: { type: 'string', description: 'Regular expression' },
+          include: { type: 'string', description: 'Only search files matching this glob, e.g. "*.js"' },
+          path: { type: 'string', description: 'Base directory (default: root)' },
+        },
+        required: ['pattern'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'bash',
+      description:
+        'Run a shell command in the workspace root. Use for tests, builds and git. Output is truncated.',
+      parameters: {
+        type: 'object',
+        properties: {
+          command: { type: 'string', description: 'Shell command to execute' },
+          timeout: { type: 'integer', description: 'Timeout in seconds (default 30, max 300)' },
+        },
+        required: ['command'],
+      },
+    },
+  },
+];
+
+export const TOOL_NAMES = TOOL_DEFINITIONS.map((d) => d.function.name);

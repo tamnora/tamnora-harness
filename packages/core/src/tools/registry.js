@@ -1,0 +1,44 @@
+import { TOOL_DEFINITIONS, TOOL_NAMES } from './schema.js';
+import { EXECUTORS } from './executors.js';
+import { evaluatePermission } from './permissions.js';
+
+/**
+ * Build the local tool registry.
+ *
+ * @param {object} opts
+ * @param {string} opts.root - workspace root (all paths are confined here)
+ * @param {string[]} [opts.enabled] - tool names to expose (default: all)
+ * @param {object} [opts.permissions] - policy per tool ('allow'|'ask'|'deny' or pattern map)
+ * @param {(name:string, args:object)=>Promise<boolean>} [opts.onAsk] - interactive approval
+ * @param {boolean} [opts.yes] - auto-approve 'ask' (non-interactive)
+ */
+export function createToolRegistry({ root, enabled, permissions = {}, onAsk, yes = false } = {}) {
+  const names = new Set(enabled?.length ? enabled : TOOL_NAMES);
+  const definitions = TOOL_DEFINITIONS.filter((d) => names.has(d.function.name));
+
+  async function execute(name, args = {}) {
+    if (!names.has(name) || !(name in EXECUTORS)) {
+      return `Error: herramienta desconocida "${name}".`;
+    }
+
+    let decision = evaluatePermission(name, args, permissions);
+    if (decision === 'ask') {
+      if (onAsk) decision = (await onAsk(name, args)) ? 'allow' : 'deny';
+      else decision = yes ? 'allow' : 'deny';
+    }
+    if (decision === 'deny') {
+      const detail = args?.command ?? args?.path ?? '';
+      return `Permiso denegado para "${name}"${detail ? ` (${detail})` : ''}.`;
+    }
+
+    return EXECUTORS[name](root, args);
+  }
+
+  return {
+    root,
+    definitions,
+    names: [...names],
+    handles: (name) => names.has(name) && name in EXECUTORS,
+    execute,
+  };
+}

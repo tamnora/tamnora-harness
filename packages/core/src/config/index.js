@@ -1,0 +1,64 @@
+import { readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+
+export const DEFAULT_CONFIG = {
+  provider: 'openrouter',
+  model: '',
+  instructions: ['AGENTS.md'],
+  maxRounds: 8,
+  tools: [],
+  permissions: {},
+  mcp: [],
+  server: { host: '127.0.0.1', port: 4317 },
+};
+
+/** Directory (relative to the project) where harness state lives. */
+export const STATE_DIR = '.tamnora';
+
+/** Absolute path to the SQLite database for a given project directory. */
+export function databasePath(cwd = process.cwd()) {
+  return process.env.TAMNORA_DB || path.join(cwd, STATE_DIR, 'tamnora.db');
+}
+
+/**
+ * Load `tamnora.json` from `cwd` (if present) merged over defaults.
+ * @param {string} [cwd]
+ */
+export async function loadConfig(cwd = process.cwd()) {
+  const file = path.join(cwd, 'tamnora.json');
+  let user = {};
+  if (existsSync(file)) {
+    try {
+      user = JSON.parse(await readFile(file, 'utf8'));
+    } catch (err) {
+      throw new Error(`tamnora.json inválido: ${err.message}`);
+    }
+  }
+  return { ...DEFAULT_CONFIG, ...user, cwd };
+}
+
+/**
+ * Read instruction files (AGENTS.md by default) and concatenate them.
+ * @param {string} cwd
+ * @param {string[]} files
+ */
+export async function loadInstructions(cwd = process.cwd(), files = DEFAULT_CONFIG.instructions) {
+  const parts = [];
+  for (const relative of files) {
+    const file = path.join(cwd, relative);
+    if (existsSync(file)) {
+      parts.push((await readFile(file, 'utf8')).trim());
+    }
+  }
+  return parts.join('\n\n---\n\n');
+}
+
+/** Resolve the effective model string from config/env, honoring overrides. */
+export function resolveModel(config, override) {
+  return override || config.model || '';
+}
+
+export function resolveProvider(config, override) {
+  return override || config.provider || 'openrouter';
+}

@@ -1,0 +1,129 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import {
+  buildMcpRegistry,
+  connectMcpStdioServer,
+  mcpTransport,
+} from '../src/index.js';
+
+const STDIO_SERVER = `
+import readline from 'node:readline';
+const TOOLS = [
+  { name: 'echo', description: 'eco', inputSchema: { type: 'object', properties: { text: { type: 'string' } } } },
+];
+readline.createInterface({ input: process.stdin }).on('line', (line) => {
+  if (!line.trim()) return;
+  const m = JSON.parse(line);
+  let r = null;
+  if (m.method === 'initialize') r = { jsonrpc: '2.0', id: m.id, result: { protocolVersion: '2025-06-18', capabilities: {}, serverInfo: { name: 't', version: '1' } } };
+  else if (m.method === 'tools/list') r = { jsonrpc: '2.0', id: m.id, result: { tools: TOOLS } };
+  else if (m.method === 'tools/call') r = { jsonrpc: '2.0', id: m.id, result: { content: [{ type: 'text', text: 'echo: ' + (m.params.arguments?.text ?? '') }] } };
+  if (r) process.stdout.write(JSON.stringify(r) + '\\n');
+});
+`;
+
+async function makeStdioServer() {
+  const dir = await mkdtemp(path.join(tmpdir(), 'tamnora-mcp-'));
+  const file = path.join(dir, 'server.mjs');
+  await writeFile(file, STDIO_SERVER);
+  return { id: 'fake', command: process.execPath, args: [file] };
+}
+
+test('mcpTransport picks stdio vs http and rejects empty configs', () => {
+  assert.equal(mcpTransport({ command: 'node' }), 'stdio');
+  assert.equal(mcpTransport({ type: 'stdio', command: 'node' }), 'stdio');
+  assert.equal(mcpTransport({ url: 'https://x/mcp' }), 'http');
+  assert.equal(mcpTransport({ type: 'http', url: 'https://x/mcp' }), 'http');
+  assert.throws(() => mcpTransport({ id: 'x' }));
+});
+
+test('connectMcpStdioServer initializes and calls a tool', async () => {
+  const server = await makeStdioServer();
+  const session = await connectMcpStdioServer(server);
+  try {
+    assert.equal(session.transport, 'stdio');
+    assert.equal(session.tools.length, 1);
+    assert.equal(session.tools[0].name, 'echo');
+    assert.equal(await session.callTool('echo', { text: 'hola' }), 'echo: hola');
+  } finally {
+    session.close();
+  }
+});
+
+test('buildMcpRegistry exposes qualified stdio tools and routes calls', async () => {
+  const server = await makeStdioServer();
+  const registry = await buildMcpRegistry([server]);
+  try {
+    assert.equal(registry.errors.length, 0);
+    assert.equal(registry.definitions.length, 1);
+    assert.equal(registry.definitions[0].function.name, 'mcp__fake__echo');
+    assert.equal(registry.handles('mcp__fake__echo'), true);
+    assert.equal(await registry.call('mcp__fake__echo', { text: 'x' }), 'echo: x');
+  } finally {
+    registry.close();
+  }
+});
+
+test('buildMcpRegistry reports a failing stdio server without throwing', async () => {
+  const registry = await buildMcpRegistry([
+    { id: 'bad', command: 'tamnora-command-that-does-not-exist-xyz' },
+  ]);
+  assert.equal(registry.definitions.length, 0);
+  assert.equal(registry.errors.length, 1);
+  assert.equal(registry.errors[0].server.id, 'bad');
+});
+
+test('buildMcpRegistry connects over HTTP (JSON responses)', async () => {
+  const server = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => (body += c));
+    req.on('end', () => {
+      const message = JSON.parse(body);
+      if (message.method === 'notifications/initialized') {
+        res.statusCode = 202;
+        res.end();
+        return;
+      }
+      res.setHeader('Content-Type', 'application/json');
+      if (message.method === 'initialize') {
+        res.setHeader('Mcp-Session-Id', 'sess-1');
+        res.end(
+          JSON.stringify({ jsonrpc: '2.0', id: message.id, result: { protocolVersion: '2025-06-18', capabilities: {} } })
+        );
+      } else if (message.method === 'tools/list') {
+        res.end(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: message.id,
+            result: { tools: [{ name: 'ping', inputSchema: { type: 'object' } }] },
+          })
+        );
+      } else if (message.method === 'tools/call') {
+        res.end(
+          JSON.stringify({ jsonrpc: '2.0', id: message.id, result: { content: [{ type: 'text', text: 'pong' }] } })
+        );
+      } else {
+        res.end('{}');
+      }
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const { port } = server.address();
+
+  try {
+    const registry = await buildMcpRegistry([{ id: 'web', url: `http://127.0.0.1:${port}/mcp` }]);
+    try {
+      assert.equal(registry.errors.length, 0);
+      assert.equal(registry.definitions[0].function.name, 'mcp__web__ping');
+      assert.equal(await registry.call('mcp__web__ping', {}), 'pong');
+    } finally {
+      registry.close();
+    }
+  } finally {
+    server.close();
+  }
+});

@@ -1,0 +1,394 @@
+import { DatabaseSync } from 'node:sqlite';
+import { randomUUID } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS sessions (
+  id TEXT PRIMARY KEY,
+  title TEXT,
+  provider TEXT,
+  model TEXT,
+  cwd TEXT,
+  created_at INTEGER,
+  updated_at INTEGER,
+  meta TEXT
+);
+
+CREATE TABLE IF NOT EXISTS messages (
+  id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL,
+  role TEXT NOT NULL,
+  content TEXT,
+  tool_calls TEXT,
+  tool_call_id TEXT,
+  name TEXT,
+  tokens_in INTEGER,
+  tokens_out INTEGER,
+  created_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id, created_at);
+
+CREATE TABLE IF NOT EXISTS runs (
+  id TEXT PRIMARY KEY,
+  dataset TEXT,
+  config TEXT,
+  status TEXT,
+  created_at INTEGER,
+  finished_at INTEGER,
+  summary TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_runs_created ON runs(created_at);
+
+CREATE TABLE IF NOT EXISTS run_results (
+  id TEXT PRIMARY KEY,
+  run_id TEXT NOT NULL,
+  task_id TEXT,
+  model TEXT,
+  trial INTEGER,
+  output TEXT,
+  score REAL,
+  passed INTEGER,
+  trace TEXT,
+  duration_ms INTEGER,
+  tokens_in INTEGER,
+  tokens_out INTEGER,
+  cost REAL,
+  artifacts_dir TEXT,
+  created_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_results_run ON run_results(run_id);
+
+CREATE TABLE IF NOT EXISTS mcp_servers (
+  id TEXT PRIMARY KEY,
+  name TEXT,
+  transport TEXT,
+  command TEXT,
+  url TEXT,
+  enabled INTEGER,
+  config TEXT
+);
+
+CREATE TABLE IF NOT EXISTS providers (
+  id TEXT PRIMARY KEY,
+  label TEXT,
+  base_url TEXT,
+  api_key TEXT,
+  models TEXT,
+  requires_key INTEGER,
+  custom INTEGER,
+  enabled INTEGER,
+  updated_at INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT
+);
+`;
+
+/** Open (creating if needed) a SQLite database with the harness schema. */
+export function openDatabase(file) {
+  if (file && file !== ':memory:') {
+    mkdirSync(path.dirname(file), { recursive: true });
+  }
+  const db = new DatabaseSync(file ?? ':memory:');
+  db.exec('PRAGMA journal_mode = WAL;');
+  db.exec(SCHEMA);
+  return db;
+}
+
+const now = () => Date.now();
+const json = (value) => (value === undefined || value === null ? null : JSON.stringify(value));
+const parseJson = (value) => {
+  if (value === null || value === undefined) return null;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return value;
+  }
+};
+
+/** Thin data-access layer over the SQLite database. */
+export class Store {
+  constructor(file) {
+    this.db = openDatabase(file);
+  }
+
+  close() {
+    this.db.close();
+  }
+
+  // --- Sessions -----------------------------------------------------------
+
+  createSession({ title = 'Nueva sesión', provider, model, cwd, meta } = {}) {
+    const id = randomUUID();
+    const ts = now();
+    this.db
+      .prepare(
+        `INSERT INTO sessions (id, title, provider, model, cwd, created_at, updated_at, meta)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(id, title, provider ?? null, model ?? null, cwd ?? null, ts, ts, json(meta));
+    return id;
+  }
+
+  touchSession(id, { provider, model, title } = {}) {
+    const session = this.getSession(id);
+    if (!session) return;
+    this.db
+      .prepare(`UPDATE sessions SET updated_at = ?, provider = ?, model = ?, title = ? WHERE id = ?`)
+      .run(
+        now(),
+        provider ?? session.provider,
+        model ?? session.model,
+        title ?? session.title,
+        id
+      );
+  }
+
+  getSession(id) {
+    const row = this.db.prepare(`SELECT * FROM sessions WHERE id = ?`).get(id);
+    if (!row) return null;
+    return { ...row, meta: parseJson(row.meta) };
+  }
+
+  listSessions(limit = 20) {
+    return this.db
+      .prepare(`SELECT * FROM sessions ORDER BY updated_at DESC LIMIT ?`)
+      .all(limit)
+      .map((row) => ({ ...row, meta: parseJson(row.meta) }));
+  }
+
+  latestSession() {
+    return this.listSessions(1)[0] ?? null;
+  }
+
+  deleteSession(id) {
+    this.db.prepare(`DELETE FROM messages WHERE session_id = ?`).run(id);
+    this.db.prepare(`DELETE FROM sessions WHERE id = ?`).run(id);
+  }
+
+  // --- Messages -----------------------------------------------------------
+
+  addMessage(sessionId, message) {
+    const id = randomUUID();
+    this.db
+      .prepare(
+        `INSERT INTO messages (id, session_id, role, content, tool_calls, tool_call_id, name, tokens_in, tokens_out, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        id,
+        sessionId,
+        message.role,
+        json(message.content),
+        json(message.tool_calls),
+        message.tool_call_id ?? null,
+        message.name ?? null,
+        message.tokens_in ?? null,
+        message.tokens_out ?? null,
+        now()
+      );
+    return id;
+  }
+
+  addMessages(sessionId, messages) {
+    for (const message of messages) this.addMessage(sessionId, message);
+  }
+
+  getMessages(sessionId) {
+    return this.db
+      .prepare(`SELECT * FROM messages WHERE session_id = ? ORDER BY created_at ASC`)
+      .all(sessionId)
+      .map((row) => {
+        const message = {
+          role: row.role,
+          content: parseJson(row.content),
+        };
+        if (row.tool_calls) message.tool_calls = parseJson(row.tool_calls);
+        if (row.tool_call_id) message.tool_call_id = row.tool_call_id;
+        if (row.name) message.name = row.name;
+        return message;
+      });
+  }
+
+  // --- Runs (evaluation) --------------------------------------------------
+
+  createRun({ dataset, config } = {}) {
+    const id = randomUUID();
+    this.db
+      .prepare(`INSERT INTO runs (id, dataset, config, status, created_at) VALUES (?, ?, ?, ?, ?)`)
+      .run(id, dataset ?? null, json(config), 'running', now());
+    return id;
+  }
+
+  finishRun(id, { status = 'done', summary } = {}) {
+    this.db
+      .prepare(`UPDATE runs SET status = ?, finished_at = ?, summary = ? WHERE id = ?`)
+      .run(status, now(), json(summary), id);
+  }
+
+  getRun(id) {
+    const row = this.db.prepare(`SELECT * FROM runs WHERE id = ?`).get(id);
+    if (!row) return null;
+    return { ...row, config: parseJson(row.config), summary: parseJson(row.summary) };
+  }
+
+  listRuns(limit = 20) {
+    return this.db
+      .prepare(`SELECT * FROM runs ORDER BY created_at DESC LIMIT ?`)
+      .all(limit)
+      .map((row) => ({ ...row, config: parseJson(row.config), summary: parseJson(row.summary) }));
+  }
+
+  addRunResult(result) {
+    const id = randomUUID();
+    this.db
+      .prepare(
+        `INSERT INTO run_results
+         (id, run_id, task_id, model, trial, output, score, passed, trace, duration_ms,
+          tokens_in, tokens_out, cost, artifacts_dir, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        id,
+        result.runId,
+        result.taskId ?? null,
+        result.model ?? null,
+        result.trial ?? 0,
+        result.output ?? null,
+        result.score ?? null,
+        result.passed ? 1 : 0,
+        json(result.trace),
+        result.durationMs ?? null,
+        result.tokensIn ?? null,
+        result.tokensOut ?? null,
+        result.cost ?? null,
+        result.artifactsDir ?? null,
+        now()
+      );
+    return id;
+  }
+
+  getRunResults(runId) {
+    return this.db
+      .prepare(`SELECT * FROM run_results WHERE run_id = ? ORDER BY created_at ASC`)
+      .all(runId)
+      .map((row) => ({ ...row, trace: parseJson(row.trace) }));
+  }
+
+  // --- MCP servers --------------------------------------------------------
+
+  listMcpServers() {
+    return this.db
+      .prepare(`SELECT * FROM mcp_servers ORDER BY name ASC`)
+      .all()
+      .map((row) => ({ ...row, enabled: Boolean(row.enabled), config: parseJson(row.config) }));
+  }
+
+  saveMcpServer(server) {
+    this.db
+      .prepare(
+        `INSERT INTO mcp_servers (id, name, transport, command, url, enabled, config)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           name = excluded.name, transport = excluded.transport, command = excluded.command,
+           url = excluded.url, enabled = excluded.enabled, config = excluded.config`
+      )
+      .run(
+        server.id,
+        server.name ?? server.id,
+        server.transport ?? 'http',
+        server.command ?? null,
+        server.url ?? null,
+        server.enabled === false ? 0 : 1,
+        json(server.config)
+      );
+  }
+
+  deleteMcpServer(id) {
+    this.db.prepare(`DELETE FROM mcp_servers WHERE id = ?`).run(id);
+  }
+
+  // --- Providers ----------------------------------------------------------
+
+  listProviders() {
+    return this.db
+      .prepare(`SELECT * FROM providers ORDER BY id ASC`)
+      .all()
+      .map(toProvider);
+  }
+
+  getProvider(id) {
+    const row = this.db.prepare(`SELECT * FROM providers WHERE id = ?`).get(id);
+    return row ? toProvider(row) : null;
+  }
+
+  saveProvider(provider) {
+    this.db
+      .prepare(
+        `INSERT INTO providers (id, label, base_url, api_key, models, requires_key, custom, enabled, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           label = excluded.label, base_url = excluded.base_url, api_key = excluded.api_key,
+           models = excluded.models, requires_key = excluded.requires_key,
+           custom = excluded.custom, enabled = excluded.enabled, updated_at = excluded.updated_at`
+      )
+      .run(
+        provider.id,
+        provider.label ?? provider.id,
+        provider.baseUrl ?? null,
+        provider.apiKey ?? null,
+        json(provider.models ?? []),
+        provider.requiresKey === undefined ? null : provider.requiresKey ? 1 : 0,
+        provider.custom ? 1 : 0,
+        provider.enabled === false ? 0 : 1,
+        now()
+      );
+    return this.getProvider(provider.id);
+  }
+
+  deleteProvider(id) {
+    this.db.prepare(`DELETE FROM providers WHERE id = ?`).run(id);
+  }
+
+  // --- Settings (key/value) ----------------------------------------------
+
+  getSetting(key, fallback = null) {
+    const row = this.db.prepare(`SELECT value FROM settings WHERE key = ?`).get(key);
+    return row ? parseJson(row.value) : fallback;
+  }
+
+  setSetting(key, value) {
+    this.db
+      .prepare(
+        `INSERT INTO settings (key, value) VALUES (?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+      )
+      .run(key, json(value));
+    return value;
+  }
+
+  allSettings() {
+    const out = {};
+    for (const row of this.db.prepare(`SELECT key, value FROM settings`).all()) {
+      out[row.key] = parseJson(row.value);
+    }
+    return out;
+  }
+}
+
+function toProvider(row) {
+  return {
+    id: row.id,
+    label: row.label ?? row.id,
+    baseUrl: row.base_url ?? '',
+    apiKey: row.api_key ?? '',
+    models: parseJson(row.models) ?? [],
+    requiresKey: row.requires_key === null ? undefined : Boolean(row.requires_key),
+    custom: Boolean(row.custom),
+    enabled: row.enabled === 0 ? false : true,
+    updatedAt: row.updated_at ?? null,
+  };
+}

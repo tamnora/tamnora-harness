@@ -1,0 +1,14 @@
+{
+  "name": "@tamnora/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Tamnora harness core: agent engine, providers, tools, MCP, sessions and storage (Node-only).",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "scripts": {
+    "test": "node --test test"
+  }
+}

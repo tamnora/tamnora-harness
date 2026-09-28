@@ -1,0 +1,119 @@
+import { PROVIDER_META, testProviderConnection } from '../lib/core.js';
+import { readJson, sendJson, sendError } from '../lib/http.js';
+
+const ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,39}$/i;
+
+function hint(apiKey) {
+  if (!apiKey) return '';
+  if (apiKey.startsWith('env:')) return apiKey;
+  return apiKey.length <= 4 ? '••••' : `••••${apiKey.slice(-4)}`;
+}
+
+/** Merge built-in metadata with stored overrides into the provider view. */
+export function providerList(ctx) {
+  const stored = new Map(ctx.store.listProviders().map((p) => [p.id, p]));
+  const items = [];
+
+  for (const meta of PROVIDER_META) {
+    const row = stored.get(meta.id);
+    items.push({
+      id: meta.id,
+      label: row?.label || meta.label,
+      baseUrl: row?.baseUrl || '',
+      defaultBaseUrl: meta.defaultBaseUrl,
+      requiresKey: row?.requiresKey ?? meta.requiresKey,
+      custom: false,
+      builtin: true,
+      stored: Boolean(row),
+      hasKey: Boolean(row?.apiKey),
+      apiKeyHint: hint(row?.apiKey),
+      models: row?.models ?? [],
+    });
+  }
+
+  for (const row of stored.values()) {
+    if (row.custom) {
+      items.push({
+        id: row.id,
+        label: row.label,
+        baseUrl: row.baseUrl,
+        defaultBaseUrl: '',
+        requiresKey: row.requiresKey ?? true,
+        custom: true,
+        builtin: false,
+        stored: true,
+        hasKey: Boolean(row.apiKey),
+        apiKeyHint: hint(row.apiKey),
+        models: row.models,
+      });
+    }
+  }
+
+  return {
+    providers: items,
+    active: { provider: ctx.effectiveProviderId(), model: ctx.effectiveModel() },
+  };
+}
+
+export function registerProviders(route, ctx) {
+  route('GET', '/api/providers', ({ res }) => sendJson(res, 200, providerList(ctx)));
+
+  route('GET', '/api/settings', ({ res }) => {
+    sendJson(res, 200, {
+      settings: {
+        provider: ctx.effectiveProviderId(),
+        model: ctx.effectiveModel(),
+        maxRounds: ctx.config.maxRounds,
+      },
+    });
+  });
+
+  route('PUT', '/api/settings', async ({ req, res }) => {
+    const body = await readJson(req);
+    if (body.provider !== undefined) ctx.store.setSetting('activeProvider', String(body.provider) || null);
+    if (body.model !== undefined) ctx.store.setSetting('activeModel', String(body.model) || null);
+    sendJson(res, 200, {
+      settings: { provider: ctx.effectiveProviderId(), model: ctx.effectiveModel() },
+    });
+  });
+
+  route('PUT', '/api/providers/:id', async ({ req, res, params }) => {
+    const id = String(params.id);
+    if (!ID_PATTERN.test(id)) return sendError(res, 400, 'Id de proveedor inválido.');
+
+    const body = await readJson(req);
+    const existing = ctx.store.getProvider(id) ?? {};
+    const builtin = PROVIDER_META.find((p) => p.id === id);
+
+    const record = {
+      id,
+      label: body.label ?? existing.label ?? builtin?.label ?? id,
+      baseUrl: body.baseUrl ?? existing.baseUrl ?? '',
+      apiKey: 'apiKey' in body ? String(body.apiKey ?? '') : existing.apiKey ?? '',
+      models: Array.isArray(body.models)
+        ? body.models.map((m) => String(m).trim()).filter(Boolean)
+        : existing.models ?? [],
+      requiresKey: body.requiresKey ?? existing.requiresKey ?? builtin?.requiresKey,
+      custom: body.custom ?? existing.custom ?? !builtin,
+      enabled: body.enabled ?? existing.enabled ?? true,
+    };
+
+    ctx.store.saveProvider(record);
+    sendJson(res, 200, providerList(ctx));
+  });
+
+  route('DELETE', '/api/providers/:id', ({ res, params }) => {
+    const id = String(params.id);
+    if (!ctx.store.getProvider(id)) return sendError(res, 404, 'El proveedor no tiene configuración guardada.');
+    ctx.store.deleteProvider(id);
+    sendJson(res, 200, providerList(ctx));
+  });
+
+  route('POST', '/api/providers/:id/test', async ({ res, params }) => {
+    const id = String(params.id);
+    const settings = ctx.providerSettings(id);
+    const apiKey = ctx.apiKeyFor(id);
+    const result = await testProviderConnection({ ...settings, apiKey });
+    sendJson(res, 200, { provider: id, ...result });
+  });
+}

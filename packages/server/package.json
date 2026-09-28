@@ -1,0 +1,10 @@
+{
+  "name": "@tamnora/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Tamnora harness server: dependency-free HTTP + SSE console.",
+  "bin": {
+    "tamnora-server": "bin/tamnora-server.mjs"
+  }
+}

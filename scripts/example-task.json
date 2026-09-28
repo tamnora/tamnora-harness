@@ -1,0 +1,9 @@
+{
+  "provider": "openrouter",
+  "apiKey": "env:VITE_OPENROUTER_API_KEY",
+  "model": "meta-llama/llama-3.3-8b-instruct:free",
+  "systemPrompt": "Sos un asistente que resuelve tareas con herramientas cuando hace falta.",
+  "input": "¿Cuánto es 17 * 23 y qué clima hace en Cipolletti?",
+  "tools": true,
+  "maxRounds": 5
+}

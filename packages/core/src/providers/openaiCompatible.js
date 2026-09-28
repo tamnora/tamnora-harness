@@ -1,0 +1,57 @@
+import { readOpenAISSE } from './stream.js';
+import { joinUrl, authHeaders, providerError, normalizeModel, sortModels } from './utils.js';
+
+/**
+ * Generic adapter for any OpenAI-compatible chat completions API
+ * (OpenAI, Groq, DeepSeek, Together, llama.cpp, vLLM, LM Studio, ...).
+ */
+export const openaiCompatibleProvider = {
+  id: 'openai-compatible',
+  label: 'OpenAI-compatible',
+  defaultBaseUrl: 'https://api.openai.com/v1',
+  requiresKey: true,
+
+  async listModels({ baseUrl, apiKey, headers }) {
+    const res = await fetch(joinUrl(baseUrl, '/models'), {
+      headers: authHeaders({ apiKey, headers }),
+    });
+    if (!res.ok) throw new Error(`No se pudo listar modelos (HTTP ${res.status})`);
+    const data = await res.json();
+    const list = data.data ?? data.models ?? [];
+    return sortModels(list.map(normalizeModel).filter((m) => m.id));
+  },
+
+  async streamChat({ baseUrl, apiKey, headers }, { model, messages, tools, signal, onEvent }) {
+    const body = { model, messages, stream: true };
+    if (tools?.length) body.tools = tools;
+
+    return requestStream({
+      url: joinUrl(baseUrl, '/chat/completions'),
+      headers: authHeaders({ apiKey, headers }),
+      providerLabel: 'OpenAI-compatible',
+      model,
+      body,
+      signal,
+      onEvent,
+    });
+  },
+};
+
+export async function requestStream({ url, headers, providerLabel, model, body, signal, onEvent }) {
+  const res = await fetch(url, {
+    method: 'POST',
+    signal,
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+  if (!res.ok) {
+    throw await providerError(res, {
+      providerLabel,
+      model,
+      hasTools: Boolean(body.tools?.length),
+    });
+  }
+
+  return readOpenAISSE(res, { onEvent });
+}
