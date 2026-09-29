@@ -94,7 +94,7 @@ export function registerProviders(route, ctx) {
         ? body.models.map((m) => String(m).trim()).filter(Boolean)
         : existing.models ?? [],
       requiresKey: body.requiresKey ?? existing.requiresKey ?? builtin?.requiresKey,
-      custom: body.custom ?? existing.custom ?? !builtin,
+      custom: builtin ? Boolean(body.custom ?? existing.custom ?? false) : true,
       enabled: body.enabled ?? existing.enabled ?? true,
     };
 

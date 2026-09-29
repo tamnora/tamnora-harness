@@ -60,8 +60,14 @@
             <button id="provider-new" class="btn">+ nuevo proveedor</button>
           </div>
           <ul id="provider-list" class="providers"></ul>
+        </div>
 
-          <form id="provider-form" class="card" hidden>
+        <dialog id="provider-modal" class="modal">
+          <form id="provider-form" class="modal-card">
+            <div class="row between">
+              <h3 id="provider-title">nuevo proveedor</h3>
+              <button type="button" id="pf-close" class="btn" title="cerrar">✕</button>
+            </div>
             <div class="row">
               <label class="field"><span>id</span><input id="pf-id" spellcheck="false" placeholder="deepseek" /></label>
               <label class="field"><span>nombre</span><input id="pf-label" spellcheck="false" placeholder="DeepSeek" /></label>
@@ -70,16 +76,16 @@
             <div class="row">
               <label class="field grow"><span>API key</span><input id="pf-key" type="password" spellcheck="false" placeholder="dejar vacío para no cambiar" /></label>
               <label class="field grow"><span>modelos (coma, opcional)</span><input id="pf-models" spellcheck="false" placeholder="deepseek-chat, deepseek-reasoner" /></label>
-              <label class="check"><input id="pf-custom" type="checkbox" /> personalizado</label>
             </div>
             <div class="row">
               <button type="button" id="pf-test" class="btn">probar conexión</button>
-              <button type="submit" class="btn primary">guardar</button>
+              <span class="spacer"></span>
               <button type="button" id="pf-cancel" class="btn">cancelar</button>
-              <span id="pf-status" class="summary"></span>
+              <button type="submit" class="btn primary">guardar</button>
             </div>
+            <div id="pf-status" class="summary"></div>
           </form>
-        </div>
+        </dialog>
       </section>
 
       <section id="view-eval" class="view">

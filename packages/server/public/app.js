@@ -325,6 +325,7 @@ chatInput.addEventListener('keydown', (event) => {
 
 const providerListEl = $('#provider-list');
 const providerForm = $('#provider-form');
+const providerModal = $('#provider-modal');
 
 async function refreshProviders() {
   const data = await api('/api/providers').catch(() => null);
@@ -364,9 +365,10 @@ function renderProviderList() {
       )
     );
     li.appendChild(main);
-    li.appendChild(button('usar', () => useProvider(p.id)));
-    li.appendChild(button('editar', () => openProviderForm(p)));
-    if (p.stored) li.appendChild(button('borrar', () => removeProvider(p.id), 'btn danger'));
+    li.appendChild(button('usar', (event) => { event.stopPropagation(); useProvider(p.id); }));
+    li.appendChild(button('editar', (event) => { event.stopPropagation(); openProviderForm(p); }));
+    if (p.stored) li.appendChild(button('borrar', (event) => { event.stopPropagation(); removeProvider(p.id); }, 'btn danger'));
+    li.addEventListener('click', () => openProviderForm(p));
     providerListEl.appendChild(li);
   }
 }
@@ -378,6 +380,7 @@ async function useProvider(id) {
 }
 
 function openProviderForm(provider = null) {
+  $('#provider-title').textContent = provider ? `editar ${provider.id}` : 'nuevo proveedor';
   $('#pf-id').value = provider?.id ?? '';
   $('#pf-id').readOnly = Boolean(provider);
   $('#pf-label').value = provider?.label ?? '';
@@ -385,9 +388,13 @@ function openProviderForm(provider = null) {
   $('#pf-key').value = '';
   $('#pf-key').placeholder = provider?.apiKeyHint ? `guardada (${provider.apiKeyHint})` : 'dejar vacío para no cambiar';
   $('#pf-models').value = (provider?.models ?? []).join(', ');
-  $('#pf-custom').checked = Boolean(provider?.custom);
   setProviderStatus('');
-  providerForm.hidden = false;
+  providerModal.showModal();
+  if (!provider) $('#pf-id').focus();
+}
+
+function closeProviderForm() {
+  if (providerModal.open) providerModal.close();
 }
 
 function setProviderStatus(text, cls = '') {
@@ -404,13 +411,12 @@ async function submitProvider(event) {
     label: $('#pf-label').value.trim() || id,
     baseUrl: $('#pf-baseurl').value.trim(),
     models: $('#pf-models').value.split(',').map((s) => s.trim()).filter(Boolean),
-    custom: $('#pf-custom').checked,
   };
   const key = $('#pf-key').value;
   if (key) body.apiKey = key;
   try {
     await api(`/api/providers/${encodeURIComponent(id)}`, { method: 'PUT', body });
-    providerForm.hidden = true;
+    closeProviderForm();
     await refreshProviders();
     await loadModels();
   } catch (error) {
@@ -446,11 +452,13 @@ async function testProvider() {
 }
 
 $('#provider-new').addEventListener('click', () => openProviderForm());
-$('#pf-cancel').addEventListener('click', () => {
-  providerForm.hidden = true;
-});
+$('#pf-cancel').addEventListener('click', closeProviderForm);
+$('#pf-close').addEventListener('click', closeProviderForm);
 $('#pf-test').addEventListener('click', testProvider);
 providerForm.addEventListener('submit', submitProvider);
+providerModal.addEventListener('click', (event) => {
+  if (event.target === providerModal) closeProviderForm();
+});
 
 /* --- eval ---------------------------------------------------------------- */
 

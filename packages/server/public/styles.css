@@ -201,7 +201,9 @@ details.reasoning .body { color: var(--muted); white-space: pre-wrap; margin-top
   border: 1px solid var(--border);
   border-radius: 7px;
   background: var(--panel);
+  cursor: pointer;
 }
+.providers li:hover { border-color: var(--accent); }
 .providers li.active { border-color: var(--mine); }
 .providers .pdot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); flex: none; }
 .providers .pdot.on { background: var(--ok); }
@@ -232,3 +234,20 @@ details.reasoning .body { color: var(--muted); white-space: pre-wrap; margin-top
   gap: 10px;
 }
 .runs li:hover, .runs li.active { border-color: var(--accent); }
+
+/* provider modal ---------------------------------------------------------- */
+dialog.modal {
+  width: min(760px, calc(100vw - 40px));
+  max-height: calc(100vh - 60px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  overflow: auto;
+}
+dialog.modal::backdrop { background: rgba(2, 5, 9, 0.65); backdrop-filter: blur(1px); }
+.modal-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+.modal-card h3 { margin: 0; font-size: 14px; font-weight: 700; }
+.row .spacer { flex: 1; }
