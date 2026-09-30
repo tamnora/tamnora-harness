@@ -7,7 +7,7 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 export default defineConfig([
   globalIgnores(['dist', '.playwright-mcp', '.tamnora']),
   {
-    files: ['src/**/*.{js,jsx}'],
+    files: ['chat/src/**/*.{js,jsx}'],
     extends: [
       js.configs.recommended,
       reactHooks.configs.flat.recommended,
@@ -27,7 +27,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['packages/server/public/**/*.js'],
+    files: ['harness/packages/server/public/**/*.js'],
     extends: [js.configs.recommended],
     languageOptions: {
       ecmaVersion: 'latest',
@@ -42,7 +42,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['*.js', 'packages/**/*.{js,mjs}', 'scripts/**/*.mjs'],
+    files: ['*.js', 'harness/packages/**/*.{js,mjs}', 'harness/scripts/**/*.mjs'],
     extends: [js.configs.recommended],
     languageOptions: {
       ecmaVersion: 'latest',

@@ -1,0 +1,235 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { runAgent, parseToolArguments } from '../src/agent/runAgent.js';
+import { createTools } from '../src/tools/index.js';
+
+test('agent executes tool calls then returns the final answer', async () => {
+  const events = [];
+  const provider = {
+    id: 'mock',
+    async streamChat(_config, { messages }) {
+      const toolRounds = messages.filter((m) => m.role === 'tool').length;
+      if (toolRounds === 0) {
+        return {
+          content: 'pensando',
+          reasoning: '',
+          toolCalls: [
+            { id: 'c1', type: 'function', function: { name: 'calculate', arguments: '{"a":1}' } },
+          ],
+        };
+      }
+      return { content: 'listo', reasoning: '', toolCalls: [] };
+    },
+  };
+
+  const result = await runAgent({
+    provider,
+    config: {},
+    model: 'mock-model',
+    messages: [
+      { role: 'system', content: 's' },
+      { role: 'user', content: 'u' },
+    ],
+    tools: [{ type: 'function', function: { name: 'calculate', parameters: {} } }],
+    execute: async (name, args) => {
+      assert.equal(name, 'calculate');
+      assert.deepEqual(args, { a: 1 });
+      return 'result';
+    },
+    onEvent: (e) => events.push(e.type),
+  });
+
+  assert.equal(result.content, 'listo');
+  assert.equal(result.rounds, 2);
+  assert.equal(result.stopReason, 'end_turn');
+  assert.ok(events.includes('tool_call'));
+  assert.ok(events.includes('tool_result'));
+  assert.equal(result.messages.at(-2).role, 'tool');
+  assert.equal(result.messages.at(-1).role, 'assistant');
+  assert.equal(result.messages.at(-1).content, 'listo');
+});
+
+test('agent stops at maxRounds when the model keeps calling tools', async () => {
+  const provider = {
+    async streamChat() {
+      return {
+        content: '',
+        reasoning: '',
+        toolCalls: [{ id: 'x', type: 'function', function: { name: 'noop', arguments: '{}' } }],
+      };
+    },
+  };
+  const result = await runAgent({
+    provider,
+    config: {},
+    model: 'm',
+    messages: [{ role: 'user', content: 'x' }],
+    execute: async () => 'ok',
+    maxRounds: 3,
+  });
+  assert.equal(result.stopReason, 'max_rounds');
+  assert.equal(result.rounds, 3);
+});
+
+test('parseToolArguments handles objects, malformed JSON and garbage', () => {
+  assert.deepEqual(parseToolArguments({ function: { arguments: { a: 1 } } }), { a: 1 });
+  assert.deepEqual(parseToolArguments({ function: { arguments: '{"b":2,}' } }), { b: 2 });
+  assert.deepEqual(parseToolArguments({ function: { arguments: 'nope' } }), {});
+});
+
+test('agent writes a file through the local "write" tool', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'tamnora-agent-'));
+  const { definitions, execute } = createTools({ root, permissions: { write: 'allow' } });
+
+  let round = 0;
+  const provider = {
+    async streamChat() {
+      round++;
+      if (round === 1) {
+        return {
+          content: '',
+          reasoning: '',
+          toolCalls: [
+            {
+              id: 'c1',
+              type: 'function',
+              function: {
+                name: 'write',
+                arguments: JSON.stringify({ path: 'out.txt', content: 'hola' }),
+              },
+            },
+          ],
+        };
+      }
+      return { content: 'listo', reasoning: '', toolCalls: [] };
+    },
+  };
+
+  const result = await runAgent({
+    provider,
+    config: {},
+    model: 'm',
+    messages: [{ role: 'user', content: 'creá out.txt' }],
+    tools: definitions,
+    execute,
+  });
+
+  assert.equal(result.content, 'listo');
+  assert.equal(await readFile(path.join(root, 'out.txt'), 'utf8'), 'hola');
+});
+
+test('stall watchdog warns once when the model emits nothing', async () => {
+  const events = [];
+  const provider = {
+    async streamChat() {
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      return { content: 'tarde', reasoning: '', toolCalls: [] };
+    },
+  };
+
+  await runAgent({
+    provider,
+    config: {},
+    model: 'm',
+    messages: [{ role: 'user', content: 'x' }],
+    onEvent: (e) => events.push(e),
+    stallWarnMs: 30,
+  });
+
+  const stalls = events.filter((e) => e.type === 'stall');
+  assert.equal(stalls.length, 1);
+  assert.equal(stalls[0].seconds, 1);
+});
+
+test('stall watchdog stays quiet while the model streams', async () => {
+  const events = [];
+  const provider = {
+    async streamChat(_config, { onEvent }) {
+      for (let i = 0; i < 6; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        onEvent?.({ type: 'text', delta: 'a', full: 'a'.repeat(i + 1) });
+      }
+      return { content: 'aaaaaa', reasoning: '', toolCalls: [] };
+    },
+  };
+
+  await runAgent({
+    provider,
+    config: {},
+    model: 'm',
+    messages: [{ role: 'user', content: 'x' }],
+    onEvent: (e) => events.push(e),
+    stallWarnMs: 30,
+  });
+
+  assert.equal(events.filter((e) => e.type === 'stall').length, 0);
+});
+
+test('stall watchdog is disabled with stallWarnMs 0', async () => {
+  const events = [];
+  const provider = {
+    async streamChat() {
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      return { content: 'ok', reasoning: '', toolCalls: [] };
+    },
+  };
+
+  await runAgent({
+    provider,
+    config: {},
+    model: 'm',
+    messages: [{ role: 'user', content: 'x' }],
+    onEvent: (e) => events.push(e),
+    stallWarnMs: 0,
+  });
+
+  assert.equal(events.filter((e) => e.type === 'stall').length, 0);
+});
+
+test('agent aggregates usage and stamps tokens on assistant messages', async () => {
+  let round = 0;
+  const provider = {
+    async streamChat() {
+      round++;
+      if (round === 1) {
+        return {
+          content: 'pensando',
+          reasoning: '',
+          toolCalls: [{ id: 'c1', type: 'function', function: { name: 'noop', arguments: '{}' } }],
+          usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 },
+        };
+      }
+      return {
+        content: 'listo',
+        reasoning: '',
+        toolCalls: [],
+        usage: { prompt_tokens: 20, completion_tokens: 5, total_tokens: 25 },
+      };
+    },
+  };
+
+  const result = await runAgent({
+    provider,
+    config: {},
+    model: 'm',
+    messages: [{ role: 'user', content: 'x' }],
+    execute: async () => 'ok',
+  });
+
+  assert.deepEqual(result.usage, {
+    prompt_tokens: 30,
+    completion_tokens: 7,
+    total_tokens: 37,
+    last_prompt_tokens: 20,
+    last_completion_tokens: 5,
+  });
+
+  const assistants = result.messages.filter((m) => m.role === 'assistant');
+  assert.equal(assistants[0].tokens_in, 10);
+  assert.equal(assistants[0].tokens_out, 2);
+  assert.equal(assistants[1].tokens_in, 20);
+  assert.equal(assistants[1].tokens_out, 5);
+});

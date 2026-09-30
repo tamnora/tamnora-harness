@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tamnora Console</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand"><span class="logo">❯</span> tamnora <span class="ver">v0.0.0</span></div>
+      <nav class="tabs">
+        <button class="tab active" data-tab="chat">chat</button>
+        <button class="tab" data-tab="eval">eval</button>
+        <button class="tab" data-tab="runs">runs</button>
+        <button class="tab" data-tab="providers">proveedores</button>
+      </nav>
+      <div class="settings">
+        <select id="provider" title="proveedor"></select>
+        <select id="model" title="modelo"></select>
+        <label class="check" title="aprobar automáticamente tools con permiso ask"><input id="yes" type="checkbox" /> auto</label>
+      </div>
+    </header>
+
+    <main>
+      <section id="view-chat" class="view active">
+        <aside class="sidebar">
+          <button id="new-session" class="btn block">+ nueva sesión</button>
+          <ul id="sessions" class="sessions"></ul>
+          <div class="rail-footer">
+            <span>workspace</span>
+            <b id="rail-cwd">…</b>
+          </div>
+        </aside>
+        <div class="conversation">
+          <div id="messages" class="messages">
+            <div class="empty">Elegí proveedor y modelo, luego escribí un mensaje.</div>
+          </div>
+          <form id="chat-form" class="composer">
+            <span class="prompt-mark">❯</span>
+            <textarea id="chat-input" rows="1" placeholder="escribí un mensaje…  (Enter envía · Shift+Enter salto)" spellcheck="false"></textarea>
+            <button class="btn primary" type="submit">enviar</button>
+          </form>
+          <div class="statusbar">
+            <span id="sb-provider">—</span>
+            <span class="dot">·</span>
+            <span id="sb-model">—</span>
+            <span class="dot">·</span>
+            <span id="sb-rounds">listo</span>
+            <span class="spacer"></span>
+            <span id="sb-tokens" class="muted">tokens —</span>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-providers" class="view">
+        <div class="panel">
+          <div class="row between">
+            <h2>Proveedores</h2>
+            <button id="provider-new" class="btn">+ nuevo proveedor</button>
+          </div>
+          <ul id="provider-list" class="providers"></ul>
+        </div>
+
+        <dialog id="provider-modal" class="modal">
+          <form id="provider-form" class="modal-card">
+            <div class="row between">
+              <h3 id="provider-title">nuevo proveedor</h3>
+              <button type="button" id="pf-close" class="btn" title="cerrar">✕</button>
+            </div>
+            <div class="row">
+              <label class="field"><span>id</span><input id="pf-id" spellcheck="false" placeholder="deepseek" /></label>
+              <label class="field"><span>nombre</span><input id="pf-label" spellcheck="false" placeholder="DeepSeek" /></label>
+              <label class="field grow"><span>base URL</span><input id="pf-baseurl" spellcheck="false" placeholder="https://api.deepseek.com/v1" /></label>
+            </div>
+            <div class="row">
+              <label class="field grow"><span>API key</span><input id="pf-key" type="password" spellcheck="false" placeholder="dejar vacío para no cambiar" /></label>
+              <label class="field grow"><span>modelos (coma, opcional)</span><input id="pf-models" spellcheck="false" placeholder="deepseek-chat, deepseek-reasoner" /></label>
+            </div>
+            <div class="row">
+              <button type="button" id="pf-test" class="btn">probar conexión</button>
+              <span class="spacer"></span>
+              <button type="button" id="pf-cancel" class="btn">cancelar</button>
+              <button type="submit" class="btn primary">guardar</button>
+            </div>
+            <div id="pf-status" class="summary"></div>
+          </form>
+        </dialog>
+      </section>
+
+      <section id="view-eval" class="view">
+        <div class="panel">
+          <h2>Evaluación</h2>
+          <label class="field">
+            <span>dataset — JSON array o JSONL (una tarea por línea)</span>
+            <textarea id="eval-tasks" rows="8" spellcheck="false" placeholder='{"id":"t1","input":"¿2+2?","expect":{"equals":"4"}}'></textarea>
+          </label>
+          <div class="row">
+            <input id="eval-models" placeholder="modelos separados por coma" spellcheck="false" />
+            <input id="eval-trials" type="number" min="1" value="1" title="trials" />
+            <input id="eval-concurrency" type="number" min="1" value="2" title="concurrencia" />
+            <input id="eval-judge" placeholder="judge-model (opcional)" spellcheck="false" />
+            <button id="eval-run" class="btn primary">correr</button>
+          </div>
+          <div id="eval-summary" class="summary"></div>
+          <table class="results">
+            <thead>
+              <tr><th>ok</th><th>tarea</th><th>modelo</th><th>score</th><th>ms</th><th>detalle</th></tr>
+            </thead>
+            <tbody id="eval-results"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="view-runs" class="view">
+        <div class="panel">
+          <div class="row between">
+            <h2>Runs</h2>
+            <button id="runs-refresh" class="btn">refrescar</button>
+          </div>
+          <ul id="runs-list" class="runs"></ul>
+          <div id="run-detail"></div>
+        </div>
+      </section>
+
+      <dialog id="folder-modal" class="modal">
+        <div class="modal-card">
+          <div class="row between">
+            <h3>carpeta de trabajo de la sesión</h3>
+            <button type="button" id="folder-close" class="btn" title="cerrar">×</button>
+          </div>
+          <div class="row">
+            <button type="button" id="folder-up" class="btn" title="subir un nivel">↑ subir</button>
+            <div id="folder-path" class="folder-path grow">…</div>
+          </div>
+          <div class="row">
+            <input id="folder-goto" class="grow" spellcheck="false" placeholder="pegá una ruta y Enter" />
+            <button type="button" id="folder-go" class="btn">ir</button>
+          </div>
+          <ul id="folder-list" class="folders"></ul>
+          <div id="folder-status" class="summary"></div>
+          <div class="row">
+            <span class="spacer"></span>
+            <button type="button" id="folder-cancel" class="btn">cancelar</button>
+            <button type="button" id="folder-use" class="btn primary">usar esta carpeta</button>
+          </div>
+        </div>
+      </dialog>
+    </main>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

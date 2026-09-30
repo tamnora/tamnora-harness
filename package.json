@@ -1,45 +1,23 @@
 {
-  "name": "tamnora-chat",
+  "name": "tamnora-harness",
   "private": true,
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "lint": "eslint .",
-    "preview": "vite preview",
-    "harness": "node scripts/harness.mjs",
-    "mock": "node scripts/mock-provider.mjs",
-    "tamnora": "node --disable-warning=ExperimentalWarning packages/cli/bin/tamnora.mjs",
-    "serve": "node --disable-warning=ExperimentalWarning packages/server/bin/tamnora-server.mjs",
-    "test": "node --disable-warning=ExperimentalWarning --test \"packages/*/test/*.test.js\""
-  },
-  "dependencies": {
-    "class-variance-authority": "^0.7.1",
-    "clsx": "^2.1.1",
-    "highlight.js": "^11.11.1",
-    "lucide-react": "^0.577.0",
-    "react": "^19.2.4",
-    "react-dom": "^19.2.4",
-    "react-markdown": "^10.1.0",
-    "rehype-highlight": "^7.0.2",
-    "remark-gfm": "^4.0.1",
-    "tailwind-merge": "^3.5.0"
+    "dev": "pnpm --filter tamnora-chat dev",
+    "build": "pnpm --filter tamnora-chat build",
+    "preview": "pnpm --filter tamnora-chat preview",
+    "tamnora": "node --disable-warning=ExperimentalWarning harness/packages/cli/bin/tamnora.mjs",
+    "serve": "node --disable-warning=ExperimentalWarning harness/packages/server/bin/tamnora-server.mjs",
+    "mock": "node harness/scripts/mock-provider.mjs",
+    "test": "node --disable-warning=ExperimentalWarning --test \"harness/packages/*/test/*.test.js\"",
+    "lint": "eslint ."
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",
-    "@types/react": "^19.2.14",
-    "@types/react-dom": "^19.2.3",
-    "@vitejs/plugin-react": "^6.0.1",
-    "autoprefixer": "^10.4.27",
     "eslint": "^9.39.4",
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.5.2",
-    "globals": "^17.4.0",
-    "postcss": "^8.5.8",
-    "rolldown": "1.0.0-rc.10",
-    "tailwindcss": "^3.4.19",
-    "vite": "^8.0.1",
-    "vite-plugin-pwa": "^1.2.0"
+    "globals": "^17.4.0"
   }
 }
