@@ -17,6 +17,7 @@ import { createApprovalBroker } from './lib/approvals.js';
 import { createStaticHandler } from './static.js';
 import { registerSessions } from './routes/sessions.js';
 import { registerFolders } from './routes/folders.js';
+import { registerFiles } from './routes/files.js';
 import { registerModels } from './routes/models.js';
 import { registerProviders } from './routes/providers.js';
 import { registerMcp } from './routes/mcp.js';
@@ -111,6 +112,7 @@ export async function createTamnoraServer({
 
   registerSessions(route, ctx);
   registerFolders(route, ctx);
+  registerFiles(route, ctx);
   registerModels(route, ctx);
   registerProviders(route, ctx);
   registerMcp(route, ctx);

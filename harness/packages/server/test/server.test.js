@@ -227,6 +227,40 @@ test('creates a folder over HTTP and rejects bad input', async () => {
   }
 });
 
+test('lists and previews workspace files, confining to the root', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'tamnora-files-'));
+  await mkdir(path.join(root, 'src'));
+  await mkdir(path.join(root, 'node_modules'));
+  await writeFile(path.join(root, 'README.md'), '# hola\n');
+  await writeFile(path.join(root, 'src', 'index.js'), 'export const x = 1;\n');
+  await writeFile(path.join(root, 'zeta.bin'), Buffer.from([1, 2, 0, 3]));
+
+  const { instance, base } = await startServer();
+  const list = (params) => fetch(`${base}/api/files?${new URLSearchParams(params)}`);
+  const content = (params) => fetch(`${base}/api/files/content?${new URLSearchParams(params)}`);
+  try {
+    const top = await (await list({ root, path: '' })).json();
+    assert.equal(top.path, '');
+    assert.deepEqual(
+      top.entries.map((e) => `${e.type}:${e.name}`),
+      ['dir:src', 'file:README.md', 'file:zeta.bin']
+    );
+
+    const sub = await (await list({ root, path: 'src' })).json();
+    assert.deepEqual(sub.entries.map((e) => e.name), ['index.js']);
+    assert.equal(sub.entries[0].size > 0, true);
+
+    const preview = await (await content({ root, path: 'src/index.js' })).json();
+    assert.equal(preview.content, 'export const x = 1;\n');
+
+    assert.equal((await list({ root, path: '../../' })).status, 400);
+    assert.equal((await list({ root: path.join(root, 'nope') })).status, 400);
+    assert.equal((await content({ root, path: 'zeta.bin' })).status, 415);
+  } finally {
+    await instance.close();
+  }
+});
+
 test('lists workspace folders and rejects invalid paths', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'tamnora-folders-'));
   await mkdir(path.join(root, 'beta'));

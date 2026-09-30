@@ -1,0 +1,117 @@
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+import { sendJson, sendError } from '../lib/http.js';
+import { isLoopback, resolveExistingDir } from '../lib/workspace.js';
+
+const MAX_PREVIEW = 200 * 1024;
+const IGNORED = new Set(['node_modules', '.git', '.tamnora', '.playwright-mcp', 'dist', '.cache']);
+
+function isInside(root, target) {
+  const rel = path.relative(root, target);
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+/** Resolve `?root` + `?path` into a confined filesystem target, or send an error. */
+function resolveTarget(req, res, query, fallback) {
+  if (!isLoopback(req.socket.localAddress)) {
+    sendError(res, 403, 'Explorar archivos solo está disponible en conexiones locales.');
+    return null;
+  }
+  let root;
+  try {
+    root = resolveExistingDir(query.get('root') || fallback);
+  } catch (error) {
+    sendError(res, 400, error.message);
+    return null;
+  }
+  const rel = String(query.get('path') ?? '').replace(/^[/\\]+/, '');
+  const target = path.resolve(root, rel);
+  if (!isInside(root, target)) {
+    sendError(res, 400, 'La ruta queda fuera del workspace.');
+    return null;
+  }
+  return { root, target };
+}
+
+const toPosix = (value) => value.split(path.sep).join('/');
+
+export function registerFiles(route, ctx) {
+  route('GET', '/api/files', ({ req, res, query }) => {
+    const resolved = resolveTarget(req, res, query, ctx.cwd);
+    if (!resolved) return;
+
+    let stat;
+    try {
+      stat = fs.statSync(resolved.target);
+    } catch {
+      return sendError(res, 404, 'La carpeta no existe.');
+    }
+    if (!stat.isDirectory()) return sendError(res, 400, 'No es una carpeta.');
+
+    let dirents;
+    try {
+      dirents = fs.readdirSync(resolved.target, { withFileTypes: true });
+    } catch (error) {
+      return sendError(res, 500, error.message);
+    }
+
+    const entries = [];
+    for (const dirent of dirents) {
+      if (IGNORED.has(dirent.name)) continue;
+      const full = path.join(resolved.target, dirent.name);
+      let isDir = dirent.isDirectory();
+      if (!isDir && dirent.isSymbolicLink()) {
+        try {
+          isDir = fs.statSync(full).isDirectory();
+        } catch {
+          isDir = false;
+        }
+      }
+      let size = 0;
+      if (!isDir) {
+        try {
+          size = fs.statSync(full).size;
+        } catch {
+          size = 0;
+        }
+      }
+      entries.push({ name: dirent.name, type: isDir ? 'dir' : 'file', size });
+    }
+    entries.sort((a, b) =>
+      a.type === b.type ? a.name.localeCompare(b.name, 'es') : a.type === 'dir' ? -1 : 1
+    );
+
+    sendJson(res, 200, { root: resolved.root, path: toPosix(path.relative(resolved.root, resolved.target)), entries });
+  });
+
+  route('GET', '/api/files/content', async ({ req, res, query }) => {
+    const resolved = resolveTarget(req, res, query, ctx.cwd);
+    if (!resolved) return;
+
+    let stat;
+    try {
+      stat = await fsp.stat(resolved.target);
+    } catch {
+      return sendError(res, 404, 'El archivo no existe.');
+    }
+    if (!stat.isFile()) return sendError(res, 400, 'No es un archivo.');
+    if (stat.size > MAX_PREVIEW) {
+      return sendError(res, 413, `Archivo demasiado grande (${stat.size} bytes; máximo ${MAX_PREVIEW}).`);
+    }
+
+    let buffer;
+    try {
+      buffer = await fsp.readFile(resolved.target);
+    } catch (error) {
+      return sendError(res, 500, error.message);
+    }
+    if (buffer.includes(0)) return sendError(res, 415, 'Vista previa no disponible para archivos binarios.');
+
+    sendJson(res, 200, {
+      path: toPosix(path.relative(resolved.root, resolved.target)),
+      size: stat.size,
+      content: buffer.toString('utf8'),
+    });
+  });
+}
