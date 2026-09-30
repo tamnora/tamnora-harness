@@ -1,3 +1,4 @@
+import { runAgent } from '../lib/core.js';
 import { readJson, sendJson, sendError } from '../lib/http.js';
 import { workspaceForRequest } from '../lib/workspace.js';
 
@@ -8,10 +9,15 @@ function view(session) {
     provider: session.provider,
     model: session.model,
     cwd: session.cwd,
+    goal: session.meta?.goal ?? null,
+    hasSummary: Boolean(session.meta?.summary),
     createdAt: session.created_at,
     updatedAt: session.updated_at,
   };
 }
+
+const COMPACT_INSTRUCTION =
+  'Resumí la conversación en un texto conciso que preserve decisiones tomadas, archivos tocados, hallazgos y el estado actual, para poder continuar el trabajo sin el historial completo.';
 
 export function registerSessions(route, ctx) {
   route('GET', '/api/sessions', ({ res }) => {
@@ -26,11 +32,13 @@ export function registerSessions(route, ctx) {
     } catch (error) {
       return sendError(res, 400, error.message);
     }
+    const meta = body.goal ? { goal: String(body.goal) } : undefined;
     const id = ctx.store.createSession({
       title: String(body.title || 'Nueva sesión').slice(0, 80),
       provider: body.provider || ctx.config.provider,
       model: body.model || ctx.config.model,
       cwd,
+      meta,
     });
     sendJson(res, 201, { session: view(ctx.store.getSession(id)) });
   });
@@ -38,7 +46,69 @@ export function registerSessions(route, ctx) {
   route('GET', '/api/sessions/:id', ({ res, params }) => {
     const session = ctx.store.getSession(params.id);
     if (!session) return sendError(res, 404, 'Sesión no encontrada.');
-    sendJson(res, 200, { session: view(session), messages: ctx.store.getMessages(params.id) });
+    sendJson(res, 200, {
+      session: view(session),
+      tokens: ctx.store.sessionTokens(params.id),
+      messages: ctx.store.getMessages(params.id),
+    });
+  });
+
+  route('PUT', '/api/sessions/:id', async ({ req, res, params }) => {
+    const session = ctx.store.getSession(params.id);
+    if (!session) return sendError(res, 404, 'Sesión no encontrada.');
+    const body = await readJson(req);
+    const patch = {};
+    if ('title' in body) patch.title = String(body.title || '').slice(0, 80) || session.title;
+    if ('goal' in body) patch.meta = { goal: body.goal ? String(body.goal) : undefined };
+    ctx.store.touchSession(params.id, patch);
+    sendJson(res, 200, { session: view(ctx.store.getSession(params.id)) });
+  });
+
+  route('DELETE', '/api/sessions/:id/messages', ({ res, params }) => {
+    const session = ctx.store.getSession(params.id);
+    if (!session) return sendError(res, 404, 'Sesión no encontrada.');
+    ctx.store.clearMessages(params.id);
+    ctx.store.touchSession(params.id, { meta: { summary: undefined } });
+    sendJson(res, 200, { ok: true });
+  });
+
+  route('POST', '/api/sessions/:id/compact', async ({ res, params }) => {
+    const session = ctx.store.getSession(params.id);
+    if (!session) return sendError(res, 404, 'Sesión no encontrada.');
+    const messages = ctx.store.getMessages(params.id);
+    if (!messages.length) return sendError(res, 400, 'La sesión no tiene mensajes para compactar.');
+
+    const providerId = session.provider || ctx.effectiveProviderId();
+    const model = session.model || ctx.effectiveModel();
+    if (!model) return sendError(res, 400, 'Falta el modelo para compactar.');
+
+    const transcript = messages
+      .map((m) => `${m.role}: ${typeof m.content === 'string' ? m.content : JSON.stringify(m.content)}`)
+      .join('\n');
+
+    try {
+      const { provider, config } = ctx.resolveProvider({
+        ...ctx.providerSettings(providerId),
+        apiKey: ctx.apiKeyFor(providerId),
+      });
+      const result = await runAgent({
+        provider,
+        config,
+        model,
+        messages: [
+          { role: 'system', content: COMPACT_INSTRUCTION },
+          { role: 'user', content: transcript.slice(0, 60000) },
+        ],
+        tools: [],
+      });
+      const summary = result.content?.trim();
+      if (!summary) return sendError(res, 502, 'El modelo no devolvió un resumen.');
+      ctx.store.clearMessages(params.id);
+      ctx.store.touchSession(params.id, { meta: { summary } });
+      sendJson(res, 200, { summary, messages: 0 });
+    } catch (error) {
+      sendError(res, 502, `No se pudo compactar: ${error?.message ?? error}`);
+    }
   });
 
   route('DELETE', '/api/sessions/:id', ({ res, params }) => {

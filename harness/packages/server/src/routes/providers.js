@@ -1,4 +1,4 @@
-import { PROVIDER_META, testProviderConnection } from '../lib/core.js';
+import { MODES, MODE_IDS, resolveMode, PROVIDER_META, testProviderConnection } from '../lib/core.js';
 import { readJson, sendJson, sendError } from '../lib/http.js';
 
 const ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,39}$/i;
@@ -58,11 +58,22 @@ export function providerList(ctx) {
 export function registerProviders(route, ctx) {
   route('GET', '/api/providers', ({ res }) => sendJson(res, 200, providerList(ctx)));
 
+  route('GET', '/api/modes', ({ res }) => {
+    sendJson(res, 200, {
+      modes: MODE_IDS.map((id) => ({
+        id,
+        label: MODES[id].label,
+        description: MODES[id].description,
+      })),
+    });
+  });
+
   route('GET', '/api/settings', ({ res }) => {
     sendJson(res, 200, {
       settings: {
         provider: ctx.effectiveProviderId(),
         model: ctx.effectiveModel(),
+        mode: ctx.effectiveMode(),
         maxRounds: ctx.config.maxRounds,
       },
     });
@@ -72,8 +83,13 @@ export function registerProviders(route, ctx) {
     const body = await readJson(req);
     if (body.provider !== undefined) ctx.store.setSetting('activeProvider', String(body.provider) || null);
     if (body.model !== undefined) ctx.store.setSetting('activeModel', String(body.model) || null);
+    if (body.mode !== undefined) ctx.store.setSetting('activeMode', resolveMode(String(body.mode)).id);
     sendJson(res, 200, {
-      settings: { provider: ctx.effectiveProviderId(), model: ctx.effectiveModel() },
+      settings: {
+        provider: ctx.effectiveProviderId(),
+        model: ctx.effectiveModel(),
+        mode: ctx.effectiveMode(),
+      },
     });
   });
 

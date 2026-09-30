@@ -1,5 +1,6 @@
-import { runAgent, createTools, MAX_TOOL_ROUNDS } from '../lib/core.js';
-import { openSse, readJson, sendError } from '../lib/http.js';
+import { randomUUID } from 'node:crypto';
+import { runAgent, createTools, resolveMode, MAX_TOOL_ROUNDS } from '../lib/core.js';
+import { openSse, readJson, sendJson, sendError } from '../lib/http.js';
 import { workspaceForRequest, resolveExistingDir } from '../lib/workspace.js';
 
 /**
@@ -33,10 +34,28 @@ function createPartialThrottle(ms, emit) {
 }
 
 export function registerChat(route, ctx) {
+  const askMeta = new Map();
+
+  route('POST', '/api/permissions/:askId', async ({ req, res, params }) => {
+    const body = await readJson(req);
+    const meta = askMeta.get(params.askId);
+    const allow = Boolean(body.allow);
+    if (!ctx.approvals.decide(params.askId, allow)) {
+      return sendError(res, 404, 'Solicitud de permiso expirada o inexistente.');
+    }
+    askMeta.delete(params.askId);
+    const scope = body.scope === 'session' ? 'session' : 'once';
+    if (allow && scope === 'session' && meta?.sessionId) ctx.setAutoApprove(meta.sessionId, true);
+    sendJson(res, 200, { ok: true, allow, scope });
+  });
+
   route('POST', '/api/chat', async ({ req, res }) => {
     const body = await readJson(req);
     const input = String(body.input ?? '').trim();
-    if (!input) return sendError(res, 400, 'Falta "input".');
+    const images = (Array.isArray(body.images) ? body.images : []).filter(
+      (url) => typeof url === 'string' && url.startsWith('data:image/')
+    );
+    if (!input && !images.length) return sendError(res, 400, 'Falta "input".');
 
     const providerId = body.provider || ctx.effectiveProviderId();
     const model = body.model || ctx.effectiveModel();
@@ -61,18 +80,25 @@ export function registerChat(route, ctx) {
         return sendError(res, 400, error.message);
       }
       sessionId = ctx.store.createSession({
-        title: input.slice(0, 60),
+        title: (input || 'Imagen').slice(0, 60),
         provider: providerId,
         model,
         cwd: sessionCwd,
       });
     }
 
+    const mode = resolveMode(body.mode ?? ctx.store.getSetting('activeMode'));
+
     const sse = openSse(req, res);
     const controller = new AbortController();
-    req.on('close', () => controller.abort());
+    const autoApprove = body.yes ?? ctx.yes;
+    const asked = new Set();
+    req.on('close', () => {
+      controller.abort();
+      ctx.approvals.cancel(asked);
+    });
 
-    sse.event('start', { sessionId, provider: providerId, model, cwd: sessionCwd });
+    sse.event('start', { sessionId, provider: providerId, model, mode: mode.id, cwd: sessionCwd });
     sse.event('user', { content: input });
 
     let mcp = null;
@@ -82,12 +108,27 @@ export function registerChat(route, ctx) {
       sse.event('warning', { message: `MCP: ${error?.message ?? error}` });
     }
 
-    const enabled = Array.isArray(body.tools) && body.tools.length ? body.tools : undefined;
+    const enabled = Array.isArray(body.tools) && body.tools.length ? body.tools : mode.tools ?? undefined;
+    const onAsk = autoApprove
+      ? undefined
+      : async (name, args) => {
+          if (ctx.isAutoApprove(sessionId)) return true;
+          const askId = randomUUID();
+          asked.add(askId);
+          askMeta.set(askId, { sessionId });
+          sse.event('permission', { askId, sessionId, name, args });
+          const allow = await ctx.approvals.ask(askId);
+          asked.delete(askId);
+          askMeta.delete(askId);
+          sse.event('permission_resolved', { askId, allow });
+          return allow;
+        };
     const { definitions, execute } = createTools({
       root: sessionCwd,
       enabled,
       permissions: ctx.config.permissions,
-      yes: body.yes ?? ctx.yes,
+      yes: autoApprove,
+      onAsk,
       mcp,
     });
 
@@ -97,10 +138,26 @@ export function registerChat(route, ctx) {
       baseUrl: body.baseUrl || ctx.providerSettings(providerId).baseUrl,
     });
 
+    const userMessage = images.length
+      ? {
+          role: 'user',
+          content: [
+            { type: 'text', text: input },
+            ...images.map((url) => ({ type: 'image_url', image_url: { url } })),
+          ],
+        }
+      : { role: 'user', content: input };
+
+    const sessionRecord = ctx.store.getSession(sessionId);
+    const goal = sessionRecord?.meta?.goal;
+    const summary = sessionRecord?.meta?.summary;
+    const basePrompt = await ctx.systemPromptFor(sessionCwd);
     const messages = [
-      { role: 'system', content: ctx.systemPrompt },
+      { role: 'system', content: mode.systemPrompt ? `${basePrompt}\n\n${mode.systemPrompt}` : basePrompt },
+      ...(goal ? [{ role: 'system', content: `Objetivo de la sesión: ${goal}` }] : []),
+      ...(summary ? [{ role: 'system', content: `Resumen de la conversación anterior:\n${summary}` }] : []),
       ...history,
-      { role: 'user', content: input },
+      userMessage,
     ];
 
     try {
@@ -137,7 +194,10 @@ export function registerChat(route, ctx) {
 
       const newMessages = result.messages.slice(1 + history.length);
       ctx.store.addMessages(sessionId, newMessages);
-      ctx.store.touchSession(sessionId, { provider: providerId, model });
+      const current = ctx.store.getSession(sessionId);
+      const title =
+        current && (!current.title || current.title === 'Nueva sesión') ? input.slice(0, 60) : undefined;
+      ctx.store.touchSession(sessionId, { provider: providerId, model, title });
       sse.event('done', {
         sessionId,
         content: result.content,

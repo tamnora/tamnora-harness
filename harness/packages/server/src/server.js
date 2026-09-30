@@ -1,9 +1,9 @@
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   loadConfig,
-  loadInstructions,
   Store,
   databasePath,
   resolveProviderRuntime,
@@ -12,6 +12,8 @@ import {
   buildMcpRegistry,
 } from './lib/core.js';
 import { sendJson, sendError } from './lib/http.js';
+import { createPromptBuilder, DEFAULT_SYSTEM_PROMPT } from './lib/prompt.js';
+import { createApprovalBroker } from './lib/approvals.js';
 import { createStaticHandler } from './static.js';
 import { registerSessions } from './routes/sessions.js';
 import { registerFolders } from './routes/folders.js';
@@ -22,9 +24,6 @@ import { registerChat } from './routes/chat.js';
 import { registerEval } from './routes/eval.js';
 
 const DEFAULT_PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
-
-const DEFAULT_SYSTEM_PROMPT =
-  'Eres Tamnora, un asistente útil. Responde en el idioma del usuario y usa las herramientas cuando aporten valor.';
 
 /**
  * Create the harness HTTP server (REST + SSE) bound to a project directory.
@@ -49,9 +48,13 @@ export async function createTamnoraServer({
   loadMcp = true,
 } = {}) {
   const config = await loadConfig(cwd);
-  const instructions = await loadInstructions(cwd, config.instructions);
   const store = new Store(databasePath(cwd));
-  const systemPrompt = instructions?.trim() || DEFAULT_SYSTEM_PROMPT;
+  const systemPromptFor = createPromptBuilder({ cwd, files: config.instructions });
+  const systemPrompt = (await systemPromptFor(cwd)) || DEFAULT_SYSTEM_PROMPT;
+  const approvals = createApprovalBroker({ timeoutMs: config.approvalTimeoutMs });
+  const autoApproved = new Set();
+  const isAutoApprove = (sessionId) => autoApproved.has(sessionId);
+  const setAutoApprove = (sessionId, value) => (value ? autoApproved.add(sessionId) : autoApproved.delete(sessionId));
 
   let mcpPromise = null;
   const getMcp = async () => {
@@ -76,15 +79,21 @@ export async function createTamnoraServer({
 
   const effectiveProviderId = () => store.getSetting('activeProvider') || config.provider;
   const effectiveModel = () => store.getSetting('activeModel') || config.model;
+  const effectiveMode = () => store.getSetting('activeMode') || 'agent';
 
   const ctx = {
     cwd,
     config,
     store,
     systemPrompt,
+    systemPromptFor,
+    approvals,
+    isAutoApprove,
+    setAutoApprove,
     yes,
     effectiveProviderId,
     effectiveModel,
+    effectiveMode,
     providerSettings,
     customProviderDefs,
     apiKeyFor: (id) => resolveApiKey(providerSettings(id).apiKey, process.env),
@@ -97,7 +106,7 @@ export async function createTamnoraServer({
     routes.push({ method, segments: pattern.split('/').filter(Boolean), handler });
 
   route('GET', '/api/health', ({ res }) => {
-    sendJson(res, 200, { ok: true, name: 'tamnora', cwd, version: '0.0.0' });
+    sendJson(res, 200, { ok: true, name: 'tamnora', cwd, home: os.homedir(), version: '0.0.0' });
   });
 
   registerSessions(route, ctx);
@@ -182,6 +191,7 @@ export async function createTamnoraServer({
     });
 
   const close = async () => {
+    approvals.cancelAll();
     try {
       const registry = mcpPromise ? await mcpPromise : null;
       registry?.close?.();

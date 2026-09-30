@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, readFile, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createTamnoraServer } from '../src/index.js';
@@ -205,6 +205,28 @@ test('runs an evaluation over HTTP and persists the run', async () => {
   }
 });
 
+test('creates a folder over HTTP and rejects bad input', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'tamnora-newdir-'));
+  const { instance, base } = await startServer();
+  const json = { 'Content-Type': 'application/json' };
+  const create = (body) =>
+    fetch(`${base}/api/folders`, { method: 'POST', headers: json, body: JSON.stringify(body) });
+  try {
+    const created = await create({ parent: root, name: 'mi-proyecto' });
+    assert.equal(created.status, 201);
+    const data = await created.json();
+    assert.equal(data.path, path.join(root, 'mi-proyecto'));
+    assert.ok((await stat(data.path)).isDirectory());
+
+    assert.equal((await create({ parent: root, name: 'mi-proyecto' })).status, 409);
+    assert.equal((await create({ parent: root, name: '../escape' })).status, 400);
+    assert.equal((await create({ parent: root, name: '' })).status, 400);
+    assert.equal((await create({ name: 'sin-parent' })).status, 400);
+  } finally {
+    await instance.close();
+  }
+});
+
 test('lists workspace folders and rejects invalid paths', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'tamnora-folders-'));
   await mkdir(path.join(root, 'beta'));
@@ -230,6 +252,356 @@ test('lists workspace folders and rejects invalid paths', async () => {
 
     const file = await fetch(`${base}/api/folders?path=${encodeURIComponent(path.join(root, 'solo-archivo.txt'))}`);
     assert.equal(file.status, 400);
+  } finally {
+    await instance.close();
+  }
+});
+
+test('the system prompt follows the session workspace, not the server cwd', async () => {
+  const serverCwd = await mkdtemp(path.join(tmpdir(), 'tamnora-srv-cwd-'));
+  const projectCwd = await mkdtemp(path.join(tmpdir(), 'tamnora-proj-cwd-'));
+  await writeFile(path.join(serverCwd, 'AGENTS.md'), 'REGLAS_DEL_SERVER');
+  await writeFile(path.join(projectCwd, 'AGENTS.md'), 'REGLAS_DEL_PROYECTO');
+
+  let captured = null;
+  const provider = {
+    id: 'capture',
+    async streamChat(_config, opts) {
+      captured = opts.messages.find((m) => m.role === 'system')?.content ?? '';
+      return { content: 'ok', reasoning: '', toolCalls: [] };
+    },
+  };
+
+  const { instance, base } = await startServer({
+    cwd: serverCwd,
+    resolveProvider: () => ({ provider, config: {} }),
+  });
+  try {
+    const res = await fetch(`${base}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ input: 'hola', model: 'm', cwd: projectCwd }),
+    });
+    await res.text();
+    assert.ok(captured.includes(path.resolve(projectCwd)), 'nombra la carpeta de la sesión');
+    assert.match(captured, /REGLAS_DEL_PROYECTO/);
+    assert.doesNotMatch(captured, /REGLAS_DEL_SERVER/);
+  } finally {
+    await instance.close();
+  }
+});
+
+test('asks for approval before running a gated tool and runs it once approved', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-ask-'));
+  let calls = 0;
+  const provider = {
+    id: 'tooly',
+    async streamChat() {
+      calls += 1;
+      if (calls === 1) {
+        return {
+          content: '',
+          reasoning: '',
+          toolCalls: [
+            { id: 'call_1', function: { name: 'write', arguments: JSON.stringify({ path: 'nota.txt', content: 'hi' }) } },
+          ],
+        };
+      }
+      return { content: 'listo', reasoning: '', toolCalls: [] };
+    },
+  };
+
+  const { instance, base } = await startServer({ cwd, resolveProvider: () => ({ provider, config: {} }) });
+  try {
+    const res = await fetch(`${base}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ input: 'creá nota.txt con hi', model: 'm' }),
+    });
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let askId = null;
+    let done = false;
+    while (!done) {
+      const { value } = await reader.read();
+      if (!value) break;
+      buffer += decoder.decode(value, { stream: true });
+      if (!askId) {
+        const match = buffer.match(/"askId":"([0-9a-f-]+)"/);
+        if (match && buffer.includes('event: permission')) {
+          askId = match[1];
+          const decision = await fetch(`${base}/api/permissions/${askId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ allow: true }),
+          });
+          assert.equal(decision.status, 200);
+        }
+      }
+      if (buffer.includes('event: done')) done = true;
+    }
+    assert.ok(askId, 'emitió el evento permission');
+    assert.equal(await readFile(path.join(cwd, 'nota.txt'), 'utf8'), 'hi');
+  } finally {
+    await instance.close();
+  }
+});
+
+test('rejects unknown permission requests', async () => {
+  const { instance, base } = await startServer();
+  try {
+    const res = await fetch(`${base}/api/permissions/does-not-exist`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ allow: true }),
+    });
+    assert.equal(res.status, 404);
+  } finally {
+    await instance.close();
+  }
+});
+
+async function readEvents(res, onFrame) {
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let done = false;
+  while (!done) {
+    const { value } = await reader.read();
+    if (!value) break;
+    buffer += decoder.decode(value, { stream: true });
+    if (onFrame) await onFrame(buffer);
+    if (buffer.includes('event: done')) done = true;
+  }
+  return buffer;
+}
+
+test('forwards attached images as multimodal content', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-img-'));
+  let captured = null;
+  const provider = {
+    id: 'vision',
+    async streamChat(_config, opts) {
+      captured = opts.messages.find((m) => m.role === 'user');
+      return { content: 'ok', reasoning: '', toolCalls: [] };
+    },
+  };
+  const { instance, base } = await startServer({ cwd, resolveProvider: () => ({ provider, config: {} }) });
+  try {
+    const image = 'data:image/png;base64,iVBORw0KGgo=';
+    const res = await fetch(`${base}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ input: 'mirá', model: 'm', images: [image] }),
+    });
+    await res.text();
+    assert.ok(Array.isArray(captured.content));
+    assert.deepEqual(captured.content[0], { type: 'text', text: 'mirá' });
+    assert.equal(captured.content[1].type, 'image_url');
+    assert.equal(captured.content[1].image_url.url, image);
+  } finally {
+    await instance.close();
+  }
+});
+
+test('scope=session approves later asks without prompting again', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-scope-'));
+  let round = 0;
+  const provider = {
+    id: 'twice',
+    async streamChat() {
+      round += 1;
+      if (round <= 2) {
+        return {
+          content: '',
+          reasoning: '',
+          toolCalls: [
+            {
+              id: `call_${round}`,
+              function: { name: 'write', arguments: JSON.stringify({ path: `f${round}.txt`, content: 'x' }) },
+            },
+          ],
+        };
+      }
+      return { content: 'fin', reasoning: '', toolCalls: [] };
+    },
+  };
+  const { instance, base } = await startServer({ cwd, resolveProvider: () => ({ provider, config: {} }) });
+  try {
+    const res = await fetch(`${base}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ input: 'creá dos archivos', model: 'm' }),
+    });
+    let decisions = 0;
+    const text = await readEvents(res, async (buffer) => {
+      if (decisions === 0 && buffer.includes('event: permission')) {
+        decisions += 1;
+        const askId = buffer.match(/"askId":"([0-9a-f-]+)"/)[1];
+        await fetch(`${base}/api/permissions/${askId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ allow: true, scope: 'session' }),
+        });
+      }
+    });
+    assert.equal(decisions, 1, 'solo pidió permiso una vez');
+    assert.equal((text.match(/event: permission\n/g) ?? []).length, 1);
+    assert.equal(await readFile(path.join(cwd, 'f1.txt'), 'utf8'), 'x');
+    assert.equal(await readFile(path.join(cwd, 'f2.txt'), 'utf8'), 'x');
+  } finally {
+    await instance.close();
+  }
+});
+
+test('stores and injects the session goal', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-goal-'));
+  let captured = null;
+  const provider = {
+    id: 'goal',
+    async streamChat(_config, opts) {
+      captured = opts.messages;
+      return { content: 'ok', reasoning: '', toolCalls: [] };
+    },
+  };
+  const { instance, base } = await startServer({ cwd, resolveProvider: () => ({ provider, config: {} }) });
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    const created = await (
+      await fetch(`${base}/api/sessions`, { method: 'POST', headers: json, body: JSON.stringify({ title: 'G' }) })
+    ).json();
+    const id = created.session.id;
+    const updated = await (
+      await fetch(`${base}/api/sessions/${id}`, {
+        method: 'PUT',
+        headers: json,
+        body: JSON.stringify({ goal: 'migrar a ESM' }),
+      })
+    ).json();
+    assert.equal(updated.session.goal, 'migrar a ESM');
+
+    await (await fetch(`${base}/api/chat`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ input: 'hola', model: 'm', sessionId: id }),
+    })).text();
+    assert.ok(captured.some((m) => m.content === 'Objetivo de la sesión: migrar a ESM'));
+  } finally {
+    await instance.close();
+  }
+});
+
+test('compact summarizes the session and clears its messages', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-compact-'));
+  let compacting = false;
+  const provider = {
+    id: 'sum',
+    async streamChat(_config, opts) {
+      const system = opts.messages.find((m) => m.role === 'system')?.content ?? '';
+      if (system.includes('Resumí la conversación')) compacting = true;
+      return { content: compacting ? 'RESUMEN FINAL' : 'hola', reasoning: '', toolCalls: [] };
+    },
+  };
+  const { instance, base } = await startServer({ cwd, resolveProvider: () => ({ provider, config: {} }) });
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    const created = await (
+      await fetch(`${base}/api/sessions`, { method: 'POST', headers: json, body: JSON.stringify({ title: 'C' }) })
+    ).json();
+    const id = created.session.id;
+    await (await fetch(`${base}/api/chat`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ input: 'hola', model: 'm', sessionId: id }),
+    })).text();
+
+    const compact = await (
+      await fetch(`${base}/api/sessions/${id}/compact`, { method: 'POST', headers: json })
+    ).json();
+    assert.equal(compact.summary, 'RESUMEN FINAL');
+
+    const detail = await (await fetch(`${base}/api/sessions/${id}`)).json();
+    assert.deepEqual(detail.messages, []);
+    assert.equal(detail.session.hasSummary, true);
+  } finally {
+    await instance.close();
+  }
+});
+
+test('exposes modes and persists the active mode', async () => {
+  const { instance, base } = await startServer();
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    const modes = await (await fetch(`${base}/api/modes`)).json();
+    assert.deepEqual(
+      modes.modes.map((m) => m.id),
+      ['agent', 'plan']
+    );
+    await fetch(`${base}/api/settings`, { method: 'PUT', headers: json, body: JSON.stringify({ mode: 'plan' }) });
+    const settings = await (await fetch(`${base}/api/settings`)).json();
+    assert.equal(settings.settings.mode, 'plan');
+  } finally {
+    await instance.close();
+  }
+});
+
+test('plan mode exposes only read-only tools and adds guidance', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-plan-'));
+  let captured = null;
+  const provider = {
+    id: 'plan',
+    async streamChat(_config, opts) {
+      captured = {
+        tools: (opts.tools ?? []).map((t) => t.function.name).sort(),
+        system: opts.messages.find((m) => m.role === 'system').content,
+      };
+      return { content: 'ok', reasoning: '', toolCalls: [] };
+    },
+  };
+  const { instance, base } = await startServer({ cwd, resolveProvider: () => ({ provider, config: {} }) });
+  try {
+    await (
+      await fetch(`${base}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ input: 'planificá', model: 'm', mode: 'plan' }),
+      })
+    ).text();
+    assert.deepEqual(captured.tools, ['glob', 'grep', 'list', 'read']);
+    assert.match(captured.system, /modo PLAN/);
+  } finally {
+    await instance.close();
+  }
+});
+
+test('aggregates the token usage of a session', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-tokens-'));
+  const provider = {
+    id: 'tok',
+    async streamChat() {
+      return {
+        content: 'ok',
+        reasoning: '',
+        toolCalls: [],
+        usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+      };
+    },
+  };
+  const { instance, base } = await startServer({ cwd, resolveProvider: () => ({ provider, config: {} }) });
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    const created = await (
+      await fetch(`${base}/api/sessions`, { method: 'POST', headers: json, body: JSON.stringify({ title: 'T' }) })
+    ).json();
+    const id = created.session.id;
+    await (await fetch(`${base}/api/chat`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ input: 'hola', model: 'm', sessionId: id }),
+    })).text();
+    const detail = await (await fetch(`${base}/api/sessions/${id}`)).json();
+    assert.deepEqual(detail.tokens, { in: 10, out: 5 });
   } finally {
     await instance.close();
   }

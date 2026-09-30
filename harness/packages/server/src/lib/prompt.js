@@ -1,0 +1,48 @@
+import { loadInstructions } from './core.js';
+
+export const DEFAULT_SYSTEM_PROMPT =
+  'Eres Tamnora, un asistente útil. Responde en el idioma del usuario y usa las herramientas cuando aporten valor.';
+
+function workspacePreamble(cwd) {
+  return [
+    'Eres Tamnora, un agente de código local que trabaja sobre una carpeta de trabajo.',
+    '',
+    `Carpeta de trabajo: ${cwd}`,
+    '',
+    'Reglas:',
+    '- Tus herramientas (read, list, glob, grep, write, edit) usan rutas relativas a esa carpeta; bash se ejecuta ahí.',
+    '- No podés salir de la carpeta de trabajo.',
+    '- Antes de afirmar algo sobre el proyecto, inspeccionalo con las herramientas (list, glob, grep, read). No inventes archivos ni contenido.',
+    '- write, edit y bash pueden requerir aprobación del usuario; si una llamada se deniega, explicá qué querías hacer en vez de reintentar en bucle.',
+    '- Respondé en el idioma del usuario, de forma concisa.',
+  ].join('\n');
+}
+
+/**
+ * Build a `systemPromptFor(cwd)` function that composes a workspace-aware
+ * system prompt: a preamble naming the working directory plus that directory's
+ * own instruction files (AGENTS.md by default). Results are cached per path.
+ *
+ * The server previously baked a single prompt from its own cwd, so chatting in
+ * another folder still described the server's project. This keeps instructions
+ * scoped to the folder the session actually works in.
+ *
+ * @param {object} opts
+ * @param {string} opts.cwd - server default workspace
+ * @param {string[]} opts.files - instruction file names (e.g. ['AGENTS.md'])
+ */
+export function createPromptBuilder({ cwd, files }) {
+  const cache = new Map();
+
+  async function buildFor(workspace) {
+    const instructions = (await loadInstructions(workspace, files)).trim();
+    const base = workspacePreamble(workspace);
+    return instructions ? `${base}\n\n---\n\n${instructions}` : base;
+  }
+
+  return function systemPromptFor(workspace = cwd) {
+    const key = workspace || cwd;
+    if (!cache.has(key)) cache.set(key, buildFor(key));
+    return cache.get(key);
+  };
+}
