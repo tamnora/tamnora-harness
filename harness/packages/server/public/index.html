@@ -4,6 +4,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Tamnora Console</title>
+    <script>
+      try {
+        document.documentElement.dataset.theme =
+          localStorage.getItem('tamnora-console-theme') || 'dark';
+      } catch {
+        document.documentElement.dataset.theme = 'dark';
+      }
+    </script>
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
@@ -11,14 +19,21 @@
       <div class="brand"><span class="logo">❯</span> tamnora <span class="ver">v0.0.0</span></div>
       <nav class="tabs">
         <button class="tab active" data-tab="chat">chat</button>
-        <button class="tab" data-tab="eval">eval</button>
-        <button class="tab" data-tab="runs">runs</button>
         <button class="tab" data-tab="providers">proveedores</button>
+        <div class="menu">
+          <button id="more-tab" class="tab" title="más" aria-haspopup="true" aria-expanded="false">⋯</button>
+          <div id="more-menu" class="menu-pop" hidden>
+            <button type="button" data-tab="eval">eval</button>
+            <button type="button" data-tab="runs">runs</button>
+          </div>
+        </div>
       </nav>
       <div class="settings">
+        <select id="mode" title="modo de agente"></select>
         <select id="provider" title="proveedor"></select>
         <select id="model" title="modelo"></select>
         <label class="check" title="aprobar automáticamente tools con permiso ask"><input id="yes" type="checkbox" /> auto</label>
+        <button id="theme-toggle" type="button" class="btn icon" title="cambiar tema">☾</button>
       </div>
     </header>
 
@@ -37,11 +52,18 @@
             <div class="empty">Elegí proveedor y modelo, luego escribí un mensaje.</div>
           </div>
           <form id="chat-form" class="composer">
-            <span class="prompt-mark">❯</span>
-            <textarea id="chat-input" rows="1" placeholder="escribí un mensaje…  (Enter envía · Shift+Enter salto)" spellcheck="false"></textarea>
-            <button class="btn primary" type="submit">enviar</button>
+            <div id="attach-preview" class="attach-preview" hidden></div>
+            <div class="composer-row">
+              <span class="prompt-mark">❯</span>
+              <button type="button" id="attach-image" class="btn icon" title="Adjuntar imagen (o pegala / arrastrala)">🖼</button>
+              <input id="image-input" type="file" accept="image/*" multiple hidden />
+              <textarea id="chat-input" rows="1" placeholder="escribí un mensaje…  (Enter envía · Shift+Enter salto)" spellcheck="false"></textarea>
+              <button class="btn primary" type="submit">enviar</button>
+            </div>
           </form>
           <div class="statusbar">
+            <span id="sb-mode">agent</span>
+            <span class="dot">·</span>
             <span id="sb-provider">—</span>
             <span class="dot">·</span>
             <span id="sb-model">—</span>
@@ -123,23 +145,39 @@
         </div>
       </section>
 
-      <dialog id="folder-modal" class="modal">
+      <dialog id="folder-modal" class="modal folder-modal">
         <div class="modal-card">
           <div class="row between">
             <h3>carpeta de trabajo de la sesión</h3>
-            <button type="button" id="folder-close" class="btn" title="cerrar">×</button>
+            <button type="button" id="folder-close" class="btn icon" title="cerrar">✕</button>
           </div>
-          <div class="row">
-            <button type="button" id="folder-up" class="btn" title="subir un nivel">↑ subir</button>
-            <div id="folder-path" class="folder-path grow">…</div>
+          <div class="folder-toolbar">
+            <button type="button" id="folder-up" class="btn icon" title="subir un nivel" aria-label="subir un nivel">
+              <svg viewBox="0 0 22 22" aria-hidden="true"><path d="M11 18V6M6 11l5-5 5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            </button>
+            <button type="button" id="folder-home" class="btn icon" title="ir al inicio" aria-label="ir al inicio">
+              <svg viewBox="0 0 22 22" aria-hidden="true"><path d="M4 10.5 11 4l7 6.5V18a1 1 0 0 1-1 1h-4v-5H9v5H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" /></svg>
+            </button>
+            <button type="button" id="folder-roots" class="btn icon" title="ir a las unidades" aria-label="ir a las unidades">
+              <svg viewBox="0 0 22 22" aria-hidden="true"><rect x="4" y="5" width="14" height="5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.4" /><rect x="4" y="12" width="14" height="5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.4" /></svg>
+            </button>
+            <button type="button" id="folder-new" class="btn icon" title="nueva carpeta acá" aria-label="nueva carpeta acá">
+              <svg viewBox="0 0 22 22" aria-hidden="true"><path d="M11 7v8M7 11h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+            </button>
+            <nav id="folder-crumbs" class="crumbs" aria-label="ruta actual"></nav>
           </div>
-          <div class="row">
-            <input id="folder-goto" class="grow" spellcheck="false" placeholder="pegá una ruta y Enter" />
+          <div class="folder-search">
+            <input id="folder-goto" spellcheck="false" placeholder="filtrar carpetas, o pegá una ruta y Enter" />
             <button type="button" id="folder-go" class="btn">ir</button>
           </div>
+          <div id="folder-create" class="folder-create" hidden>
+            <input id="folder-new-name" spellcheck="false" placeholder="nombre de la nueva carpeta" />
+            <button type="button" id="folder-new-create" class="btn primary">crear</button>
+            <button type="button" id="folder-new-cancel" class="btn">cancelar</button>
+          </div>
           <ul id="folder-list" class="folders"></ul>
-          <div id="folder-status" class="summary"></div>
-          <div class="row">
+          <div class="folder-footer">
+            <span id="folder-status" class="summary"></span>
             <span class="spacer"></span>
             <button type="button" id="folder-cancel" class="btn">cancelar</button>
             <button type="button" id="folder-use" class="btn primary">usar esta carpeta</button>

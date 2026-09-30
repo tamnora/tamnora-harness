@@ -1,7 +1,20 @@
 // Tamnora console — dependency-free client for the harness server (terminal theme).
 
+import { renderMarkdown } from './markdown.js';
+
 const $ = (sel) => document.querySelector(sel);
-const state = { sessionId: null, streaming: false, providers: [], active: { provider: '', model: '' }, pendingInput: null };
+const state = {
+  sessionId: null,
+  streaming: false,
+  providers: [],
+  active: { provider: '', model: '' },
+  pendingInput: null,
+  permissionCards: new Map(),
+  attachments: [],
+  sessionTokens: { in: 0, out: 0 },
+  lastTurn: { prompt: 0, completion: 0 },
+  home: null,
+};
 
 /* --- DOM helpers --------------------------------------------------------- */
 
@@ -95,28 +108,94 @@ async function streamPost(url, body, onEvent) {
 
 /* --- tabs ---------------------------------------------------------------- */
 
-function activateTab(name) {
-  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
-  document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
-  if (name === 'runs') refreshRuns();
-  if (name === 'providers') refreshProviders();
+const moreTab = $('#more-tab');
+const moreMenu = $('#more-menu');
+
+function hideMoreMenu() {
+  moreMenu.hidden = true;
+  moreTab.setAttribute('aria-expanded', 'false');
 }
-document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => activateTab(t.dataset.tab)));
+
+function activateTab(name) {
+  document.querySelectorAll('.tab[data-tab]').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
+  moreTab.classList.toggle('active', name === 'eval' || name === 'runs');
+  document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
+  hideMoreMenu();
+  if (name === 'runs') refreshRuns();
+  if (name === 'proveedores') refreshProviders();
+}
+
+document.querySelectorAll('.tab[data-tab]').forEach((t) =>
+  t.addEventListener('click', () => activateTab(t.dataset.tab))
+);
+moreTab.addEventListener('click', (event) => {
+  event.stopPropagation();
+  const open = moreMenu.hidden;
+  moreMenu.hidden = !open;
+  moreTab.setAttribute('aria-expanded', String(open));
+});
+document.querySelectorAll('#more-menu button').forEach((item) =>
+  item.addEventListener('click', () => activateTab(item.dataset.tab))
+);
+document.addEventListener('click', (event) => {
+  if (!moreMenu.hidden && !event.target.closest('.menu')) hideMoreMenu();
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !moreMenu.hidden) hideMoreMenu();
+});
 
 /* --- topbar: provider + model + status ----------------------------------- */
 
 const providerSelect = $('#provider');
 const modelSelect = $('#model');
+const modeSelect = $('#mode');
 const yesInput = $('#yes');
+
+async function loadModes() {
+  const data = await api('/api/modes').catch(() => ({ modes: [] }));
+  clear(modeSelect);
+  for (const mode of data.modes) {
+    const option = document.createElement('option');
+    option.value = mode.id;
+    option.textContent = mode.label;
+    option.title = mode.description ?? '';
+    modeSelect.appendChild(option);
+  }
+  const settings = await api('/api/settings').catch(() => null);
+  const active = settings?.settings?.mode || 'agent';
+  if ([...modeSelect.options].some((o) => o.value === active)) modeSelect.value = active;
+  updateStatus();
+}
+
+modeSelect.addEventListener('change', async () => {
+  await api('/api/settings', { method: 'PUT', body: { mode: modeSelect.value } }).catch(() => null);
+  updateStatus();
+});
 
 function updateStatus(extra = {}) {
   const p = state.providers.find((x) => x.id === state.active.provider);
+  $('#sb-mode').textContent = modeSelect.value || 'agent';
   $('#sb-provider').textContent = p ? `${p.id}` : state.active.provider || '—';
   $('#sb-model').textContent = state.active.model || '—';
   if (extra.rounds !== undefined) $('#sb-rounds').textContent = `${extra.rounds} rondas`;
   if (extra.stopReason) $('#sb-rounds').textContent = extra.stopReason;
   if (extra.running) $('#sb-rounds').textContent = 'pensando…';
 }
+
+const themeToggle = $('#theme-toggle');
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  themeToggle.textContent = theme === 'light' ? '☀' : '☾';
+  try {
+    localStorage.setItem('tamnora-console-theme', theme);
+  } catch {
+    // storage unavailable
+  }
+}
+themeToggle.addEventListener('click', () =>
+  applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light')
+);
+applyTheme(document.documentElement.dataset.theme || 'dark');
 
 function formatK(n) {
   const value = Number(n) || 0;
@@ -125,19 +204,20 @@ function formatK(n) {
   return String(value);
 }
 
-function updateTokens(tokens) {
+function renderTokens() {
   const node = $('#sb-tokens');
-  if (!tokens || !tokens.total_tokens) {
-    node.textContent = 'tokens -';
+  const total = state.sessionTokens.in + state.sessionTokens.out;
+  if (!total) {
+    node.textContent = 'tokens 0';
     node.className = 'muted';
+    node.title = '';
     return;
   }
+  node.textContent = `tokens ${formatK(total)}`;
   const context = Number(modelSelect.selectedOptions[0]?.dataset.context) || 0;
-  const used =
-    (tokens.last_prompt_tokens ?? 0) + (tokens.last_completion_tokens ?? 0) || tokens.total_tokens;
-  node.textContent = `tokens ${formatK(used)}`;
+  const used = state.lastTurn.prompt + state.lastTurn.completion || total;
   node.title =
-    `entrada ${tokens.prompt_tokens} · salida ${tokens.completion_tokens}` +
+    `entrada ${formatK(state.sessionTokens.in)} · salida ${formatK(state.sessionTokens.out)}` +
     (context ? ` · contexto ${formatK(used)}/${formatK(context)}` : '');
   if (!context) {
     node.className = 'muted';
@@ -145,6 +225,18 @@ function updateTokens(tokens) {
   }
   const pct = (used / context) * 100;
   node.className = pct >= 75 ? 'ctx-danger' : pct >= 50 ? 'ctx-warn' : pct >= 25 ? 'ctx-mid' : 'ctx-ok';
+}
+
+function addTokens(tokens) {
+  if (tokens) {
+    state.sessionTokens.in += tokens.prompt_tokens ?? 0;
+    state.sessionTokens.out += tokens.completion_tokens ?? 0;
+    state.lastTurn = {
+      prompt: tokens.last_prompt_tokens ?? 0,
+      completion: tokens.last_completion_tokens ?? 0,
+    };
+  }
+  renderTokens();
 }
 
 async function saveSettings(patch) {
@@ -173,6 +265,7 @@ async function loadModels({ save = false } = {}) {
     option.textContent = data?.error ? `sin modelos — ${data.error}` : 'sin modelos (configurá el proveedor)';
     modelSelect.appendChild(option);
     updateStatus();
+    renderTokens();
     return;
   }
 
@@ -192,6 +285,7 @@ async function loadModels({ save = false } = {}) {
   }
   modelSelect.disabled = false;
   updateStatus();
+  renderTokens();
 }
 
 providerSelect.addEventListener('change', async () => {
@@ -214,19 +308,67 @@ function addMessage(role, text = '') {
   messagesEl.querySelector('.empty')?.remove();
   const wrap = el('div', `msg ${role}`);
   const bubble = el('div', 'bubble');
-  const textEl = el('div', 'text', text);
+  const textEl = el('div', 'text');
   const tools = el('div', 'tools');
-  bubble.append(textEl, tools);
+  const activity = el('div', 'activity');
+  activity.hidden = true;
+  bubble.append(textEl, tools, activity);
   wrap.appendChild(bubble);
   messagesEl.appendChild(wrap);
+  const message = { role, bubble, textEl, tools, activity, reasoningEl: null };
+  if (text) setText(message, text);
   scrollMessages();
-  return { bubble, textEl, tools, reasoningEl: null };
+  return message;
+}
+
+const ACTIVITY = {
+  thinking: { cls: 'loader-thinking', label: 'pensando…' },
+  working: { cls: 'loader-working', label: 'trabajando…' },
+  waiting: { cls: 'loader-thinking', label: 'esperando aprobación…' },
+};
+
+function setActivity(message, kind) {
+  if (!message.activity) return;
+  if (!kind) {
+    message.activity.hidden = true;
+    message.activity.replaceChildren();
+    return;
+  }
+  const def = ACTIVITY[kind];
+  message.activity.hidden = false;
+  message.activity.replaceChildren(el('span', `loader ${def.cls}`), el('span', 'activity-label', def.label));
+  scrollMessages();
 }
 
 function setText(message, text) {
-  message.textEl.textContent = text;
+  const value = String(text ?? '');
+  if (message.role === 'assistant') message.textEl.innerHTML = renderMarkdown(value);
+  else message.textEl.textContent = value;
   scrollMessages();
 }
+
+function appendImages(message, urls) {
+  if (!urls.length) return;
+  const wrap = el('div', 'msg-images');
+  for (const url of urls) {
+    const img = el('img', 'msg-image');
+    img.src = url;
+    img.alt = 'imagen adjunta';
+    wrap.appendChild(img);
+  }
+  message.bubble.insertBefore(wrap, message.tools);
+}
+
+messagesEl.addEventListener('click', (event) => {
+  const button = event.target.closest('.code-copy');
+  if (!button) return;
+  const pre = button.closest('.code-block')?.querySelector('pre');
+  if (!pre || !navigator.clipboard) return;
+  navigator.clipboard.writeText(pre.textContent).then(() => {
+    button.textContent = 'copiado';
+    setTimeout(() => (button.textContent = 'copiar'), 1200);
+  });
+});
 
 function ensureReasoning(message) {
   if (message.reasoningEl) return message.reasoningEl;
@@ -240,23 +382,89 @@ function ensureReasoning(message) {
 }
 
 function addToolCard(message, name, args) {
-  const card = el('div', 'tool-card');
+  const card = el('div', 'tool-card running');
   const head = el('div', 'tool-head');
-  head.append(el('span', 'tool-name', name), el('span', 'tool-args', truncate(args, 160)));
+  head.append(
+    el('span', 'tool-glyph', '⏺'),
+    el('span', 'tool-name', name),
+    el('span', 'tool-args', truncate(args, 200))
+  );
   const out = el('div', 'tool-out');
   card.append(head, out);
   message.tools.appendChild(card);
   scrollMessages();
-  return out;
+  return { card, out };
+}
+
+function addPermissionCard(message, data) {
+  const card = el('div', 'perm-card');
+  const head = el('div', 'perm-head');
+  head.append(el('span', 'perm-icon', '⚠'), el('span', 'perm-title', `permiso para ${data.name}`));
+  const args = el('div', 'perm-args', truncate(JSON.stringify(data.args ?? {}), 400));
+  const actions = el('div', 'perm-actions');
+  const verdict = el('span', 'muted', 'requiere aprobación');
+  const buttons = {
+    deny: button('denegar', () => decide(false, 'once'), 'btn'),
+    once: button('permitir una vez', () => decide(true, 'once'), 'btn primary'),
+    always: button('autorizar todo', () => decide(true, 'session'), 'btn'),
+  };
+  actions.append(verdict, el('span', 'spacer'), buttons.deny, buttons.once, buttons.always);
+  card.append(head, args, actions);
+  message.tools.appendChild(card);
+  scrollMessages();
+  state.permissionCards.set(data.askId, { card, verdict, buttons });
+
+  async function decide(allow, scope) {
+    for (const btn of Object.values(buttons)) btn.disabled = true;
+    card.classList.remove('pending');
+    card.classList.add('collapsed', allow ? 'approved' : 'denied');
+    card.querySelector('.perm-icon').textContent = allow ? '✓' : '✗';
+    verdict.textContent =
+      allow && scope === 'session' ? 'autorizado para toda la sesión' : allow ? 'aprobado' : 'denegado';
+    if (allow && scope === 'session') yesInput.checked = true;
+    await api(`/api/permissions/${encodeURIComponent(data.askId)}`, {
+      method: 'POST',
+      body: { allow, scope },
+    }).catch(() => {});
+  }
+  card.classList.add('pending');
+  return card;
+}
+
+function userText(content) {
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) {
+    return content
+      .filter((part) => part?.type === 'text')
+      .map((part) => part.text)
+      .join('\n');
+  }
+  return content == null ? '' : JSON.stringify(content);
+}
+
+function userImages(content) {
+  if (!Array.isArray(content)) return [];
+  return content
+    .filter((part) => part?.type === 'image_url')
+    .map((part) => part.image_url?.url)
+    .filter(Boolean);
 }
 
 function renderStored(message) {
   if (message.role === 'user') {
-    addMessage('user', typeof message.content === 'string' ? message.content : JSON.stringify(message.content));
+    const bubble = addMessage('user', userText(message.content));
+    appendImages(bubble, userImages(message.content));
   } else if (message.role === 'assistant') {
     const bubble = addMessage('assistant', typeof message.content === 'string' ? message.content : '');
     for (const call of message.tool_calls ?? []) {
-      addToolCard(bubble, call.function?.name ?? call.name, call.function?.arguments ?? call.arguments ?? '');
+      const tool = addToolCard(
+        bubble,
+        call.function?.name ?? call.name,
+        call.function?.arguments ?? call.arguments ?? ''
+      );
+      tool.card.classList.remove('running');
+      tool.card.classList.add('done');
+      tool.card.querySelector('.tool-glyph').textContent = '✓';
     }
   }
 }
@@ -282,6 +490,10 @@ async function refreshSessions() {
 async function openSession(id) {
   const data = await api(`/api/sessions/${id}`);
   state.sessionId = id;
+  state.permissionCards.clear();
+  state.sessionTokens = data.tokens ?? { in: 0, out: 0 };
+  state.lastTurn = { prompt: 0, completion: 0 };
+  renderTokens();
   clear(messagesEl);
   for (const message of data.messages) renderStored(message);
   if (!data.messages.length) messagesEl.appendChild(el('div', 'empty', 'Sesión vacía.'));
@@ -291,61 +503,124 @@ async function openSession(id) {
 
 $('#new-session').addEventListener('click', () => openFolderPicker());
 
+const INIT_PROMPT =
+  'Analizá este proyecto (estructura, stack, convenciones, comandos de build/test) y creá o actualizá un archivo AGENTS.md en la raíz con instrucciones claras para futuros agentes. Inspeccioná archivos reales antes de escribir.';
+
 async function sendMessage() {
   if (state.streaming) return;
-  const input = chatInput.value.trim();
-  if (!input) return;
+  let input = chatInput.value.trim();
+  const images = state.attachments.slice();
+  if (input.startsWith('/') && !images.length) {
+    const name = input.slice(1).split(/\s+/)[0].toLowerCase();
+    const arg = input.slice(1 + name.length).trim();
+    const outcome = await runCommand(name, arg);
+    if (!outcome || outcome.handled) {
+      chatInput.value = '';
+      return;
+    }
+    input = outcome.input ?? input;
+  }
+  if (!input && !images.length) return;
   if (!state.sessionId) {
     state.pendingInput = input;
     openFolderPicker();
     return;
   }
 
-  addMessage('user', input);
+  const user = addMessage('user', input || `(${images.length} imagen${images.length > 1 ? 'es' : ''})`);
+  appendImages(user, images);
   chatInput.value = '';
-  const assistant = addMessage('assistant', '');
+  state.attachments = [];
+  renderAttachments();
+  let active = addMessage('assistant', '');
   state.streaming = true;
   submitBtn.disabled = true;
+  $('#sb-rounds').textContent = 'pensando…';
   let sawText = false;
-  let lastToolOut = null;
+  let lastTool = null;
+  let startNewOnText = false;
+
+  const flowTarget = () => {
+    if (startNewOnText) {
+      active = addMessage('assistant', '');
+      startNewOnText = false;
+      setActivity(active, 'thinking');
+    }
+    return active;
+  };
 
   try {
     await streamPost(
       '/api/chat',
       {
-        input,
+        input: input || '(imagen adjunta)',
+        images: images.length ? images : undefined,
         sessionId: state.sessionId || undefined,
         provider: providerSelect.value || undefined,
         model: modelSelect.value || undefined,
+        mode: modeSelect.value || undefined,
         yes: yesInput.checked ? true : undefined,
       },
       (event, data) => {
-        if (event === 'start') state.sessionId = data.sessionId;
-        else if (event === 'text') {
+        if (event === 'start') {
+          state.sessionId = data.sessionId;
+          if (data.cwd) $('#rail-cwd').textContent = data.cwd;
+        } else if (event === 'text') {
           sawText = true;
-          setText(assistant, data.full);
+          const target = flowTarget();
+          setText(target, data.full);
+          setActivity(target, 'thinking');
         } else if (event === 'reasoning') {
-          if (!sawText) ensureReasoning(assistant).textContent = data.full;
+          const target = flowTarget();
+          if (!sawText) ensureReasoning(target).textContent = data.full;
+          setActivity(target, 'thinking');
+        } else if (event === 'tools') {
+          startNewOnText = true;
         } else if (event === 'tool_call') {
-          lastToolOut = addToolCard(assistant, data.name, JSON.stringify(data.args));
+          setActivity(active, 'working');
+          lastTool = addToolCard(active, data.name, JSON.stringify(data.args));
         } else if (event === 'tool_result') {
-          if (lastToolOut) lastToolOut.textContent = truncate(data.result);
+          setActivity(active, 'thinking');
+          if (lastTool) {
+            const failed = /^Error|^Permiso denegado/i.test(String(data.result));
+            lastTool.out.textContent = truncate(data.result);
+            lastTool.card.classList.remove('running');
+            lastTool.card.classList.add(failed ? 'failed' : 'done');
+            lastTool.card.querySelector('.tool-glyph').textContent = failed ? '✗' : '✓';
+          }
+        } else if (event === 'permission') {
+          setActivity(active, 'waiting');
+          addPermissionCard(active, data);
+        } else if (event === 'permission_resolved') {
+          setActivity(active, 'thinking');
+          const entry = state.permissionCards.get(data.askId);
+          if (entry && entry.verdict.textContent === 'requiere aprobación') {
+            entry.card.classList.add('collapsed', data.allow ? 'approved' : 'denied');
+            entry.card.classList.remove('pending');
+            entry.card.querySelector('.perm-icon').textContent = data.allow ? '✓' : '✗';
+            entry.verdict.textContent = data.allow ? 'aprobado' : 'denegado (sin respuesta)';
+            for (const btn of Object.values(entry.buttons)) btn.disabled = true;
+          }
         } else if (event === 'stall') {
-          if (!sawText) setText(assistant, `⚠ ${data.seconds} s sin respuesta del modelo (proveedor caído o muy lento). Sigo esperando...`);
+          if (!sawText) setText(active, `⚠ ${data.seconds} s sin respuesta del modelo (proveedor caído o muy lento). Sigo esperando...`);
         } else if (event === 'warning') {
-          assistant.tools.appendChild(el('div', 'chip', `⚠ ${data.message}`));
+          active.tools.appendChild(el('div', 'chip', `⚠ ${data.message}`));
         } else if (event === 'error') {
-          assistant.tools.appendChild(el('div', 'chip', `✗ ${data.message}`));
+          setActivity(active, null);
+          active.tools.appendChild(el('div', 'chip err', `✗ ${data.message}`));
         } else if (event === 'done') {
-          if (!data.content && !sawText) setText(assistant, '(sin texto)');
+          setActivity(active, null);
+          if (!data.content && !sawText) setText(active, '(sin texto)');
           updateStatus({ rounds: data.rounds, stopReason: data.stopReason });
-          updateTokens(data.tokens);
+          addTokens(data.tokens);
         }
       }
     );
   } catch (error) {
-    setText(assistant, `Error: ${error.message}`);
+    setActivity(active, null);
+    setText(active, `Error: ${error.message}`);
   } finally {
+    setActivity(active, null);
     state.streaming = false;
     submitBtn.disabled = false;
     refreshSessions();
@@ -363,16 +638,201 @@ chatInput.addEventListener('keydown', (event) => {
   }
 });
 
+/* --- image attachments ---------------------------------------------------- */
+
+const attachInput = $('#image-input');
+const attachPreview = $('#attach-preview');
+
+function renderAttachments() {
+  clear(attachPreview);
+  attachPreview.hidden = !state.attachments.length;
+  state.attachments.forEach((url, index) => {
+    const thumb = el('div', 'attach-thumb');
+    const img = el('img');
+    img.src = url;
+    img.alt = `adjunto ${index + 1}`;
+    thumb.append(
+      img,
+      button('×', () => {
+        state.attachments.splice(index, 1);
+        renderAttachments();
+      }, 'attach-remove')
+    );
+    attachPreview.appendChild(thumb);
+  });
+}
+
+function readAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('No se pudo leer la imagen'));
+    reader.onload = () => resolve(reader.result);
+    reader.readAsDataURL(file);
+  });
+}
+
+async function fileToDataUrl(file) {
+  if (file.type === 'image/gif' || file.size <= 256 * 1024) return readAsDataUrl(file);
+  const url = await readAsDataUrl(file);
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onerror = () => resolve(url);
+    img.onload = () => {
+      const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL('image/jpeg', 0.85));
+    };
+    img.src = url;
+  });
+}
+
+async function addImageFiles(files) {
+  for (const file of files) {
+    if (!file?.type?.startsWith('image/')) continue;
+    try {
+      state.attachments.push(await fileToDataUrl(file));
+    } catch {
+      // skip unreadable files
+    }
+  }
+  renderAttachments();
+}
+
+$('#attach-image').addEventListener('click', () => attachInput.click());
+attachInput.addEventListener('change', () => {
+  addImageFiles([...attachInput.files]);
+  attachInput.value = '';
+});
+chatInput.addEventListener('paste', (event) => {
+  const files = [...(event.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'));
+  if (!files.length) return;
+  event.preventDefault();
+  addImageFiles(files);
+});
+chatForm.addEventListener('dragover', (event) => {
+  event.preventDefault();
+  chatForm.classList.add('dragging');
+});
+chatForm.addEventListener('dragleave', () => chatForm.classList.remove('dragging'));
+chatForm.addEventListener('drop', (event) => {
+  const files = [...(event.dataTransfer?.files ?? [])].filter((f) => f.type.startsWith('image/'));
+  if (!files.length) return;
+  event.preventDefault();
+  chatForm.classList.remove('dragging');
+  addImageFiles(files);
+});
+
+/* --- slash commands ------------------------------------------------------- */
+
+const COMMANDS = [
+  ['/new', 'nueva sesión (elegís carpeta)'],
+  ['/init', 'analizar el proyecto y crear/actualizar AGENTS.md'],
+  ['/goal <texto>', 'fijar el objetivo de la sesión'],
+  ['/compact', 'resumir la conversación y liberar contexto'],
+  ['/clear', 'borrar los mensajes de esta sesión'],
+  ['/cwd', 'mostrar la carpeta de trabajo'],
+  ['/help', 'mostrar esta ayuda'],
+];
+
+function notify(markdown, kind = 'notice') {
+  const message = addMessage('assistant', '');
+  message.textEl.classList.add(kind);
+  message.textEl.innerHTML = renderMarkdown(markdown);
+  scrollMessages();
+  return message;
+}
+
+function needSession() {
+  notify('Abrí o creá una sesión primero (`/new`).', 'notice err');
+  return { handled: true };
+}
+
+async function runCommand(name, arg) {
+  switch (name) {
+    case 'help':
+    case 'ayuda':
+      notify(`### Comandos\n${COMMANDS.map(([cmd, desc]) => `- \`${cmd}\` — ${desc}`).join('\n')}`);
+      return { handled: true };
+    case 'new':
+    case 'nueva':
+      openFolderPicker();
+      return { handled: true };
+    case 'init':
+      return { handled: false, input: INIT_PROMPT };
+    case 'cwd': {
+      const cwd = $('#rail-cwd').textContent;
+      notify(`Carpeta de trabajo: \`${cwd}\``);
+      return { handled: true };
+    }
+    case 'clear':
+    case 'limpiar': {
+      if (!state.sessionId) return needSession();
+      await api(`/api/sessions/${state.sessionId}/messages`, { method: 'DELETE' }).catch(() => null);
+      clear(messagesEl);
+      messagesEl.appendChild(el('div', 'empty', 'Sesión vacía.'));
+      return { handled: true };
+    }
+    case 'goal': {
+      if (!state.sessionId) return needSession();
+      if (!arg) {
+        const data = await api(`/api/sessions/${state.sessionId}`).catch(() => null);
+        notify(data?.session?.goal ? `Objetivo actual: **${data.session.goal}**` : 'No hay objetivo fijado.');
+        return { handled: true };
+      }
+      await api(`/api/sessions/${state.sessionId}`, { method: 'PUT', body: { goal: arg } }).catch(() => null);
+      notify(`Objetivo de la sesión: **${arg}**`);
+      return { handled: true };
+    }
+    case 'compact': {
+      if (!state.sessionId) return needSession();
+      notify('Compactando la conversación…');
+      const out = await api(`/api/sessions/${state.sessionId}/compact`, { method: 'POST' }).catch((error) => ({
+        error: error.message,
+      }));
+      clear(messagesEl);
+      if (out.error) notify(`No se pudo compactar: ${out.error}`, 'notice err');
+      else notify(`Contexto compactado. Resumen guardado:\n\n${out.summary}`);
+      refreshSessions();
+      return { handled: true };
+    }
+    default:
+      notify(`Comando desconocido: \`/${name}\`. Probá \`/help\`.`, 'notice err');
+      return { handled: true };
+  }
+}
+
 /* --- folder picker -------------------------------------------------------- */
 
 const folderModal = $('#folder-modal');
 const folderList = $('#folder-list');
-const folderPathEl = $('#folder-path');
+const folderCrumbs = $('#folder-crumbs');
 const folderStatusEl = $('#folder-status');
 const folderGoto = $('#folder-goto');
+const folderCreate = $('#folder-create');
+const folderNewName = $('#folder-new-name');
 const folderUseBtn = $('#folder-use');
 let folderListPath = null;
 let folderParent = null;
+let folderDirs = [];
+
+const FOLDER_PATH = 'M3.5 6.3A1.3 1.3 0 0 1 4.8 5h3.1l1.5 1.7h7.8a1.3 1.3 0 0 1 1.3 1.3v7.7a1.3 1.3 0 0 1-1.3 1.3H4.8a1.3 1.3 0 0 1-1.3-1.3z';
+
+function folderIcon() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 22 22');
+  svg.setAttribute('class', 'folder-ico');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', FOLDER_PATH);
+  path.setAttribute('fill', 'none');
+  path.setAttribute('stroke', 'currentColor');
+  path.setAttribute('stroke-width', '1.4');
+  path.setAttribute('stroke-linejoin', 'round');
+  svg.appendChild(path);
+  return svg;
+}
 
 function setFolderStatus(text, cls = '') {
   folderStatusEl.className = `summary ${cls}`.trim();
@@ -384,14 +844,62 @@ function closeFolderPicker() {
 }
 
 function openFolderPicker() {
+  folderGoto.value = '';
   setFolderStatus('');
   folderModal.showModal();
-  loadFolders('');
+  loadFolders(state.home || '');
+}
+
+function renderCrumbs(pathStr) {
+  clear(folderCrumbs);
+  if (!pathStr) {
+    folderCrumbs.appendChild(el('span', 'crumb current', 'unidades'));
+    return;
+  }
+  const win = pathStr.includes('\\');
+  const parts = pathStr.split(/[\\/]+/).filter(Boolean);
+  const segments = parts.map((part, index) =>
+    win
+      ? { label: part, path: index === 0 ? `${part}\\` : parts.slice(0, index + 1).join('\\') }
+      : { label: part, path: `/${parts.slice(0, index + 1).join('/')}` }
+  );
+  segments.forEach((segment, index) => {
+    if (index) folderCrumbs.appendChild(el('span', 'crumb-sep', '/'));
+    const last = index === segments.length - 1;
+    const node = el('span', `crumb${last ? ' current' : ''}`, segment.label);
+    if (!last) node.addEventListener('click', () => loadFolders(segment.path));
+    folderCrumbs.appendChild(node);
+  });
+}
+
+function renderFolderList(dirs) {
+  clear(folderList);
+  if (!dirs.length) {
+    folderList.appendChild(
+      el('li', 'folders-empty', folderListPath ? 'sin subcarpetas (podés usar esta carpeta igual)' : 'sin unidades')
+    );
+    return;
+  }
+  for (const dir of dirs) {
+    const li = el('li', 'folder-item');
+    li.title = dir.path;
+    li.tabIndex = 0;
+    li.append(folderIcon(), el('span', 'folder-name', dir.name), el('span', 'folder-enter', '↵'));
+    const enter = () => loadFolders(dir.path);
+    li.addEventListener('click', enter);
+    li.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        enter();
+      }
+    });
+    folderList.appendChild(li);
+  }
 }
 
 async function loadFolders(target = '') {
-  clear(folderList);
-  folderPathEl.textContent = target || 'unidades';
+  folderGoto.value = '';
+  closeCreateFolder();
   setFolderStatus('cargando…');
   const data = await api(`/api/folders?path=${encodeURIComponent(target)}`).catch((error) => {
     setFolderStatus(error.message, 'err');
@@ -400,21 +908,15 @@ async function loadFolders(target = '') {
   if (!data) return;
   folderListPath = data.path;
   folderParent = data.parent;
-  folderPathEl.textContent = data.path || 'unidades';
-  folderPathEl.title = data.path || 'unidades';
+  folderDirs = [...data.dirs].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+  renderCrumbs(data.path);
   $('#folder-up').disabled = !data.path;
+  $('#folder-new').disabled = !data.path;
   folderUseBtn.disabled = !data.path;
   folderUseBtn.textContent = data.path ? `usar «${basename(data.path)}»` : 'usar esta carpeta';
-  for (const dir of data.dirs) {
-    const li = el('li', '', dir.name);
-    li.title = dir.path;
-    li.addEventListener('click', () => loadFolders(dir.path));
-    folderList.appendChild(li);
-  }
-  if (!data.dirs.length) {
-    folderList.appendChild(el('li', 'muted', 'sin subcarpetas (podés usar esta carpeta igual)'));
-  }
-  setFolderStatus(data.path ? 'clic en una carpeta para entrar · Enter en la ruta salta a ella' : 'elegí una unidad');
+  renderFolderList(folderDirs);
+  const count = data.path ? `${folderDirs.length} subcarpetas` : `${folderDirs.length} unidades`;
+  setFolderStatus(data.path ? `${count} · clic para entrar` : 'elegí una unidad');
 }
 
 async function useFolder() {
@@ -427,23 +929,78 @@ async function useFolder() {
   if (!created) return;
   closeFolderPicker();
   state.sessionId = created.session.id;
+  state.sessionTokens = { in: 0, out: 0 };
+  state.lastTurn = { prompt: 0, completion: 0 };
+  renderTokens();
   clear(messagesEl);
   messagesEl.appendChild(el('div', 'empty', `Nueva sesión en ${created.session.cwd}.`));
   $('#rail-cwd').textContent = created.session.cwd;
   refreshSessions();
   const pending = state.pendingInput;
-  if (pending) {
+  if (pending !== null && pending !== undefined) {
     state.pendingInput = null;
     chatInput.value = pending;
     sendMessage();
   }
 }
 
-function gotoFolder() {
-  const target = folderGoto.value.trim();
-  if (target) loadFolders(target);
+function filterFolders() {
+  const query = folderGoto.value.trim().toLowerCase();
+  if (!query) return renderFolderList(folderDirs);
+  renderFolderList(folderDirs.filter((dir) => dir.name.toLowerCase().includes(query)));
 }
 
+function gotoFolder() {
+  const value = folderGoto.value.trim();
+  if (!value) return;
+  if (/[\\/]/.test(value) || /^[a-z]:$/i.test(value)) return loadFolders(value);
+  const matches = folderDirs.filter((dir) => dir.name.toLowerCase().includes(value.toLowerCase()));
+  if (matches.length === 1) loadFolders(matches[0].path);
+  else if (!matches.length) setFolderStatus('sin coincidencias', 'err');
+  else setFolderStatus(`${matches.length} coincidencias`, '');
+}
+
+function openCreateFolder() {
+  if (!folderListPath) return;
+  folderCreate.hidden = false;
+  folderNewName.value = '';
+  folderNewName.focus();
+}
+
+function closeCreateFolder() {
+  folderCreate.hidden = true;
+  folderNewName.value = '';
+}
+
+async function createFolder() {
+  const name = folderNewName.value.trim();
+  if (!name || !folderListPath) return;
+  const created = await api('/api/folders', {
+    method: 'POST',
+    body: { parent: folderListPath, name },
+  }).catch((error) => {
+    setFolderStatus(error.message, 'err');
+    return null;
+  });
+  if (!created) return;
+  await loadFolders(created.path);
+  setFolderStatus(`carpeta «${name}» creada · usala para el nuevo proyecto`, 'ok');
+}
+
+$('#folder-new').addEventListener('click', openCreateFolder);
+$('#folder-new-cancel').addEventListener('click', closeCreateFolder);
+$('#folder-new-create').addEventListener('click', createFolder);
+folderNewName.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    createFolder();
+  } else if (event.key === 'Escape') {
+    event.preventDefault();
+    closeCreateFolder();
+  }
+});
+$('#folder-roots').addEventListener('click', () => loadFolders(''));
+$('#folder-home').addEventListener('click', () => loadFolders(state.home || ''));
 $('#folder-close').addEventListener('click', closeFolderPicker);
 $('#folder-cancel').addEventListener('click', () => {
   state.pendingInput = null;
@@ -452,11 +1009,21 @@ $('#folder-cancel').addEventListener('click', () => {
 $('#folder-up').addEventListener('click', () => loadFolders(folderParent ?? ''));
 $('#folder-use').addEventListener('click', useFolder);
 $('#folder-go').addEventListener('click', gotoFolder);
+folderGoto.addEventListener('input', filterFolders);
 folderGoto.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') {
     event.preventDefault();
     gotoFolder();
   }
+});
+folderList.addEventListener('keydown', (event) => {
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+  const items = [...folderList.querySelectorAll('.folder-item')];
+  if (!items.length) return;
+  event.preventDefault();
+  const current = items.indexOf(document.activeElement);
+  const next = event.key === 'ArrowDown' ? Math.min(items.length - 1, current + 1) : Math.max(0, current - 1);
+  items[current === -1 ? 0 : next].focus();
 });
 folderModal.addEventListener('click', (event) => {
   if (event.target === folderModal) {
@@ -780,7 +1347,9 @@ async function boot() {
     document.title = `Tamnora Console · ${health.cwd}`;
     $('#rail-cwd').textContent = health.cwd;
   }
+  if (health?.home) state.home = health.home;
   await refreshProviders();
+  await loadModes();
   await loadModels();
   await refreshSessions();
 }
