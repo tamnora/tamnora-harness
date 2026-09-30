@@ -14,7 +14,16 @@ const state = {
   sessionTokens: { in: 0, out: 0 },
   lastTurn: { prompt: 0, completion: 0 },
   home: null,
+  cwd: '',
+  explorerOpen: false,
 };
+
+function setCwd(value) {
+  if (!value) return;
+  state.cwd = value;
+  $('#rail-cwd').textContent = value;
+  if (state.explorerOpen) refreshExplorer();
+}
 
 /* --- DOM helpers --------------------------------------------------------- */
 
@@ -34,6 +43,29 @@ function button(label, onClick, className = 'btn') {
 
 function clear(node) {
   node.replaceChildren();
+}
+
+const ICON_PATHS = {
+  x: ['M18 6 6 18', 'm6 6 12 12'],
+  'chevron-right': ['m9 18 6-6-6-6'],
+  'chevron-down': ['m6 9 6 6 6-6'],
+  folder: ['M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'],
+  'folder-open': ['m6 14 1.45-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.55 6a2 2 0 0 1-1.94 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2'],
+  file: ['M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z', 'M14 2v4a2 2 0 0 0 2 2h4'],
+  'refresh-cw': ['M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8', 'M21 3v5h-5', 'M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16', 'M8 16H3v5'],
+};
+
+function icon(name, size = 16) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  for (const [key, value] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', width: String(size), height: String(size), 'aria-hidden': 'true' })) {
+    svg.setAttribute(key, value);
+  }
+  for (const d of ICON_PATHS[name] ?? []) {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    node.setAttribute('d', d);
+    svg.appendChild(node);
+  }
+  return svg;
 }
 
 function truncate(value, max = 400) {
@@ -185,7 +217,7 @@ function updateStatus(extra = {}) {
 const themeToggle = $('#theme-toggle');
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
-  themeToggle.textContent = theme === 'light' ? '☀' : '☾';
+  themeToggle.title = theme === 'paper' ? 'cambiar a oscuro' : 'cambiar a papel';
   try {
     localStorage.setItem('tamnora-console-theme', theme);
   } catch {
@@ -193,9 +225,20 @@ function applyTheme(theme) {
   }
 }
 themeToggle.addEventListener('click', () =>
-  applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light')
+  applyTheme(document.documentElement.dataset.theme === 'paper' ? 'dark' : 'paper')
 );
-applyTheme(document.documentElement.dataset.theme || 'dark');
+applyTheme(document.documentElement.dataset.theme || 'paper');
+
+const logout = $('#logout');
+if (logout) {
+  logout.addEventListener('click', () => {
+    try {
+      localStorage.removeItem('tamnora-console-entered');
+    } catch {
+      // storage unavailable
+    }
+  });
+}
 
 function formatK(n) {
   const value = Number(n) || 0;
@@ -497,7 +540,7 @@ async function openSession(id) {
   clear(messagesEl);
   for (const message of data.messages) renderStored(message);
   if (!data.messages.length) messagesEl.appendChild(el('div', 'empty', 'Sesión vacía.'));
-  if (data.session?.cwd) $('#rail-cwd').textContent = data.session.cwd;
+  if (data.session?.cwd) setCwd(data.session.cwd);
   refreshSessions();
 }
 
@@ -564,7 +607,7 @@ async function sendMessage() {
       (event, data) => {
         if (event === 'start') {
           state.sessionId = data.sessionId;
-          if (data.cwd) $('#rail-cwd').textContent = data.cwd;
+          if (data.cwd) setCwd(data.cwd);
         } else if (event === 'text') {
           sawText = true;
           const target = flowTarget();
@@ -651,13 +694,12 @@ function renderAttachments() {
     const img = el('img');
     img.src = url;
     img.alt = `adjunto ${index + 1}`;
-    thumb.append(
-      img,
-      button('×', () => {
-        state.attachments.splice(index, 1);
-        renderAttachments();
-      }, 'attach-remove')
-    );
+    const remove = button('', () => {
+      state.attachments.splice(index, 1);
+      renderAttachments();
+    }, 'attach-remove');
+    remove.appendChild(icon('x', 12));
+    thumb.append(img, remove);
     attachPreview.appendChild(thumb);
   });
 }
@@ -934,7 +976,7 @@ async function useFolder() {
   renderTokens();
   clear(messagesEl);
   messagesEl.appendChild(el('div', 'empty', `Nueva sesión en ${created.session.cwd}.`));
-  $('#rail-cwd').textContent = created.session.cwd;
+  setCwd(created.session.cwd);
   refreshSessions();
   const pending = state.pendingInput;
   if (pending !== null && pending !== undefined) {
@@ -1339,13 +1381,181 @@ async function openRun(id) {
 }
 $('#runs-refresh').addEventListener('click', refreshRuns);
 
+/* --- explorer (right panel) ----------------------------------------------- */
+
+const explorer = $('#explorer');
+const explorerTree = $('#explorer-tree');
+const explorerRoot = $('#explorer-root');
+const explorerFilter = $('#explorer-filter');
+const explorerStatus = $('#explorer-status');
+const explorerToggle = $('#explorer-toggle');
+
+function setExplorerStatus(text, isError = false) {
+  explorerStatus.textContent = text;
+  explorerStatus.classList.toggle('err', isError);
+}
+
+function setExplorerOpen(open) {
+  state.explorerOpen = open;
+  explorer.hidden = !open;
+  explorerToggle.setAttribute('aria-pressed', String(open));
+  explorerToggle.classList.toggle('active', open);
+  try {
+    localStorage.setItem('tamnora-explorer-open', open ? '1' : '0');
+  } catch {
+    // storage unavailable
+  }
+  if (open) refreshExplorer();
+}
+
+function fileListUrl(relPath) {
+  const params = new URLSearchParams({ root: state.cwd, path: relPath });
+  return `/api/files?${params}`;
+}
+
+async function loadTreeDir(relPath, container) {
+  clear(container);
+  const placeholder = el('li', 'tree-empty muted', 'cargando…');
+  container.appendChild(placeholder);
+  const data = await api(fileListUrl(relPath)).catch((error) => {
+    placeholder.textContent = error.message;
+    return null;
+  });
+  if (!data) return;
+  clear(container);
+  if (!data.entries.length) {
+    container.appendChild(el('li', 'tree-empty muted', '(vacío)'));
+    return;
+  }
+  for (const entry of data.entries) container.appendChild(treeRow(entry, relPath));
+  applyTreeFilter();
+}
+
+function joinPath(base, name) {
+  return base ? `${base}/${name}` : name;
+}
+
+function treeRow(entry, parentPath) {
+  const full = joinPath(parentPath, entry.name);
+  const li = el('li');
+  const row = el('div', `tree-row ${entry.type}`);
+  const twisty = el('span', 'tw');
+  const iconName = entry.type === 'dir' ? 'folder' : 'file';
+  row.append(twisty, icon(iconName, 15), el('span', 'tree-name', entry.name));
+  li.appendChild(row);
+
+  if (entry.type === 'dir') {
+    twisty.appendChild(icon('chevron-right', 14));
+    let children = null;
+    row.addEventListener('click', async () => {
+      const open = !li.classList.contains('open');
+      li.classList.toggle('open', open);
+      clear(twisty);
+      twisty.appendChild(icon(open ? 'chevron-down' : 'chevron-right', 14));
+      if (open && !children) {
+        children = el('ul', 'tree');
+        li.appendChild(children);
+        await loadTreeDir(full, children);
+      }
+    });
+  } else {
+    row.addEventListener('click', () => openFilePreview(full, entry.name));
+  }
+  return li;
+}
+
+async function refreshExplorer() {
+  if (!state.explorerOpen) return;
+  explorerRoot.textContent = state.cwd || '—';
+  explorerRoot.title = state.cwd || '';
+  explorerFilter.value = '';
+  if (!state.cwd) {
+    clear(explorerTree);
+    setExplorerStatus('sin carpeta de trabajo', true);
+    return;
+  }
+  setExplorerStatus('cargando…');
+  const data = await api(fileListUrl('')).catch((error) => {
+    setExplorerStatus(error.message, true);
+    return null;
+  });
+  if (!data) return;
+  clear(explorerTree);
+  if (!data.entries.length) explorerTree.appendChild(el('li', 'tree-empty muted', '(vacío)'));
+  for (const entry of data.entries) explorerTree.appendChild(treeRow(entry, ''));
+  const dirs = data.entries.filter((e) => e.type === 'dir').length;
+  const files = data.entries.length - dirs;
+  setExplorerStatus(`${files} archivos · ${dirs} carpetas`);
+}
+
+function matchesFilter(name, query) {
+  return name.toLowerCase().includes(query);
+}
+
+function applyTreeFilter() {
+  const query = explorerFilter.value.trim().toLowerCase();
+  const walk = (ul) => {
+    let visible = false;
+    for (const li of ul.children) {
+      if (!li.querySelector(':scope > .tree-row')) continue;
+      const name = li.querySelector(':scope > .tree-row .tree-name')?.textContent ?? '';
+      const childUl = li.querySelector(':scope > .tree');
+      const childVisible = childUl ? walk(childUl) : false;
+      const show = !query || matchesFilter(name, query) || childVisible;
+      li.hidden = !show;
+      if (show && query && childUl && childVisible && !li.classList.contains('open')) {
+        li.classList.add('open');
+        refreshTwisty(li, true);
+      }
+      visible = visible || show;
+    }
+    return visible;
+  };
+  walk(explorerTree);
+}
+
+function refreshTwisty(li, open) {
+  const twisty = li.querySelector(':scope > .tree-row .tw');
+  if (!twisty) return;
+  clear(twisty);
+  twisty.appendChild(icon(open ? 'chevron-down' : 'chevron-right', 14));
+}
+
+async function openFilePreview(relPath, name) {
+  const params = new URLSearchParams({ root: state.cwd, path: relPath });
+  const data = await api(`/api/files/content?${params}`).catch((error) => {
+    setExplorerStatus(error.message, true);
+    return null;
+  });
+  if (!data) return;
+  $('#file-title').textContent = name;
+  $('#file-meta').textContent = `${data.size} bytes`;
+  $('#file-content').textContent = data.content;
+  $('#file-modal').showModal();
+}
+
+explorerToggle.addEventListener('click', () => setExplorerOpen(!state.explorerOpen));
+$('#explorer-close').addEventListener('click', () => setExplorerOpen(false));
+$('#explorer-refresh').addEventListener('click', refreshExplorer);
+explorerFilter.addEventListener('input', applyTreeFilter);
+$('#file-close').addEventListener('click', () => $('#file-modal').close());
+$('#file-modal').addEventListener('click', (event) => {
+  if (event.target === $('#file-modal')) $('#file-modal').close();
+});
+
+try {
+  setExplorerOpen(localStorage.getItem('tamnora-explorer-open') === '1');
+} catch {
+  setExplorerOpen(false);
+}
+
 /* --- boot ---------------------------------------------------------------- */
 
 async function boot() {
   const health = await api('/api/health').catch(() => null);
   if (health?.cwd) {
     document.title = `Tamnora Console · ${health.cwd}`;
-    $('#rail-cwd').textContent = health.cwd;
+    setCwd(health.cwd);
   }
   if (health?.home) state.home = health.home;
   await refreshProviders();
