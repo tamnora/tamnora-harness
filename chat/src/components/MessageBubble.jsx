@@ -188,17 +188,17 @@ function CodeBlock({ children, className }) {
   // (e.g. file names, command output items in lists)
   if (isSingleLine && !lang) {
     return (
-      <span className="group inline-flex items-center gap-1.5 my-0.5 font-mono text-xs bg-zinc-100 text-zinc-700 border border-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700 rounded-md px-2 py-0.5">
+      <span className="group inline-flex items-center gap-1.5 my-0.5 mx-1 font-mono text-sm bg-zinc-100 text-yellow-800 border border-yellow-300 dark:bg-zinc-900 dark:text-yellow-500 dark:border-zinc-700 rounded-md px-2 py-0.5">
         <span>{code}</span>
-        <span className="opacity-0 group-hover:opacity-100 transition-opacity">
+        {/* <span className="opacity-0 group-hover:opacity-100 transition-opacity">
           <CopyButton text={code} className="h-5 px-1 text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100" />
-        </span>
+        </span> */}
       </span>
     );
   }
 
   return (
-    <div className="relative group my-2 rounded-lg overflow-hidden border border-border">
+    <div className="relative group my-2 rounded-lg overflow-hidden border border-border mt-5 mb-10">
       {lang && (
         <div className="flex items-center justify-between px-4 py-1 bg-zinc-800 text-zinc-400 text-xs">
           <span>{lang}</span>
@@ -208,7 +208,7 @@ function CodeBlock({ children, className }) {
           </div>
         </div>
       )}
-      <pre className="overflow-x-auto p-3 bg-zinc-900 text-sm leading-relaxed">
+      <pre className="overflow-x-auto p-3 bg-zinc-900 text-sm leading-relaxed ">
         <code className={className}>{children}</code>
       </pre>
       {!lang && (
@@ -241,7 +241,7 @@ export function MessageBubble({ message, isStreaming }) {
     <div className={cn('mb-4', isUser ? 'flex justify-end' : 'flex justify-start')}>
       <div
         className={cn(
-          'relative rounded-xl px-4 py-2 max-w-[90%] text-sm leading-tight break-words',
+          'relative rounded-xl px-4 py-2 max-w-[90%] text-sm leading-relaxed break-words',
           isUser
             ? 'bg-primary/10 dark:bg-primary/20 text-foreground whitespace-pre-wrap'
             : 'bg-muted text-foreground w-full max-w-full',
@@ -278,7 +278,7 @@ export function MessageBubble({ message, isStreaming }) {
                     if (inline) {
                       return (
                         <code
-                          className="bg-zinc-200 dark:bg-zinc-700 px-1 py-0.5 rounded text-xs font-mono"
+                          className="bg-blue-200 dark:bg-zinc-700 px-1 py-0.5 rounded text-xs font-mono leading-tight mb-10"
                           {...props}
                         >
                           {children}
@@ -294,7 +294,7 @@ export function MessageBubble({ message, isStreaming }) {
                   // Style tables
                   table({ children }) {
                     return (
-                      <div className="overflow-x-auto my-2">
+                      <div className="overflow-x-auto mt-2 mb-4">
                         <table className="min-w-full text-sm border border-border rounded-lg overflow-hidden">
                           {children}
                         </table>
@@ -316,16 +316,16 @@ export function MessageBubble({ message, isStreaming }) {
                     );
                   },
                   // Headings
-                  h1({ children }) { return <h1 className="text-xl font-bold leading-tight mt-3 mb-1">{children}</h1>; },
-                  h2({ children }) { return <h2 className="text-lg font-semibold leading-tight mt-2.5 mb-1">{children}</h2>; },
-                  h3({ children }) { return <h3 className="text-base font-semibold leading-tight mt-2 mb-0.5">{children}</h3>; },
-                  h4({ children }) { return <h4 className="text-sm font-semibold leading-tight mt-2 mb-0.5">{children}</h4>; },
+                  h1({ children }) { return <h1 className="text-xl font-bold leading-relaxed mt-3 mb-1">{children}</h1>; },
+                  h2({ children }) { return <h2 className="text-lg font-semibold leading-relaxed mt-2.5 mb-1">{children}</h2>; },
+                  h3({ children }) { return <h3 className="text-base font-semibold leading-relaxed mt-2 mb-0.5">{children}</h3>; },
+                  h4({ children }) { return <h4 className="text-sm font-semibold leading-relaxed mt-2 mb-0.5">{children}</h4>; },
                   // Lists
                   ul({ children }) { return <ul className="list-disc list-outside pl-5 my-1">{children}</ul>; },
                   ol({ children }) { return <ol className="list-decimal list-outside pl-5 my-1">{children}</ol>; },
-                  li({ children }) { return <li className="leading-tight my-0.5">{children}</li>; },
+                  li({ children }) { return <li className="leading-relaxed my-0.5">{children}</li>; },
                   // Tighter paragraph spacing
-                  p({ children }) { return <p className="leading-tight my-1 first:mt-0 last:mb-0">{children}</p>; },
+                  p({ children }) { return <p className="leading-relaxed my-1 first:mt-0 last:mb-0">{children}</p>; },
                   // Blockquote
                   blockquote({ children }) {
                     return (
