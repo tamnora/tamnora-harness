@@ -139,9 +139,8 @@ export default function App() {
         saveMcpServer={settings.saveMcpServer}
         deleteMcpServer={settings.deleteMcpServer}
         providerId={settings.providerId}
-        providerApiKey={settings.providerApiKey}
-        providerBaseUrl={settings.providerBaseUrl}
         providerApiKeys={settings.providerApiKeys}
+        providerBaseUrls={settings.providerBaseUrls}
         providerModels={settings.providerModels}
         customProviders={settings.customProviders}
         saveCustomProvider={settings.saveCustomProvider}

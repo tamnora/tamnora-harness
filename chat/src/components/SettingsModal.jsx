@@ -1,7 +1,8 @@
 import { useState, useId, useRef } from 'react';
-import { X, Plus, Trash2, Save, Zap, BookOpen, Wrench, RotateCcw, MapPin, Server, RefreshCw, FolderOpen } from 'lucide-react';
+import { X, Plus, Trash2, Save, Zap, BookOpen, Wrench, RotateCcw, MapPin, Server, RefreshCw, FolderOpen, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { Modal } from '@/components/ui/modal';
 import { cn } from '@/lib/utils';
 import { SYSTEM_PROMPT } from '@/lib/models';
 import { PROVIDER_META, testProviderConnection } from '@/lib/providers';
@@ -38,9 +39,8 @@ export function SettingsModal({
   saveMcpServer,
   deleteMcpServer,
   providerId,
-  providerApiKey,
-  providerBaseUrl,
   providerApiKeys,
+  providerBaseUrls,
   providerModels,
   customProviders,
   saveCustomProvider,
@@ -99,9 +99,8 @@ export function SettingsModal({
           {tab === 'provider' && (
             <ProviderTab
               providerId={providerId}
-              providerApiKey={providerApiKey}
-              providerBaseUrl={providerBaseUrl}
               providerApiKeys={providerApiKeys}
+              providerBaseUrls={providerBaseUrls}
               providerModels={providerModels}
               customProviders={customProviders}
               saveCustomProvider={saveCustomProvider}
@@ -157,9 +156,8 @@ export function SettingsModal({
 // ---------------------------------------------------------------------------
 function ProviderTab({
   providerId,
-  providerApiKey,
-  providerBaseUrl,
   providerApiKeys,
+  providerBaseUrls,
   providerModels,
   customProviders,
   saveCustomProvider,
@@ -169,53 +167,8 @@ function ProviderTab({
   setProviderBaseUrl,
   setProviderModels,
 }) {
-  const [editingCustom, setEditingCustom] = useState(null); // null | 'new' | provider
-  const [testing, setTesting] = useState(false);
-  const [testResult, setTestResult] = useState(null);
-  const keyId = useId();
-  const urlId = useId();
-
-  async function handleTest() {
-    setTesting(true);
-    setTestResult(null);
-    try {
-      const result = await testProviderConnection({
-        providerId,
-        apiKey: providerApiKey,
-        baseUrl: providerBaseUrl,
-        customProviders,
-        providerModels,
-      });
-      setTestResult(result);
-    } finally {
-      setTesting(false);
-    }
-  }
-
-  if (editingCustom) {
-    const existing = editingCustom === 'new' ? null : editingCustom;
-    return (
-      <CustomProviderEditor
-        provider={existing}
-        apiKey={existing ? providerApiKeys[existing.id] ?? '' : ''}
-        onSave={(def, apiKey) => {
-          saveCustomProvider(def);
-          if (apiKey !== undefined) setProviderKey(def.id, apiKey);
-          setProviderId(def.id);
-          setEditingCustom(null);
-        }}
-        onDelete={
-          existing
-            ? () => {
-                deleteCustomProvider(existing.id);
-                setEditingCustom(null);
-              }
-            : null
-        }
-        onCancel={() => setEditingCustom(null)}
-      />
-    );
-  }
+  const [formId, setFormId] = useState(null); // id del proveedor con el formulario abierto
+  const [customEditor, setCustomEditor] = useState(null); // null | 'new' | proveedor
 
   const allProviders = [
     ...PROVIDER_META,
@@ -227,87 +180,230 @@ function ProviderTab({
       custom: true,
     })),
   ];
-  const meta = allProviders.find((p) => p.id === providerId) ?? allProviders[0];
+  const formMeta = allProviders.find((p) => p.id === formId);
+
+  function openProviderForm(p) {
+    if (p.custom) {
+      setFormId(null);
+      setCustomEditor(customProviders.find((c) => c.id === p.id) ?? null);
+    } else {
+      setCustomEditor(null);
+      setFormId(p.id);
+    }
+  }
 
   return (
     <div className="flex flex-col gap-4">
       <p className="text-xs text-muted-foreground">
         Elegí el backend de IA. OpenRouter ofrece modelos gratuitos; DeepSeek, Groq,
         Mistral, OpenAI y otros usan su API compatible; Ollama usa tus modelos locales.
-        La clave y la URL se guardan por proveedor.
+        La clave y la URL se guardan por proveedor. Hacé click en uno para configurarlo.
       </p>
 
-      <div className="flex flex-col gap-2">
-        {allProviders.map((p) => (
-          <label
-            key={p.id}
-            className={cn(
-              'flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors',
-              providerId === p.id
-                ? 'border-primary bg-primary/5'
-                : 'border-border hover:border-muted-foreground/40'
-            )}
-          >
-            <input
-              type="radio"
-              name="provider"
-              checked={providerId === p.id}
-              onChange={() => setProviderId(p.id)}
-              className="accent-primary"
-            />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-medium">{p.label}</span>
-                {p.custom && (
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
-                    personalizado
-                  </span>
+      <div role="radiogroup" className="flex flex-col gap-2">
+        {allProviders.map((p) => {
+          const active = providerId === p.id;
+          return (
+            <div
+              key={p.id}
+              role="radio"
+              aria-checked={active}
+              tabIndex={0}
+              onClick={() => openProviderForm(p)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  openProviderForm(p);
+                }
+              }}
+              className={cn(
+                'flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                active
+                  ? 'border-primary bg-primary/5'
+                  : 'border-border hover:border-muted-foreground/40'
+              )}
+            >
+              <span
+                className={cn(
+                  'size-4 shrink-0 rounded-full border-2 flex items-center justify-center',
+                  active ? 'border-primary' : 'border-muted-foreground/40'
                 )}
+              >
+                {active && <span className="size-2 rounded-full bg-primary" />}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-medium">{p.label}</span>
+                  {p.custom && (
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                      personalizado
+                    </span>
+                  )}
+                  {active && (
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary">
+                      activo
+                    </span>
+                  )}
+                </div>
+                <div className="text-xs text-muted-foreground truncate">{p.defaultBaseUrl}</div>
               </div>
-              <div className="text-xs text-muted-foreground truncate">{p.defaultBaseUrl}</div>
+              {p.custom && (
+                <div className="flex gap-1 shrink-0">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-7"
+                    title="Editar proveedor"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setFormId(null);
+                      setCustomEditor(customProviders.find((c) => c.id === p.id));
+                    }}
+                  >
+                    <Save className="size-3.5" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-7 text-destructive hover:text-destructive"
+                    title="Eliminar proveedor"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      deleteCustomProvider(p.id);
+                    }}
+                  >
+                    <Trash2 className="size-3.5" />
+                  </Button>
+                </div>
+              )}
             </div>
-            {p.custom && (
-              <div className="flex gap-1 shrink-0">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-7"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setEditingCustom(customProviders.find((c) => c.id === p.id));
-                  }}
-                >
-                  <Save className="size-3.5" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-7 text-destructive hover:text-destructive"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    deleteCustomProvider(p.id);
-                  }}
-                >
-                  <Trash2 className="size-3.5" />
-                </Button>
-              </div>
-            )}
-          </label>
-        ))}
+          );
+        })}
       </div>
 
       <Button
         variant="outline"
         size="sm"
         className="self-start"
-        onClick={() => setEditingCustom('new')}
+        onClick={() => {
+          setFormId(null);
+          setCustomEditor('new');
+        }}
       >
         <Plus className="size-3.5 mr-1" />
         Agregar proveedor personalizado
       </Button>
 
+      {formMeta && (
+        <Modal
+          key={formMeta.id}
+          onClose={() => setFormId(null)}
+          title={formMeta.label}
+          description={formMeta.defaultBaseUrl}
+          footer={
+            <>
+              <Button variant="outline" size="sm" onClick={() => setFormId(null)}>
+                Cerrar
+              </Button>
+              {providerId === formMeta.id ? (
+                <span className="text-xs text-muted-foreground">Ya es el proveedor activo</span>
+              ) : (
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setProviderId(formMeta.id);
+                    setFormId(null);
+                  }}
+                >
+                  <Check className="size-3.5 mr-1" />
+                  Usar este proveedor
+                </Button>
+              )}
+            </>
+          }
+        >
+          <ProviderForm
+            meta={formMeta}
+            apiKey={providerApiKeys[formMeta.id] ?? ''}
+            baseUrl={providerBaseUrls[formMeta.id] ?? ''}
+            models={providerModels[formMeta.id] ?? []}
+            onKeyChange={(key) => setProviderKey(formMeta.id, key)}
+            onBaseUrlChange={(url) => setProviderBaseUrl(formMeta.id, url)}
+            onModelsChange={(models) => setProviderModels(formMeta.id, models)}
+            customProviders={customProviders}
+            providerModels={providerModels}
+          />
+        </Modal>
+      )}
+
+      {customEditor !== null && (
+        <Modal
+          onClose={() => setCustomEditor(null)}
+          title={customEditor === 'new' ? 'Nuevo proveedor' : 'Editar proveedor'}
+          description={customEditor === 'new' ? undefined : customEditor.label}
+        >
+          <CustomProviderEditor
+            provider={customEditor === 'new' ? null : customEditor}
+            apiKey={customEditor === 'new' ? '' : providerApiKeys[customEditor.id] ?? ''}
+            onSave={(def, apiKey) => {
+              saveCustomProvider(def);
+              if (apiKey !== undefined) setProviderKey(def.id, apiKey);
+              setProviderId(def.id);
+              setCustomEditor(null);
+            }}
+            onDelete={
+              customEditor === 'new'
+                ? null
+                : () => {
+                    deleteCustomProvider(customEditor.id);
+                    setCustomEditor(null);
+                  }
+            }
+            onCancel={() => setCustomEditor(null)}
+          />
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function ProviderForm({
+  meta,
+  apiKey,
+  baseUrl,
+  models,
+  onKeyChange,
+  onBaseUrlChange,
+  onModelsChange,
+  customProviders,
+  providerModels,
+}) {
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState(null);
+  const keyId = useId();
+  const urlId = useId();
+
+  async function handleTest() {
+    setTesting(true);
+    setTestResult(null);
+    try {
+      setTestResult(
+        await testProviderConnection({
+          providerId: meta.id,
+          apiKey,
+          baseUrl,
+          customProviders,
+          providerModels,
+        })
+      );
+    } finally {
+      setTesting(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
       {meta.requiresKey && (
         <div className="flex flex-col gap-1">
           <label htmlFor={keyId} className="text-xs font-medium">
@@ -318,8 +414,8 @@ function ProviderTab({
             type="password"
             autoComplete="new-password"
             name="tamnora-provider-key"
-            value={providerApiKey}
-            onChange={(e) => setProviderKey(providerId, e.target.value)}
+            value={apiKey}
+            onChange={(e) => onKeyChange(e.target.value)}
             placeholder={meta.id === 'openrouter' ? 'Vacío = usa la clave del .env' : 'sk-...'}
             className="h-9 rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
@@ -333,8 +429,8 @@ function ProviderTab({
         <label htmlFor={urlId} className="text-xs font-medium">Base URL (opcional)</label>
         <input
           id={urlId}
-          value={providerBaseUrl}
-          onChange={(e) => setProviderBaseUrl(providerId, e.target.value)}
+          value={baseUrl}
+          onChange={(e) => onBaseUrlChange(e.target.value)}
           placeholder={meta.defaultBaseUrl}
           className="h-9 rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
@@ -343,12 +439,7 @@ function ProviderTab({
         </p>
       </div>
 
-      <ProviderModelsField
-        key={providerId}
-        providerId={providerId}
-        models={providerModels[providerId] ?? []}
-        onChange={(models) => setProviderModels(providerId, models)}
-      />
+      <ProviderModelsField models={models} onChange={onModelsChange} />
 
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2">
@@ -379,7 +470,7 @@ function ProviderTab({
   );
 }
 
-function ProviderModelsField({ providerId, models, onChange }) {
+function ProviderModelsField({ models, onChange }) {
   const modelsId = useId();
   const [text, setText] = useState(models.join('\n'));
 
@@ -409,7 +500,6 @@ function ProviderModelsField({ providerId, models, onChange }) {
       <p className="text-xs text-muted-foreground">
         Si los indicás, no se consulta <code>/models</code> (útil cuando el endpoint no existe
         o da 401). Uno por línea o separados por coma. Dejá vacío para obtenerlos automáticamente.
-        Proveedor actual: {providerId}
       </p>
     </div>
   );
@@ -438,9 +528,6 @@ function CustomProviderEditor({ provider, apiKey, onSave, onDelete, onCancel }) 
 
   return (
     <div className="flex flex-col gap-3">
-      <button className="text-xs text-muted-foreground hover:text-foreground self-start" onClick={onCancel}>
-        ← Volver
-      </button>
       <div className="flex flex-col gap-1">
         <label htmlFor={nameId} className="text-xs font-medium">Nombre</label>
         <input

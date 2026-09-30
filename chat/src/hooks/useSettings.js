@@ -243,6 +243,7 @@ export function useSettings() {
     providerApiKey: state.providerApiKeys[state.providerId] ?? '',
     providerBaseUrl: state.providerBaseUrls[state.providerId] ?? '',
     providerApiKeys: state.providerApiKeys,
+    providerBaseUrls: state.providerBaseUrls,
     providerModels: state.providerModels,
     activeToolDefinitions,
     userLocation: state.userLocation,
