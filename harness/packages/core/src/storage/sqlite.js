@@ -133,18 +133,34 @@ export class Store {
     return id;
   }
 
-  touchSession(id, { provider, model, title } = {}) {
+  touchSession(id, { provider, model, title, meta } = {}) {
     const session = this.getSession(id);
     if (!session) return;
+    const mergedMeta = meta === undefined ? session.meta : { ...(session.meta ?? {}), ...meta };
     this.db
-      .prepare(`UPDATE sessions SET updated_at = ?, provider = ?, model = ?, title = ? WHERE id = ?`)
+      .prepare(`UPDATE sessions SET updated_at = ?, provider = ?, model = ?, title = ?, meta = ? WHERE id = ?`)
       .run(
         now(),
         provider ?? session.provider,
         model ?? session.model,
         title ?? session.title,
+        json(mergedMeta),
         id
       );
+  }
+
+  clearMessages(sessionId) {
+    this.db.prepare(`DELETE FROM messages WHERE session_id = ?`).run(sessionId);
+  }
+
+  sessionTokens(sessionId) {
+    const row = this.db
+      .prepare(
+        `SELECT COALESCE(SUM(tokens_in), 0) AS input_tokens, COALESCE(SUM(tokens_out), 0) AS output_tokens
+         FROM messages WHERE session_id = ?`
+      )
+      .get(sessionId);
+    return { in: row.input_tokens, out: row.output_tokens };
   }
 
   getSession(id) {

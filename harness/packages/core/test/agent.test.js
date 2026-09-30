@@ -162,7 +162,9 @@ test('stall watchdog stays quiet while the model streams', async () => {
     model: 'm',
     messages: [{ role: 'user', content: 'x' }],
     onEvent: (e) => events.push(e),
-    stallWarnMs: 30,
+    // Margen amplio a proposito: el watchdog compara contra Date.now(), asi que un
+    // stallWarnMs pegado al intervalo de 20ms dispara por jitter del event loop.
+    stallWarnMs: 100,
   });
 
   assert.equal(events.filter((e) => e.type === 'stall').length, 0);

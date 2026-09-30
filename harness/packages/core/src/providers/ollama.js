@@ -11,6 +11,31 @@ function toOllamaModel(model) {
 }
 
 /**
+ * Ollama takes images as a sibling `images` array of base64 (no data URL
+ * prefix) rather than OpenAI-style `image_url` content parts. Normalize any
+ * OpenAI-shaped multimodal message so the same history works across providers.
+ */
+export function toOllamaMessages(messages = []) {
+  return messages.map((message) => {
+    if (!Array.isArray(message.content)) return message;
+    const texts = [];
+    const images = [];
+    for (const part of message.content) {
+      if (part?.type === 'text') texts.push(part.text ?? '');
+      else if (part?.type === 'image_url') {
+        const url = part.image_url?.url ?? '';
+        const comma = url.indexOf(',');
+        if (url.startsWith('data:') && comma !== -1) images.push(url.slice(comma + 1));
+        else if (url) images.push(url);
+      }
+    }
+    const out = { ...message, content: texts.join('\n') };
+    if (images.length) out.images = images;
+    return out;
+  });
+}
+
+/**
  * Ollama adapter (local models). Uses the native `/api/chat` and `/api/tags`
  * endpoints, which stream NDJSON rather than SSE. No API key required.
  */
@@ -28,7 +53,7 @@ export const ollamaProvider = {
   },
 
   async streamChat({ baseUrl }, { model, messages, tools, signal, onEvent }) {
-    const body = { model, messages, stream: true };
+    const body = { model, messages: toOllamaMessages(messages), stream: true };
     if (tools?.length) body.tools = tools;
 
     const res = await fetch(joinUrl(baseUrl, '/api/chat'), {

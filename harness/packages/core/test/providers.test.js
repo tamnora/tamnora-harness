@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Store } from '../src/storage/sqlite.js';
 import { composeProviderSettings } from '../src/config/providers.js';
+import { toOllamaMessages } from '../src/providers/ollama.js';
 
 test('Store persists providers and settings', () => {
   const store = new Store(':memory:');
@@ -34,6 +35,23 @@ test('Store persists providers and settings', () => {
   } finally {
     store.close();
   }
+});
+
+test('toOllamaMessages converts OpenAI image parts to images array', () => {
+  const out = toOllamaMessages([
+    { role: 'system', content: 'sys' },
+    {
+      role: 'user',
+      content: [
+        { type: 'text', text: 'mirá esto' },
+        { type: 'image_url', image_url: { url: 'data:image/png;base64,AAAA' } },
+      ],
+    },
+  ]);
+  assert.equal(out[0].content, 'sys');
+  assert.equal(out[1].content, 'mirá esto');
+  assert.deepEqual(out[1].images, ['AAAA']);
+  assert.equal(out[1].image_url, undefined);
 });
 
 test('composeProviderSettings merges stored over config', () => {

@@ -1,5 +1,6 @@
 export { getEnv, envValue } from './env.js';
 export { MAX_TOOL_ROUNDS, runAgent, parseToolArguments } from './agent/runAgent.js';
+export { MODES, MODE_IDS, resolveMode } from './agent/modes.js';
 export {
   PROVIDERS,
   PROVIDER_META,
