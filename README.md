@@ -25,9 +25,21 @@ tamnora init                  # crea la configuracion (proveedor, modelo)
 tamnora                       # consola TUI full-screen (REPL si no hay TTY)
 tamnora run "hola"            # tarea headless
 tamnora eval <dataset.jsonl>  # evaluacion de modelos
-tamnora mcp                   # lista servidores MCP y sus tools
+tamnora mcp [--json]          # servidores MCP: tools, recursos y prompts
 tamnora serve                 # consola web
 ```
+
+### Consola TUI
+
+```bash
+tamnora                   # TUI full-screen (REPL si no hay TTY)
+tamnora tui --mode plan   # modo plan: solo lectura, sin escritura ni bash
+```
+
+Atajos: `enter` enviar · `↑/↓` historial · `←/→` cursor · `home/end` inicio/fin ·
+`pgup/pgdn` scroll · `ctrl+l` limpiar · `ctrl+c` cancelar/salir · `/salir`,
+`/limpiar`. El pegado de bloques multilinea entra como un solo texto y el header
+muestra el contexto usado (`ctx <tokens>`).
 
 ### Server como servicio
 
@@ -78,8 +90,16 @@ URL publica **y un QR** para abrirlo desde el celular. Trabaja protegido por el
 login del server: configura un usuario antes de exponerlo (ver
 [`SECURITY.md`](SECURITY.md)).
 
+## MCP
+
+Los servidores MCP se configuran en `tamnora.json` (`mcp[]`) y soportan HTTP y
+stdio. Las tools se exponen como `mcp__<servidor>__<tool>` y, si el servidor los
+anuncia, tambien sus **recursos** y **prompts** (`list_resources`,
+`read_resource`, `list_prompts`, `get_prompt`).
+
 ## Documentacion
 
+- [`CHANGELOG.md`](CHANGELOG.md) — historial de versiones.
 - [`AGENTS.md`](AGENTS.md) — arquitectura del harness, tools, MCP, evaluacion y
   convenciones.
 - [`harness/tamnora.example.json`](harness/tamnora.example.json) — plantilla de
@@ -87,6 +107,12 @@ login del server: configura un usuario antes de exponerlo (ver
 - [`SECURITY.md`](SECURITY.md) — modelo de amenaza y reporte de vulnerabilidades.
 
 > El chat SPA (Tamnora Chat) vive en su propio repositorio: `tamnora-chat`.
+
+## Versiones
+
+El proyecto sigue [Versionado Semantico](https://semver.org/lang/es/). Cada
+version se documenta en [`CHANGELOG.md`](CHANGELOG.md) y se publica como un tag
+`vX.Y.Z` en git mas `npm publish`.
 
 ## Desarrollo
 
