@@ -9,6 +9,8 @@
 - `core/` — engine Node: agente, providers, tools, MCP, config, storage (SQLite), eval.
 - `cli/` — bin `tamnora` (run | eval | mcp | serve | init | REPL | TUI).
 - `server/` — HTTP + SSE sin dependencias + consola web (`public/`).
+- Acceso remoto: `tamnora bridge` abre un tunel tunnelmole (`lib/tunnel.js`) y
+  muestra un QR (`lib/qr.js`) para abrir la URL publica desde el celular.
 
 El chat SPA (Tamnora Chat) es **otro repositorio** (`tamnora-chat`); no hay codigo
 compartido con este.

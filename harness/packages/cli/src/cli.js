@@ -9,6 +9,7 @@ import { mcpCommand } from './commands/mcp.js';
 import { serveCommand } from './commands/serve.js';
 import { serverCommand } from './commands/server.js';
 import { userCommand } from './commands/user.js';
+import { bridgeCommand } from './commands/bridge.js';
 import { doctorCommand } from './commands/doctor.js';
 import { tuiCommand } from './commands/tui.js';
 import { color } from './ui/color.js';
@@ -23,6 +24,7 @@ const COMMANDS = {
   serve: serveCommand,
   server: serverCommand,
   user: userCommand,
+  bridge: bridgeCommand,
   doctor: doctorCommand,
 };
 
@@ -72,6 +74,7 @@ Uso:
   tamnora mcp                     Listar servidores y herramientas MCP
   tamnora server [--init|--start|--reload|--stop|--status|--logs]   Server en segundo plano
   tamnora user                    Usuario local (login del server)
+  tamnora bridge [--start|--reload|--stop|--status]   Tunel publico (tunnelmole) + QR
   tamnora serve                   Consola web local (primer plano)
   tamnora doctor                  Verificar Node, casa, puerto y base
   tamnora init                    Crear tamnora.json

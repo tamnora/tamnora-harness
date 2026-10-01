@@ -60,6 +60,9 @@ export function serverLogPath() {
 export function bridgeLogPath() {
   return homePath('logs', 'bridge.log');
 }
+export function bridgeStatePath() {
+  return homePath('bridge.json');
+}
 
 export function ensureHome() {
   for (const dir of [homeDir(), logsDir()]) {

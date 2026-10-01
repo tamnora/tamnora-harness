@@ -66,11 +66,15 @@ corre en modo local sin login. Al cambiar el usuario se detiene el server
 
 ```bash
 tamnora bridge --start        # abre un tunel publico (tunnelmole) + QR
+tamnora bridge --status       # URL publica
+tamnora bridge --reload       # reinicia el tunel
 tamnora bridge --stop
 ```
 
-`tamnora bridge` abre un tunel para trabajar de forma remota; mostralo por QR
-para abrirlo desde el celular. (Requiere login; ver [`SECURITY.md`](SECURITY.md).)
+`tamnora bridge` abre un tunel (tunnelmole) hacia tu server local y muestra la
+URL publica **y un QR** para abrirlo desde el celular. Trabaja protegido por el
+login del server: configura un usuario antes de exponerlo (ver
+[`SECURITY.md`](SECURITY.md)).
 
 ## Documentacion
 

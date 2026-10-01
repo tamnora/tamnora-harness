@@ -14,6 +14,8 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 - `tamnora server --init|--start|--reload|--stop|--status|--logs`: daemon en
   segundo plano que sobrevive al cierre de la consola.
 - Login real (cookie firmada + CSRF + lockout) y `tamnora user` (scrypt).
+- `tamnora bridge --start|--reload|--stop|--status`: tunel publico (tunnelmole)
+  con QR para abrir la URL desde el celular.
 - `tamnora doctor`.
 - CI multi-plataforma y analisis de la consola web del harness.
 

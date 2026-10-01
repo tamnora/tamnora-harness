@@ -41,6 +41,7 @@ export {
   logsDir,
   serverLogPath,
   bridgeLogPath,
+  bridgeStatePath,
   ensureHome,
   homeExists,
   migrateLegacyDb,
