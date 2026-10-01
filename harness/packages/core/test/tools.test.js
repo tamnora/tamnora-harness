@@ -71,7 +71,7 @@ test('permission "ask" is denied by default and allowed with yes', async () => {
   assert.match(await denied.execute('write', { path: 'z.txt', content: 'z' }), /Permiso denegado/);
 
   const allowed = createToolRegistry({ root, yes: true });
-  assert.match(await allowed.execute('write', { path: 'z.txt', content: 'z' }), /Escrito/);
+    assert.match(await allowed.execute('write', { path: 'z.txt', content: 'z' }), /Creado|Escrito/);
 });
 
 test('createTools combines local and MCP tool routing', async () => {

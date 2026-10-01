@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { resolveInRoot, toRel } from './paths.js';
 import { globToRegExp, walkFiles } from './glob.js';
+import { diffLines } from './diff.js';
 
 const MAX_READ_LINES = 2000;
 const MAX_LIST = 500;
@@ -35,13 +36,24 @@ export async function readTool(root, { path: p, offset, limit } = {}) {
 
 export async function writeTool(root, { path: p, content } = {}) {
   const abs = resolveInRoot(root, p);
+  let previous = null;
+  try {
+    previous = await readFile(abs, 'utf8');
+  } catch {
+    previous = null;
+  }
   try {
     await mkdir(path.dirname(abs), { recursive: true });
     await writeFile(abs, content ?? '', 'utf8');
   } catch (err) {
     return `Error escribiendo ${toRel(root, abs)}: ${err.message}`;
   }
-  return `Escrito ${toRel(root, abs)} (${Buffer.byteLength(content ?? '')} bytes)`;
+  const rel = toRel(root, abs);
+  const head = previous === null
+    ? `Creado ${rel} (${Buffer.byteLength(content ?? '')} bytes)`
+    : `Escrito ${rel} (${Buffer.byteLength(content ?? '')} bytes)`;
+  const diff = diffLines(previous ?? '', content ?? '');
+  return diff ? `${head}\n${diff}` : head;
 }
 
 function countOccurrences(text, needle) {
@@ -73,7 +85,9 @@ export async function editTool(root, { path: p, oldString, newString, replaceAll
     ? text.split(oldString).join(newString ?? '')
     : text.replace(oldString, newString ?? '');
   await writeFile(abs, updated, 'utf8');
-  return `Editado ${toRel(root, abs)}${replaceAll ? ` (${count} reemplazos)` : ''}`;
+  const head = `Editado ${toRel(root, abs)}${replaceAll ? ` (${count} reemplazos)` : ''}`;
+  const diff = diffLines(text, updated);
+  return diff ? `${head}\n${diff}` : head;
 }
 
 export async function listTool(root, { path: p } = {}) {
@@ -189,6 +203,65 @@ export function bashTool(root, { command, timeout } = {}) {
   });
 }
 
+function runGit(root, args) {
+  return new Promise((resolve) => {
+    let child;
+    try {
+      child = spawn('git', args, { cwd: root, windowsHide: true });
+    } catch (err) {
+      resolve(`Error ejecutando git: ${err.message}`);
+      return;
+    }
+    let output = '';
+    let settled = false;
+    const append = (chunk) => {
+      if (output.length < MAX_BASH_OUTPUT) output += chunk.toString();
+    };
+    child.stdout?.on('data', append);
+    child.stderr?.on('data', append);
+    child.on('error', (err) => {
+      if (settled) return;
+      settled = true;
+      resolve(`Error ejecutando git: ${err.message}`);
+    });
+    child.on('close', (code) => {
+      if (settled) return;
+      settled = true;
+      const text = output.trim() || '(sin salida)';
+      resolve(code === 0 ? text : `${text}\n[exit ${code}]`);
+    });
+  });
+}
+
+export function gitStatusTool(root) {
+  return runGit(root, ['status', '--short', '--branch']);
+}
+
+export function gitDiffTool(root, { path: p, staged, ref } = {}) {
+  const args = ['diff', '--no-color'];
+  if (staged) args.push('--staged');
+  if (ref) args.push(String(ref));
+  if (p) args.push('--', String(p));
+  return runGit(root, args);
+}
+
+export function gitLogTool(root, { limit } = {}) {
+  const count = Math.min(Math.max(Number(limit) || 20, 1), 200);
+  return runGit(root, ['log', `-n${count}`, '--oneline', '--decorate']);
+}
+
+export async function gitCommitTool(root, { message, files } = {}) {
+  if (!message || typeof message !== 'string') return 'Error: falta "message".';
+  if (files) {
+    const list = Array.isArray(files) ? files : String(files).split(/\s+/).filter(Boolean);
+    if (list.length) {
+      const added = await runGit(root, ['add', '--', ...list]);
+      if (/\[exit [1-9]/.test(added)) return added;
+    }
+  }
+  return runGit(root, ['commit', '-m', message]);
+}
+
 export const EXECUTORS = {
   read: readTool,
   write: writeTool,
@@ -197,4 +270,8 @@ export const EXECUTORS = {
   glob: globTool,
   grep: grepTool,
   bash: bashTool,
+  git_status: gitStatusTool,
+  git_diff: gitDiffTool,
+  git_log: gitLogTool,
+  git_commit: gitCommitTool,
 };

@@ -107,8 +107,10 @@ de rutas (`resolveInRoot`) y permisos:
 | Tool | Que hace |
 |---|---|
 | `read` / `list` / `glob` / `grep` | explorar y leer el workspace |
-| `write` / `edit` | crear/sobrescribir y reemplazo exacto (`replaceAll` opcional) |
+| `write` / `edit` | crear/sobrescribir y reemplazo exacto (`replaceAll` opcional); devuelven un **diff** (`tools/diff.js`) que la consola colorea |
 | `bash` | comando en el root del workspace (timeout, cap de output) |
+| `git_status` / `git_diff` / `git_log` | estado, diff y log (solo lectura, `allow`) |
+| `git_commit` | `add` opcional + `commit`; **no** hace push (`ask`) |
 
 - Permisos en `tamnora.json` → `permissions`: `allow` \| `ask` \| `deny` (por tool o
   mapa de patrones para `bash`). Default: lectura `allow`, escritura/bash `ask`.

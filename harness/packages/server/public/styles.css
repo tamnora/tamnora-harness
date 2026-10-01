@@ -386,6 +386,11 @@ body.resizing * { cursor: col-resize !important; }
   overflow: auto;
 }
 .tool-card .tool-out:empty { display: none; }
+.tool-out .diff-line { display: block; }
+.tool-out .diff-add { color: var(--ok); }
+.tool-out .diff-del { color: var(--danger); }
+.tool-out .diff-eq { color: var(--muted); }
+.tool-out .diff-sep { color: var(--muted); opacity: 0.55; }
 
 .perm-card {
   border: 1px solid var(--warn);

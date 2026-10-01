@@ -9,9 +9,13 @@ export const DEFAULT_PERMISSIONS = {
   list: 'allow',
   glob: 'allow',
   grep: 'allow',
+  git_status: 'allow',
+  git_diff: 'allow',
+  git_log: 'allow',
   write: 'ask',
   edit: 'ask',
   bash: 'ask',
+  git_commit: 'ask',
 };
 
 function patternToRegExp(pattern) {
@@ -35,6 +39,7 @@ function matchPattern(pattern, subject) {
 
 function subjectFor(name, args) {
   if (name === 'bash') return args?.command ?? '';
+  if (name === 'git_commit') return args?.message ?? '';
   return args?.path ?? '';
 }
 

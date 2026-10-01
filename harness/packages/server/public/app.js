@@ -563,6 +563,28 @@ function ensureReasoning(message) {
   return body;
 }
 
+function renderToolOut(node, text) {
+  const content = String(text ?? '');
+  const lines = content.split('\n');
+  const adds = lines.filter((line) => line.startsWith('+ ')).length;
+  const dels = lines.filter((line) => line.startsWith('- ')).length;
+  if (adds === 0 || dels === 0) {
+    node.textContent = content;
+    return;
+  }
+  node.textContent = '';
+  for (const line of lines) {
+    const cls = line.startsWith('+ ')
+      ? 'diff-add'
+      : line.startsWith('- ')
+        ? 'diff-del'
+        : /^ {2}…/.test(line)
+          ? 'diff-sep'
+          : 'diff-eq';
+    node.appendChild(el('span', `diff-line ${cls}`, line));
+  }
+}
+
 function addToolCard(message, name, args) {
   const card = el('div', 'tool-card running');
   const head = el('div', 'tool-head');
@@ -963,7 +985,7 @@ async function sendMessage() {
           setActivity(active, 'thinking');
           if (lastTool) {
             const failed = /^Error|^Permiso denegado/i.test(String(data.result));
-            lastTool.out.textContent = truncate(data.result);
+            renderToolOut(lastTool.out, truncate(data.result));
             lastTool.card.classList.remove('running');
             lastTool.card.classList.add(failed ? 'failed' : 'done');
             lastTool.card.querySelector('.tool-glyph').textContent = failed ? '✗' : '✓';

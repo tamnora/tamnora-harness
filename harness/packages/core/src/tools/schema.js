@@ -116,6 +116,62 @@ export const TOOL_DEFINITIONS = [
       },
     },
   },
+  {
+    type: 'function',
+    function: {
+      name: 'git_status',
+      description: 'Show the git working-tree status (short) and current branch.',
+      parameters: { type: 'object', properties: {}, required: [] },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'git_diff',
+      description: 'Show a git diff. Default: unstaged changes. Use staged or a ref (e.g. HEAD~1).',
+      parameters: {
+        type: 'object',
+        properties: {
+          path: { type: 'string', description: 'Limit the diff to this path' },
+          staged: { type: 'boolean', description: 'Diff staged (--staged) changes' },
+          ref: { type: 'string', description: 'Compare against a ref, e.g. HEAD~1 or a branch' },
+        },
+        required: [],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'git_log',
+      description: 'Show recent commits (one line each).',
+      parameters: {
+        type: 'object',
+        properties: { limit: { type: 'integer', description: 'Number of commits (default 20)' } },
+        required: [],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'git_commit',
+      description:
+        'Commit changes. Optionally stage the given files first. Requires a message. Does not push.',
+      parameters: {
+        type: 'object',
+        properties: {
+          message: { type: 'string', description: 'Commit message' },
+          files: {
+            type: 'array',
+            items: { type: 'string' },
+            description: 'Files to stage before committing (optional)',
+          },
+        },
+        required: ['message'],
+      },
+    },
+  },
 ];
 
 export const TOOL_NAMES = TOOL_DEFINITIONS.map((d) => d.function.name);

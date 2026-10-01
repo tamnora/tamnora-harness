@@ -25,6 +25,8 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
   antiguos cuando la sesion se acerca al limite del modelo (evento `trim`).
 - Consola responsive: en movil la barra lateral es un drawer con backdrop, el
   topbar envuelve y la conversacion usa todo el ancho.
+- Tools de Git (`git_status`, `git_diff`, `git_log`, `git_commit`) y diff
+  coloreado en la consola para los cambios de `write`/`edit`.
 - CI multi-plataforma y analisis de la consola web del harness.
 
 ### Cambiado
