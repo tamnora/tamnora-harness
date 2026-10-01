@@ -10,6 +10,8 @@ import { serveCommand } from './commands/serve.js';
 import { serverCommand } from './commands/server.js';
 import { userCommand } from './commands/user.js';
 import { bridgeCommand } from './commands/bridge.js';
+import { updateCommand } from './commands/update.js';
+import { autostartCommand } from './commands/autostart.js';
 import { doctorCommand } from './commands/doctor.js';
 import { tuiCommand } from './commands/tui.js';
 import { color } from './ui/color.js';
@@ -25,6 +27,8 @@ const COMMANDS = {
   server: serverCommand,
   user: userCommand,
   bridge: bridgeCommand,
+  update: updateCommand,
+  autostart: autostartCommand,
   doctor: doctorCommand,
 };
 
@@ -75,8 +79,10 @@ Uso:
   tamnora server [--init|--start|--reload|--stop|--status|--logs]   Server en segundo plano
   tamnora user                    Usuario local (login del server)
   tamnora bridge [--start|--reload|--stop|--status]   Tunel publico (tunnelmole) + QR
+  tamnora autostart install|remove    Arranque automatico del server
   tamnora serve                   Consola web local (primer plano)
   tamnora doctor                  Verificar Node, casa, puerto y base
+  tamnora update                  Buscar/instalar una version nueva
   tamnora init                    Crear tamnora.json
 
 También: tamnora repl · tamnora tui

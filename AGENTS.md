@@ -214,3 +214,13 @@ HTTP y stdio. `connectMcpServer` elige el transporte (`mcpTransport`): `{ "url":
 - Mensajes de commit en espanol, con prefijos tipo `feat:`/`fix:`.
 - No commitear, hacer push ni abrir PRs salvo que se pida explicitamente.
 - Nunca commitear `.tamnora/`, `tamnora.json`, `.env*`, `.npmrc`, `*.db`.
+
+## Release y mantenimiento
+
+- `tamnora update [--check|--yes]`: compara con npm e instala la ultima version.
+- `tamnora autostart install|remove`: arranque automatico del server (Acceso
+  directo+VBS en Windows, LaunchAgent en macOS, systemd user en Linux).
+- Release (solo el dueno): `npm run release -- <patch|minor|major|prerelease|X.Y.Z>`
+  (`scripts/release.mjs`). Actualiza `package.json` + `CHANGELOG.md`, commitea
+  `chore(release): vX.Y.Z`, taggea, hace push y publica en npm. `--dry-run`,
+  `--tag`, `--notes`, `--preid`, `--yes`, `--skip-tests`, `--no-push`.

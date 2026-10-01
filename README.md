@@ -39,6 +39,8 @@ tamnora server --stop
 tamnora server --status
 tamnora server --logs --follow
 tamnora doctor                # verifica Node, casa, puerto y base
+tamnora update                # busca/instala una version nueva
+tamnora autostart install     # arranque automatico del server
 ```
 
 `tamnora server` corre en segundo plano y **sobrevive al cierre de la consola**

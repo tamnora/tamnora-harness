@@ -16,7 +16,9 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 - Login real (cookie firmada + CSRF + lockout) y `tamnora user` (scrypt).
 - `tamnora bridge --start|--reload|--stop|--status`: tunel publico (tunnelmole)
   con QR para abrir la URL desde el celular.
-- `tamnora doctor`.
+- `tamnora doctor`, `tamnora update` y `tamnora autostart install|remove`.
+- `scripts/release.mjs`: release con guard de credenciales, changelog, tag, push
+  y `npm publish` (con `--dry-run`).
 - CI multi-plataforma y analisis de la consola web del harness.
 
 ### Cambiado
