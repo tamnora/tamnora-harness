@@ -16,27 +16,11 @@
         document.documentElement.dataset.theme = theme === 'dark' ? 'dark' : 'paper';
       })();
       (function () {
-        var params = new URLSearchParams(location.search);
-        var entered = params.has('entered');
-        if (entered) {
-          try {
-            localStorage.setItem('tamnora-console-entered', '1');
-          } catch {
-            // storage unavailable
-          }
-          try {
-            history.replaceState(null, '', location.pathname);
-          } catch {
-            // history unavailable
-          }
-        } else {
-          try {
-            entered = localStorage.getItem('tamnora-console-entered') === '1';
-          } catch {
-            entered = false;
-          }
-        }
-        if (!entered) location.replace('/landing');
+        // La consola resuelve el acceso con /api/auth/me; mientras tanto, oculta.
+        var style = document.createElement('style');
+        style.textContent = "html[data-auth='pending'] body { visibility: hidden }";
+        document.head.appendChild(style);
+        document.documentElement.dataset.auth = 'pending';
       })();
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />

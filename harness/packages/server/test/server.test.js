@@ -5,6 +5,7 @@ import { mkdtemp, mkdir, writeFile, readFile, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createTamnoraServer } from '../src/index.js';
+import { setHome, ensureApp, readApp, writeApp, makeUser } from '../../core/src/index.js';
 
 const fakeProvider = {
   id: 'fake',
@@ -16,6 +17,7 @@ const fakeProvider = {
 
 async function startServer(overrides = {}) {
   const cwd = overrides.cwd ?? (await mkdtemp(path.join(tmpdir(), 'tamnora-srv-')));
+  setHome(cwd);
   const instance = await createTamnoraServer({
     cwd,
     dbPath: path.join(cwd, 'tamnora.db'),
@@ -674,6 +676,65 @@ test('sessions and chat accept a workspace cwd', async () => {
     const list = await (await fetch(`${base}/api/sessions`)).json();
     const fromChat = list.sessions.find((s) => s.cwd === path.resolve(root) && s.title !== 'Con carpeta');
     assert.ok(fromChat);
+  } finally {
+    await instance.close();
+  }
+});
+
+test('requires login and CSRF when a user is configured', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-auth-'));
+  setHome(cwd);
+  const app = ensureApp();
+  app.user = makeUser('admin', 'secreto123');
+  writeApp(app);
+  assert.equal(readApp().user.name, 'admin');
+
+  const instance = await createTamnoraServer({
+    cwd,
+    dbPath: path.join(cwd, 'tamnora.db'),
+    loadMcp: false,
+    resolveProvider: () => ({ provider: fakeProvider, config: {} }),
+  });
+  const info = await instance.listen({ port: 0 });
+  const base = info.url;
+  try {
+    const unauth = await fetch(`${base}/api/providers`);
+    assert.equal(unauth.status, 401);
+
+    const bad = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'admin', password: 'nope' }),
+    });
+    assert.equal(bad.status, 401);
+
+    const login = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'admin', password: 'secreto123' }),
+    });
+    assert.equal(login.status, 200);
+    const cookie = login.headers.get('set-cookie');
+    assert.ok(cookie);
+    const csrf = (await login.json()).csrf;
+    assert.ok(csrf);
+
+    const authed = await fetch(`${base}/api/providers`, { headers: { cookie } });
+    assert.equal(authed.status, 200);
+
+    const noCsrf = await fetch(`${base}/api/settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', cookie },
+      body: JSON.stringify({ provider: 'openrouter' }),
+    });
+    assert.equal(noCsrf.status, 403);
+
+    const withCsrf = await fetch(`${base}/api/settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', cookie, 'x-csrf': csrf },
+      body: JSON.stringify({ provider: 'openrouter' }),
+    });
+    assert.equal(withCsrf.status, 200);
   } finally {
     await instance.close();
   }

@@ -8,6 +8,7 @@ import { initCommand } from './commands/init.js';
 import { mcpCommand } from './commands/mcp.js';
 import { serveCommand } from './commands/serve.js';
 import { serverCommand } from './commands/server.js';
+import { userCommand } from './commands/user.js';
 import { doctorCommand } from './commands/doctor.js';
 import { tuiCommand } from './commands/tui.js';
 import { color } from './ui/color.js';
@@ -21,6 +22,7 @@ const COMMANDS = {
   mcp: mcpCommand,
   serve: serveCommand,
   server: serverCommand,
+  user: userCommand,
   doctor: doctorCommand,
 };
 
@@ -69,6 +71,7 @@ Uso:
   tamnora eval <dataset.jsonl>    Correr un dataset de evaluación
   tamnora mcp                     Listar servidores y herramientas MCP
   tamnora server [--init|--start|--reload|--stop|--status|--logs]   Server en segundo plano
+  tamnora user                    Usuario local (login del server)
   tamnora serve                   Consola web local (primer plano)
   tamnora doctor                  Verificar Node, casa, puerto y base
   tamnora init                    Crear tamnora.json

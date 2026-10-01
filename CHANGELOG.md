@@ -9,9 +9,17 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
 ### Agregado
 
-- Consola web (TUI y servidor HTTP) del harness con agente, tools y evaluacion.
+- Casa global de Tamnora (`TAMNORA_HOME` / datos del sistema) con `app.json`,
+  base SQLite global, logs y runtime.
+- `tamnora server --init|--start|--reload|--stop|--status|--logs`: daemon en
+  segundo plano que sobrevive al cierre de la consola.
+- Login real (cookie firmada + CSRF + lockout) y `tamnora user` (scrypt).
+- `tamnora doctor`.
+- CI multi-plataforma y analisis de la consola web del harness.
 
 ### Cambiado
 
 - El chat SPA se separo a su propio repositorio (`tamnora-chat`).
 - La raiz del repo pasa a ser el paquete publicable `@danieltmn/tamnora`.
+- Puerto default `4517`; la base SQLite es global (migra la legacy por proyecto).
+- La landing pasa de login cosmetico a autenticacion real.

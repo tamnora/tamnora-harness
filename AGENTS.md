@@ -146,6 +146,11 @@ pnpm tamnora doctor            # verifica Node, casa, puerto y base
 - El daemon (`cli/src/commands/server.js`) escribe `runtime.json` + `.tamnora.pid`,
   lanza el hijo detached (`TAMNORA_DETACHED=1`) y lo detiene con `killPid`
   (`cli/src/lib/daemon.js`).
+- **Autenticacion** (`server/src/auth.js` + `routes/auth.js`): cookie de sesion
+  firmada (HMAC, HttpOnly), CSRF (`x-csrf`), lockout por intentos y `isSecure`
+  detras del tunel. Si hay usuario en `app.json`, **toda** `/api/*` pide sesion
+  salvo `/api/health`, `/api/auth/me` y `/api/auth/login`. El usuario se maneja
+  por CLI: `tamnora user --name <n> --password <p>` (hash scrypt + `pv`).
 
 | Endpoint | Que hace |
 |---|---|

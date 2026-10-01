@@ -21,6 +21,7 @@ import {
   readRuntime,
   writeRuntime,
   clearRuntime,
+  stopRunningServer,
   portHint,
   tailLines,
 } from '../lib/daemon.js';
@@ -123,7 +124,7 @@ async function cmdStart(values) {
 
   if (!foreground) {
     const bin = process.argv[1];
-    const args = [bin, 'server', '--stream'];
+    const args = [bin, 'server', '--stream', '--port', String(port), '--host', host];
     if (values.dir) args.push('--dir', cwd);
     if (process.env.TAMNORA_HOME) args.push('--home', process.env.TAMNORA_HOME);
     if (values.yes) args.push('--yes');
@@ -197,6 +198,9 @@ async function runForeground({ values, port, host, cwd }) {
     /* nada */
   }
   log(`Tamnora escuchando en ${info.url} (workspace ${cwd})`);
+  if (!instance.ctx.authEnabled) {
+    log('aviso: sin usuario configurado; el server no pide login. Crea uno: tamnora user --name <n> --password <p>');
+  }
 
   return new Promise((resolve) => {
     let closing = false;
@@ -297,20 +301,6 @@ function readPid() {
   } catch {
     return 0;
   }
-}
-
-function stopRunningServer() {
-  const rt = readRuntime();
-  if (!rt || !pidAlive(rt.pid)) {
-    clearRuntime();
-    return false;
-  }
-  killPid(rt.pid);
-  if (Array.isArray(rt.children)) {
-    for (const c of rt.children) killPid(c);
-  }
-  clearRuntime();
-  return true;
 }
 
 function waitForRuntime(childPid, isDead, timeoutMs) {

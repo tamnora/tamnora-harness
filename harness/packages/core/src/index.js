@@ -46,6 +46,7 @@ export {
   migrateLegacyDb,
 } from './config/home.js';
 export { DEFAULT_APP, readApp, writeApp, ensureApp, randomToken } from './config/app.js';
+export { hashPassword, verifyPassword, userValidName, makeUser } from './config/identity.js';
 export { composeProviderSettings } from './config/providers.js';
 export {
   createTools,

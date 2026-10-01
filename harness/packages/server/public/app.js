@@ -3,6 +3,7 @@
 import { renderMarkdown } from './markdown.js';
 
 const $ = (sel) => document.querySelector(sel);
+let csrfToken = '';
 const state = {
   sessionId: null,
   streaming: false,
@@ -80,9 +81,12 @@ function truncate(value, max = 400) {
 /* --- HTTP / SSE ---------------------------------------------------------- */
 
 async function api(path, { method = 'GET', body } = {}) {
+  const headers = {};
+  if (body) headers['Content-Type'] = 'application/json';
+  if (method !== 'GET' && csrfToken) headers['x-csrf'] = csrfToken;
   const res = await fetch(path, {
     method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    headers,
     body: body ? JSON.stringify(body) : undefined,
   });
   if (!res.ok) {
@@ -98,9 +102,11 @@ async function api(path, { method = 'GET', body } = {}) {
 }
 
 async function streamPost(url, body, onEvent) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (csrfToken) headers['x-csrf'] = csrfToken;
   const res = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify(body),
   });
   if (!res.ok) {
@@ -235,12 +241,14 @@ applyTheme(document.documentElement.dataset.theme || 'paper');
 
 const logout = $('#logout');
 if (logout) {
-  logout.addEventListener('click', () => {
+  logout.addEventListener('click', async (event) => {
+    event.preventDefault();
     try {
-      localStorage.removeItem('tamnora-console-entered');
+      await api('/api/auth/logout', { method: 'POST' });
     } catch {
-      // storage unavailable
+      // igual salimos
     }
+    location.href = '/landing';
   });
 }
 
@@ -1830,6 +1838,14 @@ try {
 /* --- boot ---------------------------------------------------------------- */
 
 async function boot() {
+  const auth = await api('/api/auth/me').catch(() => null);
+  if (auth?.enabled && !auth.authenticated) {
+    location.replace('/landing');
+    return;
+  }
+  csrfToken = auth?.csrf || '';
+  document.documentElement.dataset.auth = 'ok';
+
   const health = await api('/api/health').catch(() => null);
   if (health?.cwd) {
     document.title = `Tamnora Console · ${health.cwd}`;

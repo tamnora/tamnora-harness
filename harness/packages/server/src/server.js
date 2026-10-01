@@ -8,6 +8,7 @@ import {
   Store,
   databasePath,
   homeDir,
+  readApp,
   resolveProviderRuntime,
   resolveApiKey,
   composeProviderSettings,
@@ -17,6 +18,8 @@ import { sendJson, sendError } from './lib/http.js';
 import { createPromptBuilder, DEFAULT_SYSTEM_PROMPT } from './lib/prompt.js';
 import { createApprovalBroker } from './lib/approvals.js';
 import { createStaticHandler } from './static.js';
+import { requireLogin, requireCsrf } from './auth.js';
+import { registerAuth } from './routes/auth.js';
 import { registerSessions } from './routes/sessions.js';
 import { registerFolders } from './routes/folders.js';
 import { registerFiles } from './routes/files.js';
@@ -40,6 +43,8 @@ function readVersion() {
 }
 
 const DEFAULT_PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
+
+const AUTH_OPEN = new Set(['/api/health', '/api/auth/login', '/api/auth/me']);
 
 /**
  * Create the harness HTTP server (REST + SSE) bound to a project directory.
@@ -65,6 +70,8 @@ export async function createTamnoraServer({
   dbPath,
 } = {}) {
   const config = await loadConfig(cwd);
+  const app = readApp();
+  const authEnabled = Boolean(app.user && app.user.password);
   const store = new Store(dbPath ?? databasePath(cwd));
   const systemPromptFor = createPromptBuilder({ cwd, files: config.instructions });
   const systemPrompt = (await systemPromptFor(cwd)) || DEFAULT_SYSTEM_PROMPT;
@@ -101,6 +108,8 @@ export async function createTamnoraServer({
   const ctx = {
     cwd,
     config,
+    app,
+    authEnabled,
     store,
     systemPrompt,
     systemPromptFor,
@@ -133,6 +142,7 @@ export async function createTamnoraServer({
     });
   });
 
+  registerAuth(route, ctx);
   registerSessions(route, ctx);
   registerFolders(route, ctx);
   registerFiles(route, ctx);
@@ -169,6 +179,10 @@ export async function createTamnoraServer({
     if (url.pathname.startsWith('/api/')) {
       const matched = matchRoute(req.method, url.pathname);
       if (!matched) return sendError(res, 404, `Ruta no encontrada: ${req.method} ${url.pathname}`);
+      if (authEnabled && !AUTH_OPEN.has(url.pathname)) {
+        if (!requireLogin(app, req, res)) return;
+        if (req.method !== 'GET' && req.method !== 'HEAD' && !requireCsrf(app, req, res)) return;
+      }
       try {
         await matched.handler({ req, res, params: matched.params, query: url.searchParams });
       } catch (error) {

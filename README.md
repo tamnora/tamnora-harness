@@ -49,6 +49,19 @@ Tamnora (override con `--home` o `TAMNORA_HOME`):
 - macOS: `~/Library/Application Support/tamnora`
 - Linux: `~/.config/tamnora`
 
+### Login
+
+```bash
+tamnora user --name <n> --password <p>   # crea/cambia el usuario local
+tamnora user                            # muestra el usuario
+tamnora user remove                     # el server deja de pedir login
+```
+
+Con un usuario configurado, **todas** las rutas `/api/*` piden sesion (cookie
+firmada + CSRF) y la landing pasa a ser el login real; sin usuario, el server
+corre en modo local sin login. Al cambiar el usuario se detiene el server
+(volvelo a arrancar con `tamnora server --start`).
+
 ### Acceso remoto
 
 ```bash

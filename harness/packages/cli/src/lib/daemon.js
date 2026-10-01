@@ -124,6 +124,21 @@ export function portHint(port) {
   return pids.map((p) => `PID ${p}${describePid(p) ? ` (${describePid(p)})` : ''}`).join(', ');
 }
 
+/** Detiene el server en ejecucion (si lo hay). Devuelve true si habia uno. */
+export function stopRunningServer() {
+  const rt = readRuntime();
+  if (!rt || !pidAlive(rt.pid)) {
+    clearRuntime();
+    return false;
+  }
+  killPid(rt.pid);
+  if (Array.isArray(rt.children)) {
+    for (const c of rt.children) killPid(c);
+  }
+  clearRuntime();
+  return true;
+}
+
 export function tailLines(file, n) {
   try {
     const lines = readFileSync(file, 'utf8')
