@@ -108,14 +108,22 @@ export function distTagFor(version, override) {
 function changelogNotes() {
   let last = null;
   try {
-    last = execFileSync('git', ['describe', '--tags', '--abbrev=0'], { cwd: root, encoding: 'utf8' }).trim();
+    last = execFileSync('git', ['describe', '--tags', '--abbrev=0'], {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
   } catch {
     /* sin tags todavia */
   }
   const range = last ? `${last}..HEAD` : 'HEAD';
   let out = '';
   try {
-    out = execFileSync('git', ['log', range, '--pretty=format:%s', '--no-merges'], { cwd: root, encoding: 'utf8' });
+    out = execFileSync('git', ['log', range, '--pretty=format:%s', '--no-merges'], {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
   } catch {
     out = '';
   }
