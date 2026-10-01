@@ -1,5 +1,6 @@
 # Logs
 logs
+logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -7,6 +8,7 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Dependencias y builds
 node_modules
 dist
 dist-ssr
@@ -17,6 +19,7 @@ dist-ssr
 !.vscode/extensions.json
 .idea
 .DS_Store
+Thumbs.db
 *.suo
 *.ntvs*
 *.njsproj
@@ -26,7 +29,23 @@ dist-ssr
 # Playwright MCP snapshots
 .playwright-mcp/
 
-# Tamnora harness local state (SQLite DB, runs)
+# Tamnora: estado local (SQLite, runs) y casa global
 .tamnora/
+*.db
+*.db-wal
+*.db-shm
 
+# Credenciales locales (nunca commitear)
 .env
+.env.*
+.npmrc
+.deploy.env
+
+# Config local del harness (la plantilla tamnora.example.json SI se commitea)
+tamnora.json
+
+# Empaquetados y artefactos
+*.tgz
+*.zip
+coverage/
+backups/

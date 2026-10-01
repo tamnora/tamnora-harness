@@ -1,23 +1,68 @@
 {
-  "name": "tamnora-harness",
-  "private": true,
+  "name": "@danieltmn/tamnora",
   "version": "0.0.0",
+  "description": "Harness local para IAs: agente CLI-first con TUI, consola web y evaluacion. Node puro, sin dependencias.",
   "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "author": "tamnora",
+  "license": "MIT",
+  "homepage": "https://github.com/tamnora/tamnora-harness#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tamnora/tamnora-harness.git"
+  },
+  "bugs": {
+    "url": "https://github.com/tamnora/tamnora-harness/issues"
+  },
+  "keywords": [
+    "tamnora",
+    "harness",
+    "ai",
+    "agent",
+    "cli",
+    "tui",
+    "llm",
+    "mcp",
+    "opencode",
+    "ollama"
+  ],
+  "bin": {
+    "tamnora": "harness/packages/cli/bin/tamnora.mjs",
+    "tamnora-server": "harness/packages/server/bin/tamnora-server.mjs"
+  },
+  "engines": {
+    "node": ">=22.5"
+  },
+  "files": [
+    "bin",
+    "harness/packages",
+    "harness/scripts",
+    "harness/tamnora.example.json",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "SECURITY.md"
+  ],
   "scripts": {
-    "dev": "pnpm --filter tamnora-chat dev",
-    "build": "pnpm --filter tamnora-chat build",
-    "preview": "pnpm --filter tamnora-chat preview",
     "tamnora": "node --disable-warning=ExperimentalWarning harness/packages/cli/bin/tamnora.mjs",
     "serve": "node --disable-warning=ExperimentalWarning harness/packages/server/bin/tamnora-server.mjs",
     "mock": "node harness/scripts/mock-provider.mjs",
     "test": "node --disable-warning=ExperimentalWarning --test \"harness/packages/*/test/*.test.js\"",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "prepublishOnly": "npm test"
+  },
+  "release": {
+    "npmOwner": "danieltmn",
+    "gitRemote": "tamnora/tamnora-harness",
+    "gitOwner": "tamnora",
+    "branch": "main"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",
     "eslint": "^9.39.4",
-    "eslint-plugin-react-hooks": "^7.0.1",
-    "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.4.0"
   }
 }
