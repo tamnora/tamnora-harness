@@ -175,9 +175,9 @@ select, input, textarea {
 select:focus, input:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
 
 /* layout ------------------------------------------------------------------ */
-main { flex: 1; min-height: 0; display: flex; }
-.view { display: none; flex: 1; min-height: 0; }
-.view.active { display: flex; }
+main { flex: 1; min-height: 0; min-width: 0; display: flex; }
+.view { display: none; flex: 1; min-height: 0; min-width: 0; }
+.view.active { display: flex; min-width: 0; }
 
 .btn {
   background: var(--theirs);
@@ -259,9 +259,9 @@ main { flex: 1; min-height: 0; display: flex; }
 .rail-exit:hover { color: var(--accent); }
 
 .conversation { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-.panes { flex: 1; min-height: 0; display: flex; }
-.panes > .messages { flex: 1; min-height: 0; }
-.messages { flex: 1; overflow-y: auto; padding: 20px 24px 28px; display: flex; flex-direction: column; gap: 20px; }
+.panes { flex: 1; min-height: 0; display: flex; min-width: 0; }
+.panes > .messages { flex: 1; min-height: 0; min-width: 0; }
+.messages { flex: 1; overflow-y: auto; overflow-x: hidden; min-width: 0; padding: 20px 24px 28px; display: flex; flex-direction: column; gap: 20px; }
 
 /* resizable gutters -------------------------------------------------------- */
 .resizer {
@@ -350,15 +350,17 @@ body.resizing * { cursor: col-resize !important; }
 .msg.assistant::before { content: 'tamnora'; }
 .bubble {
   max-width: 900px;
+  min-width: 0;
   padding-left: 12px;
   border-left: 2px solid var(--border);
   white-space: pre-wrap;
   word-break: break-word;
+  overflow-wrap: anywhere;
 }
 .msg.user .bubble { border-left-color: var(--mine); color: var(--text); }
 .bubble .tools { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
 
-.tool-card { font-size: 12.5px; border-left: 2px solid var(--border); padding-left: 10px; }
+.tool-card { font-size: 12.5px; border-left: 2px solid var(--border); padding-left: 10px; min-width: 0; }
 .tool-card .tool-head { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
 .tool-card .tool-glyph { color: var(--muted); flex: 0 0 auto; }
 .tool-card.running .tool-glyph { color: var(--accent); animation: pulse 1s steps(2, start) infinite; }
@@ -748,12 +750,22 @@ pre.code code { background: none; border: 0; padding: 0; font-size: 12.5px; }
     margin-left: 0;
     flex: 1 1 100%;
     flex-wrap: wrap;
-    row-gap: 8px;
+    gap: 8px;
+  }
+  #mode,
+  #provider {
+    flex: 1 1 42%;
+  }
+  #model {
+    flex: 1 1 100%;
   }
   .settings select {
-    flex: 1 1 120px;
     min-width: 0;
     max-width: none;
+  }
+  .settings .check,
+  .settings .btn.icon {
+    flex: 0 0 auto;
   }
 
   /* sidebar como drawer deslizante */
