@@ -896,6 +896,10 @@ async function sendMessage() {
         model: modelSelect.value || undefined,
         mode: modeSelect.value || undefined,
         yes: yesInput.checked ? true : undefined,
+        contextTokens: (() => {
+          const context = Number(modelSelect.selectedOptions[0]?.dataset.context) || 0;
+          return context ? Math.floor(context * 0.8) : undefined;
+        })(),
       },
       (event, data) => {
         if (event === 'start') {
@@ -940,6 +944,8 @@ async function sendMessage() {
           if (!sawText) setText(active, `⚠ ${data.seconds} s sin respuesta del modelo (proveedor caído o muy lento). Sigo esperando...`);
         } else if (event === 'retry') {
           if (!sawText) setText(active, `↻ reintentando (${data.attempt}) en ${Math.round((data.delayMs || 0) / 1000)} s...`);
+        } else if (event === 'trim') {
+          active.tools.appendChild(el('div', 'chip', `✂ contexto recortado (${data.trimmed} resultados, ${data.dropped} mensajes)`));
         } else if (event === 'warning') {
           active.tools.appendChild(el('div', 'chip', `⚠ ${data.message}`));
         } else if (event === 'error') {

@@ -1,4 +1,5 @@
 import { withRetry, isRetryableError } from '../providers/resilience.js';
+import { trimContext, estimateTokens } from './context.js';
 
 export const MAX_TOOL_ROUNDS = 8;
 
@@ -41,6 +42,7 @@ export async function runAgent({
   stallWarnMs = 90000,
   retries = 2,
   retryDelayMs = 500,
+  contextTokens = 0,
 }) {
   const working = [...messages];
   let usageTotal = null;
@@ -60,6 +62,23 @@ export async function runAgent({
 
     const stall = createStallGuard(onEvent, stallWarnMs);
     let emitted = false;
+
+    // Presupuesto de contexto: el recorte va sobre una copia; `working` sigue
+    // completo para persistir el historial con indices estables.
+    let contextMessages = working;
+    if (contextTokens > 0) {
+      const trimmedResult = trimContext(working, { maxTokens: contextTokens });
+      contextMessages = trimmedResult.messages;
+      if (trimmedResult.trimmed || trimmedResult.dropped) {
+        onEvent?.({
+          type: 'trim',
+          trimmed: trimmedResult.trimmed,
+          dropped: trimmedResult.dropped,
+          tokens: estimateTokens(contextMessages),
+        });
+      }
+    }
+
     let result;
     try {
       result = await withRetry(
@@ -67,7 +86,7 @@ export async function runAgent({
           if (attempt > 0) emitted = false;
           return provider.streamChat(config, {
             model,
-            messages: working,
+            messages: contextMessages,
             tools,
             signal,
             onEvent: (event) => {

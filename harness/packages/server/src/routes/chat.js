@@ -172,6 +172,7 @@ export function registerChat(route, ctx) {
         signal: controller.signal,
         maxRounds: Number(body.maxRounds) || ctx.config.maxRounds || MAX_TOOL_ROUNDS,
         stallWarnMs: body.stallWarnMs ?? ctx.config.stallWarnMs,
+        contextTokens: Number(body.contextTokens) || ctx.config.contextTokens || 0,
         onEvent(event) {
           if (event.type === 'text') partials.push('text', { delta: event.delta, full: event.full });
           else if (event.type === 'reasoning') partials.push('reasoning', { delta: event.delta, full: event.full });
@@ -181,6 +182,9 @@ export function registerChat(route, ctx) {
           } else if (event.type === 'retry') {
             partials.flush();
             sse.event('retry', { attempt: event.attempt, delayMs: event.delayMs, message: event.message });
+          } else if (event.type === 'trim') {
+            partials.flush();
+            sse.event('trim', { trimmed: event.trimmed, dropped: event.dropped, tokens: event.tokens });
           } else if (event.type === 'tool_round') {
             partials.flush();
             sse.event('tools', { toolCalls: event.toolCalls });
