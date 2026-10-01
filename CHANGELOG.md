@@ -27,6 +27,8 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
   topbar envuelve y la conversacion usa todo el ancho.
 - Tools de Git (`git_status`, `git_diff`, `git_log`, `git_commit`) y diff
   coloreado en la consola para los cambios de `write`/`edit`.
+- Acciones por mensaje en la consola: copiar, editar, regenerar y borrar desde
+  ese punto (`POST /api/sessions/:id/truncate`).
 - CI multi-plataforma y analisis de la consola web del harness.
 
 ### Cambiado

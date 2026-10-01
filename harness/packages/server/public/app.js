@@ -497,10 +497,80 @@ function addMessage(role, text = '', pane = activePane) {
   bubble.append(textEl, tools, activity);
   wrap.appendChild(bubble);
   pane.appendChild(wrap);
-  const message = { role, bubble, textEl, tools, activity, reasoningEl: null };
+  const message = { role, wrap, bubble, textEl, tools, activity, reasoningEl: null, id: null };
+  addMessageActions(message);
   if (text) setText(message, text);
   scrollMessages(pane);
   return message;
+}
+
+function addMessageActions(message) {
+  const actions = el('div', 'msg-actions');
+  actions.appendChild(button('copiar', () => copyMessage(message), 'msg-act'));
+  if (message.role === 'assistant') {
+    actions.appendChild(button('regenerar', () => regenerate(message), 'msg-act'));
+  }
+  if (message.role === 'user') {
+    actions.appendChild(button('editar', () => editMessage(message), 'msg-act'));
+  }
+  actions.appendChild(button('borrar desde acá', () => deleteFrom(message), 'msg-act danger'));
+  message.bubble.appendChild(actions);
+  message.actions = actions;
+}
+
+function messageId(message) {
+  return message.wrap?.dataset.messageId || message.id || null;
+}
+
+function copyMessage(message) {
+  const text = message.role === 'assistant' ? message.textEl.innerText : message.textEl.textContent;
+  const write = navigator.clipboard?.writeText(text);
+  if (write?.catch) write.catch(() => {});
+}
+
+async function reloadPane(id) {
+  const record = state.panes.get(id);
+  if (!record) return;
+  const detail = await api(`/api/sessions/${id}`).catch(() => null);
+  if (!detail) return;
+  record.el.replaceChildren();
+  for (const stored of detail.messages) renderStored(stored, record.el);
+  if (!detail.messages.length) record.el.appendChild(el('div', 'empty', 'Sesión vacía.'));
+}
+
+async function regenerate(message) {
+  const id = message?.wrap?.closest('.messages')?.dataset.session || state.sessionId;
+  if (!id || state.panes.get(id)?.working) return;
+  const detail = await api(`/api/sessions/${id}`).catch(() => null);
+  if (!detail) return;
+  const messages = detail.messages || [];
+  let lastUser = null;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i].role === 'user') {
+      lastUser = messages[i];
+      break;
+    }
+  }
+  if (!lastUser) return;
+  await api(`/api/sessions/${id}/truncate`, { method: 'POST', body: { fromId: lastUser.id } }).catch(() => {});
+  await reloadPane(id);
+  chatInput.value = userText(lastUser.content);
+  await sendMessage();
+}
+
+function editMessage(message) {
+  const id = messageId(message);
+  chatInput.value = message.textEl.textContent;
+  chatInput.focus();
+  state.pendingEdit = id ? { fromId: id } : null;
+}
+
+async function deleteFrom(message) {
+  const id = messageId(message);
+  if (!id || !window.confirm('¿Borrar este mensaje y todo lo posterior?')) return;
+  const sessionKey = state.sessionId;
+  await api(`/api/sessions/${sessionKey}/truncate`, { method: 'POST', body: { fromId: id } }).catch(() => {});
+  await reloadPane(sessionKey);
 }
 
 const ACTIVITY = {
@@ -657,9 +727,17 @@ function userImages(content) {
 function renderStored(message, pane) {
   if (message.role === 'user') {
     const bubble = addMessage('user', userText(message.content), pane);
+    if (message.id) {
+      bubble.id = message.id;
+      bubble.wrap.dataset.messageId = message.id;
+    }
     appendImages(bubble, userImages(message.content));
   } else if (message.role === 'assistant') {
     const bubble = addMessage('assistant', typeof message.content === 'string' ? message.content : '', pane);
+    if (message.id) {
+      bubble.id = message.id;
+      bubble.wrap.dataset.messageId = message.id;
+    }
     for (const call of message.tool_calls ?? []) {
       const tool = addToolCard(
         bubble,
@@ -922,6 +1000,15 @@ async function sendMessage() {
     state.pendingInput = input;
     openFolderPicker();
     return;
+  }
+
+  if (state.pendingEdit) {
+    await api(`/api/sessions/${state.sessionId}/truncate`, {
+      method: 'POST',
+      body: { fromId: state.pendingEdit.fromId },
+    }).catch(() => {});
+    await reloadPane(state.sessionId);
+    state.pendingEdit = null;
   }
 
   const pane = activePane;

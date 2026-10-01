@@ -153,6 +153,16 @@ export class Store {
     this.db.prepare(`DELETE FROM messages WHERE session_id = ?`).run(sessionId);
   }
 
+  /** Borra desde `messageId` (incluido) hasta el final. Devuelve cuantos borro. */
+  deleteMessagesFrom(sessionId, messageId) {
+    const row = this.db
+      .prepare(`SELECT rowid FROM messages WHERE id = ? AND session_id = ?`)
+      .get(messageId, sessionId);
+    if (!row) return 0;
+    const info = this.db.prepare(`DELETE FROM messages WHERE session_id = ? AND rowid >= ?`).run(sessionId, row.rowid);
+    return info.changes;
+  }
+
   sessionTokens(sessionId) {
     const row = this.db
       .prepare(
@@ -219,6 +229,7 @@ export class Store {
       .all(sessionId)
       .map((row) => {
         const message = {
+          id: row.id,
           role: row.role,
           content: parseJson(row.content),
         };

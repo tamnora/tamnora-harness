@@ -162,6 +162,7 @@ pnpm tamnora doctor            # verifica Node, casa, puerto y base
 | `PUT /api/providers/:id`, `DELETE`, `POST /api/providers/:id/test` | alta/baja/edicion y prueba |
 | `GET/PUT /api/settings` | provider/model activos |
 | `GET/POST /api/sessions`, `GET/DELETE /api/sessions/:id` | sesiones + mensajes (`POST` acepta `cwd`) |
+| `POST /api/sessions/:id/truncate` | borra desde `fromId` (editar/regenerar/borrar en la consola) |
 | `GET /api/folders` / `POST /api/folders` | navegador y creacion de carpetas (solo loopback) |
 | `GET /api/files`, `GET /api/files/content` | explorador de archivos del workspace (solo lectura) |
 | `POST /api/chat` | **SSE**: `start`, `text`, `reasoning`, `stall`, `retry`, `trim`, `tool_call`, `tool_result`, `done`, `warning`, `error` |

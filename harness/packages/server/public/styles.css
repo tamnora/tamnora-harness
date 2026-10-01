@@ -358,6 +358,20 @@ body.resizing * { cursor: col-resize !important; }
   overflow-wrap: anywhere;
 }
 .msg.user .bubble { border-left-color: var(--mine); color: var(--text); }
+.msg-actions { display: flex; gap: 6px; margin-top: 7px; opacity: 0.45; transition: opacity 0.12s ease; }
+.msg:hover .msg-actions,
+.msg:focus-within .msg-actions { opacity: 1; }
+.msg-actions button.msg-act {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--muted);
+  font: 500 11px var(--mono);
+  padding: 2px 8px;
+  cursor: pointer;
+}
+.msg-actions button.msg-act:hover { color: var(--text); border-color: var(--accent); }
+.msg-actions button.msg-act.danger:hover { color: var(--danger); border-color: var(--danger); }
 .bubble .tools { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
 
 .tool-card { font-size: 12.5px; border-left: 2px solid var(--border); padding-left: 10px; min-width: 0; }

@@ -72,6 +72,18 @@ export function registerSessions(route, ctx) {
     sendJson(res, 200, { ok: true });
   });
 
+  route('POST', '/api/sessions/:id/truncate', async ({ req, res, params }) => {
+    const session = ctx.store.getSession(params.id);
+    if (!session) return sendError(res, 404, 'Sesión no encontrada.');
+    const body = await readJson(req);
+    const fromId = String(body.fromId || '');
+    if (!fromId) return sendError(res, 400, 'Falta "fromId".');
+    const removed = ctx.store.deleteMessagesFrom(params.id, fromId);
+    if (!removed) return sendError(res, 404, 'Mensaje no encontrado.');
+    ctx.store.touchSession(params.id, {});
+    sendJson(res, 200, { ok: true, removed });
+  });
+
   route('POST', '/api/sessions/:id/compact', async ({ res, params }) => {
     const session = ctx.store.getSession(params.id);
     if (!session) return sendError(res, 404, 'Sesión no encontrada.');

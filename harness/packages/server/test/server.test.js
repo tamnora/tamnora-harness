@@ -739,3 +739,40 @@ test('requires login and CSRF when a user is configured', async () => {
     await instance.close();
   }
 });
+
+test('truncates a session from a message id', async () => {
+  const { instance, base } = await startServer();
+  try {
+    const created = await (
+      await fetch(`${base}/api/sessions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'T' }),
+      })
+    ).json();
+    const sessionId = created.session.id;
+
+    await fetch(`${base}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ input: 'hola', model: 'm', sessionId }),
+    });
+
+    let detail = await (await fetch(`${base}/api/sessions/${sessionId}`)).json();
+    assert.ok(detail.messages.length >= 2);
+    const firstId = detail.messages[0].id;
+    assert.ok(firstId);
+
+    const res = await fetch(`${base}/api/sessions/${sessionId}/truncate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fromId: firstId }),
+    });
+    assert.equal(res.status, 200);
+
+    detail = await (await fetch(`${base}/api/sessions/${sessionId}`)).json();
+    assert.equal(detail.messages.length, 0);
+  } finally {
+    await instance.close();
+  }
+});
