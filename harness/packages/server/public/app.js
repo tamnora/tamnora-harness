@@ -101,13 +101,14 @@ async function api(path, { method = 'GET', body } = {}) {
   return res.json();
 }
 
-async function streamPost(url, body, onEvent) {
+async function streamPost(url, body, onEvent, signal) {
   const headers = { 'Content-Type': 'application/json' };
   if (csrfToken) headers['x-csrf'] = csrfToken;
   const res = await fetch(url, {
     method: 'POST',
     headers,
     body: JSON.stringify(body),
+    signal,
   });
   if (!res.ok) {
     let message = res.statusText;
@@ -446,6 +447,8 @@ const tabbarEl = $('#tabbar');
 const chatForm = $('#chat-form');
 const chatInput = $('#chat-input');
 const submitBtn = chatForm.querySelector('button[type="submit"]');
+const stopBtn = $('#stop-btn');
+const controllers = new Map();
 const sessionsEl = $('#sessions');
 
 let activePane = blankPane;
@@ -761,6 +764,7 @@ function activateSession(id) {
   state.activeTab = id;
   showPane(id);
   if (record.cwd) setCwd(record.cwd);
+  if (stopBtn) stopBtn.hidden = !record.working;
   auditStatus(record);
   updateStatus();
   renderTokens();
@@ -813,7 +817,8 @@ function setWorking(id, working) {
   renderTabs();
   if (id === state.sessionId) {
     submitBtn.disabled = working;
-    $('#sb-rounds').textContent = working ? 'pensando…' : 'listo';
+    if (stopBtn) stopBtn.hidden = !working;
+    $('#sb-rounds').textContent = working ? 'pensando.' : 'listo';
     $('#sb-rounds').classList.toggle('running', working);
   }
 }
@@ -871,6 +876,8 @@ async function sendMessage() {
   state.attachments = [];
   renderAttachments();
   let active = addMessage('assistant', '', pane);
+  const controller = new AbortController();
+  controllers.set(sessionKey, controller);
   setWorking(sessionKey, true);
   let sawText = false;
   let lastTool = null;
@@ -957,16 +964,26 @@ async function sendMessage() {
           updateStatus({ rounds: data.rounds, stopReason: data.stopReason });
           addTokens(data.tokens);
         }
-      }
+      },
+      controller.signal
     );
   } catch (error) {
     setActivity(active, null);
-    setText(active, `Error: ${error.message}`);
+    if (error.name === 'AbortError') setText(active, '⏹ cancelado.');
+    else setText(active, `Error: ${error.message}`);
   } finally {
+    controllers.delete(sessionKey);
     setActivity(active, null);
     setWorking(sessionKey, false);
     refreshSessions();
   }
+}
+
+if (stopBtn) {
+  stopBtn.addEventListener('click', () => {
+    const controller = controllers.get(state.sessionId);
+    if (controller) controller.abort();
+  });
 }
 
 chatForm.addEventListener('submit', (event) => {
