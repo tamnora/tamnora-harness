@@ -18,6 +18,7 @@ async function startServer(overrides = {}) {
   const cwd = overrides.cwd ?? (await mkdtemp(path.join(tmpdir(), 'tamnora-srv-')));
   const instance = await createTamnoraServer({
     cwd,
+    dbPath: path.join(cwd, 'tamnora.db'),
     loadMcp: false,
     resolveProvider: () => ({ provider: fakeProvider, config: {} }),
     ...overrides,

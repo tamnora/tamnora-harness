@@ -29,6 +29,23 @@ export {
   STATE_DIR,
   DEFAULT_CONFIG,
 } from './config/index.js';
+export {
+  DIR_NAME,
+  setHome,
+  homeDir,
+  homePath,
+  appConfigPath,
+  databaseFile,
+  runtimePath,
+  pidPath,
+  logsDir,
+  serverLogPath,
+  bridgeLogPath,
+  ensureHome,
+  homeExists,
+  migrateLegacyDb,
+} from './config/home.js';
+export { DEFAULT_APP, readApp, writeApp, ensureApp, randomToken } from './config/app.js';
 export { composeProviderSettings } from './config/providers.js';
 export {
   createTools,

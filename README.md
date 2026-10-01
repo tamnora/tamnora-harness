@@ -29,19 +29,35 @@ tamnora mcp                   # lista servidores MCP y sus tools
 tamnora serve                 # consola web
 ```
 
-### Server y acceso remoto
+### Server como servicio
 
 ```bash
-tamnora server --init         # arranca el server (segundo plano)
-tamnora server --status       # estado
+tamnora server --init         # crea la casa y arranca (segundo plano)
+tamnora server --start        # arranca (default)
+tamnora server --reload       # reinicia aplicando config/codigo
 tamnora server --stop
+tamnora server --status
+tamnora server --logs --follow
+tamnora doctor                # verifica Node, casa, puerto y base
+```
+
+`tamnora server` corre en segundo plano y **sobrevive al cierre de la consola**
+(puerto default `4517`). La configuracion de la app vive en la **casa** de
+Tamnora (override con `--home` o `TAMNORA_HOME`):
+
+- Windows: `%APPDATA%\tamnora`
+- macOS: `~/Library/Application Support/tamnora`
+- Linux: `~/.config/tamnora`
+
+### Acceso remoto
+
+```bash
 tamnora bridge --start        # abre un tunel publico (tunnelmole) + QR
 tamnora bridge --stop
 ```
 
-`tamnora server` corre en segundo plano y sobrevive al cierre de la consola.
 `tamnora bridge` abre un tunel para trabajar de forma remota; mostralo por QR
-para abrirlo desde el celular.
+para abrirlo desde el celular. (Requiere login; ver [`SECURITY.md`](SECURITY.md).)
 
 ## Documentacion
 

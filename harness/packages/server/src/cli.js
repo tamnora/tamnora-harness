@@ -53,7 +53,7 @@ function printHelp() {
 Levanta la consola del harness (chat + evaluación) en localhost.
 
 Opciones:
-  --port <n>       Puerto (default: 4317)
+  --port <n>       Puerto (default: 4517)
   --host <addr>    Interfaz (default: 127.0.0.1)
   --dir <path>     Directorio del proyecto
   --static <dir>   Servir un build estático propio en "/"

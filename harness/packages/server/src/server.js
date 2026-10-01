@@ -1,11 +1,13 @@
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   loadConfig,
   Store,
   databasePath,
+  homeDir,
   resolveProviderRuntime,
   resolveApiKey,
   composeProviderSettings,
@@ -23,6 +25,19 @@ import { registerProviders } from './routes/providers.js';
 import { registerMcp } from './routes/mcp.js';
 import { registerChat } from './routes/chat.js';
 import { registerEval } from './routes/eval.js';
+
+const VERSION = readVersion();
+
+function readVersion() {
+  try {
+    const pkg = JSON.parse(
+      readFileSync(fileURLToPath(new URL('../../../../package.json', import.meta.url)), 'utf8')
+    );
+    return pkg.version || '0.0.0';
+  } catch {
+    return '0.0.0';
+  }
+}
 
 const DEFAULT_PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 
@@ -47,9 +62,10 @@ export async function createTamnoraServer({
   resolveProvider,
   yes = false,
   loadMcp = true,
+  dbPath,
 } = {}) {
   const config = await loadConfig(cwd);
-  const store = new Store(databasePath(cwd));
+  const store = new Store(dbPath ?? databasePath(cwd));
   const systemPromptFor = createPromptBuilder({ cwd, files: config.instructions });
   const systemPrompt = (await systemPromptFor(cwd)) || DEFAULT_SYSTEM_PROMPT;
   const approvals = createApprovalBroker({ timeoutMs: config.approvalTimeoutMs });
@@ -107,7 +123,14 @@ export async function createTamnoraServer({
     routes.push({ method, segments: pattern.split('/').filter(Boolean), handler });
 
   route('GET', '/api/health', ({ res }) => {
-    sendJson(res, 200, { ok: true, name: 'tamnora', cwd, home: os.homedir(), version: '0.0.0' });
+    sendJson(res, 200, {
+      ok: true,
+      name: 'tamnora',
+      cwd,
+      home: os.homedir(),
+      tamnoraHome: homeDir(),
+      version: VERSION,
+    });
   });
 
   registerSessions(route, ctx);
@@ -179,7 +202,7 @@ export async function createTamnoraServer({
     new Promise((resolve, reject) => {
       server.once('error', reject);
       server.listen(
-        options.port ?? port ?? config.server?.port ?? 4317,
+        options.port ?? port ?? config.server?.port ?? 4517,
         options.host ?? host ?? config.server?.host ?? '127.0.0.1',
         () => {
           const address = server.address();

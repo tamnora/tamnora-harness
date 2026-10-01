@@ -29,7 +29,7 @@ pnpm lint           # ESLint
 ```
 
 El harness corre con **cwd = raiz del repo**: lee el `AGENTS.md` y el `tamnora.json`
-de ahi, y guarda el estado en `.tamnora/tamnora.db`. Los scripts de `pnpm tamnora` /
+de ahi, y guarda el estado en la base global de la casa de Tamnora. Los scripts de `pnpm tamnora` /
 `pnpm serve` invocan los bins **por path**, no con `pnpm --filter`; cambiarlo moveria
 el cwd y `loadInstructions` dejaria de encontrar las instrucciones **en silencio**
 (no tira error si el archivo no existe).
@@ -71,7 +71,7 @@ pnpm tamnora init                 # crea tamnora.json
 ```
 
 - Config en `tamnora.json` (ver `harness/tamnora.example.json`) + instrucciones desde `AGENTS.md`.
-- Estado en `.tamnora/tamnora.db` (SQLite via `node:sqlite`, sin dependencias nativas).
+- Estado en la base global de la casa (SQLite via `node:sqlite`, sin dependencias nativas).
 
 ### Consola TUI
 
@@ -122,18 +122,30 @@ tarea en un **workspace aislado** (con `fixture` opcional), y evalua con **score
 
 - `expect` acepta string, objeto o lista: `{ "expect": [{ "toolCalled": "write" }, { "fileContains": { "path": "x.txt", "value": "hi" } }] }`.
 - Flags: `--trials`, `--concurrency`, `--judge-model`, `--tools`, `--yes`, `--json`.
-- Resultados y resumen en `.tamnora/tamnora.db` (`runs`, `run_results`).
+- Resultados y resumen en la base global (`runs`, `run_results`).
 
 ### Servidor y consola web
 
 `harness/packages/server` es un HTTP **sin dependencias** (`node:http`) que reusa el
-engine del core. `createTamnoraServer({ cwd, ... })` no escucha hasta llamar `listen()`
-(util en tests con `port: 0`).
+engine del core. `createTamnoraServer({ cwd, dbPath, ... })` no escucha hasta llamar
+`listen()` (util en tests con `port: 0` y `dbPath` a un archivo temporal).
 
 ```bash
-pnpm serve                     # consola en http://127.0.0.1:4317 (bin tamnora-server)
-pnpm tamnora serve --port 8080 --dir ./proyecto --yes
+pnpm serve                     # consola en http://127.0.0.1:4517 (bin tamnora-server, primer plano)
+pnpm tamnora server --init     # daemon: crea la casa y arranca en segundo plano
+pnpm tamnora server --status   # estado   ·   --stop   ·   --reload   ·   --logs --follow
+pnpm tamnora doctor            # verifica Node, casa, puerto y base
 ```
+
+- **Casa de Tamnora** (`core/src/config/home.js`): `TAMNORA_HOME` (o `--home`) o el
+  directorio de datos del sistema (`%APPDATA%\tamnora`, `~/Library/Application Support/tamnora`,
+  `~/.config/tamnora`). Guarda `app.json`, `tamnora.db`, `logs/` y `runtime.json`.
+- La **base SQLite es global** (no por proyecto): proveedores y claves son unicos
+  entre proyectos. `databasePath(cwd)` la resuelve y migra una vez la legacy
+  `<cwd>/.tamnora/tamnora.db`. `TAMNORA_DB` la sobrescribe (tests).
+- El daemon (`cli/src/commands/server.js`) escribe `runtime.json` + `.tamnora.pid`,
+  lanza el hijo detached (`TAMNORA_DETACHED=1`) y lo detiene con `killPid`
+  (`cli/src/lib/daemon.js`).
 
 | Endpoint | Que hace |
 |---|---|
@@ -187,7 +199,7 @@ HTTP y stdio. `connectMcpServer` elige el transporte (`mcpTransport`): `{ "url":
 
 ## Estado y persistencia
 
-- Estado en `.tamnora/tamnora.db` (SQLite), gitignored.
+- Estado en la base global de la casa (SQLite), fuera del repo.
 - No introducir librerias de estado global.
 
 ## Git

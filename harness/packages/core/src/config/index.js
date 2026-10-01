@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { migrateLegacyDb } from './home.js';
 
 export const DEFAULT_CONFIG = {
   provider: 'openrouter',
@@ -10,15 +11,19 @@ export const DEFAULT_CONFIG = {
   tools: [],
   permissions: {},
   mcp: [],
-  server: { host: '127.0.0.1', port: 4317 },
+  server: { host: '127.0.0.1', port: 4517 },
 };
 
-/** Directory (relative to the project) where harness state lives. */
+/** Directory (relative to the project) where harness state lived historically. */
 export const STATE_DIR = '.tamnora';
 
-/** Absolute path to the SQLite database for a given project directory. */
+/**
+ * Absolute path to the SQLite database. Es **global** (casa de Tamnora) para
+ * que proveedores y claves no se dupliquen entre proyectos. `TAMNORA_DB` lo
+ * sobrescribe; si no existe la base global se migra la legacy del `cwd`.
+ */
 export function databasePath(cwd = process.cwd()) {
-  return process.env.TAMNORA_DB || path.join(cwd, STATE_DIR, 'tamnora.db');
+  return process.env.TAMNORA_DB || migrateLegacyDb(cwd);
 }
 
 /**

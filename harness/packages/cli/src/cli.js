@@ -1,9 +1,14 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 import { runCommand } from './commands/run.js';
 import { replCommand } from './commands/repl.js';
 import { evalCommand } from './commands/eval.js';
 import { initCommand } from './commands/init.js';
 import { mcpCommand } from './commands/mcp.js';
 import { serveCommand } from './commands/serve.js';
+import { serverCommand } from './commands/server.js';
+import { doctorCommand } from './commands/doctor.js';
 import { tuiCommand } from './commands/tui.js';
 import { color } from './ui/color.js';
 
@@ -15,7 +20,19 @@ const COMMANDS = {
   init: initCommand,
   mcp: mcpCommand,
   serve: serveCommand,
+  server: serverCommand,
+  doctor: doctorCommand,
 };
+
+function readVersion() {
+  try {
+    const pkgPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../../package.json');
+    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
+    return pkg.version || '0.0.0';
+  } catch {
+    return '0.0.0';
+  }
+}
 
 export async function runCli(argv) {
   const [command, ...rest] = argv;
@@ -25,7 +42,7 @@ export async function runCli(argv) {
     return 0;
   }
   if (command === '-v' || command === '--version') {
-    console.log('tamnora 0.0.0');
+    console.log(`tamnora ${readVersion()}`);
     return 0;
   }
 
@@ -51,7 +68,9 @@ Uso:
   tamnora run "<prompt>"          Ejecutar una tarea headless
   tamnora eval <dataset.jsonl>    Correr un dataset de evaluación
   tamnora mcp                     Listar servidores y herramientas MCP
-  tamnora serve                   Consola web local (chat + evaluación)
+  tamnora server [--init|--start|--reload|--stop|--status|--logs]   Server en segundo plano
+  tamnora serve                   Consola web local (primer plano)
+  tamnora doctor                  Verificar Node, casa, puerto y base
   tamnora init                    Crear tamnora.json
 
 También: tamnora repl · tamnora tui
