@@ -185,15 +185,23 @@ async function cmdReload(values) {
 
 async function cmdStop() {
   const state = readBridgeState();
-  if (!state || !pidAlive(state.pid)) {
-    clearBridgeState();
+  const stopped = [];
+  // Mata el supervisor y tambien el proceso del tunel (aunque el supervisor
+  // haya muerto y haya quedado huerfano).
+  if (state?.pid && pidAlive(state.pid)) {
+    killPid(state.pid);
+    stopped.push(`bridge ${state.pid}`);
+  }
+  if (state?.childPid && pidAlive(state.childPid)) {
+    killPid(state.childPid);
+    stopped.push(`tunel ${state.childPid}`);
+  }
+  clearBridgeState();
+  if (!stopped.length) {
     console.log('El bridge no esta corriendo.');
     return 0;
   }
-  killPid(state.pid);
-  if (state.childPid) killPid(state.childPid);
-  clearBridgeState();
-  console.log(`Bridge detenido (pid ${state.pid}).`);
+  console.log(`Bridge detenido (${stopped.join(', ')}).`);
   return 0;
 }
 
