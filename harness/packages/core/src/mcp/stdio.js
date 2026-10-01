@@ -4,7 +4,13 @@
 // 2.0 over its stdin/stdout.
 
 import { spawn } from 'node:child_process';
-import { PROTOCOL_VERSION, CLIENT_INFO, mcpResultToText } from './common.js';
+import {
+  PROTOCOL_VERSION,
+  CLIENT_INFO,
+  mcpResultToText,
+  mcpResourceToText,
+  mcpPromptToText,
+} from './common.js';
 
 /**
  * On Windows, bare commands like `npx`/`uvx` are `.cmd` shims that require a
@@ -13,7 +19,10 @@ import { PROTOCOL_VERSION, CLIENT_INFO, mcpResultToText } from './common.js';
 function shouldUseShell(server, command) {
   if (typeof server.shell === 'boolean') return server.shell;
   if (process.platform !== 'win32') return false;
-  return !/[\\/]/.test(command);
+  if (/[\\/]/.test(command)) return false;
+  // Ejecutables reales: sin shell (evita el warning DEP0190 de Node).
+  if (/^(node|nodejs|deno|bun|python3?|php)$/i.test(command)) return false;
+  return true;
 }
 
 /**
@@ -36,6 +45,7 @@ export async function connectMcpStdioServer(server, { signal, timeout = 30000 } 
 
   let buffer = '';
   let closed = false;
+  let toolsStale = false;
   let rpcId = 0;
   const pending = new Map();
   const stderrChunks = [];
@@ -67,7 +77,10 @@ export async function connectMcpStdioServer(server, { signal, timeout = 30000 } 
       } catch {
         continue;
       }
-      if (message.id === undefined) continue;
+      if (message.id === undefined) {
+        if (message.method === 'notifications/tools/list_changed') toolsStale = true;
+        continue;
+      }
       const entry = pending.get(message.id);
       if (!entry) continue;
       pending.delete(message.id);
@@ -135,23 +148,66 @@ export async function connectMcpStdioServer(server, { signal, timeout = 30000 } 
   signal?.addEventListener('abort', close, { once: true });
 
   try {
-    await request('initialize', {
+    const init = await request('initialize', {
       protocolVersion: PROTOCOL_VERSION,
       capabilities: {},
       clientInfo: CLIENT_INFO,
     });
     notify('notifications/initialized', {});
-    const listed = await request('tools/list', {});
-    const tools = listed?.tools ?? [];
+    const capabilities = init?.capabilities ?? {};
+    const tools = (await request('tools/list', {}))?.tools ?? [];
+
+    let resources = [];
+    if (capabilities.resources) {
+      try {
+        resources = (await request('resources/list', {}))?.resources ?? [];
+      } catch {
+        resources = [];
+      }
+    }
+    let prompts = [];
+    if (capabilities.prompts) {
+      try {
+        prompts = (await request('prompts/list', {}))?.prompts ?? [];
+      } catch {
+        prompts = [];
+      }
+    }
 
     return {
       server,
       transport: 'stdio',
+      capabilities,
       tools,
+      resources,
+      prompts,
       stderr: () => stderrChunks.join(''),
+      alive: () => !closed,
       async callTool(name, args) {
         const result = await request('tools/call', { name, arguments: args ?? {} });
         return mcpResultToText(result);
+      },
+      async refreshTools() {
+        if (!toolsStale) return tools;
+        toolsStale = false;
+        const fresh = (await request('tools/list', {}))?.tools;
+        if (Array.isArray(fresh)) {
+          tools.length = 0;
+          tools.push(...fresh);
+        }
+        return tools;
+      },
+      async listResources() {
+        return (await request('resources/list', {}))?.resources ?? resources;
+      },
+      async readResource(uri) {
+        return mcpResourceToText(await request('resources/read', { uri }));
+      },
+      async listPrompts() {
+        return (await request('prompts/list', {}))?.prompts ?? prompts;
+      },
+      async getPrompt(name, args) {
+        return mcpPromptToText(await request('prompts/get', { name, arguments: args ?? {} }));
       },
       close,
     };

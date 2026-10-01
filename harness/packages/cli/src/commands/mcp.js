@@ -32,15 +32,18 @@ export async function mcpCommand(argv) {
     process.stdout.write(
       `${JSON.stringify(
         {
-          servers: servers.map((server) => ({
-            id: server.id,
-            name: server.name,
-            transport: safeTransport(server),
-            tools: registry.sessions
-              .filter((s) => s.server.id === server.id)
-              .flatMap((s) => s.tools.map((t) => t.name)),
-            error: registry.errors.find((e) => e.server.id === server.id)?.error,
-          })),
+          servers: servers.map((server) => {
+            const session = registry.sessions.find((s) => s.server.id === server.id);
+            return {
+              id: server.id,
+              name: server.name,
+              transport: safeTransport(server),
+              tools: (session?.tools ?? []).map((t) => t.name),
+              resources: (session?.resources ?? []).map((r) => r.uri),
+              prompts: (session?.prompts ?? []).map((p) => p.name),
+              error: registry.errors.find((e) => e.server.id === server.id)?.error,
+            };
+          }),
         },
         null,
         2
@@ -66,6 +69,12 @@ export async function mcpCommand(argv) {
     process.stdout.write(`${color.green('✓')} ${label} ${color.dim(`[${transport}]`)}\n`);
     for (const tool of session?.tools ?? []) {
       process.stdout.write(`  ${color.cyan(tool.name)}${tool.description ? color.dim(` — ${tool.description}`) : ''}\n`);
+    }
+    for (const resource of session?.resources ?? []) {
+      process.stdout.write(`  ${color.dim('resource')} ${resource.uri}${resource.name ? color.dim(` (${resource.name})`) : ''}\n`);
+    }
+    for (const prompt of session?.prompts ?? []) {
+      process.stdout.write(`  ${color.dim('prompt')} ${prompt.name}\n`);
     }
   }
 

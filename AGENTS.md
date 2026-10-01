@@ -199,6 +199,11 @@ HTTP y stdio. `connectMcpServer` elige el transporte (`mcpTransport`): `{ "url":
 
 - Las tools se exponen como `mcp__<servidor>__<tool>` (sanitizado, max. 64 chars) y se
   combinan con las locales en `createTools({ mcp })`.
+- **Recursos y prompts**: al conectar, si el server los anuncia se listan y se
+  exponen como tools sinteticas `list_resources` / `read_resource` / `list_prompts`
+  / `get_prompt`. `notifications/tools/list_changed` marca la lista como vieja y
+  se refresca con `refreshTools()`. Las sesiones stdio se **reconectan** solas una
+  vez si el proceso murio. `tamnora mcp [--json]` y `/api/mcp?connect=1` los muestran.
 - En Windows, comandos "pelados" (`npx`, `uvx`) se lanzan con shell; rutas absolutas sin
   shell (`server.shell` lo fuerza).
 

@@ -33,3 +33,50 @@ export function mcpResultToText(result) {
   }
   return JSON.stringify(result);
 }
+
+/** Flatten a `resources/read` result into plain text. */
+export function mcpResourceToText(result) {
+  const contents = result?.contents ?? [];
+  if (!contents.length) return '(recurso vacío)';
+  return contents
+    .map((c) => {
+      if (typeof c.text === 'string') return c.text;
+      if (c.blob) return `[binario ${c.mimeType ?? ''} ${c.blob.length}b64]`;
+      return JSON.stringify(c);
+    })
+    .join('\n');
+}
+
+/** Flatten a `prompts/get` result into plain text. */
+export function mcpPromptToText(result) {
+  if (!result) return '';
+  const parts = [];
+  if (result.description) parts.push(result.description);
+  for (const message of result.messages ?? []) {
+    const content =
+      typeof message.content === 'string'
+        ? message.content
+        : (message.content?.text ?? JSON.stringify(message.content));
+    parts.push(`[${message.role}] ${content}`);
+  }
+  return parts.join('\n') || '(prompt vacío)';
+}
+
+/** Text summary of a `resources/list` result. */
+export function formatResources(resources = []) {
+  if (!resources.length) return '(sin recursos)';
+  return resources
+    .map((r) => `${r.uri}  ${r.name ?? ''}${r.mimeType ? `  [${r.mimeType}]` : ''}`.trim())
+    .join('\n');
+}
+
+/** Text summary of a `prompts/list` result. */
+export function formatPrompts(prompts = []) {
+  if (!prompts.length) return '(sin prompts)';
+  return prompts
+    .map((p) => {
+      const args = (p.arguments ?? []).map((a) => a.name).join(', ');
+      return `${p.name}${args ? ` (${args})` : ''}  ${p.description ?? ''}`.trim();
+    })
+    .join('\n');
+}

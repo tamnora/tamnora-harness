@@ -19,9 +19,13 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
   if (!line.trim()) return;
   const m = JSON.parse(line);
   let r = null;
-  if (m.method === 'initialize') r = { jsonrpc: '2.0', id: m.id, result: { protocolVersion: '2025-06-18', capabilities: {}, serverInfo: { name: 't', version: '1' } } };
+  if (m.method === 'initialize') r = { jsonrpc: '2.0', id: m.id, result: { protocolVersion: '2025-06-18', capabilities: { tools: {}, resources: {}, prompts: {} }, serverInfo: { name: 't', version: '1' } } };
   else if (m.method === 'tools/list') r = { jsonrpc: '2.0', id: m.id, result: { tools: TOOLS } };
   else if (m.method === 'tools/call') r = { jsonrpc: '2.0', id: m.id, result: { content: [{ type: 'text', text: 'echo: ' + (m.params.arguments?.text ?? '') }] } };
+  else if (m.method === 'resources/list') r = { jsonrpc: '2.0', id: m.id, result: { resources: [{ uri: 'mem://x', name: 'x' }] } };
+  else if (m.method === 'resources/read') r = { jsonrpc: '2.0', id: m.id, result: { contents: [{ uri: m.params.uri, text: 'contenido' }] } };
+  else if (m.method === 'prompts/list') r = { jsonrpc: '2.0', id: m.id, result: { prompts: [{ name: 'p' }] } };
+  else if (m.method === 'prompts/get') r = { jsonrpc: '2.0', id: m.id, result: { messages: [{ role: 'user', content: { type: 'text', text: 'prompt!' } }] } };
   if (r) process.stdout.write(JSON.stringify(r) + '\\n');
 });
 `;
@@ -59,10 +63,35 @@ test('buildMcpRegistry exposes qualified stdio tools and routes calls', async ()
   const registry = await buildMcpRegistry([server]);
   try {
     assert.equal(registry.errors.length, 0);
-    assert.equal(registry.definitions.length, 1);
-    assert.equal(registry.definitions[0].function.name, 'mcp__fake__echo');
+    const names = registry.definitions.map((d) => d.function.name);
+    assert.ok(names.includes('mcp__fake__echo'));
     assert.equal(registry.handles('mcp__fake__echo'), true);
     assert.equal(await registry.call('mcp__fake__echo', { text: 'x' }), 'echo: x');
+  } finally {
+    registry.close();
+  }
+});
+
+test('buildMcpRegistry exposes resource and prompt tools', async () => {
+  const server = await makeStdioServer();
+  const registry = await buildMcpRegistry([server]);
+  try {
+    const names = registry.definitions.map((d) => d.function.name);
+    for (const name of [
+      'mcp__fake__echo',
+      'mcp__fake__list_resources',
+      'mcp__fake__read_resource',
+      'mcp__fake__list_prompts',
+      'mcp__fake__get_prompt',
+    ]) {
+      assert.ok(names.includes(name), `falta ${name}`);
+    }
+    assert.equal(registry.resources.length, 1);
+    assert.equal(registry.prompts.length, 1);
+    assert.match(await registry.call('mcp__fake__list_resources', {}), /mem:\/\/x/);
+    assert.equal(await registry.call('mcp__fake__read_resource', { uri: 'mem://x' }), 'contenido');
+    assert.match(await registry.call('mcp__fake__list_prompts', {}), /p\b/);
+    assert.match(await registry.call('mcp__fake__get_prompt', { name: 'p' }), /prompt!/);
   } finally {
     registry.close();
   }

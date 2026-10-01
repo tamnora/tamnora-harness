@@ -1,7 +1,13 @@
 // MCP (Model Context Protocol) client over the Streamable HTTP transport.
 // Works in Node and the browser. The stdio transport lives in `./stdio.js`.
 
-import { PROTOCOL_VERSION, CLIENT_INFO, mcpResultToText } from './common.js';
+import {
+  PROTOCOL_VERSION,
+  CLIENT_INFO,
+  mcpResultToText,
+  mcpResourceToText,
+  mcpPromptToText,
+} from './common.js';
 
 let rpcCounter = 0;
 const nextId = () => ++rpcCounter;
@@ -71,23 +77,72 @@ export async function connectMcpHttpServer(server, { signal } = {}) {
   const sessionId = init.sessionId;
   await rpc(url, { sessionId, method: 'notifications/initialized', notification: true, signal });
 
+  const capabilities = init.result?.capabilities ?? {};
   const listed = await rpc(url, { sessionId, method: 'tools/list', params: {}, id: 2, signal });
   const tools = listed.result?.tools ?? [];
+
+  let resources = [];
+  if (capabilities.resources) {
+    try {
+      const res = await rpc(url, { sessionId, method: 'resources/list', params: {}, id: 3, signal });
+      resources = res.result?.resources ?? [];
+    } catch {
+      resources = [];
+    }
+  }
+  let prompts = [];
+  if (capabilities.prompts) {
+    try {
+      const res = await rpc(url, { sessionId, method: 'prompts/list', params: {}, id: 4, signal });
+      prompts = res.result?.prompts ?? [];
+    } catch {
+      prompts = [];
+    }
+  }
 
   return {
     server,
     transport: 'http',
     sessionId,
+    capabilities,
     tools,
+    resources,
+    prompts,
+    alive: () => true,
     async callTool(name, args) {
       const res = await rpc(url, {
         sessionId,
         method: 'tools/call',
-        id: 3,
+        id: 5,
         params: { name, arguments: args ?? {} },
         signal,
       });
       return mcpResultToText(res.result);
+    },
+    async refreshTools() {
+      const res = await rpc(url, { sessionId, method: 'tools/list', params: {}, signal });
+      return res.result?.tools ?? tools;
+    },
+    async listResources() {
+      const res = await rpc(url, { sessionId, method: 'resources/list', params: {}, signal });
+      return res.result?.resources ?? resources;
+    },
+    async readResource(uri) {
+      const res = await rpc(url, { sessionId, method: 'resources/read', params: { uri }, signal });
+      return mcpResourceToText(res.result);
+    },
+    async listPrompts() {
+      const res = await rpc(url, { sessionId, method: 'prompts/list', params: {}, signal });
+      return res.result?.prompts ?? prompts;
+    },
+    async getPrompt(name, args) {
+      const res = await rpc(url, {
+        sessionId,
+        method: 'prompts/get',
+        params: { name, arguments: args ?? {} },
+        signal,
+      });
+      return mcpPromptToText(res.result);
     },
     close() {},
   };

@@ -33,6 +33,8 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
   queda con solo los botones de panel y tema.
 - Busqueda global (sesiones y mensajes, `GET /api/search`) y command palette
   (`Ctrl/Cmd+K`) con comandos rapidos.
+- MCP completo: recursos y prompts (tools sinteticas `list_/read_resource`,
+  `list_/get_prompt`), reconexion de stdio y refresco por `tools/list_changed`.
 - CI multi-plataforma y analisis de la consola web del harness.
 
 ### Cambiado

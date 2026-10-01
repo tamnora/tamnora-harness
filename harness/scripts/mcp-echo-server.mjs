@@ -2,11 +2,23 @@
 // Minimal, zero-dependency MCP server over stdio, for testing the harness.
 //
 // Tools: `echo` (returns the text) and `add` (sums two numbers).
+// Resources: `echo://welcome`. Prompts: `saludo` (arg `nombre`).
 // Only JSON-RPC messages go to stdout; logs go to stderr.
 
 import readline from 'node:readline';
 
 const SERVER_INFO = { name: 'echo', version: '1.0.0' };
+
+const RESOURCES = [{ uri: 'echo://welcome', name: 'Bienvenida', mimeType: 'text/plain' }];
+const RESOURCE_TEXT = { 'echo://welcome': 'Hola desde el MCP echo.' };
+
+const PROMPTS = [
+  {
+    name: 'saludo',
+    description: 'Genera un saludo para una persona.',
+    arguments: [{ name: 'nombre', description: 'Nombre', required: true }],
+  },
+];
 
 const TOOLS = [
   {
@@ -42,12 +54,40 @@ function callTool(name, args = {}) {
 function handle(message) {
   const { id, method, params } = message;
   if (method === 'initialize') {
-    return { jsonrpc: '2.0', id, result: { protocolVersion: '2025-06-18', capabilities: { tools: {} }, serverInfo: SERVER_INFO } };
+    return {
+      jsonrpc: '2.0',
+      id,
+      result: {
+        protocolVersion: '2025-06-18',
+        capabilities: { tools: {}, resources: {}, prompts: {} },
+        serverInfo: SERVER_INFO,
+      },
+    };
   }
   if (method === 'notifications/initialized' || method === 'notifications/cancelled') return null;
   if (method === 'ping') return { jsonrpc: '2.0', id, result: {} };
   if (method === 'tools/list') return { jsonrpc: '2.0', id, result: { tools: TOOLS } };
   if (method === 'tools/call') return { jsonrpc: '2.0', id, result: callTool(params?.name, params?.arguments) };
+  if (method === 'resources/list') return { jsonrpc: '2.0', id, result: { resources: RESOURCES } };
+  if (method === 'resources/read') {
+    const uri = params?.uri;
+    if (!(uri in RESOURCE_TEXT)) {
+      return { jsonrpc: '2.0', id, error: { code: -32602, message: `recurso desconocido: ${uri}` } };
+    }
+    return { jsonrpc: '2.0', id, result: { contents: [{ uri, mimeType: 'text/plain', text: RESOURCE_TEXT[uri] }] } };
+  }
+  if (method === 'prompts/list') return { jsonrpc: '2.0', id, result: { prompts: PROMPTS } };
+  if (method === 'prompts/get') {
+    const nombre = params?.arguments?.nombre ?? '';
+    return {
+      jsonrpc: '2.0',
+      id,
+      result: {
+        description: 'Saludo',
+        messages: [{ role: 'user', content: { type: 'text', text: `Hola ${nombre}!` } }],
+      },
+    };
+  }
   if (id === undefined) return null;
   return { jsonrpc: '2.0', id, error: { code: -32601, message: `método no soportado: ${method}` } };
 }

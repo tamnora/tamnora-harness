@@ -30,6 +30,15 @@ export function registerMcp(route, ctx) {
             name: t.name,
             description: t.description,
           }));
+          server.resources = (session?.resources ?? []).map((r) => ({
+            uri: r.uri,
+            name: r.name,
+            mimeType: r.mimeType,
+          }));
+          server.prompts = (session?.prompts ?? []).map((p) => ({
+            name: p.name,
+            description: p.description,
+          }));
         }
       } finally {
         registry.close();
