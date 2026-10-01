@@ -24,6 +24,32 @@ export function registerSessions(route, ctx) {
     sendJson(res, 200, { sessions: ctx.store.listSessions(50).map(view) });
   });
 
+  route('GET', '/api/search', ({ res, query }) => {
+    const q = String(query.get('q') || '').trim();
+    if (q.length < 2) return sendJson(res, 200, { sessions: [], messages: [] });
+    const limit = Math.min(Math.max(Number(query.get('limit')) || 20, 1), 50);
+    const snippet = (content) => {
+      const text =
+        typeof content === 'string'
+          ? content
+          : Array.isArray(content)
+            ? content.map((part) => part?.text ?? '').join(' ')
+            : JSON.stringify(content ?? '');
+      return text.replace(/\s+/g, ' ').trim().slice(0, 200);
+    };
+    sendJson(res, 200, {
+      sessions: ctx.store.searchSessions(q, limit).map(view),
+      messages: ctx.store.searchMessages(q, limit).map((m) => ({
+        id: m.id,
+        sessionId: m.sessionId,
+        role: m.role,
+        title: m.title,
+        cwd: m.cwd,
+        snippet: snippet(m.content),
+      })),
+    });
+  });
+
   route('POST', '/api/sessions', async ({ req, res }) => {
     const body = await readJson(req);
     let cwd;

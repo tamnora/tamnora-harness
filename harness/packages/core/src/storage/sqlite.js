@@ -3,6 +3,10 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 
+function likePattern(query) {
+  return `%${String(query).replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
+}
+
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS sessions (
   id TEXT PRIMARY KEY,
@@ -188,6 +192,34 @@ export class Store {
 
   latestSession() {
     return this.listSessions(1)[0] ?? null;
+  }
+
+  searchSessions(query, limit = 20) {
+    const like = likePattern(query);
+    return this.db
+      .prepare(`SELECT * FROM sessions WHERE title LIKE ? ESCAPE '\\' ORDER BY updated_at DESC LIMIT ?`)
+      .all(like, limit)
+      .map((row) => ({ ...row, meta: parseJson(row.meta) }));
+  }
+
+  searchMessages(query, limit = 30) {
+    const like = likePattern(query);
+    return this.db
+      .prepare(
+        `SELECT m.id, m.session_id, m.role, m.content, m.created_at, s.title, s.cwd
+         FROM messages m JOIN sessions s ON s.id = m.session_id
+         WHERE m.content LIKE ? ESCAPE '\\'
+         ORDER BY m.created_at DESC LIMIT ?`
+      )
+      .all(like, limit)
+      .map((row) => ({
+        id: row.id,
+        sessionId: row.session_id,
+        role: row.role,
+        content: parseJson(row.content),
+        title: row.title,
+        cwd: row.cwd,
+      }));
   }
 
   deleteSession(id) {

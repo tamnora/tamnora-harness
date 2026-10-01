@@ -31,6 +31,8 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
   ese punto (`POST /api/sessions/:id/truncate`).
 - Ajustes del agente (modo, proveedor, modelo y auto) en un modal; el topbar
   queda con solo los botones de panel y tema.
+- Busqueda global (sesiones y mensajes, `GET /api/search`) y command palette
+  (`Ctrl/Cmd+K`) con comandos rapidos.
 - CI multi-plataforma y analisis de la consola web del harness.
 
 ### Cambiado

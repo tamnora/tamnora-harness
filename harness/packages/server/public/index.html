@@ -52,6 +52,12 @@
         </div>
       </nav>
       <div class="settings">
+        <button id="search-toggle" type="button" class="btn icon" title="buscar (Ctrl/Cmd+K)" aria-label="buscar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+        </button>
         <button id="settings-toggle" type="button" class="btn icon" title="modelo, modo y auto" aria-label="ajustes del agente">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3" />
@@ -340,6 +346,20 @@
           <button type="button" id="settings-providers" class="btn">gestionar proveedores</button>
           <button type="button" id="settings-done" class="btn primary">listo</button>
         </div>
+      </div>
+    </dialog>
+
+    <dialog id="palette-modal" class="modal palette-modal">
+      <div class="palette">
+        <div class="palette-row">
+          <svg class="palette-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <input id="palette-input" type="text" placeholder="buscar sesiones y mensajes, o escribí un comando…" spellcheck="false" autocomplete="off" />
+          <span class="palette-hint">esc</span>
+        </div>
+        <ul id="palette-list" class="palette-list"></ul>
       </div>
     </dialog>
 

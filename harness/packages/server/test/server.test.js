@@ -740,6 +740,37 @@ test('requires login and CSRF when a user is configured', async () => {
   }
 });
 
+test('searches sessions and messages', async () => {
+  const { instance, base } = await startServer();
+  try {
+    const created = await (
+      await fetch(`${base}/api/sessions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'Busqueda pepita' }),
+      })
+    ).json();
+    const sessionId = created.session.id;
+
+    await fetch(`${base}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ input: 'contenido único zanahoria', model: 'm', sessionId }),
+    });
+
+    const bySession = await (await fetch(`${base}/api/search?q=pepita`)).json();
+    assert.ok(bySession.sessions.some((s) => s.id === sessionId));
+
+    const byMessage = await (await fetch(`${base}/api/search?q=zanahoria`)).json();
+    assert.ok(byMessage.messages.some((m) => m.sessionId === sessionId));
+
+    const tooShort = await (await fetch(`${base}/api/search?q=p`)).json();
+    assert.deepEqual(tooShort, { sessions: [], messages: [] });
+  } finally {
+    await instance.close();
+  }
+});
+
 test('truncates a session from a message id', async () => {
   const { instance, base } = await startServer();
   try {

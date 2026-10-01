@@ -203,6 +203,149 @@ if (settingsModal) {
   });
 }
 
+/* --- command palette (Ctrl/Cmd+K) ----------------------------------------- */
+
+const PALETTE_COMMANDS = [
+  { id: 'new', label: 'Nueva sesión en otra carpeta', hint: '/new', run: () => openFolderPicker() },
+  { id: 'init', label: 'Analizar el proyecto y crear AGENTS.md', hint: '/init', run: () => runSlash('init') },
+  { id: 'compact', label: 'Compactar la conversación', hint: '/compact', run: () => runSlash('compact') },
+  { id: 'clear', label: 'Limpiar la conversación', hint: '/clear', run: () => runSlash('clear') },
+  { id: 'settings', label: 'Ajustes del agente (modelo, modo, auto)', run: () => settingsModal?.showModal() },
+  { id: 'providers', label: 'Gestionar proveedores', run: () => activateTab('proveedores') },
+  { id: 'explorer', label: 'Mostrar u ocultar archivos', run: () => setExplorerOpen(!state.explorerOpen) },
+  { id: 'sidebar', label: 'Mostrar u ocultar sesiones', run: () => setSidebarOpen(!state.sidebarOpen) },
+  { id: 'theme', label: 'Cambiar tema', run: () => applyTheme(document.documentElement.dataset.theme === 'paper' ? 'dark' : 'paper') },
+];
+
+const palette = {
+  modal: $('#palette-modal'),
+  input: $('#palette-input'),
+  list: $('#palette-list'),
+  items: [],
+  index: 0,
+  timer: null,
+  results: { sessions: [], messages: [] },
+};
+
+function runSlash(name) {
+  chatInput.value = `/${name}`;
+  sendMessage();
+}
+
+function paletteItems(query) {
+  const q = query.trim().toLowerCase();
+  const items = PALETTE_COMMANDS.filter(
+    (c) => !q || c.label.toLowerCase().includes(q) || c.id.includes(q)
+  ).map((c) => ({ label: c.label, hint: c.hint || 'comando', run: c.run }));
+
+  for (const session of palette.results.sessions) {
+    items.push({
+      label: session.title || '(sin título)',
+      hint: session.cwd ? basename(session.cwd) : 'sesión',
+      run: () => openTab(session.id),
+    });
+  }
+  for (const message of palette.results.messages) {
+    items.push({
+      label: message.snippet || '(mensaje)',
+      hint: `${message.role} · ${message.title || ''}`,
+      run: () => {
+        openTab(message.sessionId);
+        setTimeout(() => document.getElementById(message.id)?.scrollIntoView({ block: 'center' }), 450);
+      },
+    });
+  }
+  return items;
+}
+
+function setPaletteIndex(index) {
+  const count = palette.items.length;
+  if (!count) {
+    palette.index = 0;
+    return;
+  }
+  palette.index = ((index % count) + count) % count;
+  [...palette.list.children].forEach((child, i) => child.classList.toggle('active', i === palette.index));
+  palette.list.children[palette.index]?.scrollIntoView({ block: 'nearest' });
+}
+
+function renderPalette(query) {
+  palette.items = paletteItems(query);
+  palette.list.replaceChildren();
+  if (!palette.items.length) {
+    palette.list.appendChild(el('li', 'palette-empty', 'sin resultados'));
+    return;
+  }
+  palette.items.forEach((item, i) => {
+    const li = el('li', 'palette-item');
+    const main = el('div', 'palette-item-main');
+    main.appendChild(el('span', 'palette-item-label', item.label));
+    if (item.hint) main.appendChild(el('span', 'palette-item-hint', item.hint));
+    li.appendChild(main);
+    li.addEventListener('mousemove', () => setPaletteIndex(i));
+    li.addEventListener('click', () => runPaletteItem(item));
+    palette.list.appendChild(li);
+  });
+  setPaletteIndex(0);
+}
+
+function runPaletteItem(item) {
+  palette.modal?.close();
+  setTimeout(() => item.run(), 0);
+}
+
+function openPalette() {
+  if (!palette.modal) return;
+  palette.input.value = '';
+  palette.results = { sessions: [], messages: [] };
+  renderPalette('');
+  palette.modal.showModal();
+  palette.input.focus();
+}
+
+if (palette.modal) {
+  palette.input.addEventListener('input', () => {
+    const q = palette.input.value;
+    renderPalette(q);
+    clearTimeout(palette.timer);
+    palette.timer = setTimeout(async () => {
+      if (q.trim().length < 2) {
+        palette.results = { sessions: [], messages: [] };
+        renderPalette(q);
+        return;
+      }
+      const data = await api(`/api/search?q=${encodeURIComponent(q)}&limit=15`).catch(() => null);
+      if (data) {
+        palette.results = { sessions: data.sessions || [], messages: data.messages || [] };
+        renderPalette(q);
+      }
+    }, 180);
+  });
+  palette.input.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setPaletteIndex(palette.index + 1);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setPaletteIndex(palette.index - 1);
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      const item = palette.items[palette.index];
+      if (item) runPaletteItem(item);
+    }
+  });
+  palette.modal.addEventListener('click', (event) => {
+    if (event.target === palette.modal) palette.modal.close();
+  });
+  $('#search-toggle')?.addEventListener('click', openPalette);
+  document.addEventListener('keydown', (event) => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      openPalette();
+    }
+  });
+}
+
 /* --- topbar: provider + model + status ----------------------------------- */
 
 const providerSelect = $('#provider');
