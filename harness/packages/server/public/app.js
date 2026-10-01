@@ -187,6 +187,22 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !moreMenu.hidden) hideMoreMenu();
 });
 
+/* --- settings modal (modo / proveedor / modelo / auto) -------------------- */
+
+const settingsModal = $('#settings-modal');
+if (settingsModal) {
+  $('#settings-toggle')?.addEventListener('click', () => settingsModal.showModal());
+  $('#settings-close')?.addEventListener('click', () => settingsModal.close());
+  $('#settings-done')?.addEventListener('click', () => settingsModal.close());
+  $('#settings-providers')?.addEventListener('click', () => {
+    settingsModal.close();
+    activateTab('proveedores');
+  });
+  settingsModal.addEventListener('click', (event) => {
+    if (event.target === settingsModal) settingsModal.close();
+  });
+}
+
 /* --- topbar: provider + model + status ----------------------------------- */
 
 const providerSelect = $('#provider');

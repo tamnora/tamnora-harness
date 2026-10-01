@@ -771,18 +771,6 @@ pre.code code { background: none; border: 0; padding: 0; font-size: 12.5px; }
     flex-wrap: wrap;
     gap: 8px;
   }
-  #mode,
-  #provider {
-    flex: 1 1 42%;
-  }
-  #model {
-    flex: 1 1 100%;
-  }
-  .settings select {
-    min-width: 0;
-    max-width: none;
-  }
-  .settings .check,
   .settings .btn.icon {
     flex: 0 0 auto;
   }
@@ -850,6 +838,28 @@ pre.code code { background: none; border: 0; padding: 0; font-size: 12.5px; }
     padding: 12px 11px 18px;
   }
 }
+
+/* settings modal ---------------------------------------------------------- */
+.settings-modal { width: min(430px, calc(100vw - 32px)); }
+.settings-modal .modal-card { gap: 7px; }
+.settings-modal label {
+  color: var(--muted);
+  font: 600 11px var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.settings-modal select { width: 100%; }
+.settings-modal .check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  color: var(--text);
+  font: 500 12.5px var(--sans);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.settings-actions { margin-top: 10px; }
 
 /* provider modal ---------------------------------------------------------- */
 dialog.modal {

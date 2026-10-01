@@ -52,10 +52,12 @@
         </div>
       </nav>
       <div class="settings">
-        <select id="mode" title="modo de agente"></select>
-        <select id="provider" title="proveedor"></select>
-        <select id="model" title="modelo"></select>
-        <label class="check" title="aprobar automáticamente tools con permiso ask"><input id="yes" type="checkbox" /> auto</label>
+        <button id="settings-toggle" type="button" class="btn icon" title="modelo, modo y auto" aria-label="ajustes del agente">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3" />
+            <path d="M14 2v4M8 10v4M16 18v4" />
+          </svg>
+        </button>
         <button id="sidebar-toggle" type="button" class="btn icon" title="mostrar/ocultar sesiones" aria-label="mostrar u ocultar el panel de sesiones" aria-pressed="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect width="18" height="18" x="3" y="3" rx="2" />
@@ -314,6 +316,32 @@
         </div>
       </dialog>
     </main>
+
+    <dialog id="settings-modal" class="modal settings-modal">
+      <div class="modal-card">
+        <div class="row between">
+          <h3>ajustes del agente</h3>
+          <button type="button" id="settings-close" class="btn icon" title="cerrar" aria-label="cerrar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <label for="mode">Modo</label>
+        <select id="mode" title="modo de agente"></select>
+        <label for="provider">Proveedor</label>
+        <select id="provider" title="proveedor"></select>
+        <label for="model">Modelo</label>
+        <select id="model" title="modelo"></select>
+        <label class="check" title="aprobar automáticamente tools con permiso ask">
+          <input id="yes" type="checkbox" /> Aprobar automáticamente las tools (auto)
+        </label>
+        <div class="row between settings-actions">
+          <button type="button" id="settings-providers" class="btn">gestionar proveedores</button>
+          <button type="button" id="settings-done" class="btn primary">listo</button>
+        </div>
+      </div>
+    </dialog>
 
     <script type="module" src="/app.js"></script>
   </body>
