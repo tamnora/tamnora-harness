@@ -108,6 +108,11 @@ async function cmdStart(values) {
   const app = ensureApp();
   const port = num(values.port, app.port || 4517);
   const host = values.host || app.host || '127.0.0.1';
+  if (app.port !== port || app.host !== host) {
+    app.port = port;
+    app.host = host;
+    writeApp(app);
+  }
   const cwd = values.dir ? path.resolve(values.dir) : process.cwd();
 
   const isChild = Boolean(process.env.TAMNORA_DETACHED);

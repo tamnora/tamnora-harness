@@ -30,10 +30,11 @@ export async function doctorCommand(argv) {
   checks.push([`casa (${homeDir()})`, cfgOk, cfgOk ? '' : 'corre: tamnora server --init']);
 
   const app = readApp();
-  const port = app.port || 4517;
-  const portFree = await isPortFree(port, app.host || '127.0.0.1');
   const rt = readRuntime();
   const serverLive = Boolean(rt && pidAlive(rt.pid));
+  const port = serverLive && rt.port ? rt.port : app.port || 4517;
+  const host = serverLive && rt.host ? rt.host : app.host || '127.0.0.1';
+  const portFree = await isPortFree(port, host);
   checks.push([`puerto ${port}`, portFree || serverLive, portFree ? '' : 'ocupado (¿ya corre Tamnora?)']);
 
   const db = databasePath();
