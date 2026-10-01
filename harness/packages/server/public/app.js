@@ -259,6 +259,20 @@ const panels = {
   sidebar: { el: $('#sidebar'), resizer: $('#resizer-sidebar'), min: 180, max: 460, width: 260, side: 'left' },
   explorer: { el: $('#explorer'), resizer: $('#resizer-explorer'), min: 200, max: 560, width: 300, side: 'right' },
 };
+const sidebarBackdrop = $('#sidebar-backdrop');
+const mobileQuery = window.matchMedia('(max-width: 820px)');
+
+function isMobile() {
+  return mobileQuery.matches;
+}
+
+function readSidebarPref() {
+  try {
+    return localStorage.getItem('tamnora-sidebar-open') !== '0';
+  } catch {
+    return true;
+  }
+}
 
 function persistLayout() {
   try {
@@ -304,13 +318,25 @@ function attachResizer(panel) {
 
 function setSidebarOpen(open) {
   state.sidebarOpen = open;
-  panels.sidebar.el.hidden = !open;
-  panels.sidebar.resizer.hidden = !open;
+  if (isMobile()) {
+    // Drawer: siempre en el DOM; la visibilidad la maneja la clase + backdrop.
+    panels.sidebar.el.hidden = false;
+    panels.sidebar.el.classList.toggle('open', open);
+    panels.sidebar.resizer.hidden = true;
+    if (sidebarBackdrop) sidebarBackdrop.hidden = !open;
+  } else {
+    panels.sidebar.el.classList.remove('open');
+    panels.sidebar.el.hidden = !open;
+    panels.sidebar.resizer.hidden = !open;
+    if (sidebarBackdrop) sidebarBackdrop.hidden = true;
+  }
   $('#sidebar-toggle').setAttribute('aria-pressed', String(open));
-  try {
-    localStorage.setItem('tamnora-sidebar-open', open ? '1' : '0');
-  } catch {
-    // storage unavailable
+  if (!isMobile()) {
+    try {
+      localStorage.setItem('tamnora-sidebar-open', open ? '1' : '0');
+    } catch {
+      // storage unavailable
+    }
   }
 }
 
@@ -324,16 +350,18 @@ function initLayout() {
   if (Number(widths.sidebar)) panels.sidebar.width = Math.min(panels.sidebar.max, Math.max(panels.sidebar.min, widths.sidebar));
   if (Number(widths.explorer)) panels.explorer.width = Math.min(panels.explorer.max, Math.max(panels.explorer.min, widths.explorer));
   try {
-    state.sidebarOpen = localStorage.getItem('tamnora-sidebar-open') !== '0';
     state.collapsedGroups = new Set(JSON.parse(localStorage.getItem('tamnora-collapsed-groups') || '[]'));
   } catch {
-    state.sidebarOpen = true;
+    state.collapsedGroups = new Set();
   }
+  // En movil el panel arranca cerrado (drawer); en desktop, la preferencia guardada.
   applyPanelWidths();
   attachResizer(panels.sidebar);
   attachResizer(panels.explorer);
-  setSidebarOpen(state.sidebarOpen);
+  setSidebarOpen(isMobile() ? false : readSidebarPref());
   $('#sidebar-toggle').addEventListener('click', () => setSidebarOpen(!state.sidebarOpen));
+  if (sidebarBackdrop) sidebarBackdrop.addEventListener('click', () => setSidebarOpen(false));
+  mobileQuery.addEventListener('change', () => setSidebarOpen(isMobile() ? false : readSidebarPref()));
 }
 
 initLayout();
@@ -676,7 +704,10 @@ async function refreshSessions() {
       const li = el('li', `session-item${session.id === state.sessionId ? ' active' : ''}`);
       li.appendChild(el('div', '', session.title || '(sin título)'));
       li.title = `${session.provider ?? ''}/${session.model ?? ''}${session.cwd ? ` · ${session.cwd}` : ''}`;
-      li.addEventListener('click', () => openTab(session.id));
+      li.addEventListener('click', () => {
+  if (isMobile()) setSidebarOpen(false);
+  openTab(session.id);
+});
       list.appendChild(li);
     }
     groupLi.append(head, list);
@@ -841,7 +872,10 @@ async function restoreTabs() {
   else renderTabs();
 }
 
-$('#new-session').addEventListener('click', () => openFolderPicker());
+$('#new-session').addEventListener('click', () => {
+  if (isMobile()) setSidebarOpen(false);
+  openFolderPicker();
+});
 
 const INIT_PROMPT =
   'Analizá este proyecto (estructura, stack, convenciones, comandos de build/test) y creá o actualizá un archivo AGENTS.md en la raíz con instrucciones claras para futuros agentes. Inspeccioná archivos reales antes de escribir.';

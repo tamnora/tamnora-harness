@@ -23,6 +23,8 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
   real entre rondas/tools en el loop del agente (evento `retry`).
 - Gestion de contexto: recorte de tool-results viejos y descarte de turnos
   antiguos cuando la sesion se acerca al limite del modelo (evento `trim`).
+- Consola responsive: en movil la barra lateral es un drawer con backdrop, el
+  topbar envuelve y la conversacion usa todo el ancho.
 - CI multi-plataforma y analisis de la consola web del harness.
 
 ### Cambiado
