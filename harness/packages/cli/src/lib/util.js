@@ -22,3 +22,5 @@ export function num(value, fallback) {
   const n = Number(value);
   return Number.isFinite(n) ? n : fallback;
 }
+
+export { ensureUtf8Console } from '../../../core/src/index.js';

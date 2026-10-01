@@ -5,6 +5,13 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [Unreleased]
+
+### Arreglado
+
+- La consola en Windows fuerza UTF-8 (`chcp 65001`) al arrancar, para que no se
+  pierdan acentos ni la ñ. Nuevo `document.md` con la referencia completa.
+
 ## [0.1.0] - 2026-10-01
 
 ### Agregado

@@ -14,6 +14,7 @@ import { updateCommand } from './commands/update.js';
 import { autostartCommand } from './commands/autostart.js';
 import { doctorCommand } from './commands/doctor.js';
 import { tuiCommand } from './commands/tui.js';
+import { ensureUtf8Console } from './lib/util.js';
 import { color } from './ui/color.js';
 
 const COMMANDS = {
@@ -43,6 +44,7 @@ function readVersion() {
 }
 
 export async function runCli(argv) {
+  ensureUtf8Console();
   const [command, ...rest] = argv;
 
   if (command === '-h' || command === '--help' || command === 'help') {

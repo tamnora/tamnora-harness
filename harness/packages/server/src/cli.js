@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { ensureUtf8Console } from './lib/core.js';
 import { createTamnoraServer } from './server.js';
 
 const OPTIONS = {
@@ -13,6 +14,7 @@ const OPTIONS = {
 
 /** Entry point shared by `tamnora serve` and the standalone server bin. */
 export async function serveCommand(argv) {
+  ensureUtf8Console();
   const { values } = parseArgs({ args: argv, options: OPTIONS, allowPositionals: true, strict: false });
   if (values.help) {
     printHelp();
