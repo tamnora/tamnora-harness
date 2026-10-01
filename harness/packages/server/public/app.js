@@ -938,6 +938,8 @@ async function sendMessage() {
           }
         } else if (event === 'stall') {
           if (!sawText) setText(active, `⚠ ${data.seconds} s sin respuesta del modelo (proveedor caído o muy lento). Sigo esperando...`);
+        } else if (event === 'retry') {
+          if (!sawText) setText(active, `↻ reintentando (${data.attempt}) en ${Math.round((data.delayMs || 0) / 1000)} s...`);
         } else if (event === 'warning') {
           active.tools.appendChild(el('div', 'chip', `⚠ ${data.message}`));
         } else if (event === 'error') {

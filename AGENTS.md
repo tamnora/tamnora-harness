@@ -162,7 +162,7 @@ pnpm tamnora doctor            # verifica Node, casa, puerto y base
 | `GET/POST /api/sessions`, `GET/DELETE /api/sessions/:id` | sesiones + mensajes (`POST` acepta `cwd`) |
 | `GET /api/folders` / `POST /api/folders` | navegador y creacion de carpetas (solo loopback) |
 | `GET /api/files`, `GET /api/files/content` | explorador de archivos del workspace (solo lectura) |
-| `POST /api/chat` | **SSE**: `start`, `text`, `reasoning`, `stall`, `tool_call`, `tool_result`, `done`, `warning`, `error` |
+| `POST /api/chat` | **SSE**: `start`, `text`, `reasoning`, `stall`, `retry`, `tool_call`, `tool_result`, `done`, `warning`, `error` |
 | `POST /api/eval`, `GET /api/runs`, `GET /api/runs/:id` | evaluacion (SSE) e historial |
 | `GET /` | consola web (vanilla JS, sin build) |
 
@@ -171,6 +171,9 @@ pnpm tamnora doctor            # verifica Node, casa, puerto y base
 - **Carpeta de trabajo por sesion**: cada sesion guarda su `cwd` y las tools se
   confinan a ese root (`createTools({ root: session.cwd })`).
 - Watchdog de estancamiento (`stallWarnMs`, default 90 s) → evento `stall` (⚠).
+- Resiliencia (`core/src/providers/resilience.js`): `runAgent` reintenta cada
+  ronda con backoff ante errores transitorios (429/5xx/red) **solo si la ronda no
+  emitio contenido** (evento `retry`) y cancela entre rondas/tools si abortan.
 - Parciales SSE con throttle de 300 ms (`createPartialThrottle` en `routes/chat.js`).
 - Tokens: los parsers capturan `usage`; `runAgent` agrega por ronda y lo persiste en
   `messages.tokens_in/out`.

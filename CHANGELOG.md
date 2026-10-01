@@ -19,6 +19,8 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 - `tamnora doctor`, `tamnora update` y `tamnora autostart install|remove`.
 - `scripts/release.mjs`: release con guard de credenciales, changelog, tag, push
   y `npm publish` (con `--dry-run`).
+- Reintentos con backoff ante errores transitorios (429/5xx/red) y cancelacion
+  real entre rondas/tools en el loop del agente (evento `retry`).
 - CI multi-plataforma y analisis de la consola web del harness.
 
 ### Cambiado

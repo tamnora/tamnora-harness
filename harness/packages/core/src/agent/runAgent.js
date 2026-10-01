@@ -1,3 +1,5 @@
+import { withRetry, isRetryableError } from '../providers/resilience.js';
+
 export const MAX_TOOL_ROUNDS = 8;
 
 /**
@@ -20,6 +22,9 @@ export const MAX_TOOL_ROUNDS = 8;
  * @param {number} [opts.maxRounds]
  * @param {number} [opts.stallWarnMs] - warn once if the model emits nothing for
  *   this long (0 disables; default 90000)
+ * @param {number} [opts.retries] - reintentos por ronda ante error transitorio
+ *   (default 2; solo si la ronda no emitio contenido todavia)
+ * @param {number} [opts.retryDelayMs] - base del backoff (default 500)
  * @returns {Promise<{content, reasoning, toolCalls, messages, rounds, stopReason, usage}>}
  */
 export async function runAgent({
@@ -34,21 +39,53 @@ export async function runAgent({
   onEvent,
   maxRounds = MAX_TOOL_ROUNDS,
   stallWarnMs = 90000,
+  retries = 2,
+  retryDelayMs = 500,
 }) {
   const working = [...messages];
   let usageTotal = null;
 
   for (let round = 1; round <= maxRounds; round++) {
+    if (signal?.aborted) {
+      return {
+        content: '',
+        reasoning: '',
+        toolCalls: [],
+        messages: working,
+        rounds: Math.max(0, round - 1),
+        stopReason: 'aborted',
+        usage: usageTotal,
+      };
+    }
+
     const stall = createStallGuard(onEvent, stallWarnMs);
+    let emitted = false;
     let result;
     try {
-      result = await provider.streamChat(config, {
-        model,
-        messages: working,
-        tools,
-        signal,
-        onEvent: stall.onEvent,
-      });
+      result = await withRetry(
+        (attempt) => {
+          if (attempt > 0) emitted = false;
+          return provider.streamChat(config, {
+            model,
+            messages: working,
+            tools,
+            signal,
+            onEvent: (event) => {
+              if (event && (event.type === 'reasoning' || event.type === 'tool_calls')) emitted = true;
+              if (event?.type === 'text' && event.delta) emitted = true;
+              stall.onEvent(event);
+            },
+          });
+        },
+        {
+          retries,
+          baseDelayMs: retryDelayMs,
+          signal,
+          shouldRetry: (err) => !emitted && isRetryableError(err),
+          onRetry: (attempt, delay, err) =>
+            onEvent?.({ type: 'retry', attempt, delayMs: Math.round(delay), message: err?.message ?? String(err) }),
+        }
+      );
     } finally {
       stall.dispose();
     }
@@ -85,8 +122,33 @@ export async function runAgent({
     working.push({ role: 'assistant', content: result.content || null, tool_calls: calls, ...tokens });
     onEvent?.({ type: 'tool_round', round, toolCalls: calls, content: result.content });
 
-    for (const call of calls) {
+    for (let index = 0; index < calls.length; index++) {
+      const call = calls[index];
       const name = call.function?.name ?? call.name;
+
+      // Cancelacion entre tools: rellena los tool_calls pendientes para que el
+      // historial quede consistente y corta.
+      if (signal?.aborted) {
+        for (let rest = index; rest < calls.length; rest++) {
+          const pending = calls[rest];
+          working.push({
+            role: 'tool',
+            tool_call_id: pending.id,
+            name: pending.function?.name ?? pending.name,
+            content: 'Cancelado por el usuario.',
+          });
+        }
+        return {
+          content: result.content ?? '',
+          reasoning: result.reasoning ?? '',
+          toolCalls: calls,
+          messages: working,
+          rounds: round,
+          stopReason: 'aborted',
+          usage: usageTotal,
+        };
+      }
+
       const args = parseToolArguments(call);
       onEvent?.({ type: 'tool_call', id: call.id, name, args });
 

@@ -178,6 +178,9 @@ export function registerChat(route, ctx) {
           else if (event.type === 'stall') {
             partials.flush();
             sse.event('stall', { seconds: event.seconds });
+          } else if (event.type === 'retry') {
+            partials.flush();
+            sse.event('retry', { attempt: event.attempt, delayMs: event.delayMs, message: event.message });
           } else if (event.type === 'tool_round') {
             partials.flush();
             sse.event('tools', { toolCalls: event.toolCalls });
