@@ -74,15 +74,21 @@ function buildBody(state, width) {
 function headerText(state, width) {
   const left = `  ❯ tamnora`;
   const middle = `  ${state.header.provider}/${state.header.model}`;
-  const right = state.streaming ? 'generando… ' : `${state.header.cwd ?? ''} `;
+  const tokens = state.tokens?.prompt ? `  ctx ${formatK(state.tokens.prompt)}` : '';
+  const right = state.streaming ? `generando…${tokens} ` : `${state.header.cwd ?? ''}${tokens} `;
   const pad = Math.max(0, width - chars(left).length - chars(middle).length - chars(right).length);
   return clip(`${left}${middle}${' '.repeat(pad)}${right}`, width);
+}
+
+function formatK(n) {
+  const value = Number(n) || 0;
+  return value >= 1000 ? `${(value / 1000).toFixed(1)}k` : String(value);
 }
 
 function statusText(state) {
   if (state.pendingAsk) return '  y = permitir  ·  n = denegar';
   if (state.streaming) return '  generando…  ·  ctrl+c cancelar';
-  return '  enter enviar  ·  ↑↓ historial  ·  ctrl+l limpiar  ·  ctrl+c salir';
+  return '  enter enviar  ·  ↑↓ historial  ·  ←→ editar  ·  pgup/pgdn scroll  ·  ctrl+l limpiar  ·  ctrl+c salir';
 }
 
 export function render(state, { cols = 80, rows = 24 } = {}) {
@@ -90,7 +96,10 @@ export function render(state, { cols = 80, rows = 24 } = {}) {
   const viewportRows = Math.max(3, rows - 5);
 
   const body = buildBody(state, width);
-  const viewport = body.slice(Math.max(0, body.length - viewportRows));
+  const scroll = Math.max(0, state.scroll ?? 0);
+  const end = Math.max(0, body.length - scroll);
+  const start = Math.max(0, end - viewportRows);
+  const viewport = body.slice(start, end);
   while (viewport.length < viewportRows) viewport.push({ text: '', style: 'assistant' });
 
   const lines = [{ text: headerText(state, width), style: 'head' }, { text: '', style: 'dim' }];
@@ -98,10 +107,14 @@ export function render(state, { cols = 80, rows = 24 } = {}) {
   lines.push({ text: '', style: 'dim' });
 
   const inputIndex = lines.length;
+  const inputChars = chars(state.input ?? '');
+  const cursorPos = Math.max(0, Math.min(state.inputCursor ?? inputChars.length, inputChars.length));
+  const before = inputChars.slice(0, cursorPos).join('');
+  const after = inputChars.slice(cursorPos).join('');
   if (state.pendingAsk) {
     lines.push({ text: `  permitir ${state.pendingAsk.name} (${state.pendingAsk.detail})? [y/N] `, style: 'error' });
   } else {
-    lines.push({ text: `  ❯ ${state.input}${CURSOR}`, style: 'user' });
+    lines.push({ text: `  ❯ ${before}${CURSOR}${after}`, style: 'user' });
   }
   lines.push({ text: statusText(state), style: 'dim' });
 
@@ -112,6 +125,6 @@ export function render(state, { cols = 80, rows = 24 } = {}) {
     parts.push(moveTo(i + 1, 1), '\x1b[2K', style(clip(entry.text, width)));
   }
 
-  const cursorCol = state.pendingAsk ? 2 : chars(`  ❯ ${state.input}`).length + 1;
+  const cursorCol = state.pendingAsk ? 2 : Math.min(width, chars(`  ❯ ${before}`).length + 1);
   return { frame: parts.join(''), cursor: { row: Math.min(inputIndex + 1, rows), col: cursorCol } };
 }

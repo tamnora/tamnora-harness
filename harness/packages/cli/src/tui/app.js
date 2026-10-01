@@ -22,8 +22,12 @@ export function runTui({
     header: { provider: providerId, model, cwd: toolOptions.root },
     messages: [],
     input: '',
+    inputCursor: 0,
     streaming: false,
     pendingAsk: null,
+    scroll: 0,
+    follow: true,
+    tokens: null,
   };
 
   const history = [];
@@ -73,6 +77,22 @@ export function runTui({
     return message;
   }
 
+  function setInput(value, cursor) {
+    state.input = value;
+    state.inputCursor = cursor == null ? Array.from(value).length : cursor;
+  }
+
+  function insertText(text) {
+    const value = String(text).replace(/\r\n?/g, '\n').replace(/\n/g, ' ');
+    const chars = Array.from(state.input);
+    chars.splice(state.inputCursor, 0, ...Array.from(value));
+    setInput(chars.join(''), state.inputCursor + Array.from(value).length);
+  }
+
+  function pageSize() {
+    return Math.max(1, (process.stdout.rows || 24) - 5);
+  }
+
   function resolveAsk(answer) {
     const pending = state.pendingAsk;
     state.pendingAsk = null;
@@ -90,7 +110,9 @@ export function runTui({
       return;
     }
 
-    state.input = '';
+    setInput('');
+    state.scroll = 0;
+    state.follow = true;
     history.push(text);
     historyIndex = -1;
     addMessage('user', text);
@@ -101,7 +123,7 @@ export function runTui({
     draw();
 
     try {
-      const { newMessages } = await runTurn({
+      const { result, newMessages } = await runTurn({
         providerId,
         model,
         baseUrl,
@@ -133,6 +155,12 @@ export function runTui({
       conv = conv.concat(newMessages);
       store.addMessages(sessionId, newMessages);
       store.touchSession(sessionId, { provider: providerId, model });
+      if (result?.usage) {
+        state.tokens = {
+          prompt: result.usage.last_prompt_tokens ?? result.usage.prompt_tokens,
+          completion: result.usage.last_completion_tokens ?? result.usage.completion_tokens,
+        };
+      }
       if (!assistant.text && !sawText) assistant.text = '(sin texto)';
     } catch (error) {
       if (error?.name === 'AbortError') {
@@ -158,24 +186,58 @@ export function runTui({
 
     switch (action.type) {
       case 'char':
-        state.input += action.value;
+      case 'paste':
+        insertText(action.value);
         break;
-      case 'backspace':
-        state.input = Array.from(state.input).slice(0, -1).join('');
+      case 'backspace': {
+        const chars = Array.from(state.input);
+        if (state.inputCursor > 0) {
+          chars.splice(state.inputCursor - 1, 1);
+          setInput(chars.join(''), state.inputCursor - 1);
+        }
+        break;
+      }
+      case 'delete': {
+        const chars = Array.from(state.input);
+        if (state.inputCursor < chars.length) {
+          chars.splice(state.inputCursor, 1);
+          setInput(chars.join(''), state.inputCursor);
+        }
+        break;
+      }
+      case 'left':
+        setInput(state.input, Math.max(0, state.inputCursor - 1));
+        break;
+      case 'right':
+        setInput(state.input, Math.min(Array.from(state.input).length, state.inputCursor + 1));
+        break;
+      case 'home':
+        setInput(state.input, 0);
+        break;
+      case 'end':
+        setInput(state.input, Array.from(state.input).length);
         break;
       case 'kill-line':
-        state.input = '';
+        setInput('');
+        break;
+      case 'pageup':
+        state.follow = false;
+        state.scroll = Math.max(0, (state.scroll ?? 0) + pageSize());
+        break;
+      case 'pagedown':
+        state.scroll = Math.max(0, (state.scroll ?? 0) - pageSize());
+        if (state.scroll === 0) state.follow = true;
         break;
       case 'up':
         if (history.length) {
           historyIndex = historyIndex <= 0 ? history.length - 1 : historyIndex - 1;
-          state.input = history[historyIndex] ?? '';
+          setInput(history[historyIndex] ?? '');
         }
         break;
       case 'down':
         if (history.length && historyIndex !== -1) {
           historyIndex += 1;
-          state.input = historyIndex >= history.length ? ((historyIndex = -1), '') : history[historyIndex];
+          setInput(historyIndex >= history.length ? ((historyIndex = -1), '') : history[historyIndex]);
         }
         break;
       case 'clear':
@@ -212,11 +274,21 @@ export function runTui({
     process.stdin.pause();
     toolOptions.mcp?.close?.();
     store.close?.();
-    process.stdout.write(screen.showCursor + screen.leaveAltScreen);
+    process.stdout.write(screen.disableBracketedPaste + screen.showCursor + screen.leaveAltScreen);
     resolveExit(code);
   }
 
-  process.stdout.write(screen.enterAltScreen + screen.hideCursor);
+  // Restaura la terminal aunque el proceso muera por una señal o excepcion.
+  process.once('exit', () => {
+    try {
+      process.stdout.write(screen.disableBracketedPaste + screen.showCursor + screen.leaveAltScreen);
+    } catch {
+      /* nada */
+    }
+  });
+  process.once('SIGTERM', () => shutdown(0));
+
+  process.stdout.write(screen.enterAltScreen + screen.hideCursor + screen.enableBracketedPaste);
   if (process.stdin.setRawMode) process.stdin.setRawMode(true);
   process.stdin.setEncoding('utf8');
   process.stdin.resume();

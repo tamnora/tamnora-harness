@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { loadConfig, loadInstructions, Store, buildMcpRegistry } from '../lib/core.js';
+import { loadConfig, loadInstructions, Store, buildMcpRegistry, resolveMode } from '../lib/core.js';
 import { parse, databasePath, num } from '../lib/util.js';
 import { buildSystemPrompt, resolveCliProvider } from '../lib/runtime.js';
 import { runTui } from '../tui/app.js';
@@ -10,6 +10,7 @@ const OPTIONS = {
   model: { type: 'string' },
   dir: { type: 'string' },
   'max-steps': { type: 'string' },
+  mode: { type: 'string' },
   system: { type: 'string' },
   tools: { type: 'string' },
   'no-tools': { type: 'boolean' },
@@ -53,13 +54,20 @@ export async function tuiCommand(argv) {
     }
   }
 
-  const enabled = values['no-tools']
+  const baseEnabled = values['no-tools']
     ? []
     : values.tools
       ? String(values.tools).split(',').map((s) => s.trim()).filter(Boolean)
       : Array.isArray(config.tools) && config.tools.length
         ? config.tools
         : undefined;
+
+  const mode = resolveMode(values.mode || store.getSetting('activeMode') || 'agent');
+  const enabled = mode.tools
+    ? baseEnabled
+      ? baseEnabled.filter((tool) => mode.tools.includes(tool))
+      : mode.tools
+    : baseEnabled;
 
   const sessionId = store.createSession({ title: 'Consola', provider: providerId, model, cwd });
 
@@ -68,7 +76,7 @@ export async function tuiCommand(argv) {
     model,
     baseUrl,
     apiKey,
-    systemPrompt: buildSystemPrompt(instructions, values.system),
+    systemPrompt: buildSystemPrompt(instructions, [values.system, mode.systemPrompt].filter(Boolean).join('\n\n')),
     maxRounds: num(values['max-steps'], config.maxRounds),
     toolOptions: {
       root: cwd,
@@ -87,12 +95,14 @@ function printHelp() {
 
 Consola full-screen (estilo opencode/codex). Atajos:
   enter      enviar        ↑ / ↓     historial
-  ctrl+l     limpiar       ctrl+c    cancelar / salir
-  /salir     salir         /limpiar  limpiar el buffer
+  ← →        mover cursor  home/end  inicio / fin
+  pgup/pgdn  scroll        ctrl+l    limpiar
+  ctrl+c     cancelar / salir        /salir  /limpiar
 
 Opciones:
   --provider <id>   Proveedor (por defecto: el activo)
   --model <id>      Modelo (por defecto: el activo)
+  --mode <id>       Modo de agente: agent | plan
   --dir <path>      Directorio del proyecto
   --max-steps <n>   Máximo de rondas de herramientas
   --tools <lista>   Tools habilitadas (coma)   --no-tools

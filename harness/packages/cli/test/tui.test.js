@@ -18,6 +18,23 @@ test('parseKeys maps raw input to actions', () => {
   ]);
 });
 
+test('parseKeys handles editing and navigation keys', () => {
+  assert.deepEqual(parseKeys('\x1b[C'), [{ type: 'right' }]);
+  assert.deepEqual(parseKeys('\x1b[D'), [{ type: 'left' }]);
+  assert.deepEqual(parseKeys('\x1b[H'), [{ type: 'home' }]);
+  assert.deepEqual(parseKeys('\x1b[F'), [{ type: 'end' }]);
+  assert.deepEqual(parseKeys('\x1b[3~'), [{ type: 'delete' }]);
+  assert.deepEqual(parseKeys('\x1b[5~'), [{ type: 'pageup' }]);
+  assert.deepEqual(parseKeys('\x1b[6~'), [{ type: 'pagedown' }]);
+  assert.deepEqual(parseKeys('\x01'), [{ type: 'home' }]);
+  assert.deepEqual(parseKeys('\x05'), [{ type: 'end' }]);
+});
+
+test('parseKeys reads bracketed paste as a single action', () => {
+  assert.deepEqual(parseKeys('\x1b[200~hola mundo\x1b[201~'), [{ type: 'paste', value: 'hola mundo' }]);
+  assert.deepEqual(parseKeys('\x1b[200~a\nb\x1b[201~'), [{ type: 'paste', value: 'a\nb' }]);
+});
+
 test('wrapText wraps paragraphs to the width', () => {
   assert.deepEqual(wrapText('hola mundo', 20), ['hola mundo']);
   assert.deepEqual(wrapText('uno dos tres cuatro', 7), ['uno dos', 'tres', 'cuatro']);
@@ -43,6 +60,29 @@ test('render composes header, body and input', () => {
   assert.match(frame, /read/);
   assert.match(frame, /escribiendo/);
   assert.ok(cursor.col > 1);
+});
+
+test('render places the cursor at inputCursor', () => {
+  const state = {
+    header: { provider: 'p', model: 'm', cwd: '/x' },
+    messages: [],
+    input: 'abc',
+    inputCursor: 1,
+    streaming: false,
+    pendingAsk: null,
+  };
+  const { frame, cursor } = render(state, { cols: 80, rows: 20 });
+  assert.match(frame, /a▋bc/);
+  assert.equal(cursor.col, 6);
+});
+
+test('render scrolls the viewport', () => {
+  const messages = Array.from({ length: 40 }, (_, i) => ({ role: 'assistant', text: `linea ${i}`, tools: [] }));
+  const base = { header: { provider: 'p', model: 'm', cwd: '/x' }, input: '', streaming: false, pendingAsk: null };
+  const bottom = render({ ...base, messages, scroll: 0 }, { cols: 40, rows: 12 }).frame;
+  const up = render({ ...base, messages, scroll: 20 }, { cols: 40, rows: 12 }).frame;
+  assert.match(bottom, /linea 39/);
+  assert.doesNotMatch(up, /linea 39/);
 });
 
 test('render shows the permission prompt while asking', () => {

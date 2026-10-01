@@ -35,6 +35,9 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
   (`Ctrl/Cmd+K`) con comandos rapidos.
 - MCP completo: recursos y prompts (tools sinteticas `list_/read_resource`,
   `list_/get_prompt`), reconexion de stdio y refresco por `tools/list_changed`.
+- TUI: edicion con cursor (flechas/home/end/delete), scroll (pgup/pgdn),
+  bracketed paste, contador de contexto, `--mode plan` y restauracion de la
+  terminal ante salida/senal.
 - CI multi-plataforma y analisis de la consola web del harness.
 
 ### Cambiado

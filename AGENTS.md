@@ -84,7 +84,10 @@ parser de teclas propio.
 - `layout.js` — renderer **puro** (`render(state, {cols, rows})` → `{ frame, cursor }`).
 - `keys.js` — `parseKeys(input)` → acciones (`char`, `enter`, `backspace`, `up/down`, `interrupt`, `clear`).
 - `app.js` — loop: raw mode, resize, streaming del agente, aprobacion interactiva de permisos `ask` (`y/N`).
-- Atajos: `enter` enviar · `↑/↓` historial · `ctrl+l` limpiar · `ctrl+c` cancelar/salir · `/salir` `/limpiar`.
+- `keys.js` parsea tambien `←/→`/`home`/`end`/`delete`, `pgup/pgdn` y **bracketed paste** (`\x1b[200~…\x1b[201~]`), que entra como un solo pegado.
+- Atajos: `enter` enviar · `↑/↓` historial · `←/→` cursor · `home/end` · `pgup/pgdn` scroll · `ctrl+l` limpiar · `ctrl+c` cancelar/salir · `/salir` `/limpiar`.
+- `--mode agent|plan` limita las tools y agrega el prompt del modo. El header muestra `ctx <tokens>`.
+- La terminal se restaura en `exit`/`SIGTERM`; el paste se habilita con `?2004h`.
 
 ### Proveedores y ajustes
 
