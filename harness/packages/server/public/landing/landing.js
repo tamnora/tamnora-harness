@@ -6,6 +6,17 @@ const form = document.getElementById('login-form');
 const toast = document.getElementById('toast');
 const forgot = document.getElementById('forgot');
 const enterDirect = document.getElementById('enter-direct');
+const themeToggle = document.getElementById('theme-toggle');
+
+themeToggle.addEventListener('click', () => {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'paper' : 'dark';
+  document.documentElement.dataset.theme = next;
+  try {
+    localStorage.setItem('tamnora-console-theme', next);
+  } catch {
+    // storage unavailable
+  }
+});
 
 function enter() {
   try {

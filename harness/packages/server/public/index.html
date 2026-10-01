@@ -72,6 +72,12 @@
         <select id="provider" title="proveedor"></select>
         <select id="model" title="modelo"></select>
         <label class="check" title="aprobar automáticamente tools con permiso ask"><input id="yes" type="checkbox" /> auto</label>
+        <button id="sidebar-toggle" type="button" class="btn icon" title="mostrar/ocultar sesiones" aria-label="mostrar u ocultar el panel de sesiones" aria-pressed="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect width="18" height="18" x="3" y="3" rx="2" />
+            <path d="M9 3v18" />
+          </svg>
+        </button>
         <button id="explorer-toggle" type="button" class="btn icon" title="mostrar/ocultar archivos" aria-label="mostrar u ocultar el panel de archivos" aria-pressed="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect width="18" height="18" x="3" y="3" rx="2" />
@@ -92,7 +98,7 @@
 
     <main>
       <section id="view-chat" class="view active">
-        <aside class="sidebar">
+        <aside id="sidebar" class="sidebar">
           <button id="new-session" class="btn block">+ nueva sesión</button>
           <ul id="sessions" class="sessions"></ul>
           <div class="rail-footer">
@@ -101,9 +107,21 @@
             <a href="/landing" id="logout" class="rail-exit" title="cerrar la sesión visual">salir →</a>
           </div>
         </aside>
+        <div id="resizer-sidebar" class="resizer" title="ajustar" role="separator" aria-orientation="vertical"></div>
         <div class="conversation">
-          <div id="messages" class="messages">
-            <div class="empty">Elegí proveedor y modelo, luego escribí un mensaje.</div>
+          <div id="tabbar" class="tabbar" hidden></div>
+          <div id="panes" class="panes">
+            <div id="messages" class="messages">
+              <div class="empty">
+                <div class="empty-brand"><span>Tamnora</span><span class="accent">Harness</span></div>
+                <p class="empty-sub">Elegí un proveedor y un modelo, y escribí tu primer mensaje.</p>
+                <div class="empty-hints">
+                  <span class="hint"><kbd>/help</kbd> ver los comandos</span>
+                  <span class="hint"><kbd>/new</kbd> abrir una sesión en otra carpeta</span>
+                  <span class="hint"><kbd>/init</kbd> analizar el proyecto y crear AGENTS.md</span>
+                </div>
+              </div>
+            </div>
           </div>
           <form id="chat-form" class="composer">
             <div id="attach-preview" class="attach-preview" hidden></div>
@@ -133,6 +151,8 @@
             <span id="sb-tokens" class="muted">tokens —</span>
           </div>
         </div>
+
+        <div id="resizer-explorer" class="resizer" title="ajustar" role="separator" aria-orientation="vertical"></div>
 
         <aside id="explorer" class="explorer" hidden>
           <div class="explorer-head">

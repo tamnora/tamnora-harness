@@ -11,11 +11,14 @@ const state = {
   pendingInput: null,
   permissionCards: new Map(),
   attachments: [],
-  sessionTokens: { in: 0, out: 0 },
-  lastTurn: { prompt: 0, completion: 0 },
   home: null,
   cwd: '',
   explorerOpen: false,
+  sidebarOpen: true,
+  panes: new Map(),
+  tabOrder: [],
+  activeTab: null,
+  collapsedGroups: new Set(),
 };
 
 function setCwd(value) {
@@ -55,8 +58,9 @@ const ICON_PATHS = {
   'refresh-cw': ['M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8', 'M21 3v5h-5', 'M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16', 'M8 16H3v5'],
 };
 
-function icon(name, size = 16) {
+function icon(name, size = 16, className = '') {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  if (className) svg.setAttribute('class', className);
   for (const [key, value] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', width: String(size), height: String(size), 'aria-hidden': 'true' })) {
     svg.setAttribute(key, value);
   }
@@ -240,6 +244,91 @@ if (logout) {
   });
 }
 
+/* --- layout: resizable + collapsible panels ------------------------------- */
+
+const panels = {
+  sidebar: { el: $('#sidebar'), resizer: $('#resizer-sidebar'), min: 180, max: 460, width: 260, side: 'left' },
+  explorer: { el: $('#explorer'), resizer: $('#resizer-explorer'), min: 200, max: 560, width: 300, side: 'right' },
+};
+
+function persistLayout() {
+  try {
+    localStorage.setItem(
+      'tamnora-panel-widths',
+      JSON.stringify({ sidebar: panels.sidebar.width, explorer: panels.explorer.width })
+    );
+  } catch {
+    // storage unavailable
+  }
+}
+
+function applyPanelWidths() {
+  panels.sidebar.el.style.width = `${panels.sidebar.width}px`;
+  panels.explorer.el.style.width = `${panels.explorer.width}px`;
+}
+
+function attachResizer(panel) {
+  panel.resizer.addEventListener('pointerdown', (event) => {
+    if (panel.resizer.hidden) return;
+    event.preventDefault();
+    const startX = event.clientX;
+    const startWidth = panel.width;
+    panel.resizer.classList.add('dragging');
+    document.body.classList.add('resizing');
+    panel.resizer.setPointerCapture(event.pointerId);
+    const move = (moveEvent) => {
+      const delta = panel.side === 'left' ? moveEvent.clientX - startX : startX - moveEvent.clientX;
+      panel.width = Math.min(panel.max, Math.max(panel.min, startWidth + delta));
+      panel.el.style.width = `${panel.width}px`;
+    };
+    const up = () => {
+      panel.resizer.classList.remove('dragging');
+      document.body.classList.remove('resizing');
+      panel.resizer.removeEventListener('pointermove', move);
+      panel.resizer.removeEventListener('pointerup', up);
+      persistLayout();
+    };
+    panel.resizer.addEventListener('pointermove', move);
+    panel.resizer.addEventListener('pointerup', up);
+  });
+}
+
+function setSidebarOpen(open) {
+  state.sidebarOpen = open;
+  panels.sidebar.el.hidden = !open;
+  panels.sidebar.resizer.hidden = !open;
+  $('#sidebar-toggle').setAttribute('aria-pressed', String(open));
+  try {
+    localStorage.setItem('tamnora-sidebar-open', open ? '1' : '0');
+  } catch {
+    // storage unavailable
+  }
+}
+
+function initLayout() {
+  let widths = {};
+  try {
+    widths = JSON.parse(localStorage.getItem('tamnora-panel-widths') || '{}');
+  } catch {
+    widths = {};
+  }
+  if (Number(widths.sidebar)) panels.sidebar.width = Math.min(panels.sidebar.max, Math.max(panels.sidebar.min, widths.sidebar));
+  if (Number(widths.explorer)) panels.explorer.width = Math.min(panels.explorer.max, Math.max(panels.explorer.min, widths.explorer));
+  try {
+    state.sidebarOpen = localStorage.getItem('tamnora-sidebar-open') !== '0';
+    state.collapsedGroups = new Set(JSON.parse(localStorage.getItem('tamnora-collapsed-groups') || '[]'));
+  } catch {
+    state.sidebarOpen = true;
+  }
+  applyPanelWidths();
+  attachResizer(panels.sidebar);
+  attachResizer(panels.explorer);
+  setSidebarOpen(state.sidebarOpen);
+  $('#sidebar-toggle').addEventListener('click', () => setSidebarOpen(!state.sidebarOpen));
+}
+
+initLayout();
+
 function formatK(n) {
   const value = Number(n) || 0;
   if (value >= 1000000) return `${(value / 1000000).toFixed(1)}M`;
@@ -249,7 +338,10 @@ function formatK(n) {
 
 function renderTokens() {
   const node = $('#sb-tokens');
-  const total = state.sessionTokens.in + state.sessionTokens.out;
+  const record = state.panes.get(state.sessionId);
+  const tokens = record?.tokens ?? { in: 0, out: 0 };
+  const lastTurn = record?.lastTurn ?? { prompt: 0, completion: 0 };
+  const total = tokens.in + tokens.out;
   if (!total) {
     node.textContent = 'tokens 0';
     node.className = 'muted';
@@ -258,9 +350,9 @@ function renderTokens() {
   }
   node.textContent = `tokens ${formatK(total)}`;
   const context = Number(modelSelect.selectedOptions[0]?.dataset.context) || 0;
-  const used = state.lastTurn.prompt + state.lastTurn.completion || total;
+  const used = lastTurn.prompt + lastTurn.completion || total;
   node.title =
-    `entrada ${formatK(state.sessionTokens.in)} · salida ${formatK(state.sessionTokens.out)}` +
+    `entrada ${formatK(tokens.in)} · salida ${formatK(tokens.out)}` +
     (context ? ` · contexto ${formatK(used)}/${formatK(context)}` : '');
   if (!context) {
     node.className = 'muted';
@@ -271,10 +363,11 @@ function renderTokens() {
 }
 
 function addTokens(tokens) {
-  if (tokens) {
-    state.sessionTokens.in += tokens.prompt_tokens ?? 0;
-    state.sessionTokens.out += tokens.completion_tokens ?? 0;
-    state.lastTurn = {
+  const record = state.panes.get(state.sessionId);
+  if (record && tokens) {
+    record.tokens.in += tokens.prompt_tokens ?? 0;
+    record.tokens.out += tokens.completion_tokens ?? 0;
+    record.lastTurn = {
       prompt: tokens.last_prompt_tokens ?? 0,
       completion: tokens.last_completion_tokens ?? 0,
     };
@@ -339,16 +432,23 @@ modelSelect.addEventListener('change', () => saveSettings({ model: modelSelect.v
 
 /* --- chat ---------------------------------------------------------------- */
 
-const messagesEl = $('#messages');
+const blankPane = $('#messages');
+const panesEl = $('#panes');
+const tabbarEl = $('#tabbar');
 const chatForm = $('#chat-form');
 const chatInput = $('#chat-input');
 const submitBtn = chatForm.querySelector('button[type="submit"]');
 const sessionsEl = $('#sessions');
 
-const scrollMessages = () => (messagesEl.scrollTop = messagesEl.scrollHeight);
+let activePane = blankPane;
+const paneOf = (message) => message?.bubble?.closest('.messages') ?? activePane;
 
-function addMessage(role, text = '') {
-  messagesEl.querySelector('.empty')?.remove();
+const scrollMessages = (pane = activePane) => {
+  if (pane) pane.scrollTop = pane.scrollHeight;
+};
+
+function addMessage(role, text = '', pane = activePane) {
+  pane.querySelector('.empty')?.remove();
   const wrap = el('div', `msg ${role}`);
   const bubble = el('div', 'bubble');
   const textEl = el('div', 'text');
@@ -357,10 +457,10 @@ function addMessage(role, text = '') {
   activity.hidden = true;
   bubble.append(textEl, tools, activity);
   wrap.appendChild(bubble);
-  messagesEl.appendChild(wrap);
+  pane.appendChild(wrap);
   const message = { role, bubble, textEl, tools, activity, reasoningEl: null };
   if (text) setText(message, text);
-  scrollMessages();
+  scrollMessages(pane);
   return message;
 }
 
@@ -380,14 +480,14 @@ function setActivity(message, kind) {
   const def = ACTIVITY[kind];
   message.activity.hidden = false;
   message.activity.replaceChildren(el('span', `loader ${def.cls}`), el('span', 'activity-label', def.label));
-  scrollMessages();
+  scrollMessages(paneOf(message));
 }
 
 function setText(message, text) {
   const value = String(text ?? '');
   if (message.role === 'assistant') message.textEl.innerHTML = renderMarkdown(value);
   else message.textEl.textContent = value;
-  scrollMessages();
+  scrollMessages(paneOf(message));
 }
 
 function appendImages(message, urls) {
@@ -402,7 +502,7 @@ function appendImages(message, urls) {
   message.bubble.insertBefore(wrap, message.tools);
 }
 
-messagesEl.addEventListener('click', (event) => {
+panesEl.addEventListener('click', (event) => {
   const button = event.target.closest('.code-copy');
   if (!button) return;
   const pre = button.closest('.code-block')?.querySelector('pre');
@@ -435,7 +535,7 @@ function addToolCard(message, name, args) {
   const out = el('div', 'tool-out');
   card.append(head, out);
   message.tools.appendChild(card);
-  scrollMessages();
+  scrollMessages(paneOf(message));
   return { card, out };
 }
 
@@ -454,7 +554,7 @@ function addPermissionCard(message, data) {
   actions.append(verdict, el('span', 'spacer'), buttons.deny, buttons.once, buttons.always);
   card.append(head, args, actions);
   message.tools.appendChild(card);
-  scrollMessages();
+  scrollMessages(paneOf(message));
   state.permissionCards.set(data.askId, { card, verdict, buttons });
 
   async function decide(allow, scope) {
@@ -493,12 +593,12 @@ function userImages(content) {
     .filter(Boolean);
 }
 
-function renderStored(message) {
+function renderStored(message, pane) {
   if (message.role === 'user') {
-    const bubble = addMessage('user', userText(message.content));
+    const bubble = addMessage('user', userText(message.content), pane);
     appendImages(bubble, userImages(message.content));
   } else if (message.role === 'assistant') {
-    const bubble = addMessage('assistant', typeof message.content === 'string' ? message.content : '');
+    const bubble = addMessage('assistant', typeof message.content === 'string' ? message.content : '', pane);
     for (const call of message.tool_calls ?? []) {
       const tool = addToolCard(
         bubble,
@@ -517,31 +617,215 @@ function basename(p) {
   return text.split(/[\\/]/).pop() || text;
 }
 
-async function refreshSessions() {
-  const data = await api('/api/sessions').catch(() => ({ sessions: [] }));
-  clear(sessionsEl);
-  for (const session of data.sessions) {
-    const li = el('li', session.id === state.sessionId ? 'active' : '');
-    li.appendChild(el('div', '', session.title || '(sin título)'));
-    if (session.cwd) li.appendChild(el('div', 'sub', basename(session.cwd)));
-    li.title = `${session.provider ?? ''}/${session.model ?? ''}${session.cwd ? ` · ${session.cwd}` : ''}`;
-    li.addEventListener('click', () => openSession(session.id));
-    sessionsEl.appendChild(li);
+function persistCollapsedGroups() {
+  try {
+    localStorage.setItem('tamnora-collapsed-groups', JSON.stringify([...state.collapsedGroups]));
+  } catch {
+    // storage unavailable
   }
 }
 
-async function openSession(id) {
-  const data = await api(`/api/sessions/${id}`);
+function persistTabs() {
+  try {
+    localStorage.setItem('tamnora-open-tabs', JSON.stringify({ ids: state.tabOrder, active: state.activeTab }));
+  } catch {
+    // storage unavailable
+  }
+}
+
+async function refreshSessions() {
+  const data = await api('/api/sessions').catch(() => ({ sessions: [] }));
+  clear(sessionsEl);
+  const groups = new Map();
+  for (const session of data.sessions) {
+    const key = session.cwd || '';
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(session);
+  }
+  for (const [key, items] of groups) {
+    const groupLi = el('li', 'session-group');
+    const head = el('div', 'group-head');
+    const collapsed = state.collapsedGroups.has(key);
+    const twisty = el('span', 'tw');
+    twisty.appendChild(icon(collapsed ? 'chevron-right' : 'chevron-down', 14));
+    head.append(twisty, icon('folder', 15, 'fi'), el('span', 'gname', key ? basename(key) : 'sin carpeta'), el('span', 'gcount', String(items.length)));
+    head.title = key || 'sesiones sin carpeta';
+    const list = el('ul', 'group-sessions');
+    list.hidden = collapsed;
+    head.addEventListener('click', () => {
+      const nowCollapsed = !state.collapsedGroups.has(key);
+      if (nowCollapsed) state.collapsedGroups.add(key);
+      else state.collapsedGroups.delete(key);
+      persistCollapsedGroups();
+      list.hidden = nowCollapsed;
+      clear(twisty);
+      twisty.appendChild(icon(nowCollapsed ? 'chevron-right' : 'chevron-down', 14));
+    });
+    for (const session of items) {
+      const li = el('li', `session-item${session.id === state.sessionId ? ' active' : ''}`);
+      li.appendChild(el('div', '', session.title || '(sin título)'));
+      li.title = `${session.provider ?? ''}/${session.model ?? ''}${session.cwd ? ` · ${session.cwd}` : ''}`;
+      li.addEventListener('click', () => openTab(session.id));
+      list.appendChild(li);
+    }
+    groupLi.append(head, list);
+    sessionsEl.appendChild(groupLi);
+  }
+  if (!data.sessions.length) sessionsEl.appendChild(el('li', 'muted', 'sin sesiones'));
+}
+
+/* --- session tabs --------------------------------------------------------- */
+
+function registerSession(session, messages = [], tokens = { in: 0, out: 0 }) {
+  const id = session.id;
+  if (state.panes.has(id)) return state.panes.get(id);
+  const pane = document.createElement('div');
+  pane.className = 'messages';
+  pane.dataset.session = id;
+  panesEl.appendChild(pane);
+  const record = {
+    id,
+    el: pane,
+    title: session.title || '(sin título)',
+    cwd: session.cwd || '',
+    working: false,
+    tokens,
+    lastTurn: { prompt: 0, completion: 0 },
+  };
+  state.panes.set(id, record);
+  state.tabOrder.push(id);
+  for (const message of messages) renderStored(message, pane);
+  if (!messages.length) {
+    pane.appendChild(el('div', 'empty', `Sesión vacía${session.cwd ? ` en ${basename(session.cwd)}` : ''}.`));
+  }
+  return record;
+}
+
+function showPane(id) {
+  const record = id ? state.panes.get(id) : null;
+  for (const item of state.panes.values()) item.el.hidden = item.id !== id;
+  blankPane.hidden = Boolean(record);
+  activePane = record ? record.el : blankPane;
+}
+
+function renderTabs() {
+  clear(tabbarEl);
+  tabbarEl.hidden = !state.tabOrder.length;
+  for (const id of state.tabOrder) {
+    const record = state.panes.get(id);
+    if (!record) continue;
+    const tab = el('button', `session-tab${id === state.activeTab ? ' active' : ''}`);
+    tab.type = 'button';
+    tab.title = `${record.title}${record.cwd ? ` · ${record.cwd}` : ''}`;
+    if (record.working) tab.appendChild(el('span', 'tab-spinner'));
+    tab.appendChild(el('span', 'tab-title', record.title || '(sin título)'));
+    const close = el('span', 'tab-close');
+    close.title = 'cerrar';
+    close.appendChild(icon('x', 12));
+    close.addEventListener('click', (event) => {
+      event.stopPropagation();
+      closeTab(id);
+    });
+    tab.appendChild(close);
+    tab.addEventListener('click', () => openTab(id));
+    tabbarEl.appendChild(tab);
+  }
+}
+
+async function openTab(id) {
+  if (state.panes.has(id)) {
+    activateSession(id);
+    return;
+  }
+  const data = await api(`/api/sessions/${id}`).catch((error) => {
+    notify(`No se pudo abrir la sesión: ${error.message}`, 'notice err');
+    return null;
+  });
+  if (!data) return;
+  registerSession(data.session, data.messages, data.tokens);
+  activateSession(id);
+}
+
+function activateSession(id) {
+  const record = state.panes.get(id);
+  if (!record) return;
   state.sessionId = id;
-  state.permissionCards.clear();
-  state.sessionTokens = data.tokens ?? { in: 0, out: 0 };
-  state.lastTurn = { prompt: 0, completion: 0 };
+  state.activeTab = id;
+  showPane(id);
+  if (record.cwd) setCwd(record.cwd);
+  auditStatus(record);
+  updateStatus();
   renderTokens();
-  clear(messagesEl);
-  for (const message of data.messages) renderStored(message);
-  if (!data.messages.length) messagesEl.appendChild(el('div', 'empty', 'Sesión vacía.'));
-  if (data.session?.cwd) setCwd(data.session.cwd);
+  renderTabs();
   refreshSessions();
+  persistTabs();
+  chatInput.focus();
+}
+
+function auditStatus(record) {
+  submitBtn.disabled = record.working;
+  $('#sb-rounds').textContent = record.working ? 'pensando…' : 'listo';
+  $('#sb-rounds').classList.toggle('running', record.working);
+}
+
+function closeTab(id) {
+  const record = state.panes.get(id);
+  if (!record) return;
+  record.el.remove();
+  state.panes.delete(id);
+  state.tabOrder = state.tabOrder.filter((item) => item !== id);
+  if (state.activeTab === id) {
+    const next = state.tabOrder[state.tabOrder.length - 1] ?? null;
+    if (next) {
+      activateSession(next);
+    } else {
+      state.sessionId = null;
+      state.activeTab = null;
+      showPane(null);
+      renderTabs();
+      renderTokens();
+      refreshTokensDefaults();
+      refreshSessions();
+    }
+  } else {
+    renderTabs();
+  }
+  persistTabs();
+}
+
+function refreshTokensDefaults() {
+  $('#sb-rounds').textContent = 'listo';
+  $('#sb-rounds').classList.remove('running');
+  submitBtn.disabled = false;
+}
+
+function setWorking(id, working) {
+  const record = state.panes.get(id);
+  if (record) record.working = working;
+  renderTabs();
+  if (id === state.sessionId) {
+    submitBtn.disabled = working;
+    $('#sb-rounds').textContent = working ? 'pensando…' : 'listo';
+    $('#sb-rounds').classList.toggle('running', working);
+  }
+}
+
+async function restoreTabs() {
+  let saved = null;
+  try {
+    saved = JSON.parse(localStorage.getItem('tamnora-open-tabs') || 'null');
+  } catch {
+    saved = null;
+  }
+  const ids = Array.isArray(saved?.ids) ? saved.ids : [];
+  for (const id of ids) {
+    if (state.panes.has(id)) continue;
+    const data = await api(`/api/sessions/${id}`).catch(() => null);
+    if (data) registerSession(data.session, data.messages, data.tokens);
+  }
+  const active = saved?.active && state.panes.has(saved.active) ? saved.active : state.tabOrder[state.tabOrder.length - 1];
+  if (active) activateSession(active);
+  else renderTabs();
 }
 
 $('#new-session').addEventListener('click', () => openFolderPicker());
@@ -550,7 +834,8 @@ const INIT_PROMPT =
   'Analizá este proyecto (estructura, stack, convenciones, comandos de build/test) y creá o actualizá un archivo AGENTS.md en la raíz con instrucciones claras para futuros agentes. Inspeccioná archivos reales antes de escribir.';
 
 async function sendMessage() {
-  if (state.streaming) return;
+  const current = state.panes.get(state.sessionId);
+  if (current?.working) return;
   let input = chatInput.value.trim();
   const images = state.attachments.slice();
   if (input.startsWith('/') && !images.length) {
@@ -570,22 +855,22 @@ async function sendMessage() {
     return;
   }
 
-  const user = addMessage('user', input || `(${images.length} imagen${images.length > 1 ? 'es' : ''})`);
+  const pane = activePane;
+  const sessionKey = state.sessionId;
+  const user = addMessage('user', input || `(${images.length} imagen${images.length > 1 ? 'es' : ''})`, pane);
   appendImages(user, images);
   chatInput.value = '';
   state.attachments = [];
   renderAttachments();
-  let active = addMessage('assistant', '');
-  state.streaming = true;
-  submitBtn.disabled = true;
-  $('#sb-rounds').textContent = 'pensando…';
+  let active = addMessage('assistant', '', pane);
+  setWorking(sessionKey, true);
   let sawText = false;
   let lastTool = null;
   let startNewOnText = false;
 
   const flowTarget = () => {
     if (startNewOnText) {
-      active = addMessage('assistant', '');
+      active = addMessage('assistant', '', pane);
       startNewOnText = false;
       setActivity(active, 'thinking');
     }
@@ -606,7 +891,6 @@ async function sendMessage() {
       },
       (event, data) => {
         if (event === 'start') {
-          state.sessionId = data.sessionId;
           if (data.cwd) setCwd(data.cwd);
         } else if (event === 'text') {
           sawText = true;
@@ -664,8 +948,7 @@ async function sendMessage() {
     setText(active, `Error: ${error.message}`);
   } finally {
     setActivity(active, null);
-    state.streaming = false;
-    submitBtn.disabled = false;
+    setWorking(sessionKey, false);
     refreshSessions();
   }
 }
@@ -813,8 +1096,8 @@ async function runCommand(name, arg) {
     case 'limpiar': {
       if (!state.sessionId) return needSession();
       await api(`/api/sessions/${state.sessionId}/messages`, { method: 'DELETE' }).catch(() => null);
-      clear(messagesEl);
-      messagesEl.appendChild(el('div', 'empty', 'Sesión vacía.'));
+      clear(activePane);
+      activePane.appendChild(el('div', 'empty', 'Sesión vacía.'));
       return { handled: true };
     }
     case 'goal': {
@@ -834,7 +1117,7 @@ async function runCommand(name, arg) {
       const out = await api(`/api/sessions/${state.sessionId}/compact`, { method: 'POST' }).catch((error) => ({
         error: error.message,
       }));
-      clear(messagesEl);
+      clear(activePane);
       if (out.error) notify(`No se pudo compactar: ${out.error}`, 'notice err');
       else notify(`Contexto compactado. Resumen guardado:\n\n${out.summary}`);
       refreshSessions();
@@ -970,14 +1253,8 @@ async function useFolder() {
   });
   if (!created) return;
   closeFolderPicker();
-  state.sessionId = created.session.id;
-  state.sessionTokens = { in: 0, out: 0 };
-  state.lastTurn = { prompt: 0, completion: 0 };
-  renderTokens();
-  clear(messagesEl);
-  messagesEl.appendChild(el('div', 'empty', `Nueva sesión en ${created.session.cwd}.`));
-  setCwd(created.session.cwd);
-  refreshSessions();
+  registerSession(created.session, []);
+  activateSession(created.session.id);
   const pending = state.pendingInput;
   if (pending !== null && pending !== undefined) {
     state.pendingInput = null;
@@ -1398,6 +1675,7 @@ function setExplorerStatus(text, isError = false) {
 function setExplorerOpen(open) {
   state.explorerOpen = open;
   explorer.hidden = !open;
+  panels.explorer.resizer.hidden = !open;
   explorerToggle.setAttribute('aria-pressed', String(open));
   explorerToggle.classList.toggle('active', open);
   try {
@@ -1441,7 +1719,7 @@ function treeRow(entry, parentPath) {
   const row = el('div', `tree-row ${entry.type}`);
   const twisty = el('span', 'tw');
   const iconName = entry.type === 'dir' ? 'folder' : 'file';
-  row.append(twisty, icon(iconName, 15), el('span', 'tree-name', entry.name));
+  row.append(twisty, icon(iconName, 15, 'fi'), el('span', 'tree-name', entry.name));
   li.appendChild(row);
 
   if (entry.type === 'dir') {
@@ -1562,5 +1840,6 @@ async function boot() {
   await loadModes();
   await loadModels();
   await refreshSessions();
+  await restoreTabs();
 }
 boot();
