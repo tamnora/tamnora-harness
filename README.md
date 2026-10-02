@@ -63,14 +63,30 @@ Tamnora (override con `--home` o `TAMNORA_HOME`):
 - macOS: `~/Library/Application Support/tamnora`
 - Linux: `~/.config/tamnora`
 
+### Consola web
+
+`tamnora serve` sirve la consola en `http://127.0.0.1:4517`. Las pestanas
+principales son `chat`, `proveedores` y `ajustes`; `eval` y `runs` viven en el
+menu "mas" (los tres puntitos). En el chat:
+
+- **Paneles laterales** de sesiones y archivos, colapsables desde cada panel (con
+  un tirador en el borde para reabrirlos).
+- **Pie** con modo, proveedor, modelo, estado y el **uso de contexto** del ultimo
+  turno (`contexto 44% · 464k/1.0M`) con una barra que cambia de color.
+- **`/new`** abre otra sesion en la **misma carpeta** de la sesion activa; el boton
+  "+ nueva sesion" (y `/new` sin sesion) abre el selector de carpetas. La
+  **carpeta predeterminada** se elige en Ajustes.
+
 ### Preview
 
 La consola puede levantar un dev server (deteccion de scripts `dev`/`start`,
 Laravel, PHP) y abrir un tunel al puerto para verlo desde el celular. Para sitios
 **estaticos** (un `index.html` sin script de dev) ofrece un chip "sitio estatico"
 que los sirve con un servidor sin dependencias (`harness/scripts/static-server.mjs`).
-Ademas, el visor de archivos tiene "vista previa" para renderizar un `.html` con
-sus CSS, JS e imagenes relativas.
+
+El visor de archivos tiene **vista previa**: `.html`/`.svg` se sirven con sus CSS,
+JS e imagenes relativas, y `.md` se renderiza como markdown. Ambas vistas suman
+selector de tamano (movil/tablet/laptop/pc/adaptable) y boton para maximizar.
 
 ### Login
 

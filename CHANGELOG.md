@@ -26,6 +26,23 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
   "+ nueva sesión" (y `/new` sin sesión) abre el selector de carpetas.
 - **Carpeta predeterminada** configurable en Ajustes: el selector de carpetas abre
   ahí por defecto (fallback a la casa si la ruta ya no existe).
+- El **pie del chat** muestra el uso de contexto del último turno (`contexto 12% ·
+  53k/1.0M`) con una **barra de porcentaje** que cambia de color (verde/ámbar/rojo).
+
+### Cambiado
+
+- Las pestañas (chat, proveedores, ajustes) quedan **centradas** en la barra superior.
+  `eval` y `runs` salen del topbar y quedan en el menú "más" (los tres puntitos, visible
+  en desktop), para des-énfasis en la consola; el CLI y la API siguen igual. En mobile
+  el menú "más" agrupa las cinco y muestra la pestaña activa.
+
+### Corregido
+
+- `normalizeModel` no leía `context_window`, el campo que usa DeepSeek para informar
+  la ventana de contexto (y que sí trae `context_length` en otros proveedores). Sin
+  esto, el footer nunca mostraba el porcentaje de contexto.
+- "Gestionar proveedores" (Ajustes y paleta) abría una vista inexistente por usar
+  `proveedores` en vez de `providers`; ahora entran al panel correcto y lo refrescan.
 
 ## [0.4.1] - 2026-10-02
 
