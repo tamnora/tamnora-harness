@@ -5,6 +5,28 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [Unreleased]
+
+### Agregado
+
+- Preview de **sitios estáticos**: si la carpeta del proyecto tiene un `index.html`
+  (o `public/index.html`) y no hay comando de dev, `detectar` en la pestaña *procs*
+  ofrece un chip "sitio estático (8080)" que lo sirve con un servidor local sin
+  dependencias (`harness/scripts/static-server.mjs`). Desde *preview* se ve embebido
+  y con *túnel* se abre la URL pública para verlo desde el celular.
+- El **visor de archivos** agrega un botón "vista previa": para `.html`/`.svg` sirve
+  el workspace con el servidor estático en un iframe (con sus CSS, JS e imágenes
+  relativas) y para `.md` renderiza el markdown.
+- La vista previa (pestaña *preview* y visor de archivos) suma selector de tamaño
+  **móvil/tablet/laptop/pc/adaptable** y botón **maximizar** (con `Esc` para salir).
+- Los botones para mostrar/ocultar los paneles laterales pasan a estar dentro de
+  cada panel: *sesiones* tiene su botón de colapsar y, al ocultarse, aparece un
+  tirador en el borde para volver a mostrarlo (igual para *archivos*).
+- `/new` con una sesión activa abre otra sesión en la **misma carpeta**; el botón
+  "+ nueva sesión" (y `/new` sin sesión) abre el selector de carpetas.
+- **Carpeta predeterminada** configurable en Ajustes: el selector de carpetas abre
+  ahí por defecto (fallback a la casa si la ruta ya no existe).
+
 ## [0.4.1] - 2026-10-02
 
 ### Corregido
