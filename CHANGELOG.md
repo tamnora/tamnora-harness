@@ -5,6 +5,15 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [Unreleased]
+
+### Pendiente
+
+- Confirmar el proveedor Xiaomi (`mimo-v2.6-flash`): respondio `429 Too Many
+  Requests` (cuota/rate limit del endpoint), no del harness.
+- Telegram: audio y voz (transcribir notas de voz y responder con audio).
+- Plugins: cargador de plugins locales (fase 2 del apartado ajustes).
+
 ## [0.3.0] - 2026-10-02
 
 ### Agregado
@@ -22,13 +31,6 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
   Cloudflare y no se puede leer desde el server; se puede pegar su JSON.
 - Consola (ajustes): barras para importar skills y MCP, con estado y aviso de
   variables de entorno requeridas.
-
-### Pendiente
-
-- Confirmar el proveedor Xiaomi (`mimo-v2.6-flash`): respondio `429 Too Many
-  Requests` (cuota/rate limit del endpoint), no del harness.
-- Telegram: audio y voz (transcribir notas de voz y responder con audio).
-- Plugins: cargador de plugins locales (fase 2 del apartado ajustes).
 
 ## [0.2.0] - 2026-10-02
 
