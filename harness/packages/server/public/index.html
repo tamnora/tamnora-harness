@@ -65,18 +65,6 @@
             <path d="M14 2v4M8 10v4M16 18v4" />
           </svg>
         </button>
-        <button id="sidebar-toggle" type="button" class="btn icon" title="mostrar/ocultar sesiones" aria-label="mostrar u ocultar el panel de sesiones" aria-pressed="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect width="18" height="18" x="3" y="3" rx="2" />
-            <path d="M9 3v18" />
-          </svg>
-        </button>
-        <button id="explorer-toggle" type="button" class="btn icon" title="mostrar/ocultar archivos" aria-label="mostrar u ocultar el panel de archivos" aria-pressed="false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect width="18" height="18" x="3" y="3" rx="2" />
-            <path d="M15 3v18" />
-          </svg>
-        </button>
         <button id="theme-toggle" type="button" class="btn icon" title="cambiar tema" aria-label="cambiar tema">
           <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="4" />
@@ -92,6 +80,14 @@
     <main>
       <section id="view-chat" class="view active">
         <aside id="sidebar" class="sidebar">
+          <div class="panel-head">
+            <span class="panel-head-title">sesiones</span>
+            <button id="sidebar-collapse" type="button" class="btn icon" title="ocultar panel de sesiones" aria-label="ocultar panel de sesiones">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m15 18-6-6 6-6" />
+              </svg>
+            </button>
+          </div>
           <button id="new-session" class="btn block">+ nueva sesión</button>
           <ul id="sessions" class="sessions"></ul>
           <div class="rail-footer">
@@ -187,8 +183,25 @@
               <button id="preview-open" class="btn" type="button">abrir</button>
               <button id="preview-tunnel" class="btn" type="button" title="Abrir un túnel público al puerto (para el celular)">túnel</button>
             </div>
+            <div class="preview-tools">
+              <select id="preview-device" title="tamaño de pantalla" aria-label="tamaño de pantalla">
+                <option value="auto">adaptable</option>
+                <option value="390">móvil</option>
+                <option value="768">tablet</option>
+                <option value="1280">laptop</option>
+                <option value="1600">pc</option>
+              </select>
+              <span class="spacer"></span>
+              <button id="preview-max" class="btn icon" type="button" title="maximizar" aria-pressed="false" aria-label="maximizar la vista previa">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3" />
+                </svg>
+              </button>
+            </div>
             <div id="preview-status" class="explorer-status"></div>
-            <iframe id="preview-frame" class="preview-frame" title="vista previa" referrerpolicy="no-referrer"></iframe>
+            <div id="preview-stage" class="preview-stage" data-device="auto">
+              <iframe id="preview-frame" class="preview-frame" title="vista previa" referrerpolicy="no-referrer"></iframe>
+            </div>
           </div>
 
           <div id="xp-procs" class="xp-pane" hidden>
@@ -202,12 +215,36 @@
           </div>
         </aside>
 
+        <button id="sidebar-handle" type="button" class="panel-handle panel-handle-left" title="mostrar sesiones" aria-label="mostrar panel de sesiones" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m9 18 6-6-6-6" />
+          </svg>
+        </button>
+        <button id="explorer-handle" type="button" class="panel-handle panel-handle-right" title="mostrar archivos" aria-label="mostrar panel de archivos" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m15 18-6-6 6-6" />
+          </svg>
+        </button>
+
         <dialog id="file-modal" class="modal file-modal">
           <div class="modal-card">
             <div class="row between">
               <h3 id="file-title">archivo</h3>
               <div class="file-actions">
                 <span id="file-meta" class="muted"></span>
+                <select id="file-device" class="file-device" title="tamaño de pantalla" aria-label="tamaño de pantalla" hidden>
+                  <option value="auto">adaptable</option>
+                  <option value="390">móvil</option>
+                  <option value="768">tablet</option>
+                  <option value="1280">laptop</option>
+                  <option value="1600">pc</option>
+                </select>
+                <button id="file-max" type="button" class="btn icon" title="maximizar" aria-pressed="false" aria-label="maximizar la vista previa" hidden>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3" />
+                  </svg>
+                </button>
+                <button id="file-preview-toggle" type="button" class="btn" hidden>vista previa</button>
                 <button id="file-close" type="button" class="btn icon" title="cerrar" aria-label="cerrar">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M18 6 6 18M6 6l12 12" />
@@ -216,6 +253,10 @@
               </div>
             </div>
             <pre id="file-content" class="file-preview"></pre>
+            <div id="file-render" class="file-render text" hidden></div>
+            <div id="file-stage" class="preview-stage" data-device="auto" hidden>
+              <iframe id="file-frame" class="file-frame" title="vista previa del archivo"></iframe>
+            </div>
           </div>
         </dialog>
       </section>
@@ -404,6 +445,16 @@
         <select id="provider" title="proveedor"></select>
         <label for="model">Modelo</label>
         <select id="model" title="modelo"></select>
+        <label for="default-cwd">Carpeta predeterminada para nuevas sesiones</label>
+        <div class="row default-cwd-row">
+          <input id="default-cwd" type="text" readonly placeholder="(la casa del usuario)" title="carpeta donde se abre el selector y /new sin sesión" />
+          <button type="button" id="default-cwd-pick" class="btn">elegir</button>
+          <button type="button" id="default-cwd-clear" class="btn icon" title="quitar la carpeta predeterminada" aria-label="quitar la carpeta predeterminada">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
         <label class="check" title="aprobar automáticamente tools con permiso ask">
           <input id="yes" type="checkbox" /> Aprobar automáticamente las tools (auto)
         </label>

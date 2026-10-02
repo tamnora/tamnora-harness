@@ -193,12 +193,23 @@ document.addEventListener('keydown', (event) => {
 
 const settingsModal = $('#settings-modal');
 if (settingsModal) {
-  $('#settings-toggle')?.addEventListener('click', () => settingsModal.showModal());
+  $('#settings-toggle')?.addEventListener('click', () => {
+    syncDefaultCwd();
+    settingsModal.showModal();
+  });
   $('#settings-close')?.addEventListener('click', () => settingsModal.close());
   $('#settings-done')?.addEventListener('click', () => settingsModal.close());
   $('#settings-providers')?.addEventListener('click', () => {
     settingsModal.close();
     activateTab('proveedores');
+  });
+  $('#default-cwd-pick')?.addEventListener('click', () => {
+    settingsModal.close();
+    openFolderPicker('default');
+  });
+  $('#default-cwd-clear')?.addEventListener('click', () => {
+    writeDefaultCwd('');
+    syncDefaultCwd();
   });
   settingsModal.addEventListener('click', (event) => {
     if (event.target === settingsModal) settingsModal.close();
@@ -213,7 +224,7 @@ const PALETTE_COMMANDS = [
   { id: 'compact', label: 'Compactar la conversación', hint: '/compact', run: () => runSlash('compact') },
   { id: 'clear', label: 'Limpiar la conversación', hint: '/clear', run: () => runSlash('clear') },
   { id: 'mode', label: 'Cambiar Plan / Build', hint: 'Ctrl+.', run: () => toggleMode() },
-  { id: 'settings', label: 'Ajustes del agente (modelo, modo, auto)', run: () => settingsModal?.showModal() },
+  { id: 'settings', label: 'Ajustes del agente (modelo, modo, auto)', run: () => { syncDefaultCwd(); settingsModal?.showModal(); } },
   { id: 'providers', label: 'Gestionar proveedores', run: () => activateTab('proveedores') },
   { id: 'ajustes', label: 'MCP y Skills (ajustes)', run: () => activateTab('ajustes') },
   { id: 'explorer', label: 'Mostrar u ocultar archivos', run: () => setExplorerOpen(!state.explorerOpen) },
@@ -514,7 +525,11 @@ function setSidebarOpen(open) {
     panels.sidebar.resizer.hidden = !open;
     if (sidebarBackdrop) sidebarBackdrop.hidden = true;
   }
-  $('#sidebar-toggle').setAttribute('aria-pressed', String(open));
+  const handle = $('#sidebar-handle');
+  if (handle) {
+    handle.hidden = open;
+    handle.setAttribute('aria-pressed', String(open));
+  }
   if (!isMobile()) {
     try {
       localStorage.setItem('tamnora-sidebar-open', open ? '1' : '0');
@@ -543,7 +558,8 @@ function initLayout() {
   attachResizer(panels.sidebar);
   attachResizer(panels.explorer);
   setSidebarOpen(isMobile() ? false : readSidebarPref());
-  $('#sidebar-toggle').addEventListener('click', () => setSidebarOpen(!state.sidebarOpen));
+  $('#sidebar-collapse')?.addEventListener('click', () => setSidebarOpen(false));
+  $('#sidebar-handle')?.addEventListener('click', () => setSidebarOpen(true));
   if (sidebarBackdrop) sidebarBackdrop.addEventListener('click', () => setSidebarOpen(false));
   mobileQuery.addEventListener('change', () => setSidebarOpen(isMobile() ? false : readSidebarPref()));
 }
@@ -1511,9 +1527,16 @@ async function runCommand(name, arg) {
       notify(`### Comandos\n${COMMANDS.map(([cmd, desc]) => `- \`${cmd}\` — ${desc}`).join('\n')}`);
       return { handled: true };
     case 'new':
-    case 'nueva':
-      openFolderPicker();
+    case 'nueva': {
+      const cwd = state.sessionId ? state.cwd : '';
+      if (cwd) {
+        const created = await createSessionIn(cwd);
+        if (created?.error) notify(`No se pudo crear la sesión: ${created.error}`, 'notice err');
+      } else {
+        openFolderPicker();
+      }
       return { handled: true };
+    }
     case 'init':
       return { handled: false, input: INIT_PROMPT };
     case 'cwd': {
@@ -1572,6 +1595,31 @@ let folderListPath = null;
 let folderParent = null;
 let folderDirs = [];
 
+const DEFAULT_CWD_KEY = 'tamnora-default-cwd';
+let folderPickerMode = 'session';
+
+function readDefaultCwd() {
+  try {
+    return localStorage.getItem(DEFAULT_CWD_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+function writeDefaultCwd(value) {
+  try {
+    if (value) localStorage.setItem(DEFAULT_CWD_KEY, value);
+    else localStorage.removeItem(DEFAULT_CWD_KEY);
+  } catch {
+    // storage unavailable
+  }
+}
+
+function syncDefaultCwd() {
+  const input = $('#default-cwd');
+  if (input) input.value = readDefaultCwd();
+}
+
 const FOLDER_PATH = 'M3.5 6.3A1.3 1.3 0 0 1 4.8 5h3.1l1.5 1.7h7.8a1.3 1.3 0 0 1 1.3 1.3v7.7a1.3 1.3 0 0 1-1.3 1.3H4.8a1.3 1.3 0 0 1-1.3-1.3z';
 
 function folderIcon() {
@@ -1597,11 +1645,20 @@ function closeFolderPicker() {
   if (folderModal.open) folderModal.close();
 }
 
-function openFolderPicker() {
+function openFolderPicker(mode = 'session') {
+  folderPickerMode = mode === 'default' ? 'default' : 'session';
   folderGoto.value = '';
   setFolderStatus('');
   folderModal.showModal();
-  loadFolders(state.home || '');
+  const def = readDefaultCwd();
+  if (!def) return loadFolders(state.home || '');
+  api(`/api/folders?path=${encodeURIComponent(def)}`)
+    .then(() => loadFolders(def))
+    .catch(() => {
+      writeDefaultCwd('');
+      syncDefaultCwd();
+      loadFolders(state.home || '');
+    });
 }
 
 function renderCrumbs(pathStr) {
@@ -1667,21 +1724,21 @@ async function loadFolders(target = '') {
   $('#folder-up').disabled = !data.path;
   $('#folder-new').disabled = !data.path;
   folderUseBtn.disabled = !data.path;
-  folderUseBtn.textContent = data.path ? `usar «${basename(data.path)}»` : 'usar esta carpeta';
+  if (folderPickerMode === 'default') {
+    folderUseBtn.textContent = data.path ? `predeterminada: «${basename(data.path)}»` : 'usar como predeterminada';
+  } else {
+    folderUseBtn.textContent = data.path ? `usar «${basename(data.path)}»` : 'usar esta carpeta';
+  }
   renderFolderList(folderDirs);
   const count = data.path ? `${folderDirs.length} subcarpetas` : `${folderDirs.length} unidades`;
   setFolderStatus(data.path ? `${count} · clic para entrar` : 'elegí una unidad');
 }
 
-async function useFolder() {
-  const cwd = folderListPath;
-  if (!cwd) return setFolderStatus('Entrá a una carpeta primero (clic para navegar).', 'err');
-  const created = await api('/api/sessions', { method: 'POST', body: { title: 'Nueva sesión', cwd } }).catch((error) => {
-    setFolderStatus(error.message, 'err');
-    return null;
-  });
-  if (!created) return;
-  closeFolderPicker();
+async function createSessionIn(cwd, { title = 'Nueva sesión' } = {}) {
+  const created = await api('/api/sessions', { method: 'POST', body: { title, cwd } }).catch((error) => ({
+    error: error.message,
+  }));
+  if (created?.error) return created;
   registerSession(created.session, []);
   activateSession(created.session.id);
   const pending = state.pendingInput;
@@ -1690,6 +1747,21 @@ async function useFolder() {
     chatInput.value = pending;
     sendMessage();
   }
+  return created;
+}
+
+async function useFolder() {
+  const cwd = folderListPath;
+  if (!cwd) return setFolderStatus('Entrá a una carpeta primero (clic para navegar).', 'err');
+  if (folderPickerMode === 'default') {
+    writeDefaultCwd(cwd);
+    syncDefaultCwd();
+    closeFolderPicker();
+    return;
+  }
+  const created = await createSessionIn(cwd);
+  if (created?.error) return setFolderStatus(created.error, 'err');
+  closeFolderPicker();
 }
 
 function filterFolders() {
@@ -2380,7 +2452,6 @@ const explorerTree = $('#explorer-tree');
 const explorerRoot = $('#explorer-root');
 const explorerFilter = $('#explorer-filter');
 const explorerStatus = $('#explorer-status');
-const explorerToggle = $('#explorer-toggle');
 
 function setExplorerStatus(text, isError = false) {
   explorerStatus.textContent = text;
@@ -2391,8 +2462,11 @@ function setExplorerOpen(open) {
   state.explorerOpen = open;
   explorer.hidden = !open;
   panels.explorer.resizer.hidden = !open;
-  explorerToggle.setAttribute('aria-pressed', String(open));
-  explorerToggle.classList.toggle('active', open);
+  const handle = $('#explorer-handle');
+  if (handle) {
+    handle.hidden = open;
+    handle.setAttribute('aria-pressed', String(open));
+  }
   try {
     localStorage.setItem('tamnora-explorer-open', open ? '1' : '0');
   } catch {
@@ -2514,6 +2588,22 @@ function refreshTwisty(li, open) {
   twisty.appendChild(icon(open ? 'chevron-down' : 'chevron-right', 14));
 }
 
+const filePreviewState = { current: null, kind: null, loaded: false, open: false, content: '' };
+
+const filePreviewTools = setupPreviewTools({
+  container: $('#file-modal'),
+  stage: $('#file-stage'),
+  frame: $('#file-frame'),
+  select: $('#file-device'),
+  maxButton: $('#file-max'),
+});
+
+function filePreviewKind(name) {
+  if (/\.(html?|svg)$/i.test(name)) return 'frame';
+  if (/\.(md|markdown)$/i.test(name)) return 'markdown';
+  return null;
+}
+
 async function openFilePreview(relPath, name) {
   const params = new URLSearchParams({ root: state.cwd, path: relPath });
   const data = await api(`/api/files/content?${params}`).catch((error) => {
@@ -2524,8 +2614,88 @@ async function openFilePreview(relPath, name) {
   $('#file-title').textContent = name;
   $('#file-meta').textContent = `${data.size} bytes`;
   $('#file-content').textContent = data.content;
-  $('#file-modal').showModal();
+
+  const toggle = $('#file-preview-toggle');
+  const device = $('#file-device');
+  const maxButton = $('#file-max');
+  const modal = $('#file-modal');
+  filePreviewState.current = { relPath, name };
+  filePreviewState.kind = filePreviewKind(name);
+  filePreviewState.loaded = false;
+  filePreviewState.open = false;
+  filePreviewState.content = data.content;
+
+  toggle.hidden = !filePreviewState.kind;
+  toggle.textContent = 'vista previa';
+  device.hidden = true;
+  device.value = 'auto';
+  maxButton.hidden = true;
+  $('#file-frame').src = 'about:blank';
+  $('#file-stage').hidden = true;
+  $('#file-render').hidden = true;
+  $('#file-render').innerHTML = '';
+  $('#file-content').hidden = false;
+  modal.classList.remove('preview-maximized');
+  filePreviewTools.applyDevice();
+
+  modal.showModal();
 }
+
+$('#file-preview-toggle')?.addEventListener('click', async () => {
+  const toggle = $('#file-preview-toggle');
+  const content = $('#file-content');
+  const stage = $('#file-stage');
+  const frame = $('#file-frame');
+  const render = $('#file-render');
+  const device = $('#file-device');
+  const maxButton = $('#file-max');
+  const current = filePreviewState.current;
+  if (!current) return;
+
+  filePreviewState.open = !filePreviewState.open;
+  const off = () => {
+    toggle.textContent = 'vista previa';
+    content.hidden = false;
+    stage.hidden = true;
+    render.hidden = true;
+    device.hidden = true;
+    maxButton.hidden = true;
+    $('#file-modal').classList.remove('preview-maximized');
+  };
+  if (!filePreviewState.open) return off();
+
+  if (filePreviewState.kind === 'markdown') {
+    render.innerHTML = renderMarkdown(filePreviewState.content);
+    content.hidden = true;
+    stage.hidden = true;
+    render.hidden = false;
+    device.hidden = true;
+    maxButton.hidden = true;
+    toggle.textContent = 'ver código';
+    return;
+  }
+
+  device.hidden = false;
+  maxButton.hidden = false;
+  if (!filePreviewState.loaded) {
+    const data = await api('/api/files/preview', {
+      method: 'POST',
+      body: { root: state.cwd, path: current.relPath },
+    }).catch((error) => ({ error: error.message }));
+    if (data?.error) {
+      setExplorerStatus(data.error, true);
+      filePreviewState.open = false;
+      return off();
+    }
+    frame.src = data.url;
+    filePreviewState.loaded = true;
+    filePreviewTools.applyDevice();
+  }
+  toggle.textContent = 'ver código';
+  content.hidden = true;
+  render.hidden = true;
+  stage.hidden = false;
+});
 
 /* --- explorer panes: estructura / preview / procs ------------------------- */
 
@@ -2557,6 +2727,35 @@ function setPreviewStatus(text, isError = false) {
   previewStatusEl.textContent = text;
   previewStatusEl.classList.toggle('err', isError);
 }
+
+/* Ancho por dispositivo + maximizar, compartido por preview y visor de archivos. */
+function setupPreviewTools({ container, stage, frame, select, maxButton }) {
+  const applyDevice = () => {
+    const value = select?.value || 'auto';
+    if (stage) stage.dataset.device = value;
+    frame.style.width = value === 'auto' ? '100%' : `${value}px`;
+  };
+  select?.addEventListener('change', applyDevice);
+  const setMax = (on) => {
+    container?.classList.toggle('preview-maximized', on);
+    maxButton?.setAttribute('aria-pressed', String(on));
+    if (maxButton) maxButton.title = on ? 'restaurar' : 'maximizar';
+  };
+  maxButton?.addEventListener('click', () => setMax(!container?.classList.contains('preview-maximized')));
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && container?.classList.contains('preview-maximized')) setMax(false);
+  });
+  return { applyDevice, setMax };
+}
+
+const previewTools = setupPreviewTools({
+  container: $('#xp-preview'),
+  stage: $('#preview-stage'),
+  frame: previewFrame,
+  select: $('#preview-device'),
+  maxButton: $('#preview-max'),
+});
+previewTools.applyDevice();
 
 function loadPreview(url) {
   const value = String(url ?? '').trim();
@@ -2664,7 +2863,7 @@ async function refreshProcLog() {
 
 $('#procs-detect')?.addEventListener('click', detectProcs);
 
-explorerToggle.addEventListener('click', () => setExplorerOpen(!state.explorerOpen));
+$('#explorer-handle')?.addEventListener('click', () => setExplorerOpen(true));
 $('#explorer-close').addEventListener('click', () => setExplorerOpen(false));
 $('#explorer-refresh').addEventListener('click', refreshExplorerMode);
 explorerFilter.addEventListener('input', applyTreeFilter);
