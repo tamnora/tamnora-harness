@@ -306,6 +306,11 @@
           <p class="muted verify-line">
             Se combinan con <code>mcp[]</code> de <code>tamnora.json</code>; los guardados acá viven en la base.
           </p>
+          <div class="import-bar">
+            <input id="mcp-import" placeholder="nombre del registro oficial, URL o JSON (bloque mcpServers)" spellcheck="false" />
+            <button id="mcp-import-btn" class="btn" type="button">importar</button>
+          </div>
+          <div id="mcp-import-status" class="summary"></div>
           <ul id="mcp-list" class="providers"></ul>
         </div>
 
@@ -317,6 +322,11 @@
           <p class="muted verify-line">
             Instrucciones especializadas en la casa de Tamnora (<code>skills/</code>). Las habilitadas se inyectan al system prompt.
           </p>
+          <div class="import-bar">
+            <input id="skill-import" placeholder="https://skills.sh/owner/repo/skill" spellcheck="false" />
+            <button id="skill-import-btn" class="btn" type="button">importar</button>
+          </div>
+          <div id="skill-import-status" class="summary"></div>
           <ul id="skill-list" class="providers"></ul>
         </div>
       </section>

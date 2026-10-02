@@ -119,6 +119,22 @@ export const TOOL_DEFINITIONS = [
   {
     type: 'function',
     function: {
+      name: 'fetch_url',
+      description:
+        'Fetch a URL over http(s) and return its text content (status, content-type and body). Use it to read docs, APIs or raw files.',
+      parameters: {
+        type: 'object',
+        properties: {
+          url: { type: 'string', description: 'Absolute http(s) URL' },
+          maxLength: { type: 'integer', description: 'Max characters of the body (default 20000)' },
+        },
+        required: ['url'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
       name: 'git_status',
       description: 'Show the git working-tree status (short) and current branch.',
       parameters: { type: 'object', properties: {}, required: [] },

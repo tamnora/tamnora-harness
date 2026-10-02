@@ -7,6 +7,22 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Agregado
+
+- Tool local `fetch_url` (http/https) para que el agente pueda leer docs, APIs y
+  archivos remotos; bloquea hosts privados/loopback y tiene timeout y tope de
+  tamano. Disponible en CLI/TUI/consola/Telegram y en modo plan.
+- Importar **skills desde skills.sh**: `POST /api/skills/import` y la tool
+  `install_skill` aceptan una URL de skills.sh o un id `owner/repo/skill`, bajan
+  el `SKILL.md` (y archivos de apoyo) desde GitHub y lo instalan en la casa.
+  (La API de skills.sh pide token OIDC de Vercel; resolvemos por GitHub.)
+- Importar **servidores MCP**: `POST /api/mcp/import` y la tool `install_mcp`
+  aceptan el nombre del registro oficial de MCP, un snippet JSON (bloque
+  `mcpServers`) o una URL del registro. `mcpservers.org` esta detras de
+  Cloudflare y no se puede leer desde el server; se puede pegar su JSON.
+- Consola (ajustes): barras para importar skills y MCP, con estado y aviso de
+  variables de entorno requeridas.
+
 ### Pendiente
 
 - Confirmar el proveedor Xiaomi (`mimo-v2.6-flash`): respondio `429 Too Many

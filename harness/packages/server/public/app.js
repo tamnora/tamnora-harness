@@ -2124,8 +2124,52 @@ async function submitSkill(event) {
   refreshSkills();
 }
 
+async function importMcp() {
+  const input = $('#mcp-import');
+  const value = input.value.trim();
+  if (!value) return;
+  setStatus('#mcp-import-status', 'importando…');
+  const payload = value.startsWith('{')
+    ? { json: value }
+    : /^https?:\/\//i.test(value)
+      ? { url: value }
+      : { name: value };
+  const data = await api('/api/mcp/import', { method: 'POST', body: payload }).catch((e) => ({ error: e.message }));
+  if (data?.error) return setStatus('#mcp-import-status', data.error, 'err');
+  input.value = '';
+  const required = (data.requiredEnv ?? []).length ? ` · requiere env: ${data.requiredEnv.join(', ')}` : '';
+  setStatus('#mcp-import-status', `Importado ${data.imported}${required}`, 'ok');
+  refreshMcp();
+}
+
+async function importSkill() {
+  const input = $('#skill-import');
+  const ref = input.value.trim();
+  if (!ref) return;
+  setStatus('#skill-import-status', 'importando desde GitHub…');
+  const data = await api('/api/skills/import', { method: 'POST', body: { ref } }).catch((e) => ({ error: e.message }));
+  if (data?.error) return setStatus('#skill-import-status', data.error, 'err');
+  input.value = '';
+  setStatus('#skill-import-status', `Importada ${data.installed} (${data.source})`, 'ok');
+  refreshSkills();
+}
+
 if (mcpListEl) {
   $('#mcp-new').addEventListener('click', () => openMcpForm());
+  $('#mcp-import-btn')?.addEventListener('click', importMcp);
+  $('#mcp-import')?.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      importMcp();
+    }
+  });
+  $('#skill-import-btn')?.addEventListener('click', importSkill);
+  $('#skill-import')?.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      importSkill();
+    }
+  });
   $('#mcp-reload').addEventListener('click', () => refreshMcp({ connect: true }));
   $('#mcp-close').addEventListener('click', closeMcpForm);
   $('#mf-cancel').addEventListener('click', closeMcpForm);

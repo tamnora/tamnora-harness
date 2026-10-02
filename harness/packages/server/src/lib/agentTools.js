@@ -2,8 +2,26 @@
 // MCP, instalar skills (contenido o URL) y listarlos. Pasarlas por permisos
 // porque instalar MCP/skills puede ejecutar codigo.
 
-import { parseSkillMarkdown } from './core.js';
+import path from 'node:path';
+import {
+  parseSkillMarkdown,
+  parseSkillRef,
+  fetchSkillFromGithub,
+  writeSkillFiles,
+  getMcpRegistryServer,
+  registryServerToConfig,
+  normalizeMcpConfig,
+  homeDir,
+} from './core.js';
 import { SKILL_ID_PATTERN, skillsView, writeSkill, setSkillEnabled } from './skills.js';
+
+function sanitizeId(value) {
+  return String(value ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+}
 
 const MCP_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,39}$/i;
 
@@ -19,13 +37,15 @@ const DEFINITIONS = [
     {
       id: { type: 'string', description: 'Id corto, ej. "echo"' },
       name: { type: 'string' },
+      registry: { type: 'string', description: 'Nombre en el registro oficial de MCP, ej. "io.github.foo/bar"' },
+      json: { type: 'string', description: 'Snippet JSON (bloque mcpServers o {command,args}/{url})' },
       transport: { type: 'string', enum: ['stdio', 'http'] },
       command: { type: 'string', description: 'Para stdio, ej. "node" o "npx"' },
       args: { type: 'array', items: { type: 'string' } },
       url: { type: 'string', description: 'Para http' },
       enabled: { type: 'boolean' },
     },
-    ['id', 'transport']
+    []
   ),
   definition('remove_mcp', 'Elimina un servidor MCP guardado desde la consola.', { id: { type: 'string' } }, ['id']),
   definition('list_skills', 'Lista las skills instaladas y si están habilitadas.', {}),
@@ -38,9 +58,10 @@ const DEFINITIONS = [
       description: { type: 'string' },
       content: { type: 'string', description: 'Contenido markdown de la skill' },
       url: { type: 'string', description: 'URL para descargar el contenido' },
+      ref: { type: 'string', description: 'URL/id de skills.sh (https://skills.sh/owner/repo/skill)' },
       enabled: { type: 'boolean' },
     },
-    ['id']
+    []
   ),
 ];
 
@@ -96,6 +117,49 @@ export function createAgentTools(ctx) {
         })), null, 2);
 
       case 'install_mcp': {
+        if (args.registry || args.name) {
+          let server;
+          try {
+            server = await getMcpRegistryServer(String(args.registry || args.name), { strict: true });
+          } catch (error) {
+            return `No se pudo consultar el registro MCP: ${error.message}`;
+          }
+          if (!server) return 'No encontré ese servidor en el registro oficial.';
+          const cfg = registryServerToConfig(server);
+          ctx.store.saveMcpServer({
+            id: cfg.id,
+            name: cfg.name,
+            transport: cfg.type === 'http' ? 'http' : 'stdio',
+            command: cfg.command ?? null,
+            url: cfg.url ?? null,
+            enabled: true,
+            config: { args: cfg.args ?? [], env: cfg.env ?? null },
+          });
+          await ctx.reloadMcp();
+          const required = (cfg.requiredEnv ?? []).length ? ` Requiere env: ${cfg.requiredEnv.join(', ')}.` : '';
+          return `MCP "${cfg.id}" importado del registro oficial.${required}`;
+        }
+        if (args.json || args.config) {
+          let cfg;
+          try {
+            cfg = normalizeMcpConfig(args.json ?? args.config, args.id);
+          } catch (error) {
+            return `Config MCP inválida: ${error.message}`;
+          }
+          if (!MCP_ID_PATTERN.test(cfg.id)) return 'Id de MCP inválido.';
+          ctx.store.saveMcpServer({
+            id: cfg.id,
+            name: cfg.name,
+            transport: cfg.type === 'http' ? 'http' : 'stdio',
+            command: cfg.command ?? null,
+            url: cfg.url ?? null,
+            enabled: cfg.enabled !== false,
+            config: { args: cfg.args ?? [], env: cfg.env ?? null },
+          });
+          await ctx.reloadMcp();
+          return `MCP "${cfg.id}" importado.`;
+        }
+
         const id = String(args.id ?? '').trim();
         if (!MCP_ID_PATTERN.test(id)) return 'Id de MCP inválido.';
         const transport = args.transport === 'http' || (!args.command && args.url) ? 'http' : 'stdio';
@@ -128,6 +192,21 @@ export function createAgentTools(ctx) {
         return JSON.stringify(skillsView(ctx).map(({ id, name, enabled, description }) => ({ id, name, enabled, description })), null, 2);
 
       case 'install_skill': {
+        const ref = parseSkillRef(args.ref ?? args.url ?? '');
+        if (ref && (args.ref || (args.url && !/\.md(\?|$)/i.test(String(args.url))))) {
+          let remote;
+          try {
+            remote = await fetchSkillFromGithub(ref);
+          } catch (error) {
+            return `No se pudo importar desde GitHub: ${error.message}`;
+          }
+          const imported = sanitizeId(remote.slug || ref.slug || ref.repo);
+          if (!SKILL_ID_PATTERN.test(imported)) return 'No se pudo derivar un id de skill válido.';
+          await writeSkillFiles(path.join(homeDir(), 'skills', imported), remote.files);
+          setSkillEnabled(ctx.store, imported, true);
+          return `Skill "${imported}" importada desde ${remote.source}.`;
+        }
+
         const id = String(args.id ?? '').trim();
         if (!SKILL_ID_PATTERN.test(id)) return 'Id de skill inválido (a-z, 0-9, - y _).';
         let content = String(args.content ?? '');

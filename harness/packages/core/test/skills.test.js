@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parseSkillMarkdown, loadSkills, mergeSkills, buildSkillsPrompt } from '../src/skills/index.js';
+import { parseSkillRef } from '../src/skills/remote.js';
 
 test('parseSkillMarkdown reads frontmatter and body', () => {
   const parsed = parseSkillMarkdown(
@@ -39,6 +40,25 @@ test('loadSkills scans a root and mergeSkills lets later roots win', async () =>
   await writeFile(path.join(workspace, 'demo', 'SKILL.md'), '---\nname: Demo WS\n---\nCuerpo workspace.');
   const merged = mergeSkills([loadSkills(home), loadSkills(workspace)]);
   assert.equal(merged.find((s) => s.id === 'demo').name, 'Demo WS');
+});
+
+test('parseSkillRef accepts skills.sh URLs, GitHub URLs and ids', () => {
+  assert.deepEqual(parseSkillRef('https://skills.sh/vercel-labs/skills/find-skills'), {
+    owner: 'vercel-labs',
+    repo: 'skills',
+    slug: 'find-skills',
+  });
+  assert.deepEqual(parseSkillRef('anthropics/skills/frontend-design'), {
+    owner: 'anthropics',
+    repo: 'skills',
+    slug: 'frontend-design',
+  });
+  assert.deepEqual(parseSkillRef('https://github.com/vercel-labs/skills'), {
+    owner: 'vercel-labs',
+    repo: 'skills',
+    slug: null,
+  });
+  assert.equal(parseSkillRef('solo-un-slug'), null);
 });
 
 test('buildSkillsPrompt lists enabled skills and is empty without skills', () => {

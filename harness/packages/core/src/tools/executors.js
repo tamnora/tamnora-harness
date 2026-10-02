@@ -11,6 +11,60 @@ const MAX_GLOB = 500;
 const MAX_GREP = 300;
 const MAX_GREP_FILE_BYTES = 2_000_000;
 const MAX_BASH_OUTPUT = 100_000;
+const FETCH_TIMEOUT_MS = 20000;
+const MAX_FETCH_CHARS = 200_000;
+
+function isBlockedHost(hostname) {
+  const h = String(hostname ?? '')
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '');
+  if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local')) return true;
+  if (h === '::1' || h === '0.0.0.0') return true;
+  const m = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!m) return false;
+  const a = Number(m[1]);
+  const b = Number(m[2]);
+  if (a === 127 || a === 10 || a === 0) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  return false;
+}
+
+export async function fetchUrlTool(_root, { url, maxLength } = {}) {
+  let target;
+  try {
+    target = new URL(String(url ?? ''));
+  } catch {
+    return 'Error: URL inválida.';
+  }
+  if (!/^https?:$/.test(target.protocol)) return 'Error: solo se permite http/https.';
+  if (isBlockedHost(target.hostname)) return `Error: host bloqueado (${target.hostname}).`;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(target.toString(), {
+      redirect: 'follow',
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'tamnora-harness (+https://github.com/tamnora/tamnora-harness)',
+        Accept: '*/*',
+      },
+    });
+    const type = res.headers.get('content-type') || '';
+    const limit = Math.min(Math.max(Number(maxLength) || 20000, 500), MAX_FETCH_CHARS);
+    const text = await res.text();
+    const body = text.slice(0, limit);
+    const truncated = text.length > limit ? `\n[... truncado ${text.length - limit} caracteres]` : '';
+    return `${res.status} ${res.statusText || ''} · ${type || 'sin content-type'} · ${target.toString()}\n\n${body}${truncated}`;
+  } catch (err) {
+    if (err?.name === 'AbortError') return `Error: timeout (${FETCH_TIMEOUT_MS / 1000}s) al pedir ${target}.`;
+    return `Error de red al pedir ${target}: ${err?.message ?? err}`;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export async function readTool(root, { path: p, offset, limit } = {}) {
   const abs = resolveInRoot(root, p);
@@ -270,6 +324,7 @@ export const EXECUTORS = {
   glob: globTool,
   grep: grepTool,
   bash: bashTool,
+  fetch_url: fetchUrlTool,
   git_status: gitStatusTool,
   git_diff: gitDiffTool,
   git_log: gitLogTool,

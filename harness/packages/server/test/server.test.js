@@ -175,6 +175,46 @@ test('manages MCP servers from the console', async () => {
   }
 });
 
+test('imports an MCP server from a JSON snippet', async () => {
+  const { instance, base } = await startServer();
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    const res = await fetch(`${base}/api/mcp/import`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ json: '{"mcpServers":{"demo":{"command":"npx","args":["-y","pkg"]}}}' }),
+    });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.imported, 'demo');
+    assert.ok(data.servers.some((s) => s.id === 'demo' && s.transport === 'stdio'));
+  } finally {
+    await instance.close();
+  }
+});
+
+test('rejects unknown import refs (skills and mcpservers.org)', async () => {
+  const { instance, base } = await startServer();
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    const badSkill = await fetch(`${base}/api/skills/import`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ ref: 'nope' }),
+    });
+    assert.equal(badSkill.status, 400);
+
+    const blocked = await fetch(`${base}/api/mcp/import`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ url: 'https://mcpservers.org/es/official' }),
+    });
+    assert.equal(blocked.status, 400);
+  } finally {
+    await instance.close();
+  }
+});
+
 test('manages skills from the console', async () => {
   const { instance, base } = await startServer();
   const json = { 'Content-Type': 'application/json' };
@@ -832,7 +872,7 @@ test('plan mode exposes only read-only tools and adds guidance', async () => {
         body: JSON.stringify({ input: 'planificá', model: 'm', mode: 'plan' }),
       })
     ).text();
-    assert.deepEqual(captured.tools, ['git_diff', 'git_log', 'git_status', 'glob', 'grep', 'list', 'read']);
+    assert.deepEqual(captured.tools, ['fetch_url', 'git_diff', 'git_log', 'git_status', 'glob', 'grep', 'list', 'read']);
     assert.match(captured.system, /modo PLAN/);
   } finally {
     await instance.close();

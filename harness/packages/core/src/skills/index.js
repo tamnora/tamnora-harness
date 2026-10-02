@@ -3,6 +3,7 @@
 // las que esten habilitadas.
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 /** Parse a SKILL.md: frontmatter `--- key: value ---` plus body. */
@@ -57,6 +58,23 @@ export function mergeSkills(rootLists = []) {
   const byId = new Map();
   for (const list of rootLists) for (const skill of list) byId.set(skill.id, skill);
   return [...byId.values()];
+}
+
+/** Escribe los archivos de una skill en `dir` (con guarda de traversal). */
+export async function writeSkillFiles(dir, files = []) {
+  const root = path.resolve(dir);
+  for (const file of files) {
+    const rel = String(file.path ?? '')
+      .replace(/\\/g, '/')
+      .replace(/^\/+/, '');
+    if (!rel) continue;
+    const target = path.resolve(root, rel);
+    if (target !== root && !target.startsWith(root + path.sep)) {
+      throw new Error(`Ruta de skill inválida: ${file.path}`);
+    }
+    await mkdir(path.dirname(target), { recursive: true });
+    await writeFile(target, String(file.contents ?? ''), 'utf8');
+  }
 }
 
 /** Text block appended to the system prompt with the enabled skills. */

@@ -1,3 +1,5 @@
+import path from 'node:path';
+import { homeDir, parseSkillRef, fetchSkillFromGithub, writeSkillFiles } from '../lib/core.js';
 import { readJson, sendJson, sendError } from '../lib/http.js';
 import {
   SKILL_ID_PATTERN,
@@ -8,7 +10,38 @@ import {
   setSkillEnabled,
 } from '../lib/skills.js';
 
+function sanitizeId(value) {
+  return String(value ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+}
+
 export function registerSkills(route, ctx) {
+  route('POST', '/api/skills/import', async ({ req, res }) => {
+    const body = await readJson(req);
+    const ref = parseSkillRef(body.ref ?? body.url ?? body.id);
+    if (!ref) {
+      return sendError(res, 400, 'Pegá una URL de skills.sh (https://skills.sh/owner/repo/skill) o un id owner/repo/skill.');
+    }
+    let remote;
+    try {
+      remote = await fetchSkillFromGithub(ref);
+    } catch (error) {
+      return sendError(res, 502, `No se pudo importar desde GitHub: ${error.message}`);
+    }
+    const id = sanitizeId(remote.slug || ref.slug || ref.repo);
+    if (!SKILL_ID_PATTERN.test(id)) return sendError(res, 502, 'No se pudo derivar un id de skill válido.');
+    try {
+      await writeSkillFiles(path.join(homeDir(), 'skills', id), remote.files);
+    } catch (error) {
+      return sendError(res, 500, `No se pudo escribir la skill: ${error.message}`);
+    }
+    setSkillEnabled(ctx.store, id, true);
+    sendJson(res, 200, { installed: id, source: remote.source, skills: skillsView(ctx) });
+  });
+
   route('GET', '/api/skills', ({ res }) => {
     sendJson(res, 200, { skills: skillsView(ctx) });
   });

@@ -12,6 +12,7 @@ export const DEFAULT_PERMISSIONS = {
   git_status: 'allow',
   git_diff: 'allow',
   git_log: 'allow',
+  fetch_url: 'allow',
   write: 'ask',
   edit: 'ask',
   bash: 'ask',
@@ -40,6 +41,7 @@ function matchPattern(pattern, subject) {
 function subjectFor(name, args) {
   if (name === 'bash') return args?.command ?? '';
   if (name === 'git_commit') return args?.message ?? '';
+  if (name === 'fetch_url') return args?.url ?? '';
   return args?.path ?? '';
 }
 

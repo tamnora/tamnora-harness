@@ -758,6 +758,8 @@ pre.code code { background: none; border: 0; padding: 0; font-size: 12.5px; }
 .preview-frame { flex: 1; width: 100%; border: 0; background: #fff; min-height: 0; }
 #procs-list { flex: 1; min-height: 0; overflow-y: auto; }
 .procs-log { margin: 0; padding: 8px 12px; height: 150px; overflow: auto; background: var(--theirs); border-top: 1px solid var(--border); font: 500 11px var(--mono); white-space: pre-wrap; word-break: break-word; }
+.import-bar { display: flex; gap: 6px; margin: 4px 0 10px; }
+.import-bar input { flex: 1; min-width: 0; }
 
 .file-actions { display: flex; align-items: center; gap: 10px; }
 .file-modal { width: min(880px, calc(100vw - 40px)); }

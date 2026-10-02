@@ -6,6 +6,7 @@ import path from 'node:path';
 import { resolveInRoot, toRel } from '../src/tools/paths.js';
 import { evaluatePermission } from '../src/tools/permissions.js';
 import { createTools, createToolRegistry } from '../src/tools/index.js';
+import { fetchUrlTool } from '../src/tools/executors.js';
 
 async function makeWorkspace() {
   const root = await mkdtemp(path.join(tmpdir(), 'tamnora-ws-'));
@@ -72,6 +73,15 @@ test('permission "ask" is denied by default and allowed with yes', async () => {
 
   const allowed = createToolRegistry({ root, yes: true });
     assert.match(await allowed.execute('write', { path: 'z.txt', content: 'z' }), /Creado|Escrito/);
+});
+
+test('fetchUrlTool rejects invalid URLs and private hosts', async () => {
+  const root = await makeWorkspace();
+  assert.match(await fetchUrlTool(root, { url: 'not-a-url' }), /URL inválida/);
+  assert.match(await fetchUrlTool(root, { url: 'ftp://example.com' }), /http\/https/);
+  assert.match(await fetchUrlTool(root, { url: 'http://127.0.0.1:9/' }), /host bloqueado/);
+  assert.match(await fetchUrlTool(root, { url: 'http://192.168.1.10/' }), /host bloqueado/);
+  assert.match(await fetchUrlTool(root, { url: 'http://169.254.169.254/' }), /host bloqueado/);
 });
 
 test('createTools combines local and MCP tool routing', async () => {

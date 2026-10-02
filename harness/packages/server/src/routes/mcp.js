@@ -1,4 +1,10 @@
-import { buildMcpRegistry, mcpTransport } from '../lib/core.js';
+import {
+  buildMcpRegistry,
+  mcpTransport,
+  getMcpRegistryServer,
+  registryServerToConfig,
+  normalizeMcpConfig,
+} from '../lib/core.js';
 import { readJson, sendJson, sendError } from '../lib/http.js';
 
 const ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,39}$/i;
@@ -80,6 +86,56 @@ export function registerMcp(route, ctx) {
     }
 
     sendJson(res, 200, { servers });
+  });
+
+  route('POST', '/api/mcp/import', async ({ req, res }) => {
+    const body = await readJson(req);
+    let record;
+    try {
+      if (body.json !== undefined || body.config !== undefined) {
+        record = normalizeMcpConfig(body.json ?? body.config, body.id);
+      } else if (body.name) {
+        const server = await getMcpRegistryServer(String(body.name), { strict: true });
+        if (!server) return sendError(res, 404, 'No encontré ese servidor en el registro oficial.');
+        record = registryServerToConfig(server);
+      } else if (body.url) {
+        const value = String(body.url);
+        if (/registry\.modelcontextprotocol\.io/i.test(value)) {
+          const name = new URL(value).searchParams.get('search') || value.split('/').filter(Boolean).pop();
+          const server = await getMcpRegistryServer(name, { strict: true });
+          if (!server) return sendError(res, 404, 'No encontré ese servidor en el registro oficial.');
+          record = registryServerToConfig(server);
+        } else if (/mcpservers\.org/i.test(value)) {
+          return sendError(
+            res,
+            400,
+            'mcpservers.org está detrás de Cloudflare y no se puede leer desde el server. Pegá el JSON del servidor (bloque "mcpServers") o usá el registro oficial (registry.modelcontextprotocol.io).'
+          );
+        } else {
+          return sendError(res, 400, 'URL no reconocida. Usá el registro oficial o pegá el JSON.');
+        }
+      } else {
+        return sendError(res, 400, 'Pasá "name" (registro), "json" (config) o "url".');
+      }
+    } catch (error) {
+      return sendError(res, 400, error.message);
+    }
+
+    ctx.store.saveMcpServer({
+      id: record.id,
+      name: record.name,
+      transport: record.type === 'http' ? 'http' : 'stdio',
+      command: record.command ?? null,
+      url: record.url ?? null,
+      enabled: record.enabled !== false,
+      config: { args: record.args ?? [], env: record.env ?? null },
+    });
+    await ctx.reloadMcp();
+    sendJson(res, 200, {
+      imported: record.id,
+      requiredEnv: record.requiredEnv ?? [],
+      servers: listServers(ctx),
+    });
   });
 
   route('PUT', '/api/mcp/servers/:id', async ({ req, res, params }) => {
