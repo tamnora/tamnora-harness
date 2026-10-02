@@ -5,6 +5,12 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [0.5.1] - 2026-10-02
+
+### Cambios
+
+- docs: como actualizar desde versiones viejas
+
 ## [0.5.0] - 2026-10-02
 
 ### Agregado
