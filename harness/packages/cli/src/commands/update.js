@@ -3,11 +3,12 @@ import { readPackageVersion } from '../lib/core.js';
 import { parse } from '../lib/util.js';
 
 const PACKAGE = '@danieltmn/tamnora';
-const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+const IS_WIN = process.platform === 'win32';
+const NPM = IS_WIN ? 'npm.cmd' : 'npm';
 const OPTIONS = { yes: { type: 'boolean', short: 'y' }, check: { type: 'boolean' }, tag: { type: 'string' }, help: { type: 'boolean', short: 'h' } };
 
 function npm(args) {
-  return spawnSync(NPM, args, { encoding: 'utf8', windowsHide: true });
+  return spawnSync(NPM, args, { encoding: 'utf8', windowsHide: true, shell: IS_WIN });
 }
 
 function installedVersion() {
@@ -63,6 +64,7 @@ export async function updateCommand(argv) {
   const result = spawnSync(NPM, ['i', '-g', spec], {
     stdio: 'inherit',
     windowsHide: true,
+    shell: IS_WIN,
   });
   if (result.status !== 0) {
     console.error(`La actualizacion fallo. Proba a mano: npm i -g ${spec}`);
