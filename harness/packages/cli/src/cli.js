@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import path from 'node:path';
 import { runCommand } from './commands/run.js';
 import { replCommand } from './commands/repl.js';
 import { evalCommand } from './commands/eval.js';
@@ -15,6 +12,7 @@ import { autostartCommand } from './commands/autostart.js';
 import { doctorCommand } from './commands/doctor.js';
 import { tuiCommand } from './commands/tui.js';
 import { ensureUtf8Console } from './lib/util.js';
+import { readPackageVersion } from './lib/core.js';
 import { color } from './ui/color.js';
 
 const COMMANDS = {
@@ -34,13 +32,7 @@ const COMMANDS = {
 };
 
 function readVersion() {
-  try {
-    const pkgPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../../package.json');
-    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
-    return pkg.version || '0.0.0';
-  } catch {
-    return '0.0.0';
-  }
+  return readPackageVersion();
 }
 
 export async function runCli(argv) {

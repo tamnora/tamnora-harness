@@ -1,7 +1,6 @@
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   loadConfig,
@@ -13,6 +12,7 @@ import {
   resolveApiKey,
   composeProviderSettings,
   buildMcpRegistry,
+  readPackageVersion,
 } from './lib/core.js';
 import { sendJson, sendError } from './lib/http.js';
 import { createPromptBuilder, DEFAULT_SYSTEM_PROMPT } from './lib/prompt.js';
@@ -36,18 +36,7 @@ import { registerPreview } from './routes/preview.js';
 import { registerChat } from './routes/chat.js';
 import { registerEval } from './routes/eval.js';
 
-const VERSION = readVersion();
-
-function readVersion() {
-  try {
-    const pkg = JSON.parse(
-      readFileSync(fileURLToPath(new URL('../../../../package.json', import.meta.url)), 'utf8')
-    );
-    return pkg.version || '0.0.0';
-  } catch {
-    return '0.0.0';
-  }
-}
+const VERSION = readPackageVersion();
 
 const DEFAULT_PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 

@@ -32,6 +32,7 @@ const GH = isWin ? 'gh.exe' : 'gh';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkgPath = path.join(root, 'package.json');
 const changelogPath = path.join(root, 'CHANGELOG.md');
+const consoleIndexPath = path.join(root, 'harness', 'packages', 'server', 'public', 'index.html');
 
 function fail(msg) {
   console.error(`\n  error: ${msg}`);
@@ -159,6 +160,15 @@ export function renderChangelog(cl, version, notes, date) {
 function insertChangelog(version, notes) {
   const cl = readFileSync(changelogPath, 'utf8');
   writeFileSync(changelogPath, renderChangelog(cl, version, notes));
+}
+
+function stampConsoleVersion(version) {
+  const html = readFileSync(consoleIndexPath, 'utf8');
+  const stamped = html.replace(
+    /(<span class="ver">)v[^<]*(<\/span>)/,
+    `$1v${version}$2`
+  );
+  writeFileSync(consoleIndexPath, stamped);
 }
 
 export function parseArgs(argv) {
@@ -298,7 +308,8 @@ async function main() {
     console.log('  dry-run: nada cambio. Comandos que se ejecutarian:');
     console.log(`    package.json: version -> ${version}`);
     console.log(`    CHANGELOG.md: nueva seccion [${version}]`);
-    console.log('    git add package.json CHANGELOG.md');
+    console.log(`    harness/packages/server/public/index.html: header -> v${version}`);
+    console.log('    git add package.json CHANGELOG.md harness/packages/server/public/index.html');
     console.log(`    git commit -m "chore(release): v${version}"`);
     console.log(`    git tag -a v${version} -m "v${version}"`);
     if (!o.noPush) console.log(`    git push origin ${branch} --tags`);
@@ -315,8 +326,9 @@ async function main() {
   pkg.version = version;
   writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
   insertChangelog(version, notes);
+  stampConsoleVersion(version);
 
-  git(['add', 'package.json', 'CHANGELOG.md']);
+  git(['add', 'package.json', 'CHANGELOG.md', 'harness/packages/server/public/index.html']);
   git(['commit', '-m', `chore(release): v${version}`]);
   git(['tag', '-a', `v${version}`, '-m', `v${version}`]);
 

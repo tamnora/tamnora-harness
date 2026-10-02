@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS messages (
   tool_calls TEXT,
   tool_call_id TEXT,
   name TEXT,
+  mode TEXT,
   tokens_in INTEGER,
   tokens_out INTEGER,
   created_at INTEGER
@@ -99,7 +100,13 @@ export function openDatabase(file) {
   const db = new DatabaseSync(file ?? ':memory:');
   db.exec('PRAGMA journal_mode = WAL;');
   db.exec(SCHEMA);
+  migrate(db);
   return db;
+}
+
+function migrate(db) {
+  const columns = db.prepare('PRAGMA table_info(messages)').all().map((c) => c.name);
+  if (!columns.includes('mode')) db.exec('ALTER TABLE messages ADD COLUMN mode TEXT');
 }
 
 const now = () => Date.now();
@@ -254,8 +261,8 @@ export class Store {
     const id = randomUUID();
     this.db
       .prepare(
-        `INSERT INTO messages (id, session_id, role, content, tool_calls, tool_call_id, name, tokens_in, tokens_out, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO messages (id, session_id, role, content, tool_calls, tool_call_id, name, mode, tokens_in, tokens_out, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         id,
@@ -265,6 +272,7 @@ export class Store {
         json(message.tool_calls),
         message.tool_call_id ?? null,
         message.name ?? null,
+        message.mode ?? null,
         message.tokens_in ?? null,
         message.tokens_out ?? null,
         now()
@@ -289,6 +297,7 @@ export class Store {
         if (row.tool_calls) message.tool_calls = parseJson(row.tool_calls);
         if (row.tool_call_id) message.tool_call_id = row.tool_call_id;
         if (row.name) message.name = row.name;
+        if (row.mode) message.mode = row.mode;
         return message;
       });
   }

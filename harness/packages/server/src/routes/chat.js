@@ -207,7 +207,9 @@ export function registerChat(route, ctx) {
       });
       partials.flush();
 
-      const newMessages = result.messages.slice(1 + history.length);
+      const newMessages = result.messages
+        .slice(1 + history.length)
+        .map((message) => (message.role === 'assistant' ? { ...message, mode: mode.id } : message));
       ctx.store.addMessages(sessionId, newMessages);
       const current = ctx.store.getSession(sessionId);
       const title =

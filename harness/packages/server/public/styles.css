@@ -365,16 +365,27 @@ body.resizing * { cursor: col-resize !important; }
 
 /* transcript style: role label, no bubbles */
 .msg { min-width: 0; }
-.msg::before {
-  display: block;
+.msg-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font: 500 10px var(--mono);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
   margin-bottom: 5px;
 }
-.msg.user::before { content: '❯ vos'; color: var(--mine); }
-.msg.assistant::before { content: 'tamnora'; }
+.msg.user .msg-label { color: var(--mine); }
+.msg-mode {
+  font: 500 9px var(--mono);
+  line-height: 1.5;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0 6px;
+}
+.msg-mode[data-mode='plan'] { color: var(--warn); }
 .bubble {
   max-width: 900px;
   min-width: 0;

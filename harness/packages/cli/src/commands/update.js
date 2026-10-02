@@ -1,26 +1,23 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import path from 'node:path';
+import { readPackageVersion } from '../lib/core.js';
 import { parse } from '../lib/util.js';
 
 const PACKAGE = '@danieltmn/tamnora';
 const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const OPTIONS = { yes: { type: 'boolean', short: 'y' }, check: { type: 'boolean' }, tag: { type: 'string' }, help: { type: 'boolean', short: 'h' } };
 
-function currentVersion() {
-  try {
-    const pkg = JSON.parse(
-      readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../../package.json'), 'utf8')
-    );
-    return pkg.version || '0.0.0';
-  } catch {
-    return '0.0.0';
-  }
-}
-
 function npm(args) {
   return spawnSync(NPM, args, { encoding: 'utf8', windowsHide: true });
+}
+
+function installedVersion() {
+  const out = npm(['ls', '-g', PACKAGE, '--json', '--depth=0']);
+  try {
+    const data = JSON.parse(out.stdout);
+    return data?.dependencies?.[PACKAGE]?.version || '';
+  } catch {
+    return '';
+  }
 }
 
 export async function updateCommand(argv) {
@@ -32,7 +29,7 @@ export async function updateCommand(argv) {
 
   const tag = typeof values.tag === 'string' && values.tag ? values.tag : 'latest';
   const spec = `${PACKAGE}@${tag}`;
-  const version = currentVersion();
+  const version = readPackageVersion();
   console.log(`Version actual: ${version}`);
 
   const view = npm(['view', spec, 'version', '--json']);
@@ -71,6 +68,11 @@ export async function updateCommand(argv) {
     console.error(`La actualizacion fallo. Proba a mano: npm i -g ${spec}`);
     return 1;
   }
-  console.log('Listo. Reinicia el server: tamnora server --reload');
+  const installed = installedVersion() || readPackageVersion();
+  console.log(`Listo. Instalado: v${installed} (pediste ${latest}).`);
+  if (installed && installed !== latest) {
+    console.log('Ojo: la version instalada no coincide con la publicada. Cerra procesos que usen la carpeta y reintenta.');
+  }
+  console.log('Reinicia el server: tamnora server --reload');
   return 0;
 }

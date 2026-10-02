@@ -388,7 +388,6 @@ async function setMode(id, { persist = true } = {}) {
 async function toggleMode() {
   const next = modeSelect.value === 'plan' ? 'agent' : 'plan';
   await setMode(next);
-  notify(`Modo **${modeLabel(next)}**${next === 'plan' ? ' (solo lectura)' : ''}`);
 }
 
 modeSelect.addEventListener('change', () => setMode(modeSelect.value));
@@ -674,19 +673,37 @@ const scrollMessages = (pane = activePane) => {
 function addMessage(role, text = '', pane = activePane) {
   pane.querySelector('.empty')?.remove();
   const wrap = el('div', `msg ${role}`);
+  const label = el('div', 'msg-label');
+  let modeEl = null;
+  if (role === 'user') {
+    label.textContent = '❯ vos';
+  } else {
+    label.appendChild(el('span', 'msg-name', 'tamnora'));
+    modeEl = el('span', 'msg-mode');
+    modeEl.hidden = true;
+    label.appendChild(modeEl);
+  }
   const bubble = el('div', 'bubble');
   const textEl = el('div', 'text');
   const tools = el('div', 'tools');
   const activity = el('div', 'activity');
   activity.hidden = true;
   bubble.append(textEl, tools, activity);
-  wrap.appendChild(bubble);
+  wrap.append(label, bubble);
   pane.appendChild(wrap);
-  const message = { role, wrap, bubble, textEl, tools, activity, reasoningEl: null, id: null };
+  const message = { role, wrap, bubble, label, modeEl, textEl, tools, activity, reasoningEl: null, id: null };
   addMessageActions(message);
   if (text) setText(message, text);
   scrollMessages(pane);
   return message;
+}
+
+function setMessageMode(message, modeId) {
+  if (!message?.modeEl) return;
+  const mode = modeId === 'plan' ? 'plan' : 'build';
+  message.modeEl.textContent = mode === 'plan' ? 'Plan' : 'Build';
+  message.modeEl.dataset.mode = mode;
+  message.modeEl.hidden = false;
 }
 
 function addMessageActions(message) {
@@ -919,6 +936,7 @@ function renderStored(message, pane) {
     appendImages(bubble, userImages(message.content));
   } else if (message.role === 'assistant') {
     const bubble = addMessage('assistant', typeof message.content === 'string' ? message.content : '', pane);
+    if (message.mode) setMessageMode(bubble, message.mode);
     if (message.id) {
       bubble.id = message.id;
       bubble.wrap.dataset.messageId = message.id;
@@ -1256,10 +1274,12 @@ async function sendMessage() {
   let sawText = false;
   let lastTool = null;
   let startNewOnText = false;
+  let turnMode = modeSelect.value || 'agent';
 
   const flowTarget = () => {
     if (startNewOnText) {
       active = addMessage('assistant', '', pane);
+      setMessageMode(active, turnMode);
       startNewOnText = false;
       setActivity(active, 'thinking');
     }
@@ -1285,6 +1305,8 @@ async function sendMessage() {
       (event, data) => {
         if (event === 'start') {
           if (data.cwd) setCwd(data.cwd);
+          if (data.mode) turnMode = data.mode;
+          setMessageMode(active, turnMode);
         } else if (event === 'text') {
           sawText = true;
           const target = flowTarget();
@@ -2674,6 +2696,10 @@ async function boot() {
     setCwd(health.cwd);
   }
   if (health?.home) state.home = health.home;
+  if (health?.version) {
+    const ver = document.querySelector('.brand .ver');
+    if (ver) ver.textContent = `v${health.version}`;
+  }
   await refreshProviders();
   await loadModes();
   await loadModels();
