@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tamnora Harness · Harness local para IAs, CLI-first</title>
+  <meta name="description"
+    content="Tamnora Harness es un harness local para IAs: agente CLI-first en Node puro con TUI, consola web, tools confinadas al workspace, MCP y evaluación de modelos. Sin dependencias.">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/home.css">
+</head>
+
+<body data-page="index">
+  <div class="page">
+
+    <header class="site-header" id="siteHeader">
+      <div class="header-inner container">
+        <a href="#inicio" class="logo">
+          <div class="logo-mark">T</div>
+          <div class="logo-text">
+            <strong>Tamnora Harness</strong>
+            <small>Harness local para IAs</small>
+          </div>
+        </a>
+
+        <button class="nav-toggle" id="navToggle" type="button" aria-label="Abrir menú"
+          aria-expanded="false" aria-controls="siteNav">
+          <span></span><span></span><span></span>
+        </button>
+
+        <nav class="nav" id="siteNav" aria-label="Navegación principal">
+          <a href="#inicio" data-nav="index">Inicio</a>
+          <a href="caracteristicas.html" data-nav="caracteristicas">Características</a>
+          <a href="documentacion.html" data-nav="documentacion">Documentación</a>
+          <a href="contacto.html" data-nav="contacto">Contacto</a>
+          <a href="#acceso" class="nav-login">Ingresar</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <!-- ================= HERO ================= -->
+      <section class="hero" id="inicio">
+        <div class="hero-col" data-parallax="5">
+          <div class="kicker">CLI-first · Node puro</div>
+
+          <h1>Tamnora<br><span>Harness</span></h1>
+
+          <p class="hero-copy">
+            Un harness local para IAs: agente CLI-first en Node puro, con TUI
+            full-screen, consola web, tools confinadas a tu workspace, MCP y
+            evaluación de modelos. Sin dependencias y sin salir de tu máquina.
+          </p>
+
+          <div class="actions">
+            <a href="#acceso" class="btn btn-primary">Ingresar al sistema</a>
+            <a href="caracteristicas.html" class="btn btn-secondary">Conocer características</a>
+          </div>
+
+          <div class="features">
+            <div class="feature">
+              <div class="feature-icon">◈</div>
+              <div><b>Local</b><span>Corre en tu máquina; el estado vive en tu casa de Tamnora.</span></div>
+            </div>
+            <div class="feature">
+              <div class="feature-icon">↗</div>
+              <div><b>CLI-first</b><span>TUI full-screen, REPL y modo headless.</span></div>
+            </div>
+            <div class="feature">
+              <div class="feature-icon">✓</div>
+              <div><b>Sin dependencias</b><span>Solo módulos de Node; Node 22.5 o superior.</span></div>
+            </div>
+          </div>
+        </div>
+
+        <section class="login-wrap" id="acceso" data-parallax="9" aria-label="Iniciar sesión">
+          <form class="login-card" id="loginForm" novalidate>
+            <div class="card-top">
+              <div class="card-title">Iniciar sesión</div>
+              <div class="status" title="Sistema operativo"></div>
+            </div>
+
+            <div class="field">
+              <label for="user">Usuario</label>
+              <input id="user" type="text" placeholder="Ingresá tu usuario local" autocomplete="username"
+                required>
+              <span class="err"></span>
+            </div>
+
+            <div class="field">
+              <label for="password">Contraseña</label>
+              <div class="password-row">
+                <input id="password" type="password" placeholder="Ingresá tu contraseña"
+                  autocomplete="current-password" required>
+                <button type="button" class="toggle" id="togglePassword">Mostrar</button>
+              </div>
+              <span class="err"></span>
+            </div>
+
+            <div class="form-options">
+              <label class="remember">
+                <input type="checkbox" id="remember">
+                Recordarme
+              </label>
+              <a href="#" id="forgot">¿Olvidaste tu contraseña?</a>
+            </div>
+
+            <button class="login-btn" type="submit">Ingresar</button>
+
+            <div class="divider">servidor local</div>
+
+            <div class="demo">
+              La consola web se sirve en tu máquina (<code>tamnora serve</code>, puerto 4517)<br>
+              y usa el <strong>usuario local</strong> que creás con <code>tamnora user</code>.
+            </div>
+          </form>
+        </section>
+      </section>
+
+      <!-- ================= CÓMO FUNCIONA ================= -->
+      <section class="section section--tint">
+        <div class="container">
+          <div class="section-head center" data-reveal>
+            <span class="kicker">Cómo funciona</span>
+            <h2 class="section-title">De la terminal a la ejecución <span>en tres pasos</span></h2>
+            <p class="lead">
+              Instalás el CLI, configurás un proveedor y el harness se encarga de
+              ejecutar el agente, aplicar permisos y trazar cada ronda.
+            </p>
+          </div>
+
+          <div class="steps">
+            <article class="step" data-reveal data-delay="0">
+              <div class="step-num">01</div>
+              <h3>Instalá y configurá</h3>
+              <p>Con <code>npm i -g @danieltmn/tamnora</code> tenés el CLI. <code>tamnora init</code>
+                define proveedor y modelo; las claves quedan en tu casa local.</p>
+            </article>
+
+            <article class="step" data-reveal data-delay="120">
+              <div class="step-num">02</div>
+              <h3>Conversá en la terminal</h3>
+              <p><code>tamnora</code> abre la TUI full-screen (REPL si no hay TTY). El agente usa
+                tools locales con permisos <code>allow</code>, <code>ask</code> o <code>deny</code>.</p>
+            </article>
+
+            <article class="step" data-reveal data-delay="240">
+              <div class="step-num">03</div>
+              <h3>Automatizá y evaluá</h3>
+              <p><code>tamnora run</code> para tareas headless, <code>tamnora eval</code> para comparar
+                modelos, <code>tamnora mcp</code>, <code>tamnora serve</code> y <code>tamnora bridge</code>.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= NÚMEROS ================= -->
+      <section class="section section--tight">
+        <div class="container">
+          <div class="stats">
+            <div class="stat" data-reveal>
+              <b data-count="11">11</b>
+              <span>Tools locales</span>
+            </div>
+            <div class="stat" data-reveal data-delay="90">
+              <b data-count="11">11</b>
+              <span>Proveedores compatibles</span>
+            </div>
+            <div class="stat" data-reveal data-delay="180">
+              <b data-count="9">9</b>
+              <span>Scorers de evaluación</span>
+            </div>
+            <div class="stat" data-reveal data-delay="270">
+              <b data-count="0">0</b>
+              <span>Dependencias de runtime</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= CTA ================= -->
+      <section class="section">
+        <div class="container">
+          <div class="cta-band" data-reveal="zoom">
+            <h2>Probalo en tu máquina</h2>
+            <p>
+              Instalá el CLI, abrí la consola y usá el harness completo en local.
+              Sin cuentas ni servicios en la nube de por medio.
+            </p>
+            <div class="actions">
+              <a href="documentacion.html" class="btn btn-accent">Empezar con la guía</a>
+              <a href="caracteristicas.html" class="btn btn-ghost">Ver características</a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-inner container">
+        <div class="footer-brand">
+          <div class="logo-mark">T</div>
+          <div>
+            <strong>Tamnora Harness</strong>
+            <small>Harness local para IAs</small>
+          </div>
+        </div>
+
+        <nav class="footer-nav" aria-label="Navegación del pie">
+          <a href="index.html">Inicio</a>
+          <a href="caracteristicas.html">Características</a>
+          <a href="documentacion.html">Documentación</a>
+          <a href="contacto.html">Contacto</a>
+          <a href="dashboard.html">Consola</a>
+        </nav>
+
+        <p class="footer-copy">© <span class="js-year"></span> Tamnora Harness · Harness local para
+          IAs</p>
+      </div>
+    </footer>
+
+  </div>
+
+  <script src="js/main.js" defer></script>
+  <script src="js/home.js" defer></script>
+  <script src="js/auth.js" defer></script>
+</body>
+
+</html>

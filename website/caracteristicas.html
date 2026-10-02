@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Características · Tamnora Harness</title>
+  <meta name="description"
+    content="Agente multi-proveedor, tools locales con permisos, MCP, consola web y evaluación: todo lo que hace Tamnora Harness en Node puro.">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/pages.css">
+</head>
+
+<body data-page="caracteristicas">
+  <div class="page">
+
+    <header class="site-header" id="siteHeader">
+      <div class="header-inner container">
+        <a href="index.html" class="logo">
+          <div class="logo-mark">T</div>
+          <div class="logo-text">
+            <strong>Tamnora Harness</strong>
+            <small>Harness local para IAs</small>
+          </div>
+        </a>
+
+        <button class="nav-toggle" id="navToggle" type="button" aria-label="Abrir menú"
+          aria-expanded="false" aria-controls="siteNav">
+          <span></span><span></span><span></span>
+        </button>
+
+        <nav class="nav" id="siteNav" aria-label="Navegación principal">
+          <a href="index.html" data-nav="index">Inicio</a>
+          <a href="caracteristicas.html" data-nav="caracteristicas">Características</a>
+          <a href="documentacion.html" data-nav="documentacion">Documentación</a>
+          <a href="contacto.html" data-nav="contacto">Contacto</a>
+          <a href="index.html#acceso" class="nav-login">Ingresar</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <!-- ================= HERO DE PÁGINA ================= -->
+      <section class="page-hero">
+        <span class="kicker">Características</span>
+        <h1>El harness completo, <span>en tu terminal</span></h1>
+        <p class="lead">
+          Un agente CLI-first en Node puro: tools locales con permisos, MCP,
+          consola web y evaluación de modelos en el mismo paquete.
+        </p>
+      </section>
+
+      <!-- ================= TABS POR DOMINIO ================= -->
+      <section class="section section--tight">
+        <div class="container">
+          <div class="tabs-shell" data-tabs>
+            <div class="tab-list" role="tablist" aria-label="Áreas del harness">
+              <button class="tab-btn is-active" type="button" data-tab="agente">Agente</button>
+              <button class="tab-btn" type="button" data-tab="tools">Tools</button>
+              <button class="tab-btn" type="button" data-tab="mcp">MCP</button>
+              <button class="tab-btn" type="button" data-tab="server">Server</button>
+            </div>
+
+            <!-- Agente -->
+            <div class="tab-panel is-active" data-panel="agente">
+              <div class="panel-card">
+                <div>
+                  <h3>Tu proveedor, tus modos</h3>
+                  <p>
+                    El agente corre rondas de tool-calling contra el proveedor activo.
+                    Elegís el modelo desde <code class="inline">tamnora init</code> o la consola,
+                    y el harness maneja streaming, reintentos y recorte de contexto.
+                  </p>
+                  <ul class="checklist">
+                    <li>OpenRouter, OpenAI-compatible (DeepSeek, Groq, Mistral, xAI, Together, Fireworks, Cerebras, Perplexity) y Ollama.</li>
+                    <li>Modos <code class="inline">agent</code> y <code class="inline">plan</code>: en plan el agente solo lee.</li>
+                    <li>Reintentos con backoff ante 429/5xx y aviso de estancamiento.</li>
+                  </ul>
+                </div>
+                <div class="terminal" aria-hidden="true">
+                  <div class="terminal-bar"><i></i><i></i><i></i></div>
+                  <div class="t-line c-muted">$ tamnora run "resumí este repo" --model deepseek-chat</div>
+                  <div class="t-line">→ provider <span class="c-accent">deepseek</span> · modo agent</div>
+                  <div class="t-line c-ok">✓ 3 tools disponibles</div>
+                  <div class="t-line">→ ronda 1 · 412 tokens de contexto</div>
+                  <div class="t-line c-ok">✓ respuesta en 1,8s</div>
+                  <div class="t-line c-info">usage in 412 · out 128</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tools -->
+            <div class="tab-panel" data-panel="tools">
+              <div class="panel-card">
+                <div>
+                  <h3>Tools confinadas al workspace</h3>
+                  <p>
+                    Leer, buscar, escribir y ejecutar, siempre dentro del root del workspace.
+                    Cada tool pasa por la política de permisos antes de correr.
+                  </p>
+                  <ul class="checklist">
+                    <li><code class="inline">read</code> · <code class="inline">list</code> · <code class="inline">glob</code> · <code class="inline">grep</code> para explorar.</li>
+                    <li><code class="inline">write</code> y <code class="inline">edit</code> devuelven un diff que la consola colorea.</li>
+                    <li>Permisos <code class="inline">allow</code> / <code class="inline">ask</code> / <code class="inline">deny</code> por tool o por patrón.</li>
+                  </ul>
+                </div>
+                <div class="terminal" aria-hidden="true">
+                  <div class="terminal-bar"><i></i><i></i><i></i></div>
+                  <div class="t-line c-muted">$ tamnora run "creá README" --tools read,write</div>
+                  <div class="t-line">read  src/index.js <span class="c-ok">allow</span></div>
+                  <div class="t-line">write README.md <span class="c-warn">ask</span> → aprobado</div>
+                  <div class="t-line c-info">diff +18 −0</div>
+                  <div class="t-line c-ok">✓ tarea completada</div>
+                  <div class="t-line c-muted">bash deshabilitado por --tools</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- MCP -->
+            <div class="tab-panel" data-panel="mcp">
+              <div class="panel-card">
+                <div>
+                  <h3>Servidores MCP, HTTP o stdio</h3>
+                  <p>
+                    Conectás servidores MCP desde <code class="inline">tamnora.json</code> y sus
+                    capacidades se suman a las tools locales.
+                  </p>
+                  <ul class="checklist">
+                    <li>Transporte HTTP (<code class="inline">url</code>) o stdio (<code class="inline">command</code>/<code class="inline">args</code>).</li>
+                    <li>Tools expuestas como <code class="inline">mcp__servidor__tool</code>.</li>
+                    <li>Recursos y prompts (<code class="inline">list_resources</code>, <code class="inline">get_prompt</code>) y reconexión de stdio.</li>
+                  </ul>
+                </div>
+                <div class="terminal" aria-hidden="true">
+                  <div class="terminal-bar"><i></i><i></i><i></i></div>
+                  <div class="t-line c-muted">$ tamnora mcp</div>
+                  <div class="t-line">echo · stdio · <span class="c-ok">conectado</span></div>
+                  <div class="t-line">tools: echo, add</div>
+                  <div class="t-line c-info">→ mcp__echo__echo · mcp__echo__add</div>
+                  <div class="t-line c-ok">✓ 2 tools importadas</div>
+                  <div class="t-line c-muted">sin recursos ni prompts</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Server -->
+            <div class="tab-panel" data-panel="server">
+              <div class="panel-card">
+                <div>
+                  <h3>Consola web y acceso remoto</h3>
+                  <p>
+                    El mismo engine alimenta un server HTTP + SSE sin dependencias, con
+                    consola web y login local.
+                  </p>
+                  <ul class="checklist">
+                    <li><code class="inline">tamnora serve</code> escucha en 127.0.0.1:4517.</li>
+                    <li>Login local (cookie firmada + CSRF) que se crea con <code class="inline">tamnora user</code>.</li>
+                    <li><code class="inline">tamnora bridge</code> abre un túnel con QR para el celular.</li>
+                  </ul>
+                </div>
+                <div class="terminal" aria-hidden="true">
+                  <div class="terminal-bar"><i></i><i></i><i></i></div>
+                  <div class="t-line c-muted">$ tamnora serve</div>
+                  <div class="t-line c-ok">✓ consola en http://127.0.0.1:4517</div>
+                  <div class="t-line">api: /api/health /api/chat /api/eval</div>
+                  <div class="t-line c-muted">$ tamnora bridge --start</div>
+                  <div class="t-line">→ túnel público + QR</div>
+                  <div class="t-line c-ok">✓ protegido por login</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= GRILLA DE CARACTERÍSTICAS ================= -->
+      <section class="section section--tint">
+        <div class="container">
+          <div class="section-head" data-reveal>
+            <span class="kicker">En detalle</span>
+            <h2 class="section-title">Seis pilares, <span>un solo harness</span></h2>
+            <p class="lead">
+              Todo corre en local, con Node puro y sin infraestructura que mantener.
+            </p>
+          </div>
+
+          <div class="feature-grid">
+            <article class="feature-card" data-reveal data-delay="0">
+              <div class="icon">◈</div>
+              <h3>CLI-first</h3>
+              <p>Una TUI full-screen con alt-screen y modo raw, un REPL de línea y
+                ejecución headless con <code>tamnora run</code>.</p>
+              <div class="tags"><span class="tag">tui</span><span class="tag">repl</span></div>
+            </article>
+
+            <article class="feature-card" data-reveal data-delay="90">
+              <div class="icon">◉</div>
+              <h3>Node puro</h3>
+              <p>Sin dependencias de runtime: solo módulos de Node como
+                <code>node:sqlite</code> y <code>node:crypto</code>.</p>
+              <div class="tags"><span class="tag">node</span><span class="tag">sqlite</span></div>
+            </article>
+
+            <article class="feature-card" data-reveal data-delay="180">
+              <div class="icon">⛨</div>
+              <h3>Local y privado</h3>
+              <p>El estado vive en tu casa de Tamnora y las claves en local o vía
+                <code>env:VAR</code>. Nada se sube a un servicio de terceros.</p>
+              <div class="tags"><span class="tag">local</span><span class="tag">privacidad</span></div>
+            </article>
+
+            <article class="feature-card" data-reveal data-delay="0">
+              <div class="icon">⇄</div>
+              <h3>Multi-proveedor</h3>
+              <p>Once proveedores listos y compatibilidad OpenAI para conectar
+                cualquier endpoint propio, incluido Ollama.</p>
+              <div class="tags"><span class="tag">providers</span><span class="tag">ollama</span></div>
+            </article>
+
+            <article class="feature-card" data-reveal data-delay="90">
+              <div class="icon">⧉</div>
+              <h3>MCP</h3>
+              <p>Servidores HTTP o stdio cuyas tools, recursos y prompts se
+                integran en la misma conversación.</p>
+              <div class="tags"><span class="tag">mcp</span><span class="tag">stdio</span></div>
+            </article>
+
+            <article class="feature-card" data-reveal data-delay="180">
+              <div class="icon">↗</div>
+              <h3>Evaluación</h3>
+              <p>Matriz de tareas × modelos × trials sobre datasets JSONL, puntuada
+                con scorers reproducibles.</p>
+              <div class="tags"><span class="tag">eval</span><span class="tag">scorers</span></div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= CIFRAS ================= -->
+      <section class="section section--tight">
+        <div class="container">
+          <div class="stats">
+            <div class="stat" data-reveal>
+              <b data-count="11">11</b>
+              <span>Tools locales</span>
+            </div>
+            <div class="stat" data-reveal data-delay="90">
+              <b data-count="11">11</b>
+              <span>Proveedores compatibles</span>
+            </div>
+            <div class="stat" data-reveal data-delay="180">
+              <b data-count="9">9</b>
+              <span>Scorers de evaluación</span>
+            </div>
+            <div class="stat" data-reveal data-delay="270">
+              <b data-count="0">0</b>
+              <span>Dependencias de runtime</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= CTA ================= -->
+      <section class="section">
+        <div class="container">
+          <div class="cta-band" data-reveal="zoom">
+            <h2>¿Listo para verlo en acción?</h2>
+            <p>Mirá la consola web de ejemplo o leé la guía para configurar tu primer
+              proveedor y correr una tarea.</p>
+            <div class="actions">
+              <a href="dashboard.html" class="btn btn-accent">Abrir la consola</a>
+              <a href="documentacion.html" class="btn btn-ghost">Leer la documentación</a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-inner container">
+        <div class="footer-brand">
+          <div class="logo-mark">T</div>
+          <div>
+            <strong>Tamnora Harness</strong>
+            <small>Harness local para IAs</small>
+          </div>
+        </div>
+
+        <nav class="footer-nav" aria-label="Navegación del pie">
+          <a href="index.html">Inicio</a>
+          <a href="caracteristicas.html">Características</a>
+          <a href="documentacion.html">Documentación</a>
+          <a href="contacto.html">Contacto</a>
+          <a href="dashboard.html">Consola</a>
+        </nav>
+
+        <p class="footer-copy">© <span class="js-year"></span> Tamnora Harness · Harness local para
+          IAs</p>
+      </div>
+    </footer>
+
+  </div>
+
+  <script src="js/main.js" defer></script>
+</body>
+
+</html>

@@ -1,0 +1,1184 @@
+/* =============================================================
+   Tamnora Harness · pages.css
+   Páginas internas: características, documentación, panel y contacto
+   ============================================================= */
+
+/* =============================================================
+   1) CARACTERÍSTICAS
+   ============================================================= */
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+
+.feature-card {
+  position: relative;
+  overflow: hidden;
+  padding: 28px 26px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: rgba(247, 242, 230, .7);
+  backdrop-filter: blur(12px);
+  transition: transform .38s var(--ease), box-shadow .38s var(--ease), border-color .3s;
+}
+
+.feature-card:after {
+  content: "";
+  position: absolute;
+  right: -40px;
+  bottom: -70px;
+  width: 190px;
+  height: 190px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(189, 84, 47, .18), transparent 70%);
+  opacity: 0;
+  transition: opacity .45s var(--ease);
+  pointer-events: none;
+}
+
+.feature-card:hover {
+  transform: translateY(-8px);
+  box-shadow: var(--shadow-soft);
+  border-color: rgba(189, 84, 47, .3);
+}
+
+.feature-card:hover:after {
+  opacity: 1;
+}
+
+.feature-card .icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: rgba(245, 239, 226, .88);
+  border: 1px solid rgba(60, 57, 49, .14);
+  font-size: 20px;
+  margin-bottom: 17px;
+  transition: transform .4s var(--ease);
+}
+
+.feature-card:hover .icon {
+  transform: translateY(-4px) rotate(-7deg);
+}
+
+.feature-card h3 {
+  font: 700 18px "Libre Baskerville", Georgia, serif;
+  letter-spacing: -.02em;
+  margin-bottom: 9px;
+}
+
+.feature-card p {
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: #5c5d54;
+}
+
+.tags {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+
+.tag {
+  font: 500 9px "DM Mono", monospace;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: #7c786d;
+  padding: 4px 9px;
+  border: 1px dashed rgba(43, 43, 37, .22);
+  border-radius: 999px;
+}
+
+/* ---------- Panel de tabs (por qué / cómo) ---------- */
+.tabs-shell {
+  margin-top: 26px;
+}
+
+.panel-card {
+  display: grid;
+  grid-template-columns: 1.05fr .95fr;
+  gap: 38px;
+  align-items: center;
+  padding: 38px;
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  background: var(--glass);
+  backdrop-filter: blur(16px);
+  box-shadow: var(--shadow-soft);
+}
+
+.panel-card h3 {
+  font: 700 clamp(22px, 2.6vw, 30px)/1.15 "Libre Baskerville", Georgia, serif;
+  letter-spacing: -.03em;
+  margin-bottom: 14px;
+}
+
+.panel-card p {
+  color: #55564e;
+  font-size: 15px;
+  line-height: 1.75;
+}
+
+.checklist {
+  list-style: none;
+  margin: 20px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 11px;
+}
+
+.checklist li {
+  position: relative;
+  padding-left: 27px;
+  font-size: 14px;
+  color: #4e4f47;
+  line-height: 1.6;
+}
+
+.checklist li:before {
+  content: "✓";
+  position: absolute;
+  left: 0;
+  top: 1px;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  background: rgba(189, 84, 47, .12);
+  border: 1px solid rgba(189, 84, 47, .3);
+  color: var(--accent-dark);
+  font-size: 10px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+
+/* ---------- Terminal decorativa ---------- */
+.terminal {
+  background: #1e1f1b;
+  border-radius: 16px;
+  padding: 18px;
+  color: #d9d6cc;
+  font: 12px/1.75 "DM Mono", monospace;
+  box-shadow: 0 24px 50px rgba(25, 25, 21, .3);
+  overflow: hidden;
+}
+
+.terminal-bar {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.terminal-bar i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #4a4b44;
+}
+
+.t-line {
+  opacity: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.tab-panel.is-active .t-line {
+  animation: lineIn .5s var(--ease) forwards;
+}
+
+.tab-panel.is-active .t-line:nth-child(2) { animation-delay: .10s; }
+.tab-panel.is-active .t-line:nth-child(3) { animation-delay: .22s; }
+.tab-panel.is-active .t-line:nth-child(4) { animation-delay: .34s; }
+.tab-panel.is-active .t-line:nth-child(5) { animation-delay: .46s; }
+.tab-panel.is-active .t-line:nth-child(6) { animation-delay: .58s; }
+.tab-panel.is-active .t-line:nth-child(7) { animation-delay: .70s; }
+.tab-panel.is-active .t-line:nth-child(8) { animation-delay: .82s; }
+.tab-panel.is-active .t-line:nth-child(9) { animation-delay: .94s; }
+
+@keyframes lineIn {
+  from { opacity: 0; transform: translateX(-8px); }
+  to { opacity: 1; transform: none; }
+}
+
+.c-accent { color: #e08b62; }
+.c-ok { color: #8fbf83; }
+.c-warn { color: #e0b45c; }
+.c-muted { color: #7d7e75; }
+.c-info { color: #8ab4e0; }
+
+/* =============================================================
+   2) DOCUMENTACIÓN
+   ============================================================= */
+.docs-layout {
+  display: grid;
+  grid-template-columns: 255px 1fr;
+  gap: 46px;
+  align-items: start;
+  padding-bottom: 40px;
+}
+
+.docs-content {
+  min-width: 0;
+}
+
+.docs-side {
+  position: sticky;
+  top: 108px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: rgba(247, 242, 230, .74);
+  backdrop-filter: blur(14px);
+  padding: 20px;
+  box-shadow: 0 14px 34px rgba(55, 55, 47, .08);
+}
+
+.docs-side h4 {
+  font: 500 9px "DM Mono", monospace;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+
+.docs-search {
+  width: 100%;
+  margin-bottom: 16px;
+  padding: 11px 13px;
+  border: 1px solid rgba(53, 51, 44, .17);
+  border-radius: 11px;
+  background: rgba(255, 252, 244, .78);
+  font: 13px Manrope, sans-serif;
+  outline: 0;
+  transition: border-color .2s, box-shadow .2s;
+}
+
+.docs-search:focus {
+  border-color: rgba(189, 84, 47, .55);
+  box-shadow: 0 0 0 4px rgba(189, 84, 47, .08);
+}
+
+.docs-side a {
+  display: block;
+  padding: 8px 11px;
+  border-radius: 9px;
+  font-size: 13px;
+  color: #4c4d45;
+  text-decoration: none;
+  transition: .2s var(--ease);
+}
+
+.docs-side a:hover {
+  background: rgba(189, 84, 47, .09);
+  color: var(--accent-dark);
+}
+
+.docs-side a.is-active {
+  background: rgba(189, 84, 47, .13);
+  color: var(--accent-dark);
+  font-weight: 700;
+}
+
+.docs-empty {
+  display: none;
+  padding: 30px;
+  border: 1px dashed var(--line);
+  border-radius: 18px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.docs-empty.show {
+  display: block;
+}
+
+.doc-section {
+  scroll-margin-top: 118px;
+  padding-bottom: 34px;
+  margin-bottom: 34px;
+  border-bottom: 1px dashed rgba(43, 43, 37, .2);
+}
+
+.doc-section:last-child {
+  border-bottom: 0;
+}
+
+.doc-section.doc-hidden {
+  display: none;
+}
+
+.doc-section h2 {
+  font: 700 clamp(23px, 3vw, 30px) "Libre Baskerville", Georgia, serif;
+  letter-spacing: -.035em;
+  margin-bottom: 12px;
+}
+
+.doc-section h3 {
+  font: 700 17px "Libre Baskerville", Georgia, serif;
+  margin: 26px 0 10px;
+}
+
+.doc-section p {
+  color: #55564e;
+  font-size: 15px;
+  line-height: 1.8;
+  margin-bottom: 12px;
+}
+
+.doc-section code.inline {
+  font: 12.5px "DM Mono", monospace;
+  background: rgba(43, 43, 37, .08);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 2px 6px;
+  color: var(--accent-dark);
+}
+
+pre.code {
+  position: relative;
+  margin: 18px 0;
+  padding: 22px;
+  background: #1e1f1b;
+  border-radius: 16px;
+  overflow: auto;
+  box-shadow: 0 20px 44px rgba(25, 25, 21, .22);
+}
+
+pre.code code {
+  display: block;
+  font: 12.5px/1.8 "DM Mono", monospace;
+  color: #d9d6cc;
+  white-space: pre;
+}
+
+.tok-com { color: #6f7168; font-style: italic; }
+.tok-str { color: #a3c58d; }
+.tok-kw  { color: #e08b62; }
+.tok-num { color: #d8b26a; }
+
+.copy-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 7px 12px;
+  border: 1px solid rgba(247, 242, 230, .2);
+  border-radius: 8px;
+  background: rgba(247, 242, 230, .08);
+  color: #cfcbc0;
+  font: 600 11px Manrope, sans-serif;
+  cursor: pointer;
+  transition: .2s var(--ease);
+}
+
+.copy-btn:hover {
+  background: rgba(247, 242, 230, .18);
+  color: #fff;
+}
+
+.copy-btn.copied {
+  background: rgba(143, 191, 131, .18);
+  border-color: rgba(143, 191, 131, .4);
+  color: #a9d69c;
+}
+
+.note {
+  display: flex;
+  gap: 12px;
+  padding: 16px 18px;
+  border: 1px solid rgba(198, 154, 59, .34);
+  background: rgba(198, 154, 59, .1);
+  border-radius: 14px;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: #6d5a25;
+  margin: 16px 0;
+}
+
+.faq {
+  max-width: 780px;
+}
+
+.docs-next {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.next-card {
+  display: block;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: rgba(247, 242, 230, .65);
+  text-decoration: none;
+  transition: .32s var(--ease);
+}
+
+.next-card:hover {
+  transform: translateY(-6px);
+  box-shadow: var(--shadow-soft);
+  border-color: rgba(189, 84, 47, .32);
+}
+
+.next-card small {
+  font: 500 9px "DM Mono", monospace;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.next-card strong {
+  display: block;
+  margin-top: 9px;
+  font: 700 16px "Libre Baskerville", Georgia, serif;
+}
+
+.next-card span {
+  display: block;
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: #6b6c63;
+  line-height: 1.6;
+}
+
+/* =============================================================
+   3) PANEL / DASHBOARD
+   ============================================================= */
+.dash {
+  width: min(1180px, calc(100% - 48px));
+  margin-inline: auto;
+  padding: 40px 0 74px;
+}
+
+.dash-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-bottom: 26px;
+}
+
+.dash-title h1 {
+  font: 700 clamp(26px, 3.4vw, 36px) "Libre Baskerville", Georgia, serif;
+  letter-spacing: -.04em;
+}
+
+.dash-title p {
+  margin-top: 7px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.dash-user {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 9px 14px 9px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(247, 242, 230, .7);
+  backdrop-filter: blur(12px);
+}
+
+.avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #f7f2e8;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 15px;
+}
+
+.dash-user .who b {
+  display: block;
+  font-size: 13px;
+}
+
+.dash-user .who small {
+  display: block;
+  font: 500 9px "DM Mono", monospace;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.banner[hidden] {
+  display: none;
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  margin-bottom: 22px;
+  border: 1px solid rgba(189, 84, 47, .3);
+  background: rgba(189, 84, 47, .09);
+  border-radius: 14px;
+  font-size: 13.5px;
+  color: #7a3c21;
+}
+
+.dash-grid {
+  display: grid;
+  grid-template-columns: 232px 1fr;
+  gap: 26px;
+  align-items: start;
+}
+
+.dash-main {
+  min-width: 0;
+}
+
+.dash-nav {
+  position: sticky;
+  top: 108px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: rgba(247, 242, 230, .74);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 14px 34px rgba(55, 55, 47, .08);
+}
+
+.dash-nav .tab-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 13.5px;
+}
+
+.dash-nav .nav-label {
+  font: 500 9px "DM Mono", monospace;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 6px 12px 4px;
+}
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
+  margin-bottom: 22px;
+}
+
+.kpi {
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: rgba(247, 242, 230, .72);
+  backdrop-filter: blur(12px);
+  transition: transform .35s var(--ease), box-shadow .35s var(--ease);
+}
+
+.kpi:hover {
+  transform: translateY(-5px);
+  box-shadow: var(--shadow-soft);
+}
+
+.kpi .kpi-label {
+  font: 500 9.5px "DM Mono", monospace;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.kpi b {
+  display: block;
+  margin: 12px 0 8px;
+  font: 700 clamp(26px, 3vw, 36px) "Libre Baskerville", Georgia, serif;
+  letter-spacing: -.04em;
+}
+
+.kpi .delta {
+  font: 500 11px "DM Mono", monospace;
+}
+
+.delta.up { color: #45613d; }
+.delta.down { color: var(--bad); }
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.card-head h2 {
+  font: 700 19px "Libre Baskerville", Georgia, serif;
+  letter-spacing: -.03em;
+}
+
+.card-head p {
+  margin-top: 5px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.chart-card,
+.log-card,
+.table-card {
+  padding: 26px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: rgba(247, 242, 230, .72);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 16px 40px rgba(55, 55, 47, .1);
+}
+
+.chart-card { margin-bottom: 22px; }
+
+.chart-wrap {
+  position: relative;
+}
+
+.chart {
+  width: 100%;
+  height: 250px;
+  display: block;
+  overflow: visible;
+}
+
+.chart .grid-line {
+  stroke: rgba(43, 43, 37, .1);
+  stroke-width: 1;
+}
+
+.chart .line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chart .line.animate {
+  stroke-dasharray: var(--len);
+  stroke-dashoffset: var(--len);
+  animation: drawLine 1.7s var(--ease) forwards;
+}
+
+@keyframes drawLine {
+  to { stroke-dashoffset: 0; }
+}
+
+.chart .area {
+  opacity: 0;
+  animation: fadeInArea .9s .8s var(--ease) forwards;
+}
+
+@keyframes fadeInArea {
+  to { opacity: 1; }
+}
+
+.chart .dot {
+  fill: #fffdf7;
+  stroke: var(--accent);
+  stroke-width: 2.4;
+  opacity: 0;
+  animation: fadeInDot .4s var(--ease) forwards;
+}
+
+@keyframes fadeInDot {
+  to { opacity: 1; }
+}
+
+.chart .guide {
+  stroke: rgba(189, 84, 47, .45);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+  opacity: 0;
+  transition: opacity .2s;
+}
+
+.chart .guide.show { opacity: 1; }
+
+.chart .axis-label {
+  font: 500 9.5px "DM Mono", monospace;
+  fill: #8a8779;
+}
+
+.chart-tip {
+  position: absolute;
+  z-index: 5;
+  padding: 8px 11px;
+  border-radius: 9px;
+  background: #22231f;
+  color: #f4efe4;
+  font: 11px/1.5 "DM Mono", monospace;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -125%);
+  transition: opacity .18s;
+}
+
+.chart-tip.show { opacity: 1; }
+
+.legend {
+  display: flex;
+  gap: 16px;
+  margin-top: 14px;
+  font: 500 10px "DM Mono", monospace;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.legend i {
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+  margin-right: 7px;
+  vertical-align: middle;
+}
+
+.dash-cols {
+  display: grid;
+  grid-template-columns: 1.25fr .75fr;
+  gap: 22px;
+  margin-bottom: 22px;
+}
+
+.log {
+  height: 250px;
+  overflow: auto;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: #1b1c18;
+  font: 12px/1.75 "DM Mono", monospace;
+  color: #cfcbc0;
+  scrollbar-width: thin;
+}
+
+.log-line {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.l-time { color: #6f7168; }
+.l-ok { color: #8fbf83; }
+.l-warn { color: #e0b45c; }
+.l-err { color: #e07a6a; }
+.l-info { color: #8ab4e0; }
+
+.run-list {
+  display: grid;
+  gap: 14px;
+}
+
+.run-item {
+  padding: 15px 16px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: rgba(255, 252, 244, .6);
+  transition: .3s var(--ease);
+}
+
+.run-item:hover {
+  border-color: rgba(189, 84, 47, .32);
+  transform: translateX(4px);
+}
+
+.run-item .run-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.run-item b {
+  font-size: 13.5px;
+}
+
+.run-item small {
+  display: block;
+  font: 500 10px "DM Mono", monospace;
+  color: var(--muted);
+  margin-top: 3px;
+}
+
+.progress {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(43, 43, 37, .12);
+  overflow: hidden;
+}
+
+.progress i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), #dc7c50);
+  transition: width 1.3s var(--ease);
+}
+
+.is-visible .progress i {
+  width: var(--p, 0%);
+}
+
+.filters {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.filter-btn {
+  border: 1px solid var(--line);
+  background: rgba(255, 252, 244, .6);
+  border-radius: 999px;
+  padding: 7px 14px;
+  font: 600 11.5px Manrope, sans-serif;
+  color: #5b5c53;
+  cursor: pointer;
+  transition: .22s var(--ease);
+}
+
+.filter-btn:hover {
+  border-color: rgba(189, 84, 47, .4);
+  color: var(--accent-dark);
+}
+
+.filter-btn.is-active {
+  background: var(--ink);
+  border-color: transparent;
+  color: #f7f2e8;
+}
+
+.table-card {
+  padding-bottom: 12px;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+table.runs {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 620px;
+}
+
+table.runs th {
+  text-align: left;
+  font: 500 9.5px "DM Mono", monospace;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 12px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+table.runs td {
+  padding: 14px 12px;
+  font-size: 13.5px;
+  border-bottom: 1px solid rgba(43, 43, 37, .09);
+}
+
+table.runs tr {
+  transition: background .2s;
+}
+
+table.runs tbody tr:hover {
+  background: rgba(189, 84, 47, .06);
+}
+
+table.runs tbody tr.row-hidden {
+  display: none;
+}
+
+table.runs tbody tr.row-new {
+  animation: rowIn .6s var(--ease) both;
+}
+
+@keyframes rowIn {
+  from { opacity: 0; transform: translateY(-10px); background: rgba(189, 84, 47, .14); }
+  to { opacity: 1; transform: none; }
+}
+
+.mono-cell {
+  font: 12px "DM Mono", monospace;
+  color: #55564e;
+}
+
+/* ---------- Modal de acceso ---------- */
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(28, 28, 24, .55);
+  backdrop-filter: blur(7px);
+  opacity: 0;
+  visibility: hidden;
+  transition: .3s var(--ease);
+}
+
+.modal.is-open {
+  opacity: 1;
+  visibility: visible;
+}
+
+.modal-card {
+  width: min(440px, 100%);
+  padding: 34px;
+  border-radius: 24px;
+  background: var(--paper);
+  border: 1px solid rgba(70, 65, 53, .2);
+  box-shadow: 0 44px 90px rgba(0, 0, 0, .34);
+  text-align: center;
+  transform: translateY(18px) scale(.97);
+  transition: .35s var(--ease);
+}
+
+.modal.is-open .modal-card {
+  transform: none;
+}
+
+.modal-card .modal-icon {
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 18px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  background: rgba(189, 84, 47, .12);
+  border: 1px solid rgba(189, 84, 47, .3);
+  font-size: 23px;
+}
+
+.modal-card h3 {
+  font: 700 23px "Libre Baskerville", Georgia, serif;
+  letter-spacing: -.03em;
+}
+
+.modal-card p {
+  margin: 13px 0 24px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: #55564e;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 11px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+/* =============================================================
+   4) CONTACTO
+   ============================================================= */
+.contact-grid {
+  display: grid;
+  grid-template-columns: 1.15fr .85fr;
+  gap: 34px;
+  align-items: start;
+}
+
+.form-card {
+  padding: 36px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--glass);
+  backdrop-filter: blur(16px);
+  box-shadow: var(--shadow-soft);
+}
+
+.form-card h2 {
+  font: 700 26px "Libre Baskerville", Georgia, serif;
+  letter-spacing: -.035em;
+  margin-bottom: 8px;
+}
+
+.form-card > p {
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.7;
+  margin-bottom: 24px;
+}
+
+.form-card .btn {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.info-stack {
+  display: grid;
+  gap: 18px;
+}
+
+.info-card {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: rgba(247, 242, 230, .7);
+  backdrop-filter: blur(12px);
+  transition: transform .35s var(--ease), box-shadow .35s var(--ease);
+}
+
+.info-card:hover {
+  transform: translateY(-5px);
+  box-shadow: var(--shadow-soft);
+}
+
+.info-card h3 {
+  font: 700 17px "Libre Baskerville", Georgia, serif;
+  margin-bottom: 8px;
+}
+
+.info-card p {
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: #5c5d54;
+}
+
+.info-card a {
+  color: var(--accent-dark);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.info-card a:hover {
+  text-decoration: underline;
+}
+
+.status-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  font: 500 11px "DM Mono", monospace;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: #45613d;
+}
+
+.ok-list {
+  list-style: none;
+  padding: 0;
+  margin: 14px 0 0;
+  display: grid;
+  gap: 10px;
+}
+
+.ok-list li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 13.5px;
+  color: #4e4f47;
+  line-height: 1.6;
+}
+
+.ok-list li:before {
+  content: "→";
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* =============================================================
+   Responsive de páginas internas
+   ============================================================= */
+@media (max-width: 1020px) {
+  .docs-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .docs-side {
+    position: static;
+  }
+
+  .dash-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dash-nav {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .dash-nav .nav-label {
+    width: 100%;
+  }
+
+  .dash-nav .tab-btn {
+    width: auto;
+  }
+
+  .kpis {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .dash-cols {
+    grid-template-columns: 1fr;
+  }
+
+  .panel-card {
+    grid-template-columns: 1fr;
+    padding: 28px;
+  }
+
+  .feature-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .contact-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .docs-next {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .dash {
+    width: min(100% - 30px, 1180px);
+  }
+
+  .feature-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .kpis {
+    grid-template-columns: 1fr;
+  }
+
+  .form-card {
+    padding: 26px 20px;
+  }
+
+  .chart-card,
+  .log-card,
+  .table-card {
+    padding: 20px 16px;
+  }
+}

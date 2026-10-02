@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contacto · Tamnora Harness</title>
+  <meta name="description"
+    content="Reportá bugs, proponé mejoras o consultá sobre Tamnora Harness. El proyecto es local, de código abierto y con licencia MIT.">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/pages.css">
+</head>
+
+<body data-page="contacto">
+  <div class="page">
+
+    <header class="site-header" id="siteHeader">
+      <div class="header-inner container">
+        <a href="index.html" class="logo">
+          <div class="logo-mark">T</div>
+          <div class="logo-text">
+            <strong>Tamnora Harness</strong>
+            <small>Harness local para IAs</small>
+          </div>
+        </a>
+
+        <button class="nav-toggle" id="navToggle" type="button" aria-label="Abrir menú"
+          aria-expanded="false" aria-controls="siteNav">
+          <span></span><span></span><span></span>
+        </button>
+
+        <nav class="nav" id="siteNav" aria-label="Navegación principal">
+          <a href="index.html" data-nav="index">Inicio</a>
+          <a href="caracteristicas.html" data-nav="caracteristicas">Características</a>
+          <a href="documentacion.html" data-nav="documentacion">Documentación</a>
+          <a href="contacto.html" data-nav="contacto">Contacto</a>
+          <a href="index.html#acceso" class="nav-login">Ingresar</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <!-- ================= HERO DE PÁGINA ================= -->
+      <section class="page-hero">
+        <span class="kicker">Contacto</span>
+        <h1>Hablemos del <span>proyecto</span></h1>
+        <p class="lead">
+          Tamnora Harness es un proyecto abierto y local. Si encontraste un bug,
+          querés proponer una mejora o tenés una duda de uso, este es el canal.
+        </p>
+      </section>
+
+      <section class="section section--tight">
+        <div class="container">
+          <div class="contact-grid">
+
+            <!-- ---------- Formulario ---------- -->
+            <div class="form-card" data-reveal="left">
+              <h2>Envianos un mensaje</h2>
+              <p>Los campos marcados son obligatorios. No compartimos tus datos con terceros.</p>
+
+              <form id="contactForm" novalidate>
+                <div class="field-row">
+                  <div class="field">
+                    <label for="nombre">Nombre y apellido *</label>
+                    <input id="nombre" name="nombre" type="text" placeholder="Ana Torres"
+                      autocomplete="name" required>
+                    <span class="err"></span>
+                  </div>
+                  <div class="field">
+                    <label for="email">Correo electrónico *</label>
+                    <input id="email" name="email" type="email" placeholder="ana@empresa.com"
+                      autocomplete="email" required>
+                    <span class="err"></span>
+                  </div>
+                </div>
+
+                <div class="field-row">
+                  <div class="field">
+                    <label for="asunto">Asunto *</label>
+                    <select id="asunto" name="asunto" required>
+                      <option value="">Elegí una opción</option>
+                      <option value="bug">Reportar un bug</option>
+                      <option value="mejora">Proponer una mejora</option>
+                      <option value="uso">Duda de uso</option>
+                      <option value="seguridad">Seguridad</option>
+                      <option value="otro">Otro</option>
+                    </select>
+                    <span class="err"></span>
+                  </div>
+                  <div class="field">
+                    <label for="empresa">Empresa / proyecto</label>
+                    <input id="empresa" name="empresa" type="text" placeholder="Acme S.A."
+                      autocomplete="organization">
+                    <span class="err"></span>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label for="mensaje">Mensaje *</label>
+                  <textarea id="mensaje" name="mensaje"
+                    placeholder="Contanos qué comando corriste, tu versión de Node y qué esperabas que pasara…"
+                    required></textarea>
+                  <div class="counter" id="msgCounter">0 / 800</div>
+                  <span class="err"></span>
+                </div>
+
+                <button class="btn btn-accent" type="submit">Enviar mensaje</button>
+              </form>
+            </div>
+
+            <!-- ---------- Info lateral ---------- -->
+            <div class="info-stack">
+              <div class="info-card" data-reveal="right">
+                <h3>Repositorio</h3>
+                <p>Los bugs y las propuestas se siguen desde los issues de GitHub: es la
+                  vía más directa para el código.</p>
+                <p style="margin-top:10px"><a
+                    href="https://github.com/tamnora/tamnora-harness/issues">github.com/tamnora/tamnora-harness/issues</a>
+                </p>
+                <div class="status-line">
+                  <span class="status-dot"></span>
+                  Proyecto abierto, licencia MIT
+                </div>
+              </div>
+
+              <div class="info-card" data-reveal="right" data-delay="100">
+                <h3>Seguridad</h3>
+                <p>Si encontraste una vulnerabilidad, seguí el modelo de amenaza y el
+                  proceso de reporte de <code class="inline">SECURITY.md</code>.</p>
+              </div>
+
+              <div class="info-card" data-reveal="right" data-delay="200">
+                <h3>Qué incluye la respuesta</h3>
+                <ul class="ok-list">
+                  <li>Reproducción del caso con el comando y la versión del CLI.</li>
+                  <li>Diagnóstico del proveedor, las tools o la config de MCP.</li>
+                  <li>Si aplica, un cambio en el repo o una nota en la documentación.</li>
+                </ul>
+              </div>
+
+              <div class="info-card" data-reveal="right" data-delay="300">
+                <h3>¿Preferís autoayuda?</h3>
+                <p>La documentación cubre instalación, configuración, tools, MCP y evaluación.</p>
+                <p style="margin-top:10px"><a href="documentacion.html">Ir a la documentación →</a></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= CTA ================= -->
+      <section class="section">
+        <div class="container">
+          <div class="cta-band" data-reveal="zoom">
+            <h2>Mientras tanto, explorá la guía</h2>
+            <p>Instalación, configuración de proveedores y ejemplos de evaluación,
+              todo en la documentación.</p>
+            <div class="actions">
+              <a href="documentacion.html" class="btn btn-accent">Leer la documentación</a>
+              <a href="caracteristicas.html" class="btn btn-ghost">Ver características</a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-inner container">
+        <div class="footer-brand">
+          <div class="logo-mark">T</div>
+          <div>
+            <strong>Tamnora Harness</strong>
+            <small>Harness local para IAs</small>
+          </div>
+        </div>
+
+        <nav class="footer-nav" aria-label="Navegación del pie">
+          <a href="index.html">Inicio</a>
+          <a href="caracteristicas.html">Características</a>
+          <a href="documentacion.html">Documentación</a>
+          <a href="contacto.html">Contacto</a>
+          <a href="dashboard.html">Consola</a>
+        </nav>
+
+        <p class="footer-copy">© <span class="js-year"></span> Tamnora Harness · Harness local para
+          IAs</p>
+      </div>
+    </footer>
+
+  </div>
+
+  <script src="js/main.js" defer></script>
+  <script src="js/contacto.js" defer></script>
+</body>
+
+</html>

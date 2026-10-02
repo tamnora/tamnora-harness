@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Consola web · Tamnora Harness</title>
+  <meta name="description"
+    content="Vista de ejemplo de la consola web local de Tamnora Harness: sesiones, runs de evaluación, proveedores y servidores MCP.">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/pages.css">
+</head>
+
+<body data-page="dashboard">
+  <div class="page">
+
+    <header class="site-header" id="siteHeader">
+      <div class="header-inner container">
+        <a href="index.html" class="logo">
+          <div class="logo-mark">T</div>
+          <div class="logo-text">
+            <strong>Tamnora Harness</strong>
+            <small>Harness local para IAs</small>
+          </div>
+        </a>
+
+        <button class="nav-toggle" id="navToggle" type="button" aria-label="Abrir menú"
+          aria-expanded="false" aria-controls="siteNav">
+          <span></span><span></span><span></span>
+        </button>
+
+        <nav class="nav" id="siteNav" aria-label="Navegación principal">
+          <a href="index.html" data-nav="index">Inicio</a>
+          <a href="caracteristicas.html" data-nav="caracteristicas">Características</a>
+          <a href="documentacion.html" data-nav="documentacion">Documentación</a>
+          <a href="contacto.html" data-nav="contacto">Contacto</a>
+          <a href="index.html#acceso" class="nav-login">Ingresar</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="dash">
+      <!-- ================= TOP ================= -->
+      <div class="dash-top">
+        <div class="dash-title">
+          <span class="kicker">Consola web</span>
+          <h1>Resumen de la casa</h1>
+          <p>Local · http://127.0.0.1:4517 · <b>vista de ejemplo</b></p>
+        </div>
+
+        <div class="dash-user">
+          <div class="avatar" id="avatar">T</div>
+          <div class="who">
+            <b id="userBadge">Invitado demo</b>
+            <small>sesión local</small>
+          </div>
+          <button class="btn btn-secondary btn-sm" id="logoutBtn" type="button">Salir</button>
+        </div>
+      </div>
+
+      <div class="banner" id="demoBanner" hidden>
+        <span>⚡ Modo demo: estás viendo datos de ejemplo de la consola local.</span>
+        <a href="index.html#acceso" class="btn btn-sm btn-secondary">Iniciar sesión</a>
+      </div>
+
+      <!-- ================= GRID CON TABS ================= -->
+      <div class="dash-grid" data-tabs>
+        <aside class="dash-nav" aria-label="Secciones de la consola">
+          <span class="nav-label">Secciones</span>
+          <button class="tab-btn is-active" type="button" data-tab="resumen">◉ Resumen</button>
+          <button class="tab-btn" type="button" data-tab="sesiones">⚡ Sesiones</button>
+          <button class="tab-btn" type="button" data-tab="mcp">◈ MCP y proveedores</button>
+          <button class="tab-btn" type="button" data-tab="ajustes">⚙ Ajustes</button>
+        </aside>
+
+        <div class="dash-main">
+          <!-- ---------- Resumen ---------- -->
+          <section class="tab-panel is-active" data-panel="resumen">
+            <div class="kpis">
+              <div class="kpi" data-reveal>
+                <span class="kpi-label">Sesiones guardadas</span>
+                <b data-count="24">24</b>
+                <span class="delta up">en la base global</span>
+              </div>
+              <div class="kpi" data-reveal data-delay="80">
+                <span class="kpi-label">Runs de evaluación</span>
+                <b data-count="128">128</b>
+                <span class="delta up">▲ 12 hoy</span>
+              </div>
+              <div class="kpi" data-reveal data-delay="160">
+                <span class="kpi-label">Proveedores</span>
+                <b data-count="11">11</b>
+                <span class="delta">1 activo</span>
+              </div>
+              <div class="kpi" data-reveal data-delay="240">
+                <span class="kpi-label">Tools disponibles</span>
+                <b data-count="11">11</b>
+                <span class="delta down">4 piden aprobación</span>
+              </div>
+            </div>
+
+            <div class="chart-card" data-reveal>
+              <div class="card-head">
+                <div>
+                  <h2>Runs de evaluación · últimos 14 días</h2>
+                  <p>Datos de ejemplo · pasá el cursor sobre el gráfico</p>
+                </div>
+                <span class="chip chip--run">ejemplo</span>
+              </div>
+              <div class="chart-wrap" id="chart"></div>
+              <div class="legend"><span><i></i>Runs por día</span></div>
+            </div>
+
+            <div class="dash-cols">
+              <div class="log-card" data-reveal>
+                <div class="card-head">
+                  <div>
+                    <h2>Eventos del agente</h2>
+                    <p>SSE · POST /api/chat</p>
+                  </div>
+                  <button class="btn btn-secondary btn-sm" id="btnLog" type="button">Pausar</button>
+                </div>
+                <div class="log" id="log" role="log" aria-live="polite"></div>
+              </div>
+
+              <div class="log-card" data-reveal data-delay="120">
+                <div class="card-head">
+                  <div>
+                    <h2>Contexto por sesión</h2>
+                    <p>Uso estimado de la ventana del modelo</p>
+                  </div>
+                </div>
+                <div class="run-list">
+                  <div class="run-item" data-reveal>
+                    <div class="run-top">
+                      <div>
+                        <b>tamnora-harness</b>
+                        <small>8.400 / 16.000 tokens</small>
+                      </div>
+                      <span class="chip chip--run">en curso</span>
+                    </div>
+                    <div class="progress" style="--p:52%"><i></i></div>
+                  </div>
+
+                  <div class="run-item" data-reveal data-delay="90">
+                    <div class="run-top">
+                      <div>
+                        <b>tamnora-chat</b>
+                        <small>3.100 / 16.000 tokens</small>
+                      </div>
+                      <span class="chip chip--ok">al día</span>
+                    </div>
+                    <div class="progress" style="--p:19%"><i></i></div>
+                  </div>
+
+                  <div class="run-item" data-reveal data-delay="180">
+                    <div class="run-top">
+                      <div>
+                        <b>infra-scripts</b>
+                        <small>12.900 / 16.000 tokens</small>
+                      </div>
+                      <span class="chip chip--wait">por recortar</span>
+                    </div>
+                    <div class="progress" style="--p:81%"><i></i></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ---------- Sesiones ---------- -->
+          <section class="tab-panel" data-panel="sesiones">
+            <div class="table-card" data-reveal>
+              <div class="card-head">
+                <div>
+                  <h2>Sesiones recientes</h2>
+                  <p>Filtrá por estado o creá una sesión nueva de ejemplo</p>
+                </div>
+                <div class="filters" id="runFilters">
+                  <button class="filter-btn is-active" type="button" data-filter="todos">Todas</button>
+                  <button class="filter-btn" type="button" data-filter="completado">Al día</button>
+                  <button class="filter-btn" type="button" data-filter="curso">En curso</button>
+                  <button class="filter-btn" type="button" data-filter="fallido">Con error</button>
+                  <button class="btn btn-accent btn-sm" id="btnNewRun" type="button">+ Nueva sesión</button>
+                </div>
+              </div>
+
+              <div class="table-scroll">
+                <table class="runs">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Proyecto</th>
+                      <th>Estado</th>
+                      <th>Mensajes</th>
+                      <th>Último uso</th>
+                    </tr>
+                  </thead>
+                  <tbody id="runsBody">
+                    <tr data-status="completado">
+                      <td class="mono-cell">ses_91bc22</td>
+                      <td>tamnora-harness</td>
+                      <td><span class="chip chip--ok">Al día</span></td>
+                      <td class="mono-cell">18</td>
+                      <td class="mono-cell">11:42</td>
+                    </tr>
+                    <tr data-status="curso">
+                      <td class="mono-cell">ses_8fa2c1</td>
+                      <td>tamnora-chat</td>
+                      <td><span class="chip chip--run">En curso</span></td>
+                      <td class="mono-cell">7</td>
+                      <td class="mono-cell">11:41</td>
+                    </tr>
+                    <tr data-status="fallido">
+                      <td class="mono-cell">ses_2de70a</td>
+                      <td>infra-scripts</td>
+                      <td><span class="chip chip--err">Con error</span></td>
+                      <td class="mono-cell">31</td>
+                      <td class="mono-cell">11:37</td>
+                    </tr>
+                    <tr data-status="completado">
+                      <td class="mono-cell">ses_5ab19f</td>
+                      <td>parser-json</td>
+                      <td><span class="chip chip--ok">Al día</span></td>
+                      <td class="mono-cell">12</td>
+                      <td class="mono-cell">11:35</td>
+                    </tr>
+                    <tr data-status="completado">
+                      <td class="mono-cell">ses_77e0b4</td>
+                      <td>qa-docs</td>
+                      <td><span class="chip chip--ok">Al día</span></td>
+                      <td class="mono-cell">9</td>
+                      <td class="mono-cell">11:28</td>
+                    </tr>
+                    <tr data-status="fallido">
+                      <td class="mono-cell">ses_1c4d8e</td>
+                      <td>embeddings-local</td>
+                      <td><span class="chip chip--err">Con error</span></td>
+                      <td class="mono-cell">22</td>
+                      <td class="mono-cell">11:24</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- ---------- MCP y proveedores ---------- -->
+          <section class="tab-panel" data-panel="mcp">
+            <div class="feature-grid">
+              <article class="feature-card" data-reveal>
+                <div class="icon">◈</div>
+                <h3>echo</h3>
+                <p>Servidor MCP de demo por stdio. Expone las tools de ejemplo del repo.</p>
+                <div class="tags">
+                  <span class="chip chip--ok">conectado</span>
+                  <span class="tag">mcp · stdio</span>
+                </div>
+              </article>
+
+              <article class="feature-card" data-reveal data-delay="80">
+                <div class="icon">◉</div>
+                <h3>openrouter</h3>
+                <p>Proveedor activo. Modelos remotos con una sola API key.</p>
+                <div class="tags">
+                  <span class="chip chip--ok">activo</span>
+                  <span class="tag">provider</span>
+                </div>
+              </article>
+
+              <article class="feature-card" data-reveal data-delay="160">
+                <div class="icon">↗</div>
+                <h3>deepseek</h3>
+                <p>Endpoint compatible con OpenAI. Alternativa directa según tus claves.</p>
+                <div class="tags">
+                  <span class="chip chip--wait">disponible</span>
+                  <span class="tag">provider</span>
+                </div>
+              </article>
+
+              <article class="feature-card" data-reveal>
+                <div class="icon">⚡</div>
+                <h3>ollama</h3>
+                <p>Modelos locales en tu máquina, sin salir a la nube.</p>
+                <div class="tags">
+                  <span class="chip chip--ok">activo</span>
+                  <span class="tag">provider · local</span>
+                </div>
+              </article>
+
+              <article class="feature-card" data-reveal data-delay="80">
+                <div class="icon">⧉</div>
+                <h3>git tools</h3>
+                <p>Estado, diff, log y commit del workspace, con commit bajo aprobación.</p>
+                <div class="tags">
+                  <span class="chip chip--ok">11 tools</span>
+                  <span class="tag">local</span>
+                </div>
+              </article>
+
+              <article class="feature-card" data-reveal data-delay="160">
+                <div class="icon">⌗</div>
+                <h3>filesystem</h3>
+                <p>Servidor MCP externo de ejemplo, deshabilitado hasta configurarlo.</p>
+                <div class="tags">
+                  <span class="chip chip--err">deshabilitado</span>
+                  <span class="tag">mcp</span>
+                </div>
+              </article>
+            </div>
+          </section>
+
+          <!-- ---------- Ajustes ---------- -->
+          <section class="tab-panel" data-panel="ajustes">
+            <div class="form-card" data-reveal>
+              <h2>Ajustes de la consola</h2>
+              <p>Proveedor y modelo activos, puerto del server y usuario local. Los cambios
+                son parte de la vista de ejemplo.</p>
+
+              <form id="settingsForm">
+                <div class="field-row">
+                  <div class="field">
+                    <label for="proyecto">Proveedor activo</label>
+                    <select id="proyecto">
+                      <option selected>openrouter</option>
+                      <option>deepseek</option>
+                      <option>ollama</option>
+                      <option>openai</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="entorno">Modelo activo</label>
+                    <input id="entorno" type="text" value="deepseek/deepseek-chat">
+                  </div>
+                </div>
+
+                <div class="field-row">
+                  <div class="field">
+                    <label for="retencion">Puerto del server</label>
+                    <input id="retencion" type="text" value="4517">
+                  </div>
+                  <div class="field">
+                    <label for="formato">Usuario local</label>
+                    <input id="formato" type="text" value="Invitado demo">
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label for="alerta">Directorio de la casa</label>
+                  <input id="alerta" type="text" value="%APPDATA%\tamnora">
+                </div>
+
+                <button class="btn btn-accent" type="submit">Guardar cambios</button>
+              </form>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-inner container">
+        <div class="footer-brand">
+          <div class="logo-mark">T</div>
+          <div>
+            <strong>Tamnora Harness</strong>
+            <small>Harness local para IAs</small>
+          </div>
+        </div>
+
+        <nav class="footer-nav" aria-label="Navegación del pie">
+          <a href="index.html">Inicio</a>
+          <a href="caracteristicas.html">Características</a>
+          <a href="documentacion.html">Documentación</a>
+          <a href="contacto.html">Contacto</a>
+          <a href="dashboard.html">Consola</a>
+        </nav>
+
+        <p class="footer-copy">© <span class="js-year"></span> Tamnora Harness · Harness local para
+          IAs</p>
+      </div>
+    </footer>
+
+    <!-- ================= MODAL DE ACCESO ================= -->
+    <div class="modal" id="authModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-card">
+        <div class="modal-icon">⛨</div>
+        <h3 id="modalTitle">Inicia sesión para continuar</h3>
+        <p>
+          Esta consola usa el usuario local que creás con <code>tamnora user</code>.
+          Si todavía no configuraste uno, podés ver la vista de ejemplo.
+        </p>
+        <div class="modal-actions">
+          <button class="btn btn-accent" id="goLogin" type="button">Iniciar sesión</button>
+          <button class="btn btn-secondary" id="demoBtn" type="button">Continuar en demo</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="js/main.js" defer></script>
+  <script src="js/dashboard.js" defer></script>
+</body>
+
+</html>

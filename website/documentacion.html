@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Documentación · Tamnora Harness</title>
+  <meta name="description"
+    content="Guía rápida de Tamnora Harness: instalación, configuración de proveedores, tools y permisos, MCP, evaluación y preguntas frecuentes.">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/pages.css">
+</head>
+
+<body data-page="documentacion">
+  <div class="page">
+
+    <header class="site-header" id="siteHeader">
+      <div class="header-inner container">
+        <a href="index.html" class="logo">
+          <div class="logo-mark">T</div>
+          <div class="logo-text">
+            <strong>Tamnora Harness</strong>
+            <small>Harness local para IAs</small>
+          </div>
+        </a>
+
+        <button class="nav-toggle" id="navToggle" type="button" aria-label="Abrir menú"
+          aria-expanded="false" aria-controls="siteNav">
+          <span></span><span></span><span></span>
+        </button>
+
+        <nav class="nav" id="siteNav" aria-label="Navegación principal">
+          <a href="index.html" data-nav="index">Inicio</a>
+          <a href="caracteristicas.html" data-nav="caracteristicas">Características</a>
+          <a href="documentacion.html" data-nav="documentacion">Documentación</a>
+          <a href="contacto.html" data-nav="contacto">Contacto</a>
+          <a href="index.html#acceso" class="nav-login">Ingresar</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <!-- ================= HERO DE PÁGINA ================= -->
+      <section class="page-hero">
+        <span class="kicker">Documentación</span>
+        <h1>Empezá en tu terminal, <span>no en el navegador</span></h1>
+        <p class="lead">
+          Instalación, configuración de proveedores, tools y permisos, MCP,
+          evaluación y acceso remoto. Todo lo que necesitás para correr el harness.
+        </p>
+      </section>
+
+      <section class="section section--tight">
+        <div class="container">
+          <div class="docs-layout">
+
+            <!-- ---------- Menú lateral ---------- -->
+            <aside class="docs-side" data-reveal="left">
+              <input class="docs-search" type="search" placeholder="Buscar en la guía…"
+                aria-label="Buscar en la documentación">
+              <h4>En esta guía</h4>
+              <a href="#inicio-rapido" class="is-active">Inicio rápido</a>
+              <a href="#configuracion">Configuración</a>
+              <a href="#tools">Tools y permisos</a>
+              <a href="#mcp">MCP</a>
+              <a href="#evaluacion">Evaluación</a>
+              <a href="#server">Server y acceso remoto</a>
+              <a href="#faq">Preguntas frecuentes</a>
+            </aside>
+
+            <!-- ---------- Contenido ---------- -->
+            <div class="docs-content">
+              <div class="docs-empty">
+                No encontramos secciones que coincidan con tu búsqueda.
+              </div>
+
+              <!-- Inicio rápido -->
+              <section class="doc-section" id="inicio-rapido">
+                <h2>Inicio rápido</h2>
+                <p>
+                  Tamnora Harness corre con Node.js 22.5 o superior (por
+                  <code class="inline">node:sqlite</code>). Instalalo y ejecutá tu primer
+                  agente en minutos:
+                </p>
+
+                <div data-tabs>
+                  <div class="tab-list" role="tablist" aria-label="Formas de instalación">
+                    <button class="tab-btn is-active" type="button" data-tab="global">Global</button>
+                    <button class="tab-btn" type="button" data-tab="npx">npx</button>
+                    <button class="tab-btn" type="button" data-tab="dev">Repositorio</button>
+                  </div>
+
+                  <div class="tab-panel is-active" data-panel="global">
+                    <pre class="code"><code data-lang="bash">npm i -g @danieltmn/tamnora
+
+tamnora init                 # elegí proveedor y modelo
+tamnora                      # TUI full-screen (REPL si no hay TTY)
+tamnora run "hola"           # tarea headless</code></pre>
+                  </div>
+
+                  <div class="tab-panel" data-panel="npx">
+                    <pre class="code"><code data-lang="bash"># Sin instalar nada global
+npx @danieltmn/tamnora --help
+
+# Cualquier subcomando funciona igual
+npx @danieltmn/tamnora eval dataset.jsonl</code></pre>
+                  </div>
+
+                  <div class="tab-panel" data-panel="dev">
+                    <pre class="code"><code data-lang="bash">git clone https://github.com/tamnora/tamnora-harness
+cd tamnora-harness
+
+pnpm install
+pnpm tamnora        # TUI / REPL
+pnpm test           # tests (node:test)
+pnpm lint           # ESLint</code></pre>
+                  </div>
+                </div>
+
+                <div class="note">
+                  <span>⚑</span>
+                  <span>El CLI se llama <code class="inline">tamnora</code>. Sus subcomandos son
+                    <code class="inline">run</code>, <code class="inline">eval</code>,
+                    <code class="inline">mcp</code>, <code class="inline">serve</code>,
+                    <code class="inline">init</code> y <code class="inline">user</code>.</span>
+                </div>
+              </section>
+
+              <!-- Configuración -->
+              <section class="doc-section" id="configuracion">
+                <h2>Configuración</h2>
+                <p>
+                  El proyecto se configura con <code class="inline">tamnora.json</code> y el
+                  estado (proveedores, claves y la selección activa) vive en una base SQLite
+                  global de la casa de Tamnora.
+                </p>
+                <pre class="code"><code data-lang="bash"># La casa según el sistema
+# Windows  %APPDATA%\tamnora
+# macOS    ~/Library/Application Support/tamnora
+# Linux    ~/.config/tamnora
+
+tamnora init               # crea tamnora.json
+tamnora user --name ana --password ****   # login local</code></pre>
+                <p>
+                  Las claves se guardan por proveedor y también aceptan
+                  <code class="inline">apiKey: "env:VAR"</code> para leerlas del entorno.
+                  El server las devuelve siempre enmascaradas.
+                </p>
+              </section>
+
+              <!-- Tools y permisos -->
+              <section class="doc-section" id="tools">
+                <h2>Tools y permisos</h2>
+                <p>
+                  Las tools están confinadas al root del workspace. La lectura viene
+                  <code class="inline">allow</code> por defecto; la escritura y
+                  <code class="inline">bash</code> piden confirmación
+                  (<code class="inline">ask</code>).
+                </p>
+                <pre class="code"><code data-lang="bash"># Limitar las tools disponibles
+tamnora run "buscá TODOs" --tools read,list,grep
+
+# Desactivarlas todas, o aprobar los "ask" sin preguntar
+tamnora run "..." --no-tools
+tamnora run "..." --yes</code></pre>
+                <h3>Buenas prácticas</h3>
+                <ul class="checklist">
+                  <li>En headless, los permisos <code class="inline">ask</code> se deniegan salvo <code class="inline">--yes</code>.</li>
+                  <li>Usá el modo <code class="inline">plan</code> para explorar sin escritura ni bash.</li>
+                  <li><code class="inline">write</code> y <code class="inline">edit</code> muestran el diff de cada cambio.</li>
+                </ul>
+              </section>
+
+              <!-- MCP -->
+              <section class="doc-section" id="mcp">
+                <h2>MCP</h2>
+                <p>
+                  Los servidores MCP se declaran en <code class="inline">mcp[]</code> dentro de
+                  <code class="inline">tamnora.json</code> y soportan HTTP o stdio. Sus tools
+                  se exponen como <code class="inline">mcp__&lt;servidor&gt;__&lt;tool&gt;</code>.
+                </p>
+                <pre class="code"><code data-lang="json">{
+  "id": "echo",
+  "type": "stdio",
+  "command": "node",
+  "args": ["harness/scripts/mcp-echo-server.mjs"],
+  "enabled": true
+}</code></pre>
+                <p>
+                  Si el servidor anuncia recursos y prompts, se listan como tools sintéticas
+                  (<code class="inline">list_resources</code>, <code class="inline">read_resource</code>,
+                  <code class="inline">list_prompts</code>, <code class="inline">get_prompt</code>).
+                  Inspeccionalos con <code class="inline">tamnora mcp [--json]</code>.
+                </p>
+              </section>
+
+              <!-- Evaluación -->
+              <section class="doc-section" id="evaluacion">
+                <h2>Evaluación</h2>
+                <p>
+                  <code class="inline">tamnora eval</code> corre una matriz tareas × modelos ×
+                  trials, cada tarea en un workspace aislado, y la puntúa con scorers.
+                </p>
+                <pre class="code"><code data-lang="bash">tamnora eval dataset.jsonl --model deepseek-chat --trials 3
+
+# Scorers disponibles: exact, contains, regex, jsonSchema,
+# toolCalled, fileExists, fileContains, script y llmJudge</code></pre>
+                <p>
+                  Flags: <code class="inline">--trials</code>,
+                  <code class="inline">--concurrency</code>,
+                  <code class="inline">--judge-model</code>,
+                  <code class="inline">--tools</code>,
+                  <code class="inline">--yes</code> y <code class="inline">--json</code>.
+                </p>
+              </section>
+
+              <!-- Server y acceso remoto -->
+              <section class="doc-section" id="server">
+                <h2>Server y acceso remoto</h2>
+                <p>
+                  El server HTTP + SSE reusa el engine del core y sirve la consola web.
+                  Es un proceso local: se arranca y se detiene desde el CLI.
+                </p>
+                <pre class="code"><code data-lang="bash">tamnora serve            # consola en http://127.0.0.1:4517
+tamnora server --init    # daemon en segundo plano
+tamnora server --status  # · --stop · --reload · --logs --follow
+tamnora doctor           # verifica Node, casa, puerto y base</code></pre>
+                <p>
+                  Para abrirlo desde el celular, <code class="inline">tamnora bridge --start</code>
+                  abre un túnel (tunnelmole) y muestra la URL pública con un QR. Configurá un
+                  usuario antes de exponerlo.
+                </p>
+              </section>
+
+              <!-- FAQ -->
+              <section class="doc-section" id="faq">
+                <h2>Preguntas frecuentes</h2>
+                <div class="faq" data-accordion>
+                  <div class="acc-item is-open">
+                    <button class="acc-btn" type="button" aria-expanded="true">
+                      ¿Dónde se guardan mis datos?
+                      <span class="acc-icon">+</span>
+                    </button>
+                    <div class="acc-panel">
+                      <div class="acc-panel-inner">
+                        En la casa global de Tamnora (SQLite, sin dependencias nativas):
+                        <code class="inline">%APPDATA%\tamnora</code>,
+                        <code class="inline">~/Library/Application Support/tamnora</code> o
+                        <code class="inline">~/.config/tamnora</code>. La base es global, no por
+                        proyecto.
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="acc-item">
+                    <button class="acc-btn" type="button" aria-expanded="false">
+                      ¿Puedo usar mis propios modelos?
+                      <span class="acc-icon">+</span>
+                    </button>
+                    <div class="acc-panel">
+                      <div class="acc-panel-inner">
+                        Sí. Tamnora incluye OpenRouter, nueve proveedores compatibles con
+                        OpenAI y Ollama, y podés apuntar a cualquier endpoint compatible con
+                        OpenAI mediante <code class="inline">baseUrl</code>.
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="acc-item">
+                    <button class="acc-btn" type="button" aria-expanded="false">
+                      ¿Necesita dependencias externas?
+                      <span class="acc-icon">+</span>
+                    </button>
+                    <div class="acc-panel">
+                      <div class="acc-panel-inner">
+                        No. El runtime usa solo módulos de Node y requiere Node 22.5 o
+                        superior. El estado se persiste con <code class="inline">node:sqlite</code>.
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="acc-item">
+                    <button class="acc-btn" type="button" aria-expanded="false">
+                      ¿Cómo lo abro desde el celular?
+                      <span class="acc-icon">+</span>
+                    </button>
+                    <div class="acc-panel">
+                      <div class="acc-panel-inner">
+                        Con <code class="inline">tamnora bridge --start</code>: abre un túnel
+                        hacia tu server local y muestra una URL pública con QR. Va protegido
+                        por el login local.
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- Siguiente paso -->
+              <section class="doc-section" id="siguiente">
+                <h2>Seguí explorando</h2>
+                <div class="docs-next">
+                  <a class="next-card" href="caracteristicas.html">
+                    <small>Producto</small>
+                    <strong>Características</strong>
+                    <span>Agente, tools, MCP y server en detalle.</span>
+                  </a>
+                  <a class="next-card" href="dashboard.html">
+                    <small>Demo</small>
+                    <strong>Consola web</strong>
+                    <span>Vista de ejemplo de la consola local.</span>
+                  </a>
+                  <a class="next-card" href="contacto.html">
+                    <small>Soporte</small>
+                    <strong>Contactanos</strong>
+                    <span>Reportá bugs o sugerencias en el repositorio.</span>
+                  </a>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-inner container">
+        <div class="footer-brand">
+          <div class="logo-mark">T</div>
+          <div>
+            <strong>Tamnora Harness</strong>
+            <small>Harness local para IAs</small>
+          </div>
+        </div>
+
+        <nav class="footer-nav" aria-label="Navegación del pie">
+          <a href="index.html">Inicio</a>
+          <a href="caracteristicas.html">Características</a>
+          <a href="documentacion.html">Documentación</a>
+          <a href="contacto.html">Contacto</a>
+          <a href="dashboard.html">Consola</a>
+        </nav>
+
+        <p class="footer-copy">© <span class="js-year"></span> Tamnora Harness · Harness local para
+          IAs</p>
+      </div>
+    </footer>
+
+  </div>
+
+  <script src="js/main.js" defer></script>
+  <script src="js/docs.js" defer></script>
+</body>
+
+</html>
