@@ -531,6 +531,32 @@ test('lists and previews workspace files, confining to the root', async () => {
   }
 });
 
+test('previews an HTML file through a static server', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'tamnora-html-'));
+  await writeFile(path.join(root, 'index.html'), '<h1>hola</h1>');
+  const { instance, base } = await startServer();
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    const res = await fetch(`${base}/api/files/preview`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ root, path: 'index.html' }),
+    });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.match(data.url, /^http:\/\/127\.0\.0\.1:\d+\/index\.html$/);
+
+    const outside = await fetch(`${base}/api/files/preview`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ root, path: '../secret.txt' }),
+    });
+    assert.equal(outside.status, 400);
+  } finally {
+    await instance.close();
+  }
+});
+
 test('lists workspace folders and rejects invalid paths', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'tamnora-folders-'));
   await mkdir(path.join(root, 'beta'));

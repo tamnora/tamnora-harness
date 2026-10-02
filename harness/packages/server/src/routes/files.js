@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { sendJson, sendError } from '../lib/http.js';
+import { readJson, sendJson, sendError } from '../lib/http.js';
+import { staticServerChip } from '../lib/core.js';
 import { isLoopback, resolveExistingDir } from '../lib/workspace.js';
 
 const MAX_PREVIEW = 200 * 1024;
@@ -112,6 +113,39 @@ export function registerFiles(route, ctx) {
       path: toPosix(path.relative(resolved.root, resolved.target)),
       size: stat.size,
       content: buffer.toString('utf8'),
+    });
+  });
+
+  route('POST', '/api/files/preview', async ({ req, res }) => {
+    if (!isLoopback(req.socket.localAddress)) {
+      return sendError(res, 403, 'La vista previa solo está disponible en conexiones locales.');
+    }
+    if (!ctx.procsEnabled) {
+      return sendError(res, 403, 'Los procesos están deshabilitados (processes.enabled = false).');
+    }
+    const body = await readJson(req);
+    let root;
+    try {
+      root = resolveExistingDir(body.root || ctx.cwd);
+    } catch (error) {
+      return sendError(res, 400, error.message);
+    }
+    const rel = String(body.path ?? '').replace(/^[/\\]+/, '');
+    const target = path.resolve(root, rel);
+    if (!isInside(root, target)) return sendError(res, 400, 'La ruta queda fuera del workspace.');
+
+    let proc = ctx.procs.list().find((p) => p.running && p.port && path.resolve(p.cwd) === root);
+    if (!proc) {
+      const chip = staticServerChip(root);
+      try {
+        proc = ctx.procs.start({ cwd: root, command: chip.command, args: chip.args, port: chip.port });
+      } catch (error) {
+        return sendError(res, 400, error.message);
+      }
+    }
+    sendJson(res, 200, {
+      url: `http://127.0.0.1:${proc.port}/${toPosix(path.relative(root, target))}`,
+      port: proc.port,
     });
   });
 }

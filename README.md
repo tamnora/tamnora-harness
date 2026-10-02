@@ -63,6 +63,15 @@ Tamnora (override con `--home` o `TAMNORA_HOME`):
 - macOS: `~/Library/Application Support/tamnora`
 - Linux: `~/.config/tamnora`
 
+### Preview
+
+La consola puede levantar un dev server (deteccion de scripts `dev`/`start`,
+Laravel, PHP) y abrir un tunel al puerto para verlo desde el celular. Para sitios
+**estaticos** (un `index.html` sin script de dev) ofrece un chip "sitio estatico"
+que los sirve con un servidor sin dependencias (`harness/scripts/static-server.mjs`).
+Ademas, el visor de archivos tiene "vista previa" para renderizar un `.html` con
+sus CSS, JS e imagenes relativas.
+
 ### Login
 
 ```bash

@@ -80,5 +80,5 @@ export {
   normalizeMcpConfig,
 } from './mcp/registry.js';
 export { parseTunnelmoleUrls, startTunnelmole, startTunnel } from './tunnel.js';
-export { detectProcs, packageManager, DEFAULT_PROCESS_ALLOW } from './procs/detect.js';
+export { detectProcs, packageManager, DEFAULT_PROCESS_ALLOW, staticServerChip } from './procs/detect.js';
 export { readPackageVersion } from './version.js';

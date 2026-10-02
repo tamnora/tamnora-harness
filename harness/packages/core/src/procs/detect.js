@@ -2,6 +2,7 @@
 // package.json, composer/artisan y entrypoints PHP.
 
 import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 export const DEFAULT_PROCESS_ALLOW = [
@@ -19,6 +20,26 @@ export const DEFAULT_PROCESS_ALLOW = [
 ];
 
 const SCRIPT_ORDER = ['dev', 'start', 'serve', 'preview'];
+
+const STATIC_SERVER = fileURLToPath(new URL('../../../../scripts/static-server.mjs', import.meta.url));
+const STATIC_PORT = 8080;
+
+function findStaticRoot(dir) {
+  if (existsSync(path.join(dir, 'index.html'))) return '.';
+  if (existsSync(path.join(dir, 'public', 'index.html'))) return 'public';
+  return null;
+}
+
+/** Chip para servir `dir` como sitio estático con el servidor sin dependencias. */
+export function staticServerChip(dir, { port = STATIC_PORT, label } = {}) {
+  return {
+    label: label ?? `sitio estático (${port})`,
+    command: process.execPath,
+    args: [STATIC_SERVER, dir, String(port)],
+    cwd: dir,
+    port,
+  };
+}
 
 function readJson(file) {
   try {
@@ -63,6 +84,14 @@ export function detectProcs(dir) {
     const docroot = path.dirname(rel) === '.' ? '.' : path.dirname(rel);
     chips.push({ label: `php -S (${rel})`, command: 'php', args: ['-S', '127.0.0.1:8000', '-t', docroot], cwd: dir });
     break;
+  }
+
+  if (!chips.length) {
+    const staticRoot = findStaticRoot(dir);
+    if (staticRoot) {
+      const target = staticRoot === '.' ? dir : path.join(dir, staticRoot);
+      chips.push(staticServerChip(target));
+    }
   }
 
   return chips;
