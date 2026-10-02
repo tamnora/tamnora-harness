@@ -3,8 +3,15 @@ import assert from 'node:assert/strict';
 import { Store } from '../src/storage/sqlite.js';
 import { composeProviderSettings } from '../src/config/providers.js';
 import { toOllamaMessages } from '../src/providers/ollama.js';
-import { providerFetch } from '../src/providers/utils.js';
+import { providerFetch, normalizeModel } from '../src/providers/utils.js';
 import { isRetryableError } from '../src/providers/resilience.js';
+
+test('normalizeModel reads the context window across provider shapes', () => {
+  assert.equal(normalizeModel({ id: 'a', context_window: 1048576 }).context, 1048576);
+  assert.equal(normalizeModel({ id: 'b', context_length: 128000 }).context, 128000);
+  assert.equal(normalizeModel({ id: 'c', max_context_length: 64000 }).context, 64000);
+  assert.equal(normalizeModel({ id: 'd' }).context, null);
+});
 
 test('Store persists providers and settings', () => {
   const store = new Store(':memory:');

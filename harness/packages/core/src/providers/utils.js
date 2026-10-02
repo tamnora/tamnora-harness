@@ -99,8 +99,14 @@ export function normalizeModel(model) {
     (typeof modality === 'string' && modality.includes('image')) ||
     (Array.isArray(model.input_modalities) && model.input_modalities.includes('image'));
   const context =
-    Number(model.context_length ?? model.context_length_tokens ?? model.max_context_length ?? model.context ?? 0) ||
-    null;
+    Number(
+      model.context_length ??
+        model.context_length_tokens ??
+        model.max_context_length ??
+        model.context_window ??
+        model.context ??
+        0
+    ) || null;
   return { id, label, vision, context };
 }
 
