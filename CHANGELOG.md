@@ -7,6 +7,11 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Agregado
+
+- Consola (ajustes): campo `env` (lineas `KEY=valor`) en el modal de MCP, para
+  cargar las variables de los servidores importados del registro.
+
 ### Pendiente
 
 - Confirmar el proveedor Xiaomi (`mimo-v2.6-flash`): respondio `429 Too Many

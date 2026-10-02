@@ -1981,6 +1981,9 @@ function openMcpForm(server = null) {
   $('#mf-command').value = server?.command ?? '';
   $('#mf-args').value = (server?.args ?? []).join(' ');
   $('#mf-url').value = server?.url ?? '';
+  $('#mf-env').value = Object.entries(server?.env ?? {})
+    .map(([key, value]) => `${key}=${value ?? ''}`)
+    .join('\n');
   $('#mf-enabled').checked = server ? server.enabled !== false : true;
   syncMcpFormFields();
   setStatus('#mf-status', '');
@@ -2001,6 +2004,7 @@ async function toggleMcp(server) {
       command: server.command,
       args: server.args,
       url: server.url,
+      env: server.env,
       enabled: !server.enabled,
     },
   }).catch((error) => notify(`No se pudo actualizar MCP: ${error.message}`, 'notice err'));
@@ -2016,6 +2020,18 @@ async function removeMcp(id) {
   refreshMcp();
 }
 
+function parseEnv(text) {
+  const out = {};
+  for (const line of String(text ?? '').split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eq = trimmed.indexOf('=');
+    if (eq === -1) continue;
+    out[trimmed.slice(0, eq).trim()] = trimmed.slice(eq + 1);
+  }
+  return out;
+}
+
 async function submitMcp(event) {
   event.preventDefault();
   const id = $('#mf-id').value.trim();
@@ -2026,6 +2042,7 @@ async function submitMcp(event) {
     command: $('#mf-command').value.trim(),
     args: $('#mf-args').value.trim(),
     url: $('#mf-url').value.trim(),
+    env: parseEnv($('#mf-env').value),
     enabled: $('#mf-enabled').checked,
   };
   try {
