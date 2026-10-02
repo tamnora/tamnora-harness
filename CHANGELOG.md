@@ -5,6 +5,15 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [Unreleased]
+
+### Pendiente
+
+- Confirmar el proveedor Xiaomi (`mimo-v2.6-flash`): respondio `429 Too Many
+  Requests` (cuota/rate limit del endpoint), no del harness.
+- Telegram: audio y voz (transcribir notas de voz y responder con audio).
+- Plugins: cargador de plugins locales (fase 2 del apartado ajustes).
+
 ## [0.2.0] - 2026-10-02
 
 ### Agregado
@@ -42,15 +51,6 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 - Los fallos de red al llamar a un proveedor muestran
   `No se pudo conectar con <host>...` en vez del crudo `fetch failed` (el error
   conserva el `code` para seguir siendo reintentable).
-
-### Pendiente
-
-- Publicar el fix de proveedores custom como patch (`npm run release -- patch`)
-  para que `npm i -g @danieltmn/tamnora` lo incluya; la 0.1.0 publicada todavia
-  tiene el bug.
-- Confirmar el proveedor Xiaomi (`mimo-v2.6-flash`): en la prueba respondio
-  `429 Too Many Requests` (cuota/rate limit del endpoint), no del harness.
-- Cerrar la revision del sitio en `website/` (contenido ya alineado al harness).
 
 ## [0.1.0] - 2026-10-01
 
