@@ -63,6 +63,11 @@ Tamnora (override con `--home` o `TAMNORA_HOME`):
 - macOS: `~/Library/Application Support/tamnora`
 - Linux: `~/.config/tamnora`
 
+> **Actualizar**: en `0.4.1+` alcanza con `tamnora update` (o `--yes`). Si venis de
+> **`0.4.0` o anterior**, `tamnora update` fallaba en Windows, asi que hace una vez
+> `npm i -g @danieltmn/tamnora@latest` (agrega `--prefer-online` si el cache de npm
+> devuelve la version vieja) o corre con `npx @danieltmn/tamnora@latest`.
+
 ### Consola web
 
 `tamnora serve` sirve la consola en `http://127.0.0.1:4517`. Las pestanas

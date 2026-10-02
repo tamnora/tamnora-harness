@@ -248,6 +248,16 @@ tamnora doctor           # verifica Node, casa, puerto y base
 tamnora update           # busca e instala una versión nueva
 tamnora autostart install # arranque automático del server</code></pre>
                 <p>
+                  <strong>Actualizar:</strong> en <code class="inline">0.4.1+</code> alcanza con
+                  <code class="inline">tamnora update</code>. Si venís de
+                  <code class="inline">0.4.0</code> o anterior (donde
+                  <code class="inline">update</code> fallaba en Windows), hacé una vez
+                  <code class="inline">npm i -g @danieltmn/tamnora@latest</code> —agregá
+                  <code class="inline">--prefer-online</code> si el caché de npm devuelve la
+                  versión vieja— o corré con
+                  <code class="inline">npx @danieltmn/tamnora@latest</code>.
+                </p>
+                <p>
                   Para abrirlo desde el celular, <code class="inline">tamnora bridge --start</code>
                   abre un túnel (tunnelmole) y muestra la URL pública con un QR. Configurá un
                   usuario antes de exponerlo.
