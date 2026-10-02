@@ -1,0 +1,72 @@
+// Skills: instrucciones especializadas en `<raiz>/<slug>/SKILL.md` con
+// frontmatter simple (name, description, when). Se inyectan al system prompt
+// las que esten habilitadas.
+
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
+
+/** Parse a SKILL.md: frontmatter `--- key: value ---` plus body. */
+export function parseSkillMarkdown(text, fallbackId = '') {
+  const source = String(text ?? '');
+  let name = fallbackId;
+  let description = '';
+  let when = '';
+  let body = source.trim();
+  const match = source.match(/^---\s*\r?\n([\s\S]*?)\r?\n---\s*\r?\n?([\s\S]*)$/);
+  if (match) {
+    body = match[2].trim();
+    for (const line of match[1].split(/\r?\n/)) {
+      const kv = line.match(/^([A-Za-z][\w-]*)\s*:\s*(.*)$/);
+      if (!kv) continue;
+      const key = kv[1].toLowerCase();
+      const value = kv[2].trim().replace(/^["']|["']$/g, '');
+      if (key === 'name') name = value;
+      else if (key === 'description') description = value;
+      else if (key === 'when' || key === 'when_to_use') when = value;
+    }
+  }
+  return { name: name || fallbackId, description, when, body };
+}
+
+/** List the skills under a root (`<root>/<slug>/SKILL.md`). Missing root -> []. */
+export function loadSkills(root) {
+  const skills = [];
+  let entries = [];
+  try {
+    entries = readdirSync(root, { withFileTypes: true });
+  } catch {
+    return skills;
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const dir = path.join(root, entry.name);
+    const file = path.join(dir, 'SKILL.md');
+    try {
+      if (!statSync(file).isFile()) continue;
+      const parsed = parseSkillMarkdown(readFileSync(file, 'utf8'), entry.name);
+      skills.push({ id: entry.name, dir, path: file, ...parsed });
+    } catch {
+      // ignore unreadable skills
+    }
+  }
+  return skills.sort((a, b) => a.id.localeCompare(b.id, 'es'));
+}
+
+/** Merge several roots; later roots win on id collisions (workspace over casa). */
+export function mergeSkills(rootLists = []) {
+  const byId = new Map();
+  for (const list of rootLists) for (const skill of list) byId.set(skill.id, skill);
+  return [...byId.values()];
+}
+
+/** Text block appended to the system prompt with the enabled skills. */
+export function buildSkillsPrompt(skills = []) {
+  if (!skills.length) return '';
+  const parts = ['Tenés acceso a estas skills (instrucciones especializadas). Aplicá la que corresponda a la tarea:'];
+  for (const skill of skills) {
+    const title = skill.name || skill.id;
+    const desc = skill.description ? `${skill.description}\n` : '';
+    parts.push(`\n## ${title}\n${desc}${skill.body}`.trimEnd());
+  }
+  return parts.join('\n');
+}

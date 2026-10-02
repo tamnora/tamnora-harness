@@ -22,6 +22,7 @@ export function resolveCliProvider(store, config, { provider, model } = {}) {
     model: activeModel,
     baseUrl: settings.baseUrl,
     apiKey: resolveApiKey(settings.apiKey, process.env),
+    customProviders,
     settings,
   };
 }
@@ -46,6 +47,7 @@ export async function runTurn({
   model,
   baseUrl,
   apiKey,
+  customProviders = [],
   systemPrompt,
   history = [],
   input,
@@ -57,7 +59,7 @@ export async function runTurn({
   toolContext = {},
   onEvent,
 }) {
-  const { provider, config } = resolveProviderRuntime({ providerId, apiKey, baseUrl });
+  const { provider, config } = resolveProviderRuntime({ providerId, apiKey, baseUrl, customProviders });
 
   const messages = [
     { role: 'system', content: systemPrompt },

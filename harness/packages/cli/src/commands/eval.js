@@ -62,6 +62,7 @@ export async function evalCommand(argv) {
   const providerId = resolved.providerId;
   const baseUrl = resolved.baseUrl;
   const apiKey = resolved.apiKey;
+  const customProviders = resolved.customProviders;
   const models = (values.model?.length ? values.model : [resolved.model]).filter(Boolean);
   if (!models.length) {
     console.error(color.red('Falta el modelo (usá --model, Ajustes o "model" en tamnora.json).'));
@@ -74,6 +75,7 @@ export async function evalCommand(argv) {
     model: values['judge-model'] || config.judgeModel,
     baseUrl,
     apiKey,
+    customProviders,
   });
 
   const enabledTools = values['no-tools']
@@ -104,6 +106,7 @@ export async function evalCommand(argv) {
     providerId,
     baseUrl,
     apiKey,
+    customProviders,
     systemPrompt,
     rootDir: cwd,
     trials,

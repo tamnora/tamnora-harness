@@ -30,6 +30,11 @@ test('parseKeys handles editing and navigation keys', () => {
   assert.deepEqual(parseKeys('\x05'), [{ type: 'end' }]);
 });
 
+test('parseKeys maps Ctrl+. (Plan/Build) from kitty and xterm sequences', () => {
+  assert.deepEqual(parseKeys('\x1b[46;5u'), [{ type: 'toggle-mode' }]);
+  assert.deepEqual(parseKeys('\x1b[27;5;46~'), [{ type: 'toggle-mode' }]);
+});
+
 test('parseKeys reads bracketed paste as a single action', () => {
   assert.deepEqual(parseKeys('\x1b[200~hola mundo\x1b[201~'), [{ type: 'paste', value: 'hola mundo' }]);
   assert.deepEqual(parseKeys('\x1b[200~a\nb\x1b[201~'), [{ type: 'paste', value: 'a\nb' }]);

@@ -53,6 +53,7 @@ async function pool(items, limit, worker) {
  * @param {string} opts.providerId
  * @param {string} [opts.baseUrl]
  * @param {string} [opts.apiKey]
+ * @param {object[]} [opts.customProviders]
  * @param {string} [opts.systemPrompt]
  * @param {string} [opts.rootDir] - base dir for task fixtures
  * @param {number} [opts.trials]
@@ -72,6 +73,7 @@ export async function runDataset({
   providerId,
   baseUrl,
   apiKey,
+  customProviders = [],
   systemPrompt,
   rootDir = process.cwd(),
   trials = 1,
@@ -107,6 +109,7 @@ export async function runDataset({
           model,
           baseUrl: task.baseUrl ?? baseUrl,
           apiKey: task.apiKey ?? apiKey,
+          customProviders: task.customProviders ?? customProviders,
           systemPrompt: task.systemPrompt || systemPrompt,
           tools: tools.definitions.length ? tools.definitions : undefined,
         },

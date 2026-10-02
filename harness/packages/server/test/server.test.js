@@ -78,6 +78,44 @@ test('creates, lists, reads and deletes sessions', async () => {
   }
 });
 
+test('lists and deletes sessions grouped by project (cwd)', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-proj-'));
+  const dirA = path.join(cwd, 'a');
+  const dirB = path.join(cwd, 'b');
+  await mkdir(dirA);
+  await mkdir(dirB);
+  const { instance, base } = await startServer({ cwd });
+  const create = (body) =>
+    fetch(`${base}/api/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  try {
+    await create({ title: 'a1', model: 'm', cwd: dirA });
+    await create({ title: 'a2', model: 'm', cwd: dirA });
+    await create({ title: 'b1', model: 'm', cwd: dirB });
+
+    const projects = await (await fetch(`${base}/api/projects`)).json();
+    assert.equal(projects.projects.find((p) => p.cwd === dirA).sessions, 2);
+    assert.equal(projects.projects.find((p) => p.cwd === dirB).sessions, 1);
+
+    const removed = await (
+      await fetch(`${base}/api/projects?cwd=${encodeURIComponent(dirA)}`, { method: 'DELETE' })
+    ).json();
+    assert.equal(removed.sessions, 2);
+
+    const list = await (await fetch(`${base}/api/sessions`)).json();
+    assert.equal(list.sessions.length, 1);
+    assert.equal(list.sessions[0].cwd, dirB);
+
+    const missing = await fetch(`${base}/api/projects`, { method: 'DELETE' });
+    assert.equal(missing.status, 400);
+  } finally {
+    await instance.close();
+  }
+});
+
 test('streams a chat turn over SSE and persists the messages', async () => {
   const { instance, base } = await startServer();
   try {
@@ -98,6 +136,195 @@ test('streams a chat turn over SSE and persists the messages', async () => {
     const detail = await (await fetch(`${base}/api/sessions/${list.sessions[0].id}`)).json();
     const assistant = detail.messages.find((m) => m.role === 'assistant');
     assert.equal(assistant.content, 'hola');
+  } finally {
+    await instance.close();
+  }
+});
+
+test('manages MCP servers from the console', async () => {
+  const { instance, base } = await startServer();
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    let data = await (await fetch(`${base}/api/mcp`)).json();
+    assert.deepEqual(data.servers, []);
+
+    let res = await fetch(`${base}/api/mcp/servers/echo`, {
+      method: 'PUT',
+      headers: json,
+      body: JSON.stringify({ name: 'Echo', transport: 'stdio', command: 'node', args: ['a.mjs'], enabled: true }),
+    });
+    assert.equal(res.status, 200);
+    data = await res.json();
+    const echo = data.servers.find((s) => s.id === 'echo');
+    assert.equal(echo.source, 'store');
+    assert.deepEqual(echo.args, ['a.mjs']);
+
+    const bad = await fetch(`${base}/api/mcp/servers/bad`, {
+      method: 'PUT',
+      headers: json,
+      body: JSON.stringify({ transport: 'http' }),
+    });
+    assert.equal(bad.status, 400);
+
+    res = await fetch(`${base}/api/mcp/servers/echo`, { method: 'DELETE' });
+    assert.equal(res.status, 200);
+    data = await res.json();
+    assert.equal(data.servers.length, 0);
+  } finally {
+    await instance.close();
+  }
+});
+
+test('manages skills from the console', async () => {
+  const { instance, base } = await startServer();
+  const json = { 'Content-Type': 'application/json' };
+  const put = (id, body) => fetch(`${base}/api/skills/${id}`, { method: 'PUT', headers: json, body: JSON.stringify(body) });
+  try {
+    let res = await put('demo', { name: 'Demo', description: 'para pruebas', body: 'Hacé X.' });
+    assert.equal(res.status, 200);
+    let data = await res.json();
+    const demo = data.skills.find((s) => s.id === 'demo');
+    assert.equal(demo.enabled, true);
+    assert.equal(demo.removable, true);
+
+    const detail = await (await fetch(`${base}/api/skills/demo`)).json();
+    assert.match(detail.skill.body, /Hacé X/);
+
+    await fetch(`${base}/api/skills/demo/toggle`, { method: 'POST' });
+    data = await (await fetch(`${base}/api/skills`)).json();
+    assert.equal(data.skills.find((s) => s.id === 'demo').enabled, false);
+
+    res = await fetch(`${base}/api/skills/demo`, { method: 'DELETE' });
+    assert.equal(res.status, 200);
+    data = await (await fetch(`${base}/api/skills`)).json();
+    assert.equal(data.skills.length, 0);
+
+    res = await put('vacia', { body: '   ' });
+    assert.equal(res.status, 400);
+  } finally {
+    await instance.close();
+  }
+});
+
+test('injects only enabled skills into the system prompt', async () => {
+  let captured = '';
+  const captureProvider = {
+    id: 'capture',
+    async streamChat(_config, { messages }) {
+      captured = messages?.[0]?.content ?? '';
+      return { content: 'ok', reasoning: '', toolCalls: [] };
+    },
+  };
+  const { instance, base } = await startServer({ resolveProvider: () => ({ provider: captureProvider, config: {} }) });
+  const json = { 'Content-Type': 'application/json' };
+  const chat = (sessionId) =>
+    fetch(`${base}/api/chat`, { method: 'POST', headers: json, body: JSON.stringify({ sessionId, model: 'm', input: 'hola' }) });
+  const newSession = async () => {
+    const created = await (
+      await fetch(`${base}/api/sessions`, { method: 'POST', headers: json, body: JSON.stringify({ title: 't', model: 'm' }) })
+    ).json();
+    return created.session.id;
+  };
+  try {
+    await fetch(`${base}/api/skills/demo`, {
+      method: 'PUT',
+      headers: json,
+      body: JSON.stringify({ name: 'Demo', body: 'Regla secreta de la skill.' }),
+    });
+
+    await (await chat(await newSession())).text();
+    assert.match(captured, /Regla secreta de la skill/);
+
+    await fetch(`${base}/api/skills/demo/toggle`, { method: 'POST' });
+    await (await chat(await newSession())).text();
+    assert.doesNotMatch(captured, /Regla secreta de la skill/);
+  } finally {
+    await instance.close();
+  }
+});
+
+test('detects, runs and stops dev processes', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-proc-'));
+  await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ scripts: { dev: 'node server.js' } }));
+  const { instance, base } = await startServer({ cwd });
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    const detected = await (await fetch(`${base}/api/procs/detect?cwd=${encodeURIComponent(cwd)}`)).json();
+    assert.ok(detected.chips.some((c) => c.command === 'npm' && c.args.includes('dev')));
+
+    const blocked = await fetch(`${base}/api/procs/start`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ cwd, command: 'curl' }),
+    });
+    assert.equal(blocked.status, 400);
+
+    const started = await (
+      await fetch(`${base}/api/procs/start`, {
+        method: 'POST',
+        headers: json,
+        body: JSON.stringify({ cwd, command: 'node', args: ['-e', 'console.log(42)'] }),
+      })
+    ).json();
+    assert.ok(started.proc.id);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+
+    const logs = await (await fetch(`${base}/api/procs/${started.proc.id}/logs`)).json();
+    assert.match(logs.logs.map((l) => l.text).join(''), /42/);
+
+    const stopped = await fetch(`${base}/api/procs/${started.proc.id}/stop`, { method: 'POST' });
+    assert.equal(stopped.status, 200);
+
+    const badTunnel = await fetch(`${base}/api/preview/tunnel`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ port: 0 }),
+    });
+    assert.equal(badTunnel.status, 400);
+  } finally {
+    await instance.close();
+  }
+});
+
+test('the agent can install a skill from chat (with approval)', async () => {
+  const calls = { n: 0 };
+  const toolProvider = {
+    id: 'tooly',
+    async streamChat() {
+      calls.n += 1;
+      if (calls.n === 1) {
+        return {
+          content: '',
+          reasoning: '',
+          toolCalls: [
+            {
+              id: 't1',
+              function: {
+                name: 'install_skill',
+                arguments: JSON.stringify({ id: 'demo-skill', content: '---\nname: Demo\n---\nCuerpo de prueba.' }),
+              },
+            },
+          ],
+        };
+      }
+      return { content: 'listo', reasoning: '', toolCalls: [] };
+    },
+  };
+  const { instance, base } = await startServer({ resolveProvider: () => ({ provider: toolProvider, config: {} }) });
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    const created = await (
+      await fetch(`${base}/api/sessions`, { method: 'POST', headers: json, body: JSON.stringify({ title: 't', model: 'm' }) })
+    ).json();
+    const res = await fetch(`${base}/api/chat`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ sessionId: created.session.id, model: 'm', input: 'instalá una skill', yes: true }),
+    });
+    await res.text();
+
+    const skills = await (await fetch(`${base}/api/skills`)).json();
+    assert.ok(skills.skills.some((s) => s.id === 'demo-skill'));
   } finally {
     await instance.close();
   }

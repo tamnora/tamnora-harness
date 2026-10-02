@@ -12,12 +12,24 @@ export function runTui({
   model,
   baseUrl,
   apiKey,
+  customProviders = [],
+  modeId = 'agent',
+  modeContext,
+  onModeChange,
   systemPrompt,
   maxRounds,
   toolOptions,
   store,
   sessionId,
 }) {
+  let mode = modeId;
+  const readMode = (id) =>
+    modeContext
+      ? modeContext(id)
+      : { systemPrompt, enabled: toolOptions.enabled, label: id };
+  let activeMode = readMode(mode);
+  let modePrompt = activeMode.systemPrompt ?? systemPrompt;
+  let modeEnabled = activeMode.enabled;
   const state = {
     header: { provider: providerId, model, cwd: toolOptions.root },
     messages: [],
@@ -59,7 +71,23 @@ export function runTui({
       draw();
     });
 
-  const { definitions, execute } = createTools({ ...toolOptions, onAsk });
+  const buildTools = () => createTools({ ...toolOptions, enabled: modeEnabled, onAsk });
+  let toolset = buildTools();
+
+  function setMode(id) {
+    mode = id;
+    activeMode = readMode(id);
+    modePrompt = activeMode.systemPrompt ?? systemPrompt;
+    modeEnabled = activeMode.enabled;
+    toolset = buildTools();
+    onModeChange?.(id);
+  }
+
+  function toggleMode() {
+    setMode(mode === 'plan' ? 'agent' : 'plan');
+    addMessage('assistant', `Modo ${activeMode.label ?? mode}${mode === 'plan' ? ' (solo lectura)' : ''}.`);
+    draw();
+  }
 
   function draw() {
     if (closed) return;
@@ -104,6 +132,15 @@ export function runTui({
     const text = state.input.trim();
     if (!text) return;
     if (text === '/salir' || text === '/exit' || text === '/quit') return shutdown(0);
+    if (text === '/modo' || text === '/mode') return toggleMode();
+    const modeArg = text.match(/^\/(?:modo|mode)\s+(plan|agent|build)$/i);
+    if (modeArg) {
+      const id = modeArg[1].toLowerCase() === 'build' ? 'agent' : modeArg[1].toLowerCase();
+      setMode(id);
+      addMessage('assistant', `Modo ${activeMode.label ?? id}.`);
+      draw();
+      return;
+    }
     if (text === '/limpiar' || text === '/clear') {
       state.input = '';
       state.messages = [];
@@ -128,13 +165,14 @@ export function runTui({
         model,
         baseUrl,
         apiKey,
-        systemPrompt,
+        customProviders,
+        systemPrompt: modePrompt,
         history: conv,
         input: text,
         maxRounds,
         signal: controller.signal,
-        tools: definitions,
-        execute,
+        tools: toolset.definitions,
+        execute: toolset.execute,
         onEvent(event) {
           if (event.type === 'text') {
             sawText = true;
@@ -243,6 +281,9 @@ export function runTui({
       case 'clear':
         state.messages = [];
         break;
+      case 'toggle-mode':
+        toggleMode();
+        return;
       case 'enter':
         submit();
         return;

@@ -31,3 +31,18 @@ test('provider presets resolve their base URL', () => {
   assert.equal(config.baseUrl, 'https://api.deepseek.com/v1');
   assert.equal(config.apiKey, 'k');
 });
+
+test('custom providers resolve to their own adapter when customProviders is passed', () => {
+  const customProviders = [{ id: 'mi-gw', label: 'Mi Gateway', baseUrl: 'https://gw.local/v1', models: ['m'] }];
+  const { provider, config } = resolveProviderRuntime({
+    providerId: 'mi-gw',
+    baseUrl: 'https://gw.local/v1',
+    customProviders,
+  });
+  assert.equal(provider.id, 'mi-gw');
+  assert.equal(provider.custom, true);
+  assert.equal(config.baseUrl, 'https://gw.local/v1');
+
+  // Sin la definición, cae al adapter por defecto (OpenRouter).
+  assert.equal(resolveProviderRuntime({ providerId: 'mi-gw' }).provider.id, 'openrouter');
+});

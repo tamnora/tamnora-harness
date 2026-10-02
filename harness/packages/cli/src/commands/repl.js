@@ -34,6 +34,7 @@ export async function replCommand(argv) {
   let model = resolved.model;
   const baseUrl = resolved.baseUrl;
   const apiKey = resolved.apiKey;
+  const customProviders = resolved.customProviders;
   if (!model) {
     console.error(color.red('Falta el modelo (usá --model, Ajustes o "model" en tamnora.json).'));
     store.close();
@@ -140,6 +141,7 @@ export async function replCommand(argv) {
         model,
         baseUrl,
         apiKey,
+        customProviders,
         systemPrompt,
         history,
         input: text,

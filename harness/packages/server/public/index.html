@@ -37,6 +37,7 @@
       <nav class="tabs">
         <button class="tab active" data-tab="chat">chat</button>
         <button class="tab" data-tab="providers">proveedores</button>
+        <button class="tab" data-tab="ajustes">ajustes</button>
         <div class="menu">
           <button id="more-tab" class="tab" title="más" aria-haspopup="true" aria-expanded="false" aria-label="más">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -150,7 +151,11 @@
 
         <aside id="explorer" class="explorer" hidden>
           <div class="explorer-head">
-            <span class="explorer-title">estructura</span>
+            <div class="xtabs">
+              <button type="button" class="xtab is-active" data-xp="files">estructura</button>
+              <button type="button" class="xtab" data-xp="preview">preview</button>
+              <button type="button" class="xtab" data-xp="procs">procs</button>
+            </div>
             <span class="spacer"></span>
             <button id="explorer-refresh" type="button" class="btn icon" title="refrescar" aria-label="refrescar">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -166,12 +171,35 @@
               </svg>
             </button>
           </div>
-          <div id="explorer-root" class="explorer-cwd" title=""></div>
-          <div class="explorer-filter">
-            <input id="explorer-filter" placeholder="filtrar por nombre…" spellcheck="false" />
+
+          <div id="xp-files" class="xp-pane">
+            <div id="explorer-root" class="explorer-cwd" title=""></div>
+            <div class="explorer-filter">
+              <input id="explorer-filter" placeholder="filtrar por nombre…" spellcheck="false" />
+            </div>
+            <ul id="explorer-tree" class="tree"></ul>
+            <div id="explorer-status" class="explorer-status"></div>
           </div>
-          <ul id="explorer-tree" class="tree"></ul>
-          <div id="explorer-status" class="explorer-status"></div>
+
+          <div id="xp-preview" class="xp-pane" hidden>
+            <div class="xp-bar">
+              <input id="preview-url" placeholder="http://127.0.0.1:5173" spellcheck="false" />
+              <button id="preview-open" class="btn" type="button">abrir</button>
+              <button id="preview-tunnel" class="btn" type="button" title="Abrir un túnel público al puerto (para el celular)">túnel</button>
+            </div>
+            <div id="preview-status" class="explorer-status"></div>
+            <iframe id="preview-frame" class="preview-frame" title="vista previa" referrerpolicy="no-referrer"></iframe>
+          </div>
+
+          <div id="xp-procs" class="xp-pane" hidden>
+            <div class="xp-bar">
+              <button id="procs-detect" class="btn" type="button">detectar</button>
+              <span id="procs-cwd" class="muted grow"></span>
+            </div>
+            <div id="procs-chips" class="chips"></div>
+            <ul id="procs-list" class="providers"></ul>
+            <pre id="procs-log" class="procs-log"></pre>
+          </div>
         </aside>
 
         <dialog id="file-modal" class="modal file-modal">
@@ -266,6 +294,33 @@
         </div>
       </section>
 
+      <section id="view-ajustes" class="view">
+        <div class="panel">
+          <div class="row between">
+            <h2>Servidores MCP</h2>
+            <div class="row">
+              <button id="mcp-reload" class="btn">recargar</button>
+              <button id="mcp-new" class="btn">+ nuevo</button>
+            </div>
+          </div>
+          <p class="muted verify-line">
+            Se combinan con <code>mcp[]</code> de <code>tamnora.json</code>; los guardados acá viven en la base.
+          </p>
+          <ul id="mcp-list" class="providers"></ul>
+        </div>
+
+        <div class="panel">
+          <div class="row between">
+            <h2>Skills</h2>
+            <button id="skill-new" class="btn">+ nueva</button>
+          </div>
+          <p class="muted verify-line">
+            Instrucciones especializadas en la casa de Tamnora (<code>skills/</code>). Las habilitadas se inyectan al system prompt.
+          </p>
+          <ul id="skill-list" class="providers"></ul>
+        </div>
+      </section>
+
       <dialog id="folder-modal" class="modal folder-modal">
         <div class="modal-card">
           <div class="row between">
@@ -347,6 +402,69 @@
           <button type="button" id="settings-done" class="btn primary">listo</button>
         </div>
       </div>
+    </dialog>
+
+    <dialog id="mcp-modal" class="modal">
+      <form id="mcp-form" class="modal-card">
+        <div class="row between">
+          <h3 id="mcp-title">nuevo servidor MCP</h3>
+          <button type="button" id="mcp-close" class="btn icon" title="cerrar" aria-label="cerrar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <div class="row">
+          <label class="field"><span>id</span><input id="mf-id" spellcheck="false" placeholder="echo" /></label>
+          <label class="field grow"><span>nombre</span><input id="mf-name" spellcheck="false" placeholder="Echo" /></label>
+        </div>
+        <div class="row">
+          <label class="field"><span>transporte</span>
+            <select id="mf-transport">
+              <option value="stdio">stdio</option>
+              <option value="http">http</option>
+            </select>
+          </label>
+          <label class="field grow" id="mf-command-field"><span>comando</span><input id="mf-command" spellcheck="false" placeholder="node" /></label>
+          <label class="field grow" id="mf-url-field" hidden><span>url</span><input id="mf-url" spellcheck="false" placeholder="https://…/mcp" /></label>
+        </div>
+        <div class="row">
+          <label class="field grow" id="mf-args-field"><span>args (separados por espacio)</span><input id="mf-args" spellcheck="false" placeholder="harness/scripts/mcp-echo-server.mjs" /></label>
+        </div>
+        <label class="check"><input id="mf-enabled" type="checkbox" checked /> habilitado</label>
+        <div class="row between settings-actions">
+          <button type="button" id="mf-cancel" class="btn">cancelar</button>
+          <button type="submit" class="btn primary">guardar</button>
+        </div>
+        <div id="mf-status" class="summary"></div>
+      </form>
+    </dialog>
+
+    <dialog id="skill-modal" class="modal">
+      <form id="skill-form" class="modal-card">
+        <div class="row between">
+          <h3 id="skill-title">nueva skill</h3>
+          <button type="button" id="skill-close" class="btn icon" title="cerrar" aria-label="cerrar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <div class="row">
+          <label class="field"><span>id</span><input id="sf-id" spellcheck="false" placeholder="revisar-pr" /></label>
+          <label class="field grow"><span>nombre</span><input id="sf-name" spellcheck="false" placeholder="Revisar PR" /></label>
+        </div>
+        <label class="field"><span>descripción</span><input id="sf-description" spellcheck="false" placeholder="Cuándo conviene usarla" /></label>
+        <label class="field"><span>cuándo usarla (opcional)</span><input id="sf-when" spellcheck="false" placeholder="al revisar un pull request" /></label>
+        <label class="field"><span>cuerpo (markdown)</span>
+          <textarea id="sf-body" rows="10" spellcheck="false" placeholder="Pasos e instrucciones de la skill…"></textarea>
+        </label>
+        <div class="row between settings-actions">
+          <button type="button" id="sf-cancel" class="btn">cancelar</button>
+          <button type="submit" class="btn primary">guardar</button>
+        </div>
+        <div id="sf-status" class="summary"></div>
+      </form>
     </dialog>
 
     <dialog id="palette-modal" class="modal palette-modal">

@@ -16,7 +16,11 @@ import {
 } from './lib/core.js';
 import { sendJson, sendError } from './lib/http.js';
 import { createPromptBuilder, DEFAULT_SYSTEM_PROMPT } from './lib/prompt.js';
+import { skillsPrompt } from './lib/skills.js';
 import { createApprovalBroker } from './lib/approvals.js';
+import { createProcManager } from './lib/procs.js';
+import { startTelegramBot } from './lib/telegram.js';
+import { createAgentTools } from './lib/agentTools.js';
 import { createStaticHandler } from './static.js';
 import { requireLogin, requireCsrf } from './auth.js';
 import { registerAuth } from './routes/auth.js';
@@ -26,6 +30,9 @@ import { registerFiles } from './routes/files.js';
 import { registerModels } from './routes/models.js';
 import { registerProviders } from './routes/providers.js';
 import { registerMcp } from './routes/mcp.js';
+import { registerSkills } from './routes/skills.js';
+import { registerProcs } from './routes/procs.js';
+import { registerPreview } from './routes/preview.js';
 import { registerChat } from './routes/chat.js';
 import { registerEval } from './routes/eval.js';
 
@@ -67,24 +74,58 @@ export async function createTamnoraServer({
   resolveProvider,
   yes = false,
   loadMcp = true,
+  telegram = true,
   dbPath,
 } = {}) {
   const config = await loadConfig(cwd);
   const app = readApp();
   const authEnabled = Boolean(app.user && app.user.password);
   const store = new Store(dbPath ?? databasePath(cwd));
-  const systemPromptFor = createPromptBuilder({ cwd, files: config.instructions });
-  const systemPrompt = (await systemPromptFor(cwd)) || DEFAULT_SYSTEM_PROMPT;
   const approvals = createApprovalBroker({ timeoutMs: config.approvalTimeoutMs });
+  const procs = createProcManager({ allow: config.processes?.allow });
+  const procsEnabled = config.processes?.enabled !== false;
   const autoApproved = new Set();
   const isAutoApprove = (sessionId) => autoApproved.has(sessionId);
   const setAutoApprove = (sessionId, value) => (value ? autoApproved.add(sessionId) : autoApproved.delete(sessionId));
 
+  // MCP servers come from tamnora.json plus the ones saved from the console;
+  // the store wins on id collisions.
+  const mergedMcpServers = () => {
+    const fromConfig = Array.isArray(config.mcp) ? config.mcp : [];
+    const fromStore = store.listMcpServers().map((row) => ({
+      id: row.id,
+      name: row.name ?? row.id,
+      type: row.transport ?? 'stdio',
+      command: row.command ?? undefined,
+      args: Array.isArray(row.config?.args) ? row.config.args : [],
+      url: row.url ?? undefined,
+      env: row.config?.env ?? undefined,
+      enabled: row.enabled !== false,
+      source: 'store',
+    }));
+    const byId = new Map();
+    for (const server of fromConfig) if (server?.id) byId.set(server.id, { ...server, source: 'config' });
+    for (const server of fromStore) byId.set(server.id, server);
+    return [...byId.values()];
+  };
+
   let mcpPromise = null;
   const getMcp = async () => {
-    if (!loadMcp || !(config.mcp?.length)) return null;
-    if (!mcpPromise) mcpPromise = buildMcpRegistry(config.mcp);
+    if (!loadMcp) return null;
+    const servers = mergedMcpServers().filter((s) => s.enabled !== false);
+    if (!servers.length) return null;
+    if (!mcpPromise) mcpPromise = buildMcpRegistry(servers);
     return mcpPromise;
+  };
+
+  const reloadMcp = async () => {
+    const registry = mcpPromise ? await mcpPromise.catch(() => null) : null;
+    try {
+      registry?.close?.();
+    } catch {
+      // ignore MCP shutdown errors
+    }
+    mcpPromise = null;
   };
 
   const customProviderDefs = () =>
@@ -111,8 +152,6 @@ export async function createTamnoraServer({
     app,
     authEnabled,
     store,
-    systemPrompt,
-    systemPromptFor,
     approvals,
     isAutoApprove,
     setAutoApprove,
@@ -125,7 +164,34 @@ export async function createTamnoraServer({
     apiKeyFor: (id) => resolveApiKey(providerSettings(id).apiKey, process.env),
     resolveProvider: resolveProvider ?? ((settings) => resolveProviderRuntime(settings)),
     getMcp,
+    reloadMcp,
+    mergedMcpServers,
+    procs,
+    procsEnabled,
   };
+
+  ctx.systemPromptFor = createPromptBuilder({
+    cwd,
+    files: config.instructions,
+    skillsText: () => skillsPrompt(ctx),
+  });
+  ctx.systemPrompt = (await ctx.systemPromptFor(cwd)) || DEFAULT_SYSTEM_PROMPT;
+  ctx.agentTools = createAgentTools(ctx);
+
+  // Bot de Telegram (long polling) si hay token: config, app.json o entorno.
+  const tgConfig = { ...(app.telegram ?? {}), ...(config.telegram ?? {}) };
+  const tgToken = tgConfig.token || process.env.TAMNORA_TELEGRAM_TOKEN || '';
+  const rawAllow = tgConfig.allowedChatIds ?? process.env.TAMNORA_TELEGRAM_CHAT_IDS ?? [];
+  const tgAllow = Array.isArray(rawAllow) ? rawAllow : String(rawAllow).split(/[,\s]+/).filter(Boolean);
+  const telegramBot =
+    telegram && tgToken
+      ? startTelegramBot(ctx, {
+          token: tgToken,
+          allowedChatIds: tgAllow,
+          log: (message) => process.stderr.write(`${message}\n`),
+        })
+      : null;
+  ctx.telegram = Boolean(telegramBot);
 
   const routes = [];
   const route = (method, pattern, handler) =>
@@ -139,6 +205,7 @@ export async function createTamnoraServer({
       home: os.homedir(),
       tamnoraHome: homeDir(),
       version: VERSION,
+      telegram: ctx.telegram,
     });
   });
 
@@ -149,6 +216,9 @@ export async function createTamnoraServer({
   registerModels(route, ctx);
   registerProviders(route, ctx);
   registerMcp(route, ctx);
+  registerSkills(route, ctx);
+  registerProcs(route, ctx);
+  const preview = registerPreview(route, ctx);
   registerChat(route, ctx);
   registerEval(route, ctx);
 
@@ -231,6 +301,9 @@ export async function createTamnoraServer({
 
   const close = async () => {
     approvals.cancelAll();
+    telegramBot?.stop();
+    preview.close();
+    procs.close();
     try {
       const registry = mcpPromise ? await mcpPromise : null;
       registry?.close?.();

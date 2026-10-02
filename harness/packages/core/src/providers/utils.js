@@ -10,6 +10,49 @@ export function authHeaders({ apiKey, headers = {} }) {
   return result;
 }
 
+const NETWORK_CODES = [
+  'ECONNRESET',
+  'ETIMEDOUT',
+  'ECONNREFUSED',
+  'EAI_AGAIN',
+  'ENOTFOUND',
+  'UND_ERR_SOCKET',
+  'UND_ERR_CONNECT_TIMEOUT',
+  'UND_ERR_HEADERS_TIMEOUT',
+];
+
+/**
+ * Wrap `fetch` so a low-level network failure (DNS, connection refused, TLS,
+ * offline) produces a readable message instead of the bare "fetch failed".
+ * The original error is kept as `cause` and its code is promoted so retry
+ * heuristics still recognize the failure as transient.
+ */
+export async function providerFetch(url, init) {
+  try {
+    return await fetch(url, init);
+  } catch (error) {
+    if (error?.name === 'AbortError') throw error;
+    const cause = error?.cause;
+    const code = cause?.code ?? error?.code;
+    const message = String(error?.message ?? '');
+    const networkish =
+      NETWORK_CODES.includes(code) || /fetch failed|network|socket|econnrefused|enotfound|econnreset/i.test(message);
+    if (!networkish) throw error;
+
+    let host = url;
+    try {
+      host = new URL(url).host;
+    } catch {
+      /* keep the raw url */
+    }
+    const detail = cause?.message && cause.message !== message ? ` (${cause.message})` : '';
+    const friendly = new Error(`No se pudo conectar con ${host}${detail}. Revisá la red, el DNS o el proxy.`);
+    friendly.cause = error;
+    if (code) friendly.code = code;
+    throw friendly;
+  }
+}
+
 /**
  * Build a descriptive error from a failed provider response, detecting the
  * common "model does not support tools" case.

@@ -1,5 +1,5 @@
 import { requestStream } from './openaiCompatible.js';
-import { joinUrl, normalizeModel, sortModels } from './utils.js';
+import { joinUrl, providerFetch, normalizeModel, sortModels } from './utils.js';
 
 const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 
@@ -23,7 +23,7 @@ export const openrouterProvider = {
   requiresKey: true,
 
   async listModels({ apiKey, siteUrl, siteName }) {
-    const res = await fetch(joinUrl(OPENROUTER_BASE_URL, '/models'), {
+    const res = await providerFetch(joinUrl(OPENROUTER_BASE_URL, '/models'), {
       headers: openrouterHeaders({ apiKey, siteUrl, siteName }),
     });
     if (!res.ok) throw new Error(`No se pudo listar modelos (HTTP ${res.status})`);

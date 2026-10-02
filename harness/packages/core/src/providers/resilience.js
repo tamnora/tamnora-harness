@@ -12,7 +12,7 @@ export function isRetryableError(err) {
   if (!err || isAbortError(err)) return false;
   const status = err.status ?? err.statusCode ?? err.response?.status;
   if (status) return status === 408 || status === 409 || status === 425 || status === 429 || status >= 500;
-  const code = String(err.code || '');
+  const code = String(err.code || err.cause?.code || '');
   if (
     ['ECONNRESET', 'ETIMEDOUT', 'ECONNREFUSED', 'EAI_AGAIN', 'ENOTFOUND', 'UND_ERR_SOCKET', 'UND_ERR_CONNECT_TIMEOUT'].includes(
       code

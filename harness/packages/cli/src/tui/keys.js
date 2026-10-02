@@ -18,6 +18,9 @@ const ESCAPE_ACTIONS = {
   '\x1b[3~': 'delete',
   '\x1b[5~': 'pageup',
   '\x1b[6~': 'pagedown',
+  // Ctrl+. (Kitty keyboard protocol / xterm modifyOtherKeys)
+  '\x1b[46;5u': 'toggle-mode',
+  '\x1b[27;5;46~': 'toggle-mode',
 };
 
 const FINAL_BYTE = /[@-~]/;

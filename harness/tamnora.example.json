@@ -14,5 +14,11 @@
       "args": ["harness/scripts/mcp-echo-server.mjs"],
       "enabled": true
     }
-  ]
+  ],
+  "processes": {
+    "enabled": true,
+    "allow": ["npm", "node", "npx", "pnpm", "yarn", "bun", "php", "python", "composer"]
+  },
+  "preview": { "provider": "tunnelmole" },
+  "telegram": { "token": "", "allowedChatIds": [] }
 }

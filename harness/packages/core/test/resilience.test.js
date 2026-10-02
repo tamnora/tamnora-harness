@@ -52,6 +52,7 @@ test('isRetryableError classifies statuses and codes', () => {
   assert.equal(isRetryableError({ status: 503 }), true);
   assert.equal(isRetryableError({ status: 401 }), false);
   assert.equal(isRetryableError({ code: 'ETIMEDOUT' }), true);
+  assert.equal(isRetryableError({ message: 'No se pudo conectar', cause: { code: 'ECONNREFUSED' } }), true);
   assert.equal(isRetryableError({ name: 'AbortError' }), false);
 });
 

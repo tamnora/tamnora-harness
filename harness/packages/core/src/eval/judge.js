@@ -6,11 +6,11 @@ import { extractJson } from './scorers.js';
  * The judge model receives the criteria and the candidate output and must
  * reply with JSON: { "passed": boolean, "reason": string }.
  *
- * @param {{providerId?:string, model?:string, baseUrl?:string, apiKey?:string}} opts
+ * @param {{providerId?:string, model?:string, baseUrl?:string, apiKey?:string, customProviders?:object[]}} opts
  */
-export function createJudge({ providerId, model, baseUrl, apiKey } = {}) {
+export function createJudge({ providerId, model, baseUrl, apiKey, customProviders = [] } = {}) {
   if (!model) return null;
-  const { provider, config } = resolveProviderRuntime({ providerId, apiKey, baseUrl });
+  const { provider, config } = resolveProviderRuntime({ providerId, apiKey, baseUrl, customProviders });
 
   return async ({ criteria, output, input }) => {
     const prompt =

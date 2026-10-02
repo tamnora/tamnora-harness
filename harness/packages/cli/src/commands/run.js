@@ -36,7 +36,7 @@ export async function runCommand(argv) {
   const config = await loadConfig(cwd);
   const instructions = await loadInstructions(cwd, config.instructions);
   const store = new Store(databasePath(cwd));
-  const { providerId, model, baseUrl, apiKey } = resolveCliProvider(store, config, {
+  const { providerId, model, baseUrl, apiKey, customProviders } = resolveCliProvider(store, config, {
     provider: values.provider,
     model: values.model,
   });
@@ -101,6 +101,7 @@ export async function runCommand(argv) {
       model,
       baseUrl,
       apiKey,
+      customProviders,
       systemPrompt: buildSystemPrompt(instructions, values.system),
       history,
       input: prompt,

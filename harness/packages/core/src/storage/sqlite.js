@@ -227,6 +227,27 @@ export class Store {
     this.db.prepare(`DELETE FROM sessions WHERE id = ?`).run(id);
   }
 
+  /** Borra todas las sesiones (y sus mensajes) de una carpeta. No toca archivos. */
+  deleteSessionsByCwd(cwd) {
+    const value = cwd === undefined || cwd === '' ? null : cwd;
+    const messages = this.db
+      .prepare(`DELETE FROM messages WHERE session_id IN (SELECT id FROM sessions WHERE cwd IS ?)`)
+      .run(value);
+    const sessions = this.db.prepare(`DELETE FROM sessions WHERE cwd IS ?`).run(value);
+    return { sessions: sessions.changes, messages: messages.changes };
+  }
+
+  /** Carpetas de trabajo con cantidad de sesiones (los "proyectos" del sidebar). */
+  listProjects() {
+    return this.db
+      .prepare(
+        `SELECT cwd, COUNT(*) AS sessions, MAX(updated_at) AS updated_at
+         FROM sessions GROUP BY cwd ORDER BY updated_at DESC`
+      )
+      .all()
+      .map((row) => ({ cwd: row.cwd, sessions: row.sessions, updatedAt: row.updated_at }));
+  }
+
   // --- Messages -----------------------------------------------------------
 
   addMessage(sessionId, message) {

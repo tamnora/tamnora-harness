@@ -123,7 +123,7 @@ export function registerChat(route, ctx) {
           sse.event('permission_resolved', { askId, allow });
           return allow;
         };
-    const { definitions, execute } = createTools({
+    const local = createTools({
       root: sessionCwd,
       enabled,
       permissions: ctx.config.permissions,
@@ -131,6 +131,14 @@ export function registerChat(route, ctx) {
       onAsk,
       mcp,
     });
+    // En modo plan (solo lectura) no exponemos las tools de administración.
+    const exposeAdmin = !mode.tools;
+    const admin = ctx.agentTools;
+    const definitions = exposeAdmin ? [...local.definitions, ...admin.definitions] : local.definitions;
+    const execute = (name, args, context) =>
+      exposeAdmin && admin.handles(name)
+        ? admin.execute(name, args, { approve: autoApprove ? async () => true : onAsk })
+        : local.execute(name, args, context);
 
     const { provider, config } = ctx.resolveProvider({
       ...ctx.providerSettings(providerId),

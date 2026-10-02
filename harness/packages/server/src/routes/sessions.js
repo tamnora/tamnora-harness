@@ -154,4 +154,14 @@ export function registerSessions(route, ctx) {
     ctx.store.deleteSession(params.id);
     sendJson(res, 200, { ok: true });
   });
+
+  route('GET', '/api/projects', ({ res }) => {
+    sendJson(res, 200, { projects: ctx.store.listProjects() });
+  });
+
+  route('DELETE', '/api/projects', ({ res, query }) => {
+    if (!query.has('cwd')) return sendError(res, 400, 'Falta "cwd".');
+    const removed = ctx.store.deleteSessionsByCwd(query.get('cwd'));
+    sendJson(res, 200, { ok: true, ...removed });
+  });
 }

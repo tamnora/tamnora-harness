@@ -12,6 +12,9 @@ export const DEFAULT_CONFIG = {
   permissions: {},
   mcp: [],
   server: { host: '127.0.0.1', port: 4517 },
+  processes: { enabled: true, allow: [] },
+  preview: { provider: 'tunnelmole' },
+  telegram: { token: '', allowedChatIds: [] },
 };
 
 /** Directory (relative to the project) where harness state lived historically. */

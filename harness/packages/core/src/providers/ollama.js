@@ -1,5 +1,5 @@
 import { readNDJSON } from './stream.js';
-import { joinUrl, providerError, sortModels } from './utils.js';
+import { joinUrl, providerError, providerFetch, sortModels } from './utils.js';
 
 const OLLAMA_BASE_URL = 'http://localhost:11434';
 
@@ -46,7 +46,7 @@ export const ollamaProvider = {
   requiresKey: false,
 
   async listModels({ baseUrl }) {
-    const res = await fetch(joinUrl(baseUrl, '/api/tags'));
+    const res = await providerFetch(joinUrl(baseUrl, '/api/tags'));
     if (!res.ok) throw new Error(`No se pudo conectar con Ollama (HTTP ${res.status})`);
     const data = await res.json();
     return sortModels((data.models ?? []).map(toOllamaModel).filter((m) => m.id));
@@ -56,7 +56,7 @@ export const ollamaProvider = {
     const body = { model, messages: toOllamaMessages(messages), stream: true };
     if (tools?.length) body.tools = tools;
 
-    const res = await fetch(joinUrl(baseUrl, '/api/chat'), {
+    const res = await providerFetch(joinUrl(baseUrl, '/api/chat'), {
       method: 'POST',
       signal,
       headers: { 'Content-Type': 'application/json' },

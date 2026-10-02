@@ -71,3 +71,6 @@ export { summarize } from './eval/report.js';
 export { runScorers, validateSchema, extractJson, SCORERS } from './eval/scorers.js';
 export { createJudge } from './eval/judge.js';
 export { createTaskWorkspace, normalizeExpect } from './eval/task.js';
+export { parseSkillMarkdown, loadSkills, mergeSkills, buildSkillsPrompt } from './skills/index.js';
+export { parseTunnelmoleUrls, startTunnelmole, startTunnel } from './tunnel.js';
+export { detectProcs, packageManager, DEFAULT_PROCESS_ALLOW } from './procs/detect.js';

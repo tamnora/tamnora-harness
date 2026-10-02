@@ -4,7 +4,7 @@
 export const MODES = {
   agent: {
     id: 'agent',
-    label: 'Agent',
+    label: 'Build',
     description: 'Lee, escribe y ejecuta comandos en el workspace.',
     tools: null,
     systemPrompt: '',

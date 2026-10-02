@@ -28,7 +28,7 @@ export async function tuiCommand(argv) {
   const cwd = values.dir ? path.resolve(values.dir) : process.cwd();
   const config = await loadConfig(cwd);
   const store = new Store(databasePath(cwd));
-  const { providerId, model, baseUrl, apiKey } = resolveCliProvider(store, config, {
+  const { providerId, model, baseUrl, apiKey, customProviders } = resolveCliProvider(store, config, {
     provider: values.provider,
     model: values.model,
   });
@@ -63,11 +63,14 @@ export async function tuiCommand(argv) {
         : undefined;
 
   const mode = resolveMode(values.mode || store.getSetting('activeMode') || 'agent');
-  const enabled = mode.tools
-    ? baseEnabled
-      ? baseEnabled.filter((tool) => mode.tools.includes(tool))
-      : mode.tools
-    : baseEnabled;
+  const enabledFor = (m) =>
+    m.tools ? (baseEnabled ? baseEnabled.filter((tool) => m.tools.includes(tool)) : m.tools) : baseEnabled;
+  const promptFor = (m) =>
+    buildSystemPrompt(instructions, [values.system, m.systemPrompt].filter(Boolean).join('\n\n'));
+  const modeContext = (id) => {
+    const m = resolveMode(id);
+    return { label: m.label, enabled: enabledFor(m), systemPrompt: promptFor(m) };
+  };
 
   const sessionId = store.createSession({ title: 'Consola', provider: providerId, model, cwd });
 
@@ -76,11 +79,15 @@ export async function tuiCommand(argv) {
     model,
     baseUrl,
     apiKey,
-    systemPrompt: buildSystemPrompt(instructions, [values.system, mode.systemPrompt].filter(Boolean).join('\n\n')),
+    customProviders,
+    modeId: mode.id,
+    modeContext,
+    onModeChange: (id) => store.setSetting('activeMode', id),
+    systemPrompt: promptFor(mode),
     maxRounds: num(values['max-steps'], config.maxRounds),
     toolOptions: {
       root: cwd,
-      enabled,
+      enabled: enabledFor(mode),
       permissions: config.permissions,
       mcp,
       yes: Boolean(values.yes),
@@ -95,9 +102,9 @@ function printHelp() {
 
 Consola full-screen (estilo opencode/codex). Atajos:
   enter      enviar        ↑ / ↓     historial
-  ← →        mover cursor  home/end  inicio / fin
-  pgup/pgdn  scroll        ctrl+l    limpiar
-  ctrl+c     cancelar / salir        /salir  /limpiar
+   ← → mover cursor  home/end  inicio / fin
+   pgup/pgdn  scroll        ctrl+l    limpiar
+   ctrl+.     alternar Plan / Build   /modo  /salir  /limpiar
 
 Opciones:
   --provider <id>   Proveedor (por defecto: el activo)

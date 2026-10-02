@@ -7,10 +7,50 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Agregado
+
+- Consola: eliminar sesiones (menu por sesion) y proyectos (borra las sesiones
+  de esa carpeta, nunca los archivos). `GET/DELETE /api/projects` y
+  `deleteSessionsByCwd`/`listProjects` en el Store.
+- Atajo `Ctrl+.` para alternar **Plan / Build** en la consola y la TUI (el modo
+  `agent` pasa a mostrarse como "Build"); en la TUI tambien `/modo`.
+- Apartado **ajustes** en la consola: alta/baja/edicion de **servidores MCP**
+  (se combinan con `mcp[]` de tamnora.json y se recargan al guardar) y de
+  **skills** (`<casa>/skills/<slug>/SKILL.md`), con habilitar/deshabilitar. Las
+  skills habilitadas se inyectan al system prompt.
+- Tools de agente para el chat: `list_mcp`, `install_mcp`, `remove_mcp`,
+  `list_skills` e `install_skill` (contenido o URL). Instalar/eliminar piden
+  aprobacion (permiso `ask`); en modo plan no se exponen.
+- **Preview** de la app en desarrollo y **procs**: deteccion de comandos de dev
+  (`package.json`, composer/artisan, PHP), arranque/parada de procesos con lista
+  blanca (`processes.allow`) y su log. Preview local (`127.0.0.1:<puerto>`) o
+  remoto con un **tunel** aparte (`POST /api/preview/tunnel`).
+- **Telegram**: bot por long polling (`telegram.token`/`allowedChatIds` o
+  `TAMNORA_TELEGRAM_TOKEN`) que mapea cada chat a una sesion y reenvia al agente
+  con streaming; comandos `/new`, `/status`, `/model`, `/provider`, `/mode`,
+  `/stop`, `/help`.
+- `startTunnel`/`parseTunnelmoleUrls` movidos al core (los usa el server y el CLI).
+
 ### Arreglado
 
 - La consola en Windows fuerza UTF-8 (`chcp 65001`) al arrancar, para que no se
   pierdan acentos ni la ñ. Nuevo `document.md` con la referencia completa.
+- Los proveedores custom ya se resuelven bien en la CLI, la TUI y la evaluacion:
+  antes `runTurn`/`judge`/`runDataset` no pasaban `customProviders`, el adapter
+  caia al de OpenRouter e ignoraba el `baseUrl` (un provider propio terminaba
+  pegandole a `openrouter.ai`).
+- Los fallos de red al llamar a un proveedor muestran
+  `No se pudo conectar con <host>...` en vez del crudo `fetch failed` (el error
+  conserva el `code` para seguir siendo reintentable).
+
+### Pendiente
+
+- Publicar el fix de proveedores custom como patch (`npm run release -- patch`)
+  para que `npm i -g @danieltmn/tamnora` lo incluya; la 0.1.0 publicada todavia
+  tiene el bug.
+- Confirmar el proveedor Xiaomi (`mimo-v2.6-flash`): en la prueba respondio
+  `429 Too Many Requests` (cuota/rate limit del endpoint), no del harness.
+- Cerrar la revision del sitio en `website/` (contenido ya alineado al harness).
 
 ## [0.1.0] - 2026-10-01
 

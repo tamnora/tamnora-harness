@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { Store } from '../src/storage/sqlite.js';
 import { composeProviderSettings } from '../src/config/providers.js';
 import { toOllamaMessages } from '../src/providers/ollama.js';
+import { providerFetch } from '../src/providers/utils.js';
+import { isRetryableError } from '../src/providers/resilience.js';
 
 test('Store persists providers and settings', () => {
   const store = new Store(':memory:');
@@ -77,4 +79,22 @@ test('composeProviderSettings merges stored over config', () => {
     config,
   });
   assert.deepEqual(custom.customProviders, [{ id: 'my-gw', label: 'Mi Gateway', baseUrl: 'https://gw', models: ['m1'] }]);
+});
+
+test('providerFetch turns network failures into a readable, retryable error', async () => {
+  const original = globalThis.fetch;
+  const cause = Object.assign(new Error('connect ECONNREFUSED 127.9.9.9:443'), { code: 'ECONNREFUSED' });
+  globalThis.fetch = async () => {
+    throw Object.assign(new TypeError('fetch failed'), { cause });
+  };
+  try {
+    await assert.rejects(providerFetch('https://openrouter.ai/api/v1/models'), (err) => {
+      assert.match(err.message, /No se pudo conectar con openrouter\.ai/);
+      assert.equal(err.code, 'ECONNREFUSED');
+      assert.equal(isRetryableError(err), true);
+      return true;
+    });
+  } finally {
+    globalThis.fetch = original;
+  }
 });

@@ -1,5 +1,5 @@
 import { readOpenAISSE } from './stream.js';
-import { joinUrl, authHeaders, providerError, normalizeModel, sortModels } from './utils.js';
+import { joinUrl, authHeaders, providerError, providerFetch, normalizeModel, sortModels } from './utils.js';
 
 /**
  * Generic adapter for any OpenAI-compatible chat completions API
@@ -12,7 +12,7 @@ export const openaiCompatibleProvider = {
   requiresKey: true,
 
   async listModels({ baseUrl, apiKey, headers }) {
-    const res = await fetch(joinUrl(baseUrl, '/models'), {
+    const res = await providerFetch(joinUrl(baseUrl, '/models'), {
       headers: authHeaders({ apiKey, headers }),
     });
     if (!res.ok) throw new Error(`No se pudo listar modelos (HTTP ${res.status})`);
@@ -38,7 +38,7 @@ export const openaiCompatibleProvider = {
 };
 
 export async function requestStream({ url, headers, providerLabel, model, body, signal, onEvent }) {
-  const res = await fetch(url, {
+  const res = await providerFetch(url, {
     method: 'POST',
     signal,
     headers: { ...headers, 'Content-Type': 'application/json' },
