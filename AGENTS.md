@@ -112,6 +112,7 @@ de rutas (`resolveInRoot`) y permisos:
 | `read` / `list` / `glob` / `grep` | explorar y leer el workspace |
 | `write` / `edit` | crear/sobrescribir y reemplazo exacto (`replaceAll` opcional); devuelven un **diff** (`tools/diff.js`) que la consola colorea |
 | `bash` | comando en el root del workspace (timeout, cap de output) |
+| `fetch_url` | GET http(s) y devuelve el contenido (HTML→texto); bloquea hosts privados; `raw` para el cuerpo crudo |
 | `git_status` / `git_diff` / `git_log` | estado, diff y log (solo lectura, `allow`) |
 | `git_commit` | `add` opcional + `commit`; **no** hace push (`ask`) |
 
@@ -209,6 +210,11 @@ HTTP y stdio. `connectMcpServer` elige el transporte (`mcpTransport`): `{ "url":
   vez si el proceso murio. `tamnora mcp [--json]` y `/api/mcp?connect=1` los muestran.
 - En Windows, comandos "pelados" (`npx`, `uvx`) se lanzan con shell; rutas absolutas sin
   shell (`server.shell` lo fuerza).
+- **Webs con JavaScript/Cloudflare**: `fetch_url` es un GET crudo y no las puede leer.
+  Para eso, registrar un MCP de navegador headless (Playwright) desde Ajustes → MCP o
+  con `install_mcp` (`npx -y @playwright/mcp@latest`); ver `harness/tamnora.example.json`
+  (entrada `playwright`, deshabilitada por default). Para el catalogo de MCP, usar el
+  registro oficial (`list_mcp`/`install_mcp`), no scrapear `mcpservers.org`.
 
 ## Convenciones de codigo
 

@@ -84,6 +84,59 @@ test('fetchUrlTool rejects invalid URLs and private hosts', async () => {
   assert.match(await fetchUrlTool(root, { url: 'http://169.254.169.254/' }), /host bloqueado/);
 });
 
+async function withFetch(stub, fn) {
+  const original = globalThis.fetch;
+  globalThis.fetch = stub;
+  try {
+    return await fn();
+  } finally {
+    globalThis.fetch = original;
+  }
+}
+
+test('fetchUrlTool converts HTML to readable text', async () => {
+  const html =
+    '<html><head><title>Hola &amp; chau</title><style>x{}</style></head>' +
+    '<body><nav>menu</nav><h1>Titulo</h1><p>Parrafo<br>dos</p><script>evil()</script></body></html>';
+  const out = await withFetch(
+    async () => new Response(html, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } }),
+    () => fetchUrlTool(null, { url: 'https://example.com/' })
+  );
+  assert.match(out, /# Hola & chau/);
+  assert.match(out, /Titulo/);
+  assert.match(out, /Parrafo/);
+  assert.doesNotMatch(out, /evil\(\)/);
+  assert.doesNotMatch(out, /<p>/);
+});
+
+test('fetchUrlTool flags Cloudflare/JS challenges', async () => {
+  const body = '<html><head><title>Just a moment...</title></head><body>challenge-platform</body></html>';
+  const out = await withFetch(
+    async () => new Response(body, { status: 403, headers: { 'content-type': 'text/html', server: 'cloudflare' } }),
+    () => fetchUrlTool(null, { url: 'https://example.com/' })
+  );
+  assert.match(out, /Cloudflare/);
+  assert.doesNotMatch(out, /challenge-platform/);
+});
+
+test('fetchUrlTool does not dump non-text bodies', async () => {
+  const out = await withFetch(
+    async () => new Response('%PDF-1.4 binary', { status: 200, headers: { 'content-type': 'application/pdf' } }),
+    () => fetchUrlTool(null, { url: 'https://example.com/x.pdf' })
+  );
+  assert.match(out, /no textual/);
+  assert.doesNotMatch(out, /%PDF/);
+});
+
+test('fetchUrlTool raw returns the original body', async () => {
+  const html = '<html><body><p>hola</p></body></html>';
+  const out = await withFetch(
+    async () => new Response(html, { status: 200, headers: { 'content-type': 'text/html' } }),
+    () => fetchUrlTool(null, { url: 'https://example.com/', raw: true })
+  );
+  assert.match(out, /<p>hola<\/p>/);
+});
+
 test('createTools combines local and MCP tool routing', async () => {
   const root = await makeWorkspace();
   const mcp = {

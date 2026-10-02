@@ -709,6 +709,7 @@ externas y cambios de unidad).
 | `glob` | `pattern`, `path?` | `allow` | Archivos por patrón (`**`, `*`, `?`); máx. 500 |
 | `grep` | `pattern`, `include?`, `path?` | `allow` | Regex (case-insensitive) `archivo:línea`; máx. 300 |
 | `bash` | `command`, `timeout?` | `ask` | Comando en el root (timeout 1–300 s, output cap 100 KB) |
+| `fetch_url` | `url`, `maxLength?`, `raw?` | `allow` | GET http(s); convierte HTML→texto, bloquea hosts privados, detecta Cloudflare/JS; `raw` devuelve el cuerpo original |
 | `git_status` | — | `allow` | `git status --short --branch` |
 | `git_diff` | `path?`, `staged?`, `ref?` | `allow` | Diff (unstaged/staged/ref) |
 | `git_log` | `limit?` | `allow` | Últimos commits (`--oneline`), máx. 200 |
@@ -724,11 +725,12 @@ listTool(root, { path })
 globTool(root, { pattern, path })
 grepTool(root, { pattern, include, path })
 bashTool(root, { command, timeout })
+fetchUrlTool(root, { url, maxLength, raw })
 gitStatusTool(root)
 gitDiffTool(root, { path, staged, ref })
 gitLogTool(root, { limit })
 gitCommitTool(root, { message, files })
-EXECUTORS  // { read, write, edit, list, glob, grep, bash, git_status, git_diff, git_log, git_commit }
+EXECUTORS  // { read, write, edit, list, glob, grep, bash, fetch_url, git_status, git_diff, git_log, git_commit }
 ```
 
 ### Permisos
@@ -737,7 +739,7 @@ EXECUTORS  // { read, write, edit, list, glob, grep, bash, git_status, git_diff,
 
 - El valor por tool puede ser un string (`allow`/`ask`/`deny`) o un **objeto de
   patrones** → decisión. La clave `*` es el fallback.
-- El "subject" del patrón: `bash` → `command`; `git_commit` → `message`; resto → `path`.
+- El "subject" del patrón: `bash` → `command`; `git_commit` → `message`; `fetch_url` → `url`; resto → `path`.
 
 ```jsonc
 // tamnora.json

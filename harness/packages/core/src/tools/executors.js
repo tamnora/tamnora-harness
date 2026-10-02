@@ -14,6 +14,24 @@ const MAX_BASH_OUTPUT = 100_000;
 const FETCH_TIMEOUT_MS = 20000;
 const MAX_FETCH_CHARS = 200_000;
 
+const NAMED_ENTITIES = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+  hellip: '\u2026',
+  mdash: '\u2014',
+  ndash: '\u2013',
+  laquo: '\u00ab',
+  raquo: '\u00bb',
+  middot: '\u00b7',
+  copy: '\u00a9',
+  reg: '\u00ae',
+  trade: '\u2122',
+};
+
 function isBlockedHost(hostname) {
   const h = String(hostname ?? '')
     .toLowerCase()
@@ -31,7 +49,66 @@ function isBlockedHost(hostname) {
   return false;
 }
 
-export async function fetchUrlTool(_root, { url, maxLength } = {}) {
+function isTextualType(type) {
+  const t = String(type || '').toLowerCase();
+  if (!t) return true;
+  return (
+    /^text\//.test(t) ||
+    /(?:json|xml|xhtml|javascript|ecmascript|yaml|x-yaml|x-sh|urlencoded)/.test(t)
+  );
+}
+
+function isHtmlType(type) {
+  return /text\/html|application\/xhtml/i.test(String(type || ''));
+}
+
+function decodeEntities(text) {
+  return String(text).replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (match, ent) => {
+    if (ent[0] === '#') {
+      const code = /^x/i.test(ent.slice(1)) ? parseInt(ent.slice(2), 16) : parseInt(ent.slice(1), 10);
+      if (!Number.isFinite(code) || code < 0 || code > 0x10ffff) return match;
+      try {
+        return String.fromCodePoint(code);
+      } catch {
+        return match;
+      }
+    }
+    const key = ent.toLowerCase();
+    return Object.prototype.hasOwnProperty.call(NAMED_ENTITIES, key) ? NAMED_ENTITIES[key] : match;
+  });
+}
+
+function htmlToText(html) {
+  const source = String(html);
+  const titleMatch = source.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const title = titleMatch ? decodeEntities(titleMatch[1]).replace(/\s+/g, ' ').trim() : '';
+  const body = decodeEntities(
+    source
+      .replace(/<!--[\s\S]*?-->/g, ' ')
+      .replace(/<(script|style|noscript|template|svg|head)[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<(?:br|\/p|\/div|\/li|\/tr|\/h[1-6]|\/section|\/article)\s*\/?>/gi, '\n')
+      .replace(/<[^>]+>/g, ' ')
+  )
+    .replace(/[ \t\f\v]+/g, ' ')
+    .replace(/\s*\n\s*/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  return { title, body };
+}
+
+function isChallenge(status, headers, body) {
+  if (/<title>\s*just a moment/i.test(body)) return true;
+  if (/cf-challenge|challenge-platform|__cf_chl|turnstile/i.test(body)) return true;
+  return status >= 403 && /cloudflare/i.test(headers.get('server') || '');
+}
+
+function formatBody(head, text, limit) {
+  const body = text.slice(0, limit);
+  const truncated = text.length > limit ? `\n[... truncado ${text.length - limit} caracteres]` : '';
+  return `${head}\n\n${body}${truncated}`;
+}
+
+export async function fetchUrlTool(_root, { url, maxLength, raw } = {}) {
   let target;
   try {
     target = new URL(String(url ?? ''));
@@ -48,16 +125,27 @@ export async function fetchUrlTool(_root, { url, maxLength } = {}) {
       redirect: 'follow',
       signal: controller.signal,
       headers: {
-        'User-Agent': 'tamnora-harness (+https://github.com/tamnora/tamnora-harness)',
-        Accept: '*/*',
+        'User-Agent': 'Mozilla/5.0 (compatible; tamnora-harness; +https://github.com/tamnora/tamnora-harness)',
+        Accept: 'text/html,application/xhtml+xml,application/json,text/plain;q=0.9,*/*;q=0.5',
+        'Accept-Language': 'es,en;q=0.8',
       },
     });
     const type = res.headers.get('content-type') || '';
     const limit = Math.min(Math.max(Number(maxLength) || 20000, 500), MAX_FETCH_CHARS);
-    const text = await res.text();
-    const body = text.slice(0, limit);
-    const truncated = text.length > limit ? `\n[... truncado ${text.length - limit} caracteres]` : '';
-    return `${res.status} ${res.statusText || ''} · ${type || 'sin content-type'} · ${target.toString()}\n\n${body}${truncated}`;
+    const full = await res.text();
+    const head = `${res.status} ${res.statusText || ''} · ${type || 'sin content-type'} · ${target.toString()}`;
+
+    if (!isTextualType(type)) {
+      return `${head}\n\n[contenido no textual (${type || 'desconocido'}); no se muestra el cuerpo. Usá raw sólo si sabés lo que hacés.]`;
+    }
+    if (!raw && isChallenge(res.status, res.headers, full)) {
+      return `${head}\n\n[sitio con challenge de Cloudflare o página que exige JavaScript; fetch_url no puede leerlo. Probá un servidor MCP de navegador (Playwright).]`;
+    }
+    if (!raw && isHtmlType(type)) {
+      const { title, body } = htmlToText(full);
+      return formatBody(head, (title ? `# ${title}\n\n` : '') + body, limit);
+    }
+    return formatBody(head, full, limit);
   } catch (err) {
     if (err?.name === 'AbortError') return `Error: timeout (${FETCH_TIMEOUT_MS / 1000}s) al pedir ${target}.`;
     return `Error de red al pedir ${target}: ${err?.message ?? err}`;

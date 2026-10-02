@@ -121,12 +121,13 @@ export const TOOL_DEFINITIONS = [
     function: {
       name: 'fetch_url',
       description:
-        'Fetch a URL over http(s) and return its text content (status, content-type and body). Use it to read docs, APIs or raw files.',
+        'Fetch a URL over http(s) and return its content (status, content-type and body). HTML is converted to readable text. Blocks private hosts and warns about Cloudflare/JS-only pages. Use raw to get the original body.',
       parameters: {
         type: 'object',
         properties: {
           url: { type: 'string', description: 'Absolute http(s) URL' },
           maxLength: { type: 'integer', description: 'Max characters of the body (default 20000)' },
+          raw: { type: 'boolean', description: 'Return the raw body without HTML-to-text conversion' },
         },
         required: ['url'],
       },

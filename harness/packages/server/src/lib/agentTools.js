@@ -33,7 +33,7 @@ const DEFINITIONS = [
   definition('list_mcp', 'Lista los servidores MCP configurados (de tamnora.json y de la base).', {}),
   definition(
     'install_mcp',
-    'Registra un servidor MCP. stdio: pasá command (y args). http: pasá url.',
+    'Registra un servidor MCP. stdio: pasá command (y args). http: pasá url. Para webs con JavaScript/Cloudflare (que fetch_url no lee) instalá un MCP de navegador, ej. command "npx" args ["-y","@playwright/mcp@latest"].',
     {
       id: { type: 'string', description: 'Id corto, ej. "echo"' },
       name: { type: 'string' },

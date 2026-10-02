@@ -13,6 +13,14 @@
       "command": "node",
       "args": ["harness/scripts/mcp-echo-server.mjs"],
       "enabled": true
+    },
+    {
+      "id": "playwright",
+      "name": "Playwright (navegador headless, para webs con JS)",
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@latest"],
+      "enabled": false
     }
   ],
   "processes": {
