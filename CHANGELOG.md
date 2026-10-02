@@ -5,12 +5,7 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
-## [0.3.1] - 2026-10-02
-
-### Agregado
-
-- Consola (ajustes): campo `env` (lineas `KEY=valor`) en el modal de MCP, para
-  cargar las variables de los servidores importados del registro.
+## [Unreleased]
 
 ### Pendiente
 
@@ -18,6 +13,13 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
   Requests` (cuota/rate limit del endpoint), no del harness.
 - Telegram: audio y voz (transcribir notas de voz y responder con audio).
 - Plugins: cargador de plugins locales (fase 2 del apartado ajustes).
+
+## [0.3.1] - 2026-10-02
+
+### Agregado
+
+- Consola (ajustes): campo `env` (lineas `KEY=valor`) en el modal de MCP, para
+  cargar las variables de los servidores importados del registro.
 
 ## [0.3.0] - 2026-10-02
 
