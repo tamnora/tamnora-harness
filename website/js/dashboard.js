@@ -12,60 +12,12 @@
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /* =========================================================
-     1) Sesión simulada
+     1) Vista de ejemplo
      ========================================================= */
-  const readSession = () => {
-    try {
-      const raw = localStorage.getItem("th_session") || sessionStorage.getItem("th_session");
-      return raw ? JSON.parse(raw) : null;
-    } catch (e) {
-      return null;
-    }
-  };
-
-  const modal = $("#authModal");
-  const banner = $("#demoBanner");
-  let session = readSession();
-  let demoMode = false;
-
-  const applyUser = (name) => {
-    const initials = name.trim().charAt(0).toUpperCase() || "T";
-    const avatar = $("#avatar");
-    const badge = $("#userBadge");
-    if (avatar) avatar.textContent = initials;
-    if (badge) badge.textContent = name;
-  };
-
-  if (session) {
-    applyUser(session.user);
-    modal?.classList.remove("is-open");
-  } else {
-    applyUser("Invitado demo");
-    modal?.classList.add("is-open");
-  }
-
-  const enterDemo = () => {
-    demoMode = true;
-    modal?.classList.remove("is-open");
-    if (banner) banner.hidden = false;
-    window.showToast && window.showToast("Modo demo activado: datos de ejemplo.", 2800);
-  };
-
-  $("#demoBtn")?.addEventListener("click", enterDemo);
-  $("#goLogin")?.addEventListener("click", () => {
-    window.location.href = "index.html#acceso";
-  });
-
-  $("#logoutBtn")?.addEventListener("click", () => {
-    try {
-      localStorage.removeItem("th_session");
-      sessionStorage.removeItem("th_session");
-    } catch (e) { /* noop */ }
-    window.showToast && window.showToast("Sesión cerrada. ¡Hasta la próxima!");
-    setTimeout(() => {
-      window.location.href = "index.html";
-    }, 700);
-  });
+  const avatar = $("#avatar");
+  const badge = $("#userBadge");
+  if (avatar) avatar.textContent = "T";
+  if (badge) badge.textContent = "Vista de ejemplo";
 
   /* =========================================================
      2) Gráfico SVG: ejecuciones de los últimos 14 días

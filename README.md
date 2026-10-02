@@ -5,8 +5,8 @@ con TUI, consola web, tools locales, MCP y evaluacion de modelos.
 
 - **Sin dependencias**: solo modulos de Node (`node:sqlite`, `node:crypto`, ...).
 - **Local**: corre en tu maquina y guarda el estado en tu casa local.
-- **Multi-proveedor**: OpenRouter, OpenAI-compatible (DeepSeek, Groq, Mistral,
-  xAI, Together, Fireworks, Cerebras, Perplexity) y Ollama.
+- **Multi-proveedor**: OpenRouter, OpenAI, proveedores compatibles (DeepSeek,
+  Groq, Mistral, xAI, Together, Fireworks, Cerebras, Perplexity) y Ollama.
 
 ## Instalacion
 
@@ -96,6 +96,15 @@ Los servidores MCP se configuran en `tamnora.json` (`mcp[]`) y soportan HTTP y
 stdio. Las tools se exponen como `mcp__<servidor>__<tool>` y, si el servidor los
 anuncia, tambien sus **recursos** y **prompts** (`list_resources`,
 `read_resource`, `list_prompts`, `get_prompt`).
+
+## Tools
+
+Tools locales confinadas al workspace (`read`, `list`, `glob`, `grep`, `write`,
+`edit`, `bash`, `fetch_url`) y de Git (`git_status`, `git_diff`, `git_log`,
+`git_commit`), con permisos `allow`/`ask`/`deny` por tool o por patron.
+`fetch_url` lee URLs (HTML a texto) y avisa cuando un sitio exige JavaScript o
+esta detras de Cloudflare; para esos casos, registra un MCP de navegador (por
+ejemplo Playwright).
 
 ## Documentacion
 

@@ -34,7 +34,6 @@
           <a href="caracteristicas.html" data-nav="caracteristicas">Características</a>
           <a href="documentacion.html" data-nav="documentacion">Documentación</a>
           <a href="contacto.html" data-nav="contacto">Contacto</a>
-          <a href="index.html#acceso" class="nav-login">Ingresar</a>
         </nav>
       </div>
     </header>
@@ -51,16 +50,15 @@
         <div class="dash-user">
           <div class="avatar" id="avatar">T</div>
           <div class="who">
-            <b id="userBadge">Invitado demo</b>
-            <small>sesión local</small>
+            <b id="userBadge">Vista de ejemplo</b>
+            <small>datos ficticios</small>
           </div>
-          <button class="btn btn-secondary btn-sm" id="logoutBtn" type="button">Salir</button>
         </div>
       </div>
 
-      <div class="banner" id="demoBanner" hidden>
-        <span>⚡ Modo demo: estás viendo datos de ejemplo de la consola local.</span>
-        <a href="index.html#acceso" class="btn btn-sm btn-secondary">Iniciar sesión</a>
+      <div class="banner" id="demoBanner">
+        <span>⚡ Modo demo: esta consola muestra datos de ejemplo. La consola real corre en tu
+          máquina con <code>tamnora serve</code>.</span>
       </div>
 
       <!-- ================= GRID CON TABS ================= -->
@@ -94,7 +92,7 @@
               </div>
               <div class="kpi" data-reveal data-delay="240">
                 <span class="kpi-label">Tools disponibles</span>
-                <b data-count="11">11</b>
+                <b data-count="12">12</b>
                 <span class="delta down">4 piden aprobación</span>
               </div>
             </div>
@@ -290,10 +288,11 @@
 
               <article class="feature-card" data-reveal data-delay="80">
                 <div class="icon">⧉</div>
-                <h3>git tools</h3>
-                <p>Estado, diff, log y commit del workspace, con commit bajo aprobación.</p>
+                <h3>fetch_url + git tools</h3>
+                <p>Lectura de URLs (HTML→texto) y estado, diff, log y commit del workspace,
+                  con commit bajo aprobación.</p>
                 <div class="tags">
-                  <span class="chip chip--ok">11 tools</span>
+                  <span class="chip chip--ok">12 tools</span>
                   <span class="tag">local</span>
                 </div>
               </article>
@@ -341,7 +340,7 @@
                   </div>
                   <div class="field">
                     <label for="formato">Usuario local</label>
-                    <input id="formato" type="text" value="Invitado demo">
+                    <input id="formato" type="text" value="Vista de ejemplo">
                   </div>
                 </div>
 
@@ -380,22 +379,6 @@
           IAs</p>
       </div>
     </footer>
-
-    <!-- ================= MODAL DE ACCESO ================= -->
-    <div class="modal" id="authModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-      <div class="modal-card">
-        <div class="modal-icon">⛨</div>
-        <h3 id="modalTitle">Inicia sesión para continuar</h3>
-        <p>
-          Esta consola usa el usuario local que creás con <code>tamnora user</code>.
-          Si todavía no configuraste uno, podés ver la vista de ejemplo.
-        </p>
-        <div class="modal-actions">
-          <button class="btn btn-accent" id="goLogin" type="button">Iniciar sesión</button>
-          <button class="btn btn-secondary" id="demoBtn" type="button">Continuar en demo</button>
-        </div>
-      </div>
-    </div>
 
   </div>
 

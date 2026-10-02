@@ -34,7 +34,6 @@
           <a href="caracteristicas.html" data-nav="caracteristicas">Características</a>
           <a href="documentacion.html" data-nav="documentacion">Documentación</a>
           <a href="contacto.html" data-nav="contacto">Contacto</a>
-          <a href="index.html#acceso" class="nav-login">Ingresar</a>
         </nav>
       </div>
     </header>
@@ -120,9 +119,13 @@ pnpm lint           # ESLint</code></pre>
                 <div class="note">
                   <span>⚑</span>
                   <span>El CLI se llama <code class="inline">tamnora</code>. Sus subcomandos son
-                    <code class="inline">run</code>, <code class="inline">eval</code>,
+                    <code class="inline">run</code>, <code class="inline">repl</code>,
+                    <code class="inline">tui</code>, <code class="inline">eval</code>,
                     <code class="inline">mcp</code>, <code class="inline">serve</code>,
-                    <code class="inline">init</code> y <code class="inline">user</code>.</span>
+                    <code class="inline">server</code>, <code class="inline">bridge</code>,
+                    <code class="inline">init</code>, <code class="inline">user</code>,
+                    <code class="inline">update</code>, <code class="inline">autostart</code> y
+                    <code class="inline">doctor</code>.</span>
                 </div>
               </section>
 
@@ -156,6 +159,17 @@ tamnora user --name ana --password ****   # login local</code></pre>
                   <code class="inline">allow</code> por defecto; la escritura y
                   <code class="inline">bash</code> piden confirmación
                   (<code class="inline">ask</code>).
+                </p>
+                <p>
+                  El set local incluye <code class="inline">read</code>,
+                  <code class="inline">list</code>, <code class="inline">glob</code>,
+                  <code class="inline">grep</code>, <code class="inline">write</code>,
+                  <code class="inline">edit</code>, <code class="inline">bash</code>,
+                  <code class="inline">fetch_url</code> y las de Git
+                  (<code class="inline">git_status</code>, <code class="inline">git_diff</code>,
+                  <code class="inline">git_log</code>, <code class="inline">git_commit</code>).
+                  <code class="inline">fetch_url</code> convierte HTML a texto y avisa cuando un
+                  sitio exige JavaScript o está detrás de Cloudflare.
                 </p>
                 <pre class="code"><code data-lang="bash"># Limitar las tools disponibles
 tamnora run "buscá TODOs" --tools read,list,grep
@@ -192,6 +206,12 @@ tamnora run "..." --yes</code></pre>
                   <code class="inline">list_prompts</code>, <code class="inline">get_prompt</code>).
                   Inspeccionalos con <code class="inline">tamnora mcp [--json]</code>.
                 </p>
+                <p>
+                  Para webs con JavaScript o Cloudflare (que <code class="inline">fetch_url</code>
+                  no puede leer), registrá un servidor MCP de navegador como Playwright desde
+                  Ajustes → MCP. El catálogo oficial se consulta con el registro de MCP, no
+                  scrapeando <code class="inline">mcpservers.org</code>.
+                </p>
               </section>
 
               <!-- Evaluación -->
@@ -224,7 +244,9 @@ tamnora run "..." --yes</code></pre>
                 <pre class="code"><code data-lang="bash">tamnora serve            # consola en http://127.0.0.1:4517
 tamnora server --init    # daemon en segundo plano
 tamnora server --status  # · --stop · --reload · --logs --follow
-tamnora doctor           # verifica Node, casa, puerto y base</code></pre>
+tamnora doctor           # verifica Node, casa, puerto y base
+tamnora update           # busca e instala una versión nueva
+tamnora autostart install # arranque automático del server</code></pre>
                 <p>
                   Para abrirlo desde el celular, <code class="inline">tamnora bridge --start</code>
                   abre un túnel (tunnelmole) y muestra la URL pública con un QR. Configurá un

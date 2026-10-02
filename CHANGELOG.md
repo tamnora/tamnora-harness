@@ -7,6 +7,36 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Agregado
+
+- La consola muestra el modo activo (`Plan`/`Build`) como badge junto al nombre del
+  agente en cada respuesta del chat; alternarlo con `Ctrl+.` ya no inserta un
+  mensaje en el flujo. El modo queda guardado por respuesta.
+- `fetch_url` convierte HTML a texto legible (título + cuerpo, sin scripts ni
+  estilos), avisa cuando el sitio exige JavaScript o está detrás de Cloudflare y
+  no vuelca cuerpos binarios; `raw` mantiene el comportamiento anterior.
+- El system prompt del server y `AGENTS.md` listan `fetch_url` y las tools de git,
+  para que el agente sepa que puede abrir URLs. `install_mcp` documenta el MCP de
+  navegador (Playwright) para webs con JavaScript, con preset en
+  `harness/tamnora.example.json`.
+
+### Corregido
+
+- La consola web muestra la versión real en el header (antes `v0.0.0` fijo): se lee
+  de `/api/health` y el release actualiza el HTML.
+- `tamnora update` reportaba siempre `0.0.0` por una ruta relativa mal calculada, así
+  que nunca detectaba "ya estás al día"; ahora resuelve la versión subiendo hasta el
+  `package.json` raíz y verifica la versión realmente instalada.
+
+### Cambiado
+
+- Website: se quitó el formulario de login (no tiene sentido en la web pública) y
+  el header dejó de mostrar "Ingresar". En su lugar, el hero muestra una tarjeta de
+  inicio rápido con los comandos de instalación. La consola demo ya no simula sesión.
+- Documentación actualizada: README y las páginas del website reflejan las 12 tools
+  locales (incl. `fetch_url` y las de Git), el listado completo de comandos, el MCP
+  de navegador para webs con JavaScript/Cloudflare y `tamnora update`/`autostart`.
+
 ### Pendiente
 
 - Confirmar el proveedor Xiaomi (`mimo-v2.6-flash`): respondio `429 Too Many

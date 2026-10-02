@@ -34,7 +34,6 @@
           <a href="caracteristicas.html" data-nav="caracteristicas">Características</a>
           <a href="documentacion.html" data-nav="documentacion">Documentación</a>
           <a href="contacto.html" data-nav="contacto">Contacto</a>
-          <a href="index.html#acceso" class="nav-login">Ingresar</a>
         </nav>
       </div>
     </header>
@@ -72,7 +71,7 @@
                     y el harness maneja streaming, reintentos y recorte de contexto.
                   </p>
                   <ul class="checklist">
-                    <li>OpenRouter, OpenAI-compatible (DeepSeek, Groq, Mistral, xAI, Together, Fireworks, Cerebras, Perplexity) y Ollama.</li>
+                    <li>OpenRouter, OpenAI y proveedores compatibles (DeepSeek, Groq, Mistral, xAI, Together, Fireworks, Cerebras, Perplexity) y Ollama.</li>
                     <li>Modos <code class="inline">agent</code> y <code class="inline">plan</code>: en plan el agente solo lee.</li>
                     <li>Reintentos con backoff ante 429/5xx y aviso de estancamiento.</li>
                   </ul>
@@ -101,6 +100,7 @@
                   <ul class="checklist">
                     <li><code class="inline">read</code> · <code class="inline">list</code> · <code class="inline">glob</code> · <code class="inline">grep</code> para explorar.</li>
                     <li><code class="inline">write</code> y <code class="inline">edit</code> devuelven un diff que la consola colorea.</li>
+                    <li><code class="inline">fetch_url</code> lee URLs (HTML→texto) y <code class="inline">git_status</code> / <code class="inline">git_diff</code> / <code class="inline">git_log</code> / <code class="inline">git_commit</code> cubren Git.</li>
                     <li>Permisos <code class="inline">allow</code> / <code class="inline">ask</code> / <code class="inline">deny</code> por tool o por patrón.</li>
                   </ul>
                 </div>
@@ -241,7 +241,7 @@
         <div class="container">
           <div class="stats">
             <div class="stat" data-reveal>
-              <b data-count="11">11</b>
+              <b data-count="12">12</b>
               <span>Tools locales</span>
             </div>
             <div class="stat" data-reveal data-delay="90">
