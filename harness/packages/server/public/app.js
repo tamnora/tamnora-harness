@@ -154,6 +154,9 @@ async function streamPost(url, body, onEvent, signal) {
 
 const moreTab = $('#more-tab');
 const moreMenu = $('#more-menu');
+const moreTabLabel = $('#more-tab-label');
+
+const TAB_LABELS = { chat: 'chat', providers: 'proveedores', ajustes: 'ajustes', eval: 'eval', runs: 'runs' };
 
 function hideMoreMenu() {
   moreMenu.hidden = true;
@@ -161,12 +164,15 @@ function hideMoreMenu() {
 }
 
 function activateTab(name) {
-  document.querySelectorAll('.tab[data-tab]').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
+  document
+    .querySelectorAll('.tab[data-tab], #more-menu button[data-tab]')
+    .forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
+  if (moreTabLabel) moreTabLabel.textContent = TAB_LABELS[name] || name;
   moreTab.classList.toggle('active', name === 'eval' || name === 'runs');
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
   hideMoreMenu();
   if (name === 'runs') refreshRuns();
-  if (name === 'proveedores') refreshProviders();
+  if (name === 'providers') refreshProviders();
   if (name === 'ajustes') { refreshMcp(); refreshSkills(); }
 }
 
@@ -201,7 +207,7 @@ if (settingsModal) {
   $('#settings-done')?.addEventListener('click', () => settingsModal.close());
   $('#settings-providers')?.addEventListener('click', () => {
     settingsModal.close();
-    activateTab('proveedores');
+    activateTab('providers');
   });
   $('#default-cwd-pick')?.addEventListener('click', () => {
     settingsModal.close();
@@ -225,7 +231,7 @@ const PALETTE_COMMANDS = [
   { id: 'clear', label: 'Limpiar la conversación', hint: '/clear', run: () => runSlash('clear') },
   { id: 'mode', label: 'Cambiar Plan / Build', hint: 'Ctrl+.', run: () => toggleMode() },
   { id: 'settings', label: 'Ajustes del agente (modelo, modo, auto)', run: () => { syncDefaultCwd(); settingsModal?.showModal(); } },
-  { id: 'providers', label: 'Gestionar proveedores', run: () => activateTab('proveedores') },
+  { id: 'providers', label: 'Gestionar proveedores', run: () => activateTab('providers') },
   { id: 'ajustes', label: 'MCP y Skills (ajustes)', run: () => activateTab('ajustes') },
   { id: 'explorer', label: 'Mostrar u ocultar archivos', run: () => setExplorerOpen(!state.explorerOpen) },
   { id: 'sidebar', label: 'Mostrar u ocultar sesiones', run: () => setSidebarOpen(!state.sidebarOpen) },
@@ -574,29 +580,37 @@ function formatK(n) {
 }
 
 function renderTokens() {
+  const wrap = $('#sb-context');
   const node = $('#sb-tokens');
+  const fill = $('#sb-context-fill');
   const record = state.panes.get(state.sessionId);
   const tokens = record?.tokens ?? { in: 0, out: 0 };
   const lastTurn = record?.lastTurn ?? { prompt: 0, completion: 0 };
   const total = tokens.in + tokens.out;
-  if (!total) {
-    node.textContent = 'tokens 0';
-    node.className = 'muted';
-    node.title = '';
-    return;
-  }
-  node.textContent = `tokens ${formatK(total)}`;
   const context = Number(modelSelect.selectedOptions[0]?.dataset.context) || 0;
   const used = lastTurn.prompt + lastTurn.completion || total;
-  node.title =
-    `entrada ${formatK(tokens.in)} · salida ${formatK(tokens.out)}` +
-    (context ? ` · contexto ${formatK(used)}/${formatK(context)}` : '');
-  if (!context) {
-    node.className = 'muted';
+  const pct = context ? Math.min(100, Math.round((used / context) * 100)) : 0;
+  const tone = pct >= 75 ? 'ctx-danger' : pct >= 50 ? 'ctx-warn' : pct >= 25 ? 'ctx-mid' : 'ctx-ok';
+
+  if (!total) {
+    if (wrap) wrap.className = 'ctx muted';
+    node.textContent = 'tokens —';
+    node.title = '';
+    if (fill) fill.style.width = '0%';
     return;
   }
-  const pct = (used / context) * 100;
-  node.className = pct >= 75 ? 'ctx-danger' : pct >= 50 ? 'ctx-warn' : pct >= 25 ? 'ctx-mid' : 'ctx-ok';
+  const parts =
+    `entrada ${formatK(tokens.in)} · salida ${formatK(tokens.out)}` +
+    (context ? ` · contexto ${formatK(used)}/${formatK(context)}` : '');
+  if (context) {
+    node.textContent = `contexto ${pct}% · ${formatK(used)}/${formatK(context)}`;
+    if (wrap) wrap.className = `ctx ${tone}`;
+  } else {
+    node.textContent = `tokens ${formatK(total)}`;
+    if (wrap) wrap.className = 'ctx muted';
+  }
+  node.title = parts;
+  if (fill) fill.style.width = `${context ? pct : 0}%`;
 }
 
 function addTokens(tokens) {
