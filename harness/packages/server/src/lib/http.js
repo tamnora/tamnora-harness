@@ -55,9 +55,10 @@ export function openSse(req, res) {
   });
 
   return {
-    event(name, data) {
+    event(name, data, id) {
       if (closed || res.writableEnded) return;
-      res.write(`event: ${name}\ndata: ${JSON.stringify(data ?? {})}\n\n`);
+      const cursor = id === undefined || id === null ? '' : `id: ${id}\n`;
+      res.write(`${cursor}event: ${name}\ndata: ${JSON.stringify(data ?? {})}\n\n`);
     },
     comment(text) {
       if (closed || res.writableEnded) return;

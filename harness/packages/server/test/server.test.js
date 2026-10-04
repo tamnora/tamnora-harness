@@ -141,6 +141,89 @@ test('streams a chat turn over SSE and persists the messages', async () => {
   }
 });
 
+test('persists the run log and replays it on the stream endpoint', async () => {
+  const { instance, base } = await startServer();
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    await (
+      await fetch(`${base}/api/chat`, {
+        method: 'POST',
+        headers: json,
+        body: JSON.stringify({ input: 'hola', model: 'm' }),
+      })
+    ).text();
+    const list = await (await fetch(`${base}/api/sessions`)).json();
+    const id = list.sessions[0].id;
+
+    const stream = await (await fetch(`${base}/api/sessions/${id}/stream?from=0`)).text();
+    assert.match(stream, /event: start/);
+    assert.match(stream, /event: text/);
+    assert.match(stream, /event: done/);
+    assert.match(stream, /event: idle/);
+    assert.match(stream, /^id: \d+$/m);
+  } finally {
+    await instance.close();
+  }
+});
+
+test('keeps a run alive after the client disconnects and can stop it', async () => {
+  let release;
+  const gate = new Promise((resolve) => (release = resolve));
+  const slowProvider = {
+    id: 'slow',
+    async streamChat(_config, { onEvent, signal }) {
+      onEvent?.({ type: 'text', delta: '…', full: '…' });
+      await new Promise((resolve, reject) => {
+        if (signal?.aborted) return reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+        signal?.addEventListener('abort', () =>
+          reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))
+        );
+        gate.then(resolve);
+      });
+      return { content: 'fin', reasoning: '', toolCalls: [] };
+    },
+  };
+  const { instance, base } = await startServer({ resolveProvider: () => ({ provider: slowProvider, config: {} }) });
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    const created = await (
+      await fetch(`${base}/api/sessions`, {
+        method: 'POST',
+        headers: json,
+        body: JSON.stringify({ model: 'm' }),
+      })
+    ).json();
+    const id = created.session.id;
+
+    const controller = new AbortController();
+    const chat = fetch(`${base}/api/chat`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ input: 'hola', model: 'm', sessionId: id }),
+      signal: controller.signal,
+    }).catch(() => null);
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    controller.abort();
+    await chat;
+
+    const during = await (await fetch(`${base}/api/sessions/${id}`)).json();
+    assert.equal(during.running, true);
+
+    const stopped = await (
+      await fetch(`${base}/api/sessions/${id}/stop`, { method: 'POST', headers: json })
+    ).json();
+    assert.equal(stopped.stopped, true);
+
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    const after = await (await fetch(`${base}/api/sessions/${id}`)).json();
+    assert.equal(after.running, false);
+  } finally {
+    release();
+    await instance.close();
+  }
+});
+
 test('manages MCP servers from the console', async () => {
   const { instance, base } = await startServer();
   const json = { 'Content-Type': 'application/json' };
@@ -898,8 +981,53 @@ test('plan mode exposes only read-only tools and adds guidance', async () => {
         body: JSON.stringify({ input: 'planificá', model: 'm', mode: 'plan' }),
       })
     ).text();
-    assert.deepEqual(captured.tools, ['fetch_url', 'git_diff', 'git_log', 'git_status', 'glob', 'grep', 'list', 'read']);
+    assert.deepEqual(captured.tools, ['fetch_url', 'git_diff', 'git_log', 'git_status', 'glob', 'grep', 'list', 'read', 'task']);
     assert.match(captured.system, /modo PLAN/);
+  } finally {
+    await instance.close();
+  }
+});
+
+test('the agent can delegate to a subagent with the task tool', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-task-'));
+  const provider = {
+    id: 'multi',
+    async streamChat(_config, { messages, onEvent }) {
+      const isSub = messages.some((m) => m.role === 'system' && /subagente/i.test(String(m.content)));
+      if (isSub) {
+        onEvent?.({ type: 'text', delta: 'resumen', full: 'resumen subagente' });
+        return { content: 'resumen subagente', reasoning: '', toolCalls: [] };
+      }
+      const done = messages.some((m) => m.role === 'tool' && m.name === 'task');
+      if (done) return { content: 'listo', reasoning: '', toolCalls: [] };
+      return {
+        content: '',
+        reasoning: '',
+        toolCalls: [
+          { id: 't1', function: { name: 'task', arguments: JSON.stringify({ description: 'explorar', prompt: 'leé el proyecto' }) } },
+        ],
+      };
+    },
+  };
+  const { instance, base } = await startServer({ cwd, resolveProvider: () => ({ provider, config: {} }) });
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    const stream = await (
+      await fetch(`${base}/api/chat`, {
+        method: 'POST',
+        headers: json,
+        body: JSON.stringify({ input: 'delegá', model: 'm' }),
+      })
+    ).text();
+    assert.match(stream, /event: agent_start/);
+    assert.match(stream, /event: agent_end/);
+
+    const list = await (await fetch(`${base}/api/sessions`)).json();
+    const id = list.sessions[0].id;
+    const agents = await (await fetch(`${base}/api/sessions/${id}/agents`)).json();
+    assert.equal(agents.agents.length, 1);
+    assert.equal(agents.agents[0].status, 'done');
+    assert.match(agents.agents[0].summary, /resumen subagente/);
   } finally {
     await instance.close();
   }

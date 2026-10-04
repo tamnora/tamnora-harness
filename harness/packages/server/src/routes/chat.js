@@ -1,7 +1,15 @@
 import { randomUUID } from 'node:crypto';
-import { runAgent, createTools, resolveMode, MAX_TOOL_ROUNDS } from '../lib/core.js';
+import {
+  runAgent,
+  createTools,
+  resolveMode,
+  MAX_TOOL_ROUNDS,
+  summarizeToolCall,
+  previewToolResult,
+} from '../lib/core.js';
 import { openSse, readJson, sendJson, sendError } from '../lib/http.js';
 import { workspaceForRequest, resolveExistingDir } from '../lib/workspace.js';
+import { createSubagentTool } from '../lib/tasks.js';
 
 /**
  * Emit streaming partials at most once per `ms` window, keeping only the
@@ -49,6 +57,43 @@ export function registerChat(route, ctx) {
     sendJson(res, 200, { ok: true, allow, scope });
   });
 
+  route('POST', '/api/sessions/:id/stop', ({ res, params }) => {
+    if (!ctx.runs.isActive(params.id)) return sendJson(res, 200, { ok: true, stopped: false });
+    ctx.runs.cancel(params.id);
+    sendJson(res, 200, { ok: true, stopped: true });
+  });
+
+  // Reanuda un turno en curso: reproduce los eventos guardados y sigue en vivo.
+  route('GET', '/api/sessions/:id/stream', ({ req, res, params, query }) => {
+    if (!ctx.store.getSession(params.id)) return sendError(res, 404, 'Sesión no encontrada.');
+    const from = Number(query.get('from') ?? req.headers['last-event-id'] ?? 0) || 0;
+    const sse = openSse(req, res);
+
+    const buffered = [];
+    let replaying = true;
+    const unsubscribe = ctx.runs.subscribe(params.id, (event) => {
+      if (replaying) buffered.push(event);
+      else sse.event(event.type, event.data, event.id);
+    });
+    const stored = ctx.store.getSessionEvents(params.id, { from });
+    let cursor = from;
+    for (const event of stored) {
+      sse.event(event.type, event.data, event.id);
+      cursor = event.id;
+    }
+    replaying = false;
+    for (const event of buffered) {
+      if (event.id > cursor) sse.event(event.type, event.data, event.id);
+    }
+    const active = ctx.runs.isActive(params.id);
+    sse.event('resumed', { active, cursor });
+    req.on('close', unsubscribe);
+    if (!active) {
+      sse.event('idle', {});
+      sse.close();
+    }
+  });
+
   route('POST', '/api/chat', async ({ req, res }) => {
     const body = await readJson(req);
     const input = String(body.input ?? '').trim();
@@ -87,25 +132,28 @@ export function registerChat(route, ctx) {
       });
     }
 
-    const mode = resolveMode(body.mode ?? ctx.store.getSetting('activeMode'));
+    if (ctx.runs.isActive(sessionId)) {
+      return sendError(res, 409, 'La sesión ya tiene una respuesta en curso.');
+    }
 
+    const mode = resolveMode(body.mode ?? ctx.store.getSetting('activeMode'));
     const sse = openSse(req, res);
-    const controller = new AbortController();
+    ctx.runs.start(sessionId);
+    const unsubscribe = ctx.runs.subscribe(sessionId, (event) => sse.event(event.type, event.data, event.id));
+    // Desconectar no cancela: el run sigue y los eventos quedan persistidos.
+    req.on('close', () => unsubscribe());
+
     const autoApprove = body.yes ?? ctx.yes;
     const asked = new Set();
-    req.on('close', () => {
-      controller.abort();
-      ctx.approvals.cancel(asked);
-    });
 
-    sse.event('start', { sessionId, provider: providerId, model, mode: mode.id, cwd: sessionCwd });
-    sse.event('user', { content: input });
+    ctx.runs.emit(sessionId, 'start', { sessionId, provider: providerId, model, mode: mode.id, cwd: sessionCwd });
+    ctx.runs.emit(sessionId, 'user', { content: input });
 
     let mcp = null;
     try {
       mcp = await ctx.getMcp();
     } catch (error) {
-      sse.event('warning', { message: `MCP: ${error?.message ?? error}` });
+      ctx.runs.emit(sessionId, 'warning', { message: `MCP: ${error?.message ?? error}` });
     }
 
     const enabled = Array.isArray(body.tools) && body.tools.length ? body.tools : mode.tools ?? undefined;
@@ -116,11 +164,11 @@ export function registerChat(route, ctx) {
           const askId = randomUUID();
           asked.add(askId);
           askMeta.set(askId, { sessionId });
-          sse.event('permission', { askId, sessionId, name, args });
+          ctx.runs.emit(sessionId, 'permission', { askId, sessionId, name, args });
           const allow = await ctx.approvals.ask(askId);
           asked.delete(askId);
           askMeta.delete(askId);
-          sse.event('permission_resolved', { askId, allow });
+          ctx.runs.emit(sessionId, 'permission_resolved', { askId, allow });
           return allow;
         };
     const local = createTools({
@@ -134,11 +182,29 @@ export function registerChat(route, ctx) {
     // En modo plan (solo lectura) no exponemos las tools de administración.
     const exposeAdmin = !mode.tools;
     const admin = ctx.agentTools;
-    const definitions = exposeAdmin ? [...local.definitions, ...admin.definitions] : local.definitions;
-    const execute = (name, args, context) =>
-      exposeAdmin && admin.handles(name)
-        ? admin.execute(name, args, { approve: autoApprove ? async () => true : onAsk })
-        : local.execute(name, args, context);
+    const emitAgent = (type, data, agentId = null) => ctx.runs.emit(sessionId, type, data, { agentId });
+    const tasks = createSubagentTool(ctx, {
+      sessionId,
+      cwd: sessionCwd,
+      providerId,
+      model,
+      permissions: ctx.config.permissions,
+      mcp,
+      signal: ctx.runs.signal(sessionId),
+      exclude: admin.definitions.map((d) => d.function.name),
+      emit: emitAgent,
+    });
+    const definitions = [
+      ...(exposeAdmin ? [...local.definitions, ...admin.definitions] : local.definitions),
+      ...tasks.definitions,
+    ];
+    const execute = (name, args, context) => {
+      if (tasks.handles(name)) return tasks.execute(name, args);
+      if (exposeAdmin && admin.handles(name)) {
+        return admin.execute(name, args, { approve: autoApprove ? async () => true : onAsk });
+      }
+      return local.execute(name, args, context);
+    };
 
     const { provider, config } = ctx.resolveProvider({
       ...ctx.providerSettings(providerId),
@@ -167,66 +233,84 @@ export function registerChat(route, ctx) {
       ...history,
       userMessage,
     ];
+    // Persistimos el mensaje del usuario ya: asi sobrevive a un corte y la
+    // reconexion puede reconstruir el turno desde el historial.
+    ctx.store.addMessage(sessionId, userMessage);
+    const prefixLength = messages.length;
 
-    try {
-      const partials = createPartialThrottle(300, (name, payload) => sse.event(name, payload));
-      const result = await runAgent({
-        provider,
-        config,
-        model,
-        messages,
-        tools: definitions,
-        execute,
-        signal: controller.signal,
-        maxRounds: Number(body.maxRounds) || ctx.config.maxRounds || MAX_TOOL_ROUNDS,
-        stallWarnMs: body.stallWarnMs ?? ctx.config.stallWarnMs,
-        contextTokens: Number(body.contextTokens) || ctx.config.contextTokens || 0,
-        onEvent(event) {
-          if (event.type === 'text') partials.push('text', { delta: event.delta, full: event.full });
-          else if (event.type === 'reasoning') partials.push('reasoning', { delta: event.delta, full: event.full });
-          else if (event.type === 'stall') {
-            partials.flush();
-            sse.event('stall', { seconds: event.seconds });
-          } else if (event.type === 'retry') {
-            partials.flush();
-            sse.event('retry', { attempt: event.attempt, delayMs: event.delayMs, message: event.message });
-          } else if (event.type === 'trim') {
-            partials.flush();
-            sse.event('trim', { trimmed: event.trimmed, dropped: event.dropped, tokens: event.tokens });
-          } else if (event.type === 'tool_round') {
-            partials.flush();
-            sse.event('tools', { toolCalls: event.toolCalls });
-          } else if (event.type === 'tool_call') {
-            partials.flush();
-            sse.event('tool_call', { name: event.name, args: event.args });
-          } else if (event.type === 'tool_result') {
-            partials.flush();
-            sse.event('tool_result', { name: event.name, result: String(event.result).slice(0, 8000) });
-          }
-        },
-      });
-      partials.flush();
+    (async () => {
+      const partials = createPartialThrottle(300, (name, payload) => ctx.runs.emit(sessionId, name, payload));
+      try {
+        const result = await runAgent({
+          provider,
+          config,
+          model,
+          messages,
+          tools: definitions,
+          execute,
+          signal: ctx.runs.signal(sessionId),
+          maxRounds: Number(body.maxRounds) || ctx.config.maxRounds || MAX_TOOL_ROUNDS,
+          stallWarnMs: body.stallWarnMs ?? ctx.config.stallWarnMs,
+          contextTokens: Number(body.contextTokens) || ctx.config.contextTokens || 0,
+          onEvent(event) {
+            if (event.type === 'text') partials.push('text', { delta: event.delta, full: event.full });
+            else if (event.type === 'reasoning') partials.push('reasoning', { delta: event.delta, full: event.full });
+            else if (event.type === 'stall') {
+              partials.flush();
+              ctx.runs.emit(sessionId, 'stall', { seconds: event.seconds });
+            } else if (event.type === 'retry') {
+              partials.flush();
+              ctx.runs.emit(sessionId, 'retry', { attempt: event.attempt, delayMs: event.delayMs, message: event.message });
+            } else if (event.type === 'trim') {
+              partials.flush();
+              ctx.runs.emit(sessionId, 'trim', { trimmed: event.trimmed, dropped: event.dropped, tokens: event.tokens });
+            } else if (event.type === 'tool_round') {
+              partials.flush();
+              ctx.runs.emit(sessionId, 'tools', { toolCalls: event.toolCalls });
+            } else if (event.type === 'tool_call') {
+              partials.flush();
+              ctx.runs.emit(sessionId, 'tool_call', {
+                id: event.id,
+                name: event.name,
+                args: event.args,
+                summary: summarizeToolCall(event.name, event.args),
+              });
+            } else if (event.type === 'tool_result') {
+              partials.flush();
+              const { preview, truncated } = previewToolResult(event.name, event.result);
+              const failed = /^Error|^Permiso denegado/i.test(String(event.result));
+              ctx.runs.emit(sessionId, 'tool_result', { id: event.id, name: event.name, preview, truncated, failed });
+            }
+          },
+        });
+        partials.flush();
 
-      const newMessages = result.messages
-        .slice(1 + history.length)
-        .map((message) => (message.role === 'assistant' ? { ...message, mode: mode.id } : message));
-      ctx.store.addMessages(sessionId, newMessages);
-      const current = ctx.store.getSession(sessionId);
-      const title =
-        current && (!current.title || current.title === 'Nueva sesión') ? input.slice(0, 60) : undefined;
-      ctx.store.touchSession(sessionId, { provider: providerId, model, title });
-      sse.event('done', {
-        sessionId,
-        content: result.content,
-        rounds: result.rounds,
-        stopReason: result.stopReason,
-        tokens: result.usage ?? null,
-      });
-    } catch (error) {
-      if (error?.name === 'AbortError') sse.event('aborted', {});
-      else sse.event('error', { message: error?.message ?? String(error) });
-    } finally {
-      sse.close();
-    }
+        const newMessages = result.messages
+          .slice(prefixLength)
+          .map((message) => (message.role === 'assistant' ? { ...message, mode: mode.id } : message));
+        ctx.store.addMessages(sessionId, newMessages);
+        const current = ctx.store.getSession(sessionId);
+        const title =
+          current && (!current.title || current.title === 'Nueva sesión') ? input.slice(0, 60) : undefined;
+        ctx.store.touchSession(sessionId, { provider: providerId, model, title });
+        if (result.stopReason === 'aborted') ctx.runs.emit(sessionId, 'aborted', {});
+        else
+          ctx.runs.emit(sessionId, 'done', {
+            sessionId,
+            content: result.content,
+            rounds: result.rounds,
+            stopReason: result.stopReason,
+            tokens: result.usage ?? null,
+          });
+      } catch (error) {
+        partials.flush();
+        if (error?.name === 'AbortError') ctx.runs.emit(sessionId, 'aborted', {});
+        else ctx.runs.emit(sessionId, 'error', { message: error?.message ?? String(error) });
+      } finally {
+        unsubscribe();
+        sse.close();
+        ctx.runs.finish(sessionId);
+      }
+    })();
   });
 }

@@ -18,8 +18,9 @@ import { sendJson, sendError } from './lib/http.js';
 import { createPromptBuilder, DEFAULT_SYSTEM_PROMPT } from './lib/prompt.js';
 import { skillsPrompt } from './lib/skills.js';
 import { createApprovalBroker } from './lib/approvals.js';
+import { createRunManager } from './lib/runManager.js';
 import { createProcManager } from './lib/procs.js';
-import { startTelegramBot } from './lib/telegram.js';
+import { startChannels } from './lib/channels/index.js';
 import { createAgentTools } from './lib/agentTools.js';
 import { createStaticHandler } from './static.js';
 import { requireLogin, requireCsrf } from './auth.js';
@@ -71,6 +72,7 @@ export async function createTamnoraServer({
   const authEnabled = Boolean(app.user && app.user.password);
   const store = new Store(dbPath ?? databasePath(cwd));
   const approvals = createApprovalBroker({ timeoutMs: config.approvalTimeoutMs });
+  const runs = createRunManager({ store });
   const procs = createProcManager({ allow: config.processes?.allow });
   const procsEnabled = config.processes?.enabled !== false;
   const autoApproved = new Set();
@@ -142,6 +144,7 @@ export async function createTamnoraServer({
     authEnabled,
     store,
     approvals,
+    runs,
     isAutoApprove,
     setAutoApprove,
     yes,
@@ -167,20 +170,12 @@ export async function createTamnoraServer({
   ctx.systemPrompt = (await ctx.systemPromptFor(cwd)) || DEFAULT_SYSTEM_PROMPT;
   ctx.agentTools = createAgentTools(ctx);
 
-  // Bot de Telegram (long polling) si hay token: config, app.json o entorno.
-  const tgConfig = { ...(app.telegram ?? {}), ...(config.telegram ?? {}) };
-  const tgToken = tgConfig.token || process.env.TAMNORA_TELEGRAM_TOKEN || '';
-  const rawAllow = tgConfig.allowedChatIds ?? process.env.TAMNORA_TELEGRAM_CHAT_IDS ?? [];
-  const tgAllow = Array.isArray(rawAllow) ? rawAllow : String(rawAllow).split(/[,\s]+/).filter(Boolean);
-  const telegramBot =
-    telegram && tgToken
-      ? startTelegramBot(ctx, {
-          token: tgToken,
-          allowedChatIds: tgAllow,
-          log: (message) => process.stderr.write(`${message}\n`),
-        })
-      : null;
-  ctx.telegram = Boolean(telegramBot);
+  // Canales de mensajeria (Telegram via long polling) si hay token.
+  const channels = telegram
+    ? startChannels(ctx, { log: (message) => process.stderr.write(`${message}\n`) })
+    : { channels: [], enabled: false, stop() {} };
+  ctx.telegram = channels.enabled;
+  ctx.channels = channels;
 
   const routes = [];
   const route = (method, pattern, handler) =>
@@ -290,7 +285,8 @@ export async function createTamnoraServer({
 
   const close = async () => {
     approvals.cancelAll();
-    telegramBot?.stop();
+    runs.cancelAll();
+    channels.stop();
     preview.close();
     procs.close();
     try {

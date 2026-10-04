@@ -427,8 +427,38 @@ body.resizing * { cursor: col-resize !important; }
 .msg-actions button.msg-act.danger:hover { color: var(--danger); border-color: var(--danger); }
 .bubble .tools { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
 
+.tools-actions { display: flex; align-items: center; gap: 8px; }
+.tools-actions[hidden] { display: none; }
+.tools-count { color: var(--muted); font-size: 12px; }
+.tools-toggle {
+  background: none;
+  border: none;
+  color: var(--accent);
+  cursor: pointer;
+  font: 600 12px var(--sans);
+  padding: 2px 0;
+}
+.tools-toggle:hover { text-decoration: underline; }
+
 .tool-card { font-size: 12.5px; border-left: 2px solid var(--border); padding-left: 10px; min-width: 0; }
-.tool-card .tool-head { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+.tool-card > .tool-head {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  min-width: 0;
+  cursor: pointer;
+  list-style: none;
+  touch-action: manipulation;
+}
+.tool-card > .tool-head::-webkit-details-marker { display: none; }
+.tool-card > .tool-head::before {
+  content: '▸';
+  color: var(--muted);
+  flex: 0 0 auto;
+  font-size: 10px;
+  transition: transform 0.12s ease;
+}
+.tool-card[open] > .tool-head::before { transform: rotate(90deg); }
 .tool-card .tool-glyph { color: var(--muted); flex: 0 0 auto; }
 .tool-card.running .tool-glyph { color: var(--accent); animation: pulse 1s steps(2, start) infinite; }
 .tool-card.done .tool-glyph { color: var(--ok); }
@@ -442,17 +472,78 @@ body.resizing * { cursor: col-resize !important; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.tool-card .tool-out {
+.tool-card > .tool-out {
   color: var(--muted);
   margin: 4px 0 2px 18px;
   padding-left: 10px;
   border-left: 1px solid var(--border);
   white-space: pre-wrap;
   word-break: break-word;
-  max-height: 260px;
+  max-height: 320px;
   overflow: auto;
 }
-.tool-card .tool-out:empty { display: none; }
+.tool-card > .tool-out:empty { display: none; }
+.tool-more {
+  display: inline-block;
+  margin: 2px 0 2px 18px;
+  background: none;
+  border: none;
+  color: var(--accent);
+  cursor: pointer;
+  font: 600 12px var(--sans);
+  padding: 0;
+}
+.tool-more[hidden] { display: none; }
+.tool-more:hover { text-decoration: underline; }
+
+.agent-card {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 6px 9px;
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
+  min-width: 0;
+}
+.agent-card > .agent-head {
+  display: flex;
+  gap: 7px;
+  align-items: baseline;
+  cursor: pointer;
+  list-style: none;
+  touch-action: manipulation;
+}
+.agent-card > .agent-head::-webkit-details-marker { display: none; }
+.agent-card > .agent-head::before {
+  content: '▸';
+  color: var(--muted);
+  font-size: 10px;
+  transition: transform 0.12s ease;
+}
+.agent-card[open] > .agent-head::before { transform: rotate(90deg); }
+.agent-card .agent-glyph { color: var(--accent); flex: 0 0 auto; }
+.agent-card.running .agent-glyph { animation: pulse 1s steps(2, start) infinite; }
+.agent-card.done .agent-glyph { color: var(--ok); }
+.agent-card.failed .agent-glyph { color: var(--danger); }
+.agent-card .agent-title {
+  color: var(--text);
+  font-weight: 700;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agent-card .agent-status { color: var(--muted); font-size: 11px; flex: 0 0 auto; }
+.agent-card > .agent-body {
+  margin: 6px 0 2px 16px;
+  border-left: 1px solid var(--border);
+  padding-left: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.agent-card .agent-text:empty { display: none; }
+.agent-card .agent-tools { display: flex; flex-direction: column; gap: 6px; }
+.agent-card .agent-tools:empty { display: none; }
 .tool-out .diff-line { display: block; }
 .tool-out .diff-add { color: var(--ok); }
 .tool-out .diff-del { color: var(--danger); }

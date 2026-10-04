@@ -28,11 +28,36 @@ CREATE TABLE IF NOT EXISTS messages (
   tool_call_id TEXT,
   name TEXT,
   mode TEXT,
+  agent_id TEXT,
   tokens_in INTEGER,
   tokens_out INTEGER,
   created_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id, created_at);
+
+CREATE TABLE IF NOT EXISTS agents (
+  id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL,
+  parent_agent_id TEXT,
+  kind TEXT,
+  title TEXT,
+  status TEXT,
+  model TEXT,
+  summary TEXT,
+  created_at INTEGER,
+  updated_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_agents_session ON agents(session_id, created_at);
+
+CREATE TABLE IF NOT EXISTS session_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id TEXT NOT NULL,
+  agent_id TEXT,
+  type TEXT NOT NULL,
+  data TEXT,
+  created_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_session_events ON session_events(session_id, id);
 
 CREATE TABLE IF NOT EXISTS runs (
   id TEXT PRIMARY KEY,
@@ -107,6 +132,7 @@ export function openDatabase(file) {
 function migrate(db) {
   const columns = db.prepare('PRAGMA table_info(messages)').all().map((c) => c.name);
   if (!columns.includes('mode')) db.exec('ALTER TABLE messages ADD COLUMN mode TEXT');
+  if (!columns.includes('agent_id')) db.exec('ALTER TABLE messages ADD COLUMN agent_id TEXT');
 }
 
 const now = () => Date.now();
@@ -261,8 +287,8 @@ export class Store {
     const id = randomUUID();
     this.db
       .prepare(
-        `INSERT INTO messages (id, session_id, role, content, tool_calls, tool_call_id, name, mode, tokens_in, tokens_out, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO messages (id, session_id, role, content, tool_calls, tool_call_id, name, mode, agent_id, tokens_in, tokens_out, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         id,
@@ -273,6 +299,7 @@ export class Store {
         message.tool_call_id ?? null,
         message.name ?? null,
         message.mode ?? null,
+        message.agent_id ?? null,
         message.tokens_in ?? null,
         message.tokens_out ?? null,
         now()
@@ -298,8 +325,72 @@ export class Store {
         if (row.tool_call_id) message.tool_call_id = row.tool_call_id;
         if (row.name) message.name = row.name;
         if (row.mode) message.mode = row.mode;
+        if (row.agent_id) message.agent_id = row.agent_id;
         return message;
       });
+  }
+
+  // --- Agents (subagentes) ------------------------------------------------
+
+  createAgent({ sessionId, parentAgentId = null, kind = 'task', title, model } = {}) {
+    const id = randomUUID();
+    const ts = now();
+    this.db
+      .prepare(
+        `INSERT INTO agents (id, session_id, parent_agent_id, kind, title, status, model, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(id, sessionId, parentAgentId, kind, title ?? null, 'running', model ?? null, ts, ts);
+    return id;
+  }
+
+  finishAgent(id, { status = 'done', summary } = {}) {
+    this.db
+      .prepare(`UPDATE agents SET status = ?, summary = ?, updated_at = ? WHERE id = ?`)
+      .run(status, summary ?? null, now(), id);
+  }
+
+  getAgent(id) {
+    const row = this.db.prepare(`SELECT * FROM agents WHERE id = ?`).get(id);
+    return row ? toAgent(row) : null;
+  }
+
+  listAgents(sessionId) {
+    return this.db
+      .prepare(`SELECT * FROM agents WHERE session_id = ? ORDER BY created_at ASC`)
+      .all(sessionId)
+      .map(toAgent);
+  }
+
+  // --- Session events (run log for reconnection) --------------------------
+
+  addSessionEvent(sessionId, { agentId = null, type, data } = {}) {
+    const info = this.db
+      .prepare(`INSERT INTO session_events (session_id, agent_id, type, data, created_at) VALUES (?, ?, ?, ?, ?)`)
+      .run(sessionId, agentId, type, json(data), now());
+    return Number(info.lastInsertRowid);
+  }
+
+  updateSessionEvent(id, data) {
+    this.db.prepare(`UPDATE session_events SET data = ? WHERE id = ?`).run(json(data), id);
+  }
+
+  getSessionEvents(sessionId, { from = 0, limit = 5000 } = {}) {
+    return this.db
+      .prepare(`SELECT * FROM session_events WHERE session_id = ? AND id > ? ORDER BY id ASC LIMIT ?`)
+      .all(sessionId, from, limit)
+      .map((row) => ({ id: row.id, agentId: row.agent_id, type: row.type, data: parseJson(row.data), createdAt: row.created_at }));
+  }
+
+  lastSessionEventId(sessionId) {
+    const row = this.db
+      .prepare(`SELECT COALESCE(MAX(id), 0) AS id FROM session_events WHERE session_id = ?`)
+      .get(sessionId);
+    return row?.id ?? 0;
+  }
+
+  clearSessionEvents(sessionId) {
+    this.db.prepare(`DELETE FROM session_events WHERE session_id = ?`).run(sessionId);
   }
 
   // --- Runs (evaluation) --------------------------------------------------
@@ -466,6 +557,21 @@ export class Store {
     }
     return out;
   }
+}
+
+function toAgent(row) {
+  return {
+    id: row.id,
+    sessionId: row.session_id,
+    parentAgentId: row.parent_agent_id ?? null,
+    kind: row.kind ?? 'task',
+    title: row.title ?? '',
+    status: row.status ?? 'running',
+    model: row.model ?? null,
+    summary: row.summary ?? null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
 }
 
 function toProvider(row) {

@@ -15,6 +15,7 @@ export const DEFAULT_CONFIG = {
   processes: { enabled: true, allow: [] },
   preview: { provider: 'tunnelmole' },
   telegram: { token: '', allowedChatIds: [] },
+  agents: { maxRounds: 6 },
 };
 
 /** Directory (relative to the project) where harness state lived historically. */

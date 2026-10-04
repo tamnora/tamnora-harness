@@ -76,7 +76,24 @@ export function registerSessions(route, ctx) {
       session: view(session),
       tokens: ctx.store.sessionTokens(params.id),
       messages: ctx.store.getMessages(params.id),
+      running: ctx.runs?.isActive(params.id) ?? false,
     });
+  });
+
+  route('GET', '/api/sessions/:id/agents', ({ res, params }) => {
+    if (!ctx.store.getSession(params.id)) return sendError(res, 404, 'Sesión no encontrada.');
+    sendJson(res, 200, { agents: ctx.store.listAgents(params.id) });
+  });
+
+  route('GET', '/api/sessions/:id/tool-result', ({ res, params, query }) => {
+    if (!ctx.store.getSession(params.id)) return sendError(res, 404, 'Sesión no encontrada.');
+    const callId = String(query.get('callId') || '');
+    if (!callId) return sendError(res, 400, 'Falta "callId".');
+    const message = ctx.store.getMessages(params.id).find((m) => m.tool_call_id === callId);
+    if (!message) return sendError(res, 404, 'Resultado no encontrado.');
+    const content =
+      typeof message.content === 'string' ? message.content : JSON.stringify(message.content, null, 2);
+    sendJson(res, 200, { callId, name: message.name ?? null, content });
   });
 
   route('PUT', '/api/sessions/:id', async ({ req, res, params }) => {
