@@ -170,12 +170,32 @@ pnpm tamnora doctor            # verifica Node, casa, puerto y base
 | `GET /api/search?q=` | busca en titulos de sesion y contenido de mensajes (para la command palette) |
 | `GET /api/folders` / `POST /api/folders` | navegador y creacion de carpetas (solo loopback) |
 | `GET /api/files`, `GET /api/files/content` | explorador de archivos del workspace (solo lectura) |
-| `POST /api/chat` | **SSE**: `start`, `text`, `reasoning`, `stall`, `retry`, `trim`, `tool_call`, `tool_result`, `done`, `warning`, `error` |
+| `POST /api/chat` | **SSE**: `start`, `text`, `reasoning`, `stall`, `retry`, `trim`, `tool_call`, `tool_result`, `agent_*`, `done`, `warning`, `error` |
+| `POST /api/sessions/:id/stop` | cancela el run en curso de la sesion |
+| `GET /api/sessions/:id/stream?from=` | **SSE** de reconexion: reproduce el run log y sigue en vivo (`resumed`, `idle`) |
+| `GET /api/sessions/:id/agents` | subagentes del turno (estado + resumen) |
+| `GET /api/sessions/:id/tool-result?callId=` | resultado completo de un tool-call persistido |
 | `POST /api/eval`, `GET /api/runs`, `GET /api/runs/:id` | evaluacion (SSE) e historial |
 | `GET /` | consola web (vanilla JS, sin build) |
 
 - El chat usa `POST` + `fetch` con `ReadableStream` (no `EventSource`). El cliente
-  parsea frames `event:`/`data:`.
+  parsea frames `event:`/`data:`/`id:`.
+- **Actividad de tools colapsable**: las tarjetas de tools de lectura
+  (`read/list/glob/grep/fetch_url/git_*`) salen **colapsadas** (y `task`); al hacer
+  click se despliega args + resultado. El SSE manda un `preview` (no el volcado
+  completo): el resto se pide a `tool-result?callId=`. `renderStored` correlaciona
+  los `role:'tool'` con sus `tool_calls` por `tool_call_id` para que el detalle
+  sobreviva a un reload.
+- **Runs durables** (`server/src/lib/runManager.js` + tabla `session_events`):
+  desconectar el cliente **no cancela** el run (solo se cancela con `.../stop` o
+  abortando entre tools). Cada evento se persiste con un cursor (`id`) y
+  `GET /api/sessions/:id/stream?from=` lo reproduce. La consola reconecta sola y
+  reconstruye el turno en curso (`attachRun`).
+- **Subagentes** (`server/src/lib/tasks.js`): la tool `task` delega en un
+  subagente con contexto y toolset propios (solo lectura por defecto, `plan`).
+  Los eventos salen con `agentId` (`agent_start`, `text`/`tool_*` con `agentId`,
+  `agent_end`) y la consola los anida en una tarjeta plegable; el resumen final
+  llega como resultado de la tool. Config: `agents.maxRounds`.
 - **Carpeta de trabajo por sesion**: cada sesion guarda su `cwd` y las tools se
   confinan a ese root (`createTools({ root: session.cwd })`).
 - Watchdog de estancamiento (`stallWarnMs`, default 90 s) → evento `stall` (⚠).
@@ -189,6 +209,17 @@ pnpm tamnora doctor            # verifica Node, casa, puerto y base
 - Parciales SSE con throttle de 300 ms (`createPartialThrottle` en `routes/chat.js`).
 - Tokens: los parsers capturan `usage`; `runAgent` agrega por ronda y lo persiste en
   `messages.tokens_in/out`.
+
+### Canales de mensajeria
+
+`server/src/lib/channels/` abstrae los canales (`stop`, `notify`) y hoy implementa
+**Telegram** (`channels/telegram.js`, long polling). Soporta texto, imagenes y notas
+de voz (transcripcion via `POST {baseUrl}/audio/transcriptions`, modelo
+`telegram.transcribeModel`, default `whisper-1`). Las aprobaciones `ask` se piden
+con **botones inline** y se resuelven contra `ctx.approvals`. Cuando un run de la
+consola pertenece a una sesion vinculada a un chat (setting
+`telegram:session:<id>`), el canal recibe `notify` (fin, error, subagente, permiso).
+Sumar otro proveedor es implementar la misma interfaz en `channels/`.
 
 ## MCP
 

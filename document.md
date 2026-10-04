@@ -873,7 +873,9 @@ reales (`node`, `deno`, `bun`, `python`, `php`) y las rutas absolutas, sin shell
 | Tabla | Columnas |
 |---|---|
 | `sessions` | `id, title, provider, model, cwd, created_at, updated_at, meta` |
-| `messages` | `id, session_id, role, content, tool_calls, tool_call_id, name, tokens_in, tokens_out, created_at` |
+| `messages` | `id, session_id, role, content, tool_calls, tool_call_id, name, mode, agent_id, tokens_in, tokens_out, created_at` |
+| `session_events` | `id (cursor), session_id, agent_id, type, data, created_at` (run log para reconexión) |
+| `agents` | `id, session_id, parent_agent_id, kind, title, status, model, summary, created_at, updated_at` |
 | `runs` | `id, dataset, config, status, created_at, finished_at, summary` |
 | `run_results` | `id, run_id, task_id, model, trial, output, score, passed, trace, duration_ms, tokens_in, tokens_out, cost, artifacts_dir, created_at` |
 | `mcp_servers` | `id, name, transport, command, url, enabled, config` |
@@ -1096,6 +1098,10 @@ Helpers exportados por `server/src/auth.js`: `parseCookies`, `readSession`,
 | GET | `/api/files/content` | `?root=&path=` (solo loopback) | `{ path, size, content }` |
 | POST | `/api/permissions/:askId` | `{ allow, scope? }` | `{ ok, allow, scope }` |
 | POST | `/api/chat` | `{ input, images?, sessionId?, provider?, model?, mode?, cwd?, tools?, maxRounds?, contextTokens?, yes? }` | **SSE** |
+| POST | `/api/sessions/:id/stop` | — | `{ ok, stopped }` (cancela el run en curso) |
+| GET | `/api/sessions/:id/stream` | `?from=<cursor>` o `Last-Event-ID` | **SSE** de reconexión (`resumed`, `idle`) |
+| GET | `/api/sessions/:id/agents` | — | `{ agents }` (subagentes y su resumen) |
+| GET | `/api/sessions/:id/tool-result` | `?callId=` | `{ callId, name, content }` (resultado completo) |
 | POST | `/api/eval` | `{ tasks?/dataset?, models/model, provider?, trials?, concurrency?, tools?, judgeModel?, yes? }` | **SSE** |
 | GET | `/api/runs` | — | `{ runs }` |
 | GET | `/api/runs/:id` | — | `{ run, results }` |
@@ -1116,8 +1122,10 @@ Helpers exportados por `server/src/auth.js`: `parseCookies`, `readSession`,
 | `retry` | `{ attempt, delayMs, message }` |
 | `trim` | `{ trimmed, dropped, tokens }` |
 | `tools` | `{ toolCalls }` |
-| `tool_call` | `{ name, args }` |
-| `tool_result` | `{ name, result }` (recortado a 8000 chars) |
+| `tool_call` | `{ id, name, args, summary, agentId? }` |
+| `tool_result` | `{ id, name, preview, truncated, failed, agentId? }` (preview corto; el completo via `tool-result`) |
+| `agent_start` | `{ agentId, description, mode, model }` |
+| `agent_end` | `{ agentId, status, content, rounds?, tokens? }` |
 | `permission` | `{ askId, sessionId, name, args }` |
 | `permission_resolved` | `{ askId, allow }` |
 | `warning` | `{ message }` |
@@ -1126,6 +1134,20 @@ Helpers exportados por `server/src/auth.js`: `parseCookies`, `readSession`,
 | `error` | `{ message }` |
 
 Para aprobar una tool: `POST /api/permissions/:askId { allow, scope: 'once'|'session' }`.
+
+Cada frame SSE lleva `id:` (cursor). Los eventos se persisten en `session_events`
+(`runManager.js`): desconectar el cliente no cancela el run, y
+`GET /api/sessions/:id/stream?from=<cursor>` reproduce el turno y sigue en vivo.
+La consola reconecta sola (`attachRun`). Las tools de lectura salen colapsadas y
+mandan un `preview`; el resultado completo se pide a `tool-result?callId=`. La tool
+`task` delega en un subagente (eventos con `agentId`, anidados en la consola).
+
+### Canales de mensajería
+
+`server/src/lib/channels/` define la interfaz (`stop`, `notify`) e implementa
+**Telegram** (long polling): texto, imágenes, notas de voz (transcripción) y
+aprobaciones con botones inline. Los runs de una sesión vinculada a un chat
+(setting `telegram:session:<id>`) avisan al canal (`notify`).
 
 ### SSE — eval
 

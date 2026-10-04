@@ -28,5 +28,6 @@
     "allow": ["npm", "node", "npx", "pnpm", "yarn", "bun", "php", "python", "composer"]
   },
   "preview": { "provider": "tunnelmole" },
-  "telegram": { "token": "", "allowedChatIds": [] }
+  "telegram": { "token": "", "allowedChatIds": [], "transcribeModel": "whisper-1" },
+  "agents": { "maxRounds": 6 }
 }
