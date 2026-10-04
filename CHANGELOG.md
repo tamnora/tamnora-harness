@@ -5,6 +5,13 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [0.6.0] - 2026-10-04
+
+### Cambios
+
+- docs: actividad colapsable, runs durables, subagentes y canales
+- feat(server): experiencia remota con actividad colapsable, runs durables, subagentes y canales
+
 ## [0.5.1] - 2026-10-02
 
 ### Cambios
