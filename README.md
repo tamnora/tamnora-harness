@@ -81,6 +81,12 @@ menu "mas" (los tres puntitos). En el chat:
 - **`/new`** abre otra sesion en la **misma carpeta** de la sesion activa; el boton
   "+ nueva sesion" (y `/new` sin sesion) abre el selector de carpetas. La
   **carpeta predeterminada** se elige en Ajustes.
+- **Actividad colapsable**: las tools de lectura (`read`, `list`, `glob`, `grep`,
+  `fetch_url`, `git_*`) salen **plegadas** y al hacer click se ve el detalle
+  (args + resultado); el volcado completo se pide bajo demanda.
+- **Runs durables**: cerrar el celular o cortar la red **no cancela** el turno; al
+  volver, la consola **reconecta** y reconstruye el progreso. Para cortarlo se usa
+  el boton de detener (o `POST /api/sessions/:id/stop`).
 
 ### Preview
 
@@ -120,6 +126,22 @@ URL publica **y un QR** para abrirlo desde el celular. Trabaja protegido por el
 login del server: configura un usuario antes de exponerlo (ver
 [`SECURITY.md`](SECURITY.md)).
 
+### Telegram (canales de mensajeria)
+
+Con un token de bot (`telegram.token` en `tamnora.json`, `app.json` o
+`TAMNORA_TELEGRAM_TOKEN`) podes manejar el harness desde el chat. Cada chat mapea
+a una sesion y el bot soporta:
+
+- texto, **imagenes** y **notas de voz** (transcripcion con `telegram.transcribeModel`,
+  default `whisper-1`, via `POST {baseUrl}/audio/transcriptions`);
+- aprobaciones `ask` con **botones inline** (permitir/denegar);
+- comandos `/new`, `/status`, `/model`, `/provider`, `/mode`, `/stop`, `/help`;
+- **notificaciones**: si un run de la consola pertenece a una sesion vinculada a un
+  chat, el canal avisa el fin, los errores, los subagentes y los permisos.
+
+`server/src/lib/channels/` define la interfaz (`stop`, `notify`); sumar otro
+proveedor es implementarla.
+
 ## MCP
 
 Los servidores MCP se configuran en `tamnora.json` (`mcp[]`) y soportan HTTP y
@@ -135,6 +157,14 @@ Tools locales confinadas al workspace (`read`, `list`, `glob`, `grep`, `write`,
 `fetch_url` lee URLs (HTML a texto) y avisa cuando un sitio exige JavaScript o
 esta detras de Cloudflare; para esos casos, registra un MCP de navegador (por
 ejemplo Playwright).
+
+## Subagentes
+
+El agente puede delegar una subtarea con la tool `task`: lanza un **subagente**
+con contexto y toolset propios (solo lectura por defecto, modo `plan`) y devuelve
+un resumen. En la consola la actividad del subagente se anida en una tarjeta
+plegable; el limite de rondas se ajusta con `agents.maxRounds`. La tool `task`
+tambien esta disponible en modo `plan` (exploracion delegada).
 
 ## Documentacion
 

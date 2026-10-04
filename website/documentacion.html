@@ -64,6 +64,8 @@
               <a href="#mcp">MCP</a>
               <a href="#evaluacion">Evaluación</a>
               <a href="#server">Server y acceso remoto</a>
+              <a href="#subagentes">Subagentes</a>
+              <a href="#telegram">Telegram</a>
               <a href="#faq">Preguntas frecuentes</a>
             </aside>
 
@@ -279,6 +281,61 @@ tamnora autostart install # arranque automático del server</code></pre>
                   (móvil/tablet/laptop/pc/adaptable) y maximizar. Los sitios estáticos (sin
                   script de dev) se sirven con un servidor local sin dependencias.
                 </p>
+                <p>
+                  La <strong>actividad de tools</strong> es colapsable: las tools de lectura
+                  (<code class="inline">read</code>, <code class="inline">list</code>,
+                  <code class="inline">glob</code>, <code class="inline">grep</code>,
+                  <code class="inline">fetch_url</code> y las de Git) salen plegadas y al hacer
+                  click se ve el detalle completo del resultado.
+                </p>
+                <p>
+                  Los <strong>runs son durables</strong>: si cerrás el celular o se corta la red,
+                  el turno sigue corriendo en el server. Al volver, la consola reconecta y
+                  reconstruye el progreso. Para cortarlo usá el botón de detener (o
+                  <code class="inline">POST /api/sessions/:id/stop</code>).
+                </p>
+              </section>
+
+              <!-- Subagentes -->
+              <section class="doc-section" id="subagentes">
+                <h2>Subagentes</h2>
+                <p>
+                  El agente puede delegar una subtarea con la tool
+                  <code class="inline">task</code>. Cada subagente corre con contexto y toolset
+                  propios (solo lectura por defecto, modo <code class="inline">plan</code>) y
+                  devuelve un resumen que el agente principal usa para continuar.
+                </p>
+                <ul class="checklist">
+                  <li>La actividad del subagente se anida en una tarjeta plegable dentro del turno.</li>
+                  <li>El límite de rondas del subagente se ajusta con <code class="inline">agents.maxRounds</code>.</li>
+                  <li>La tool <code class="inline">task</code> también está disponible en modo <code class="inline">plan</code> (exploración delegada).</li>
+                  <li>Los subagentes, su estado y su resumen se consultan en <code class="inline">GET /api/sessions/:id/agents</code>.</li>
+                </ul>
+              </section>
+
+              <!-- Telegram -->
+              <section class="doc-section" id="telegram">
+                <h2>Telegram</h2>
+                <p>
+                  Con un token de bot podés manejar el harness desde el chat. Cada chat mapea a
+                  una sesión y el bot acepta texto, <strong>imágenes</strong> y
+                  <strong>notas de voz</strong> (transcripción con
+                  <code class="inline">telegram.transcribeModel</code>, default
+                  <code class="inline">whisper-1</code>).
+                </p>
+                <pre class="code"><code data-lang="json">{
+  "telegram": {
+    "token": "123456:ABC...",
+    "allowedChatIds": ["123456789"],
+    "transcribeModel": "whisper-1"
+  }
+}</code></pre>
+                <ul class="checklist">
+                  <li>Comandos <code class="inline">/new</code>, <code class="inline">/status</code>, <code class="inline">/model</code>, <code class="inline">/provider</code>, <code class="inline">/mode</code>, <code class="inline">/stop</code> y <code class="inline">/help</code>.</li>
+                  <li>Las aprobaciones <code class="inline">ask</code> se piden con <strong>botones inline</strong> (permitir/denegar).</li>
+                  <li>Los runs de la consola en una sesión vinculada avisan por el chat: fin, errores, subagentes y permisos.</li>
+                  <li>El token también se toma de <code class="inline">app.json</code> o <code class="inline">TAMNORA_TELEGRAM_TOKEN</code>.</li>
+                </ul>
               </section>
 
               <!-- FAQ -->
@@ -338,6 +395,20 @@ tamnora autostart install # arranque automático del server</code></pre>
                         Con <code class="inline">tamnora bridge --start</code>: abre un túnel
                         hacia tu server local y muestra una URL pública con QR. Va protegido
                         por el login local.
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="acc-item">
+                    <button class="acc-btn" type="button" aria-expanded="false">
+                      ¿Qué pasa si cierro el celular mientras trabaja?
+                      <span class="acc-icon">+</span>
+                    </button>
+                    <div class="acc-panel">
+                      <div class="acc-panel-inner">
+                        El run <strong>sigue corriendo</strong> en tu server: desconectar no lo
+                        cancela. Al volver, la consola reconecta y reconstruye el progreso.
+                        También podés seguir el avance por Telegram si vinculaste el chat.
                       </div>
                     </div>
                   </div>
