@@ -30,6 +30,7 @@ export function registerChannels(route, ctx) {
     }
     if ('allowedChatIds' in body) next.allowedChatIds = sanitizeAllowed(body.allowedChatIds);
     if ('transcribeModel' in body) next.transcribeModel = String(body.transcribeModel ?? '').trim() || 'whisper-1';
+    if ('transcribeProvider' in body) next.transcribeProvider = String(body.transcribeProvider ?? '').trim();
 
     app.telegram = next;
     writeApp(app);

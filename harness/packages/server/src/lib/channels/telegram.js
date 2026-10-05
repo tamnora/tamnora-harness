@@ -82,7 +82,10 @@ export function completionFooter(stopReason, rounds, toolCalls, durationMs) {
 /**
  * Arranca el canal de Telegram. Devuelve `{ stop, notify }` o `null` sin token.
  */
-export function startTelegramChannel(ctx, { token, allowedChatIds = [], transcribeModel = 'whisper-1', log = () => {} } = {}) {
+export function startTelegramChannel(
+  ctx,
+  { token, allowedChatIds = [], transcribeModel = 'whisper-1', transcribeProvider = '', log = () => {} } = {}
+) {
   if (!token) return null;
   const allowed = new Set(allowedChatIds.map(String));
   const controllers = new Map();
@@ -130,10 +133,11 @@ export function startTelegramChannel(ctx, { token, allowedChatIds = [], transcri
   }
 
   async function transcribe(buffer, filename) {
-    const providerId = ctx.effectiveProviderId();
-    const baseUrl = (ctx.providerSettings(providerId).baseUrl || '').replace(/\/+$/, '');
+    const providerId = transcribeProvider || ctx.effectiveProviderId();
+    const settings = ctx.providerSettings(providerId) ?? {};
+    const baseUrl = (settings.baseUrl || '').replace(/\/+$/, '');
     const apiKey = ctx.apiKeyFor(providerId);
-    if (!baseUrl) throw new Error('el proveedor no tiene baseUrl para transcribir');
+    if (!baseUrl) throw new Error(`el proveedor "${providerId}" no tiene baseUrl para transcribir`);
     const form = new FormData();
     form.append('file', new Blob([buffer]), filename);
     form.append('model', transcribeModel);
@@ -142,7 +146,15 @@ export function startTelegramChannel(ctx, { token, allowedChatIds = [], transcri
       headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
       body: form,
     });
-    if (!res.ok) throw new Error(`transcripción falló (HTTP ${res.status})`);
+    if (!res.ok) {
+      const hint =
+        res.status === 404
+          ? ` — "${providerId}" no expone /audio/transcriptions`
+          : '';
+      throw new Error(
+        `transcripción falló (HTTP ${res.status})${hint}. Elegí un proveedor con voz (OpenAI, Groq…) en Ajustes → Telegram.`
+      );
+    }
     const data = await res.json();
     return String(data.text ?? '').trim();
   }

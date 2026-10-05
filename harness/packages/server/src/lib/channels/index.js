@@ -36,6 +36,7 @@ export function createChannelsManager(ctx, { log = () => {}, enabled = true } = 
     if (cfg.token) tg.token = cfg.token;
     if (Array.isArray(cfg.allowedChatIds) && cfg.allowedChatIds.length) tg.allowedChatIds = cfg.allowedChatIds;
     if (cfg.transcribeModel) tg.transcribeModel = cfg.transcribeModel;
+    if (cfg.transcribeProvider) tg.transcribeProvider = cfg.transcribeProvider;
     return tg;
   };
 
@@ -43,7 +44,12 @@ export function createChannelsManager(ctx, { log = () => {}, enabled = true } = 
     const tg = readConfig();
     const token = tg.token || process.env.TAMNORA_TELEGRAM_TOKEN || '';
     const allowedChatIds = parseAllowed(tg.allowedChatIds ?? process.env.TAMNORA_TELEGRAM_CHAT_IDS ?? []);
-    return { token, allowedChatIds, transcribeModel: tg.transcribeModel };
+    return {
+      token,
+      allowedChatIds,
+      transcribeModel: tg.transcribeModel,
+      transcribeProvider: tg.transcribeProvider,
+    };
   }
 
   function stop() {
@@ -56,9 +62,9 @@ export function createChannelsManager(ctx, { log = () => {}, enabled = true } = 
   function load() {
     stop();
     if (!enabled) return { enabled: false, channels: [] };
-    const { token, allowedChatIds, transcribeModel } = effective();
+    const { token, allowedChatIds, transcribeModel, transcribeProvider } = effective();
     const channels = [];
-    const telegram = startTelegramChannel(ctx, { token, allowedChatIds, transcribeModel, log });
+    const telegram = startTelegramChannel(ctx, { token, allowedChatIds, transcribeModel, transcribeProvider, log });
     if (telegram) channels.push(telegram);
     const unsubscribe = ctx.runs?.subscribeAll?.((sessionId, event) => {
       for (const channel of channels) {
@@ -75,12 +81,13 @@ export function createChannelsManager(ctx, { log = () => {}, enabled = true } = 
   }
 
   function status() {
-    const { token, allowedChatIds, transcribeModel } = effective();
+    const { token, allowedChatIds, transcribeModel, transcribeProvider } = effective();
     return {
       tokenSet: Boolean(token),
       tokenHint: tokenHint(token),
       allowedChatIds,
       transcribeModel: transcribeModel || 'whisper-1',
+      transcribeProvider: transcribeProvider || '',
       running: Boolean(active && active.channels.length),
     };
   }

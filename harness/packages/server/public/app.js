@@ -2399,6 +2399,7 @@ const skillForm = $('#skill-form');
 const tgTokenEl = $('#tg-token');
 const tgChatsEl = $('#tg-chats');
 const tgTranscribeEl = $('#tg-transcribe');
+const tgTranscribeProviderEl = $('#tg-transcribe-provider');
 const tgStatusEl = $('#tg-status');
 
 function setStatus(node, text, cls = '') {
@@ -2631,6 +2632,9 @@ async function refreshChannels() {
   if (tgTranscribeEl && document.activeElement !== tgTranscribeEl) {
     tgTranscribeEl.value = tg.transcribeModel ?? 'whisper-1';
   }
+  if (tgTranscribeProviderEl && document.activeElement !== tgTranscribeProviderEl) {
+    tgTranscribeProviderEl.value = tg.transcribeProvider ?? '';
+  }
   if (tgTokenEl && document.activeElement !== tgTokenEl) {
     tgTokenEl.value = '';
     tgTokenEl.placeholder = tg.tokenHint ? `${tg.tokenHint} (dejar vacío para no cambiar)` : '123456:ABC…';
@@ -2643,6 +2647,7 @@ async function submitChannel() {
   const body = {
     allowedChatIds: tgChatsEl?.value ?? '',
     transcribeModel: tgTranscribeEl?.value.trim() || 'whisper-1',
+    transcribeProvider: tgTranscribeProviderEl?.value.trim() || '',
   };
   const token = tgTokenEl.value.trim();
   if (token) body.token = token;

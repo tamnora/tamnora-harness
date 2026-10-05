@@ -287,10 +287,11 @@ test('configures Telegram from the console (masked token)', async () => {
     res = await fetch(`${base}/api/channels/telegram`, {
       method: 'PUT',
       headers: json,
-      body: JSON.stringify({ token: '123456:ABCDEFghij' }),
+      body: JSON.stringify({ token: '123456:ABCDEFghij', transcribeProvider: 'openai' }),
     });
     data = await res.json();
     assert.equal(data.telegram.tokenSet, true);
+    assert.equal(data.telegram.transcribeProvider, 'openai');
     assert.match(data.telegram.tokenHint, /ghij$/);
     assert.doesNotMatch(JSON.stringify(data), /ABCDEF/);
 
