@@ -5,6 +5,12 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [0.6.2] - 2026-10-05
+
+### Cambios
+
+- fix(telegram): proveedor de transcripcion dedicado y error claro en la voz
+
 ## [0.6.1] - 2026-10-05
 
 ### Cambios
