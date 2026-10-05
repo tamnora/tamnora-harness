@@ -377,6 +377,41 @@
           <div id="skill-import-status" class="summary"></div>
           <ul id="skill-list" class="providers"></ul>
         </div>
+
+        <div class="panel">
+          <div class="row between">
+            <h2>Telegram</h2>
+            <span id="tg-status" class="summary">cargando…</span>
+          </div>
+          <p class="muted verify-line">
+            Bot por long polling (no necesita URL pública). El token vive en <code>app.json</code>
+            (la casa) y nunca se muestra completo.
+          </p>
+          <label class="field"><span>token del bot</span>
+            <input id="tg-token" type="password" autocomplete="off" spellcheck="false"
+              placeholder="123456:ABC… (dejar vacío para no cambiar)" />
+          </label>
+          <label class="field"><span>chats autorizados (ids separados por coma)</span>
+            <input id="tg-chats" spellcheck="false" placeholder="123456789, -1001234567890" />
+          </label>
+          <label class="field"><span>modelo de transcripción (voz)</span>
+            <input id="tg-transcribe" spellcheck="false" placeholder="whisper-1" />
+          </label>
+          <details class="tg-help">
+            <summary>¿Cómo habilito mi chat?</summary>
+            <ol>
+              <li>Creá el bot con <b>@BotFather</b> (<code>/newbot</code>) y pegá el token acá.</li>
+              <li>Guardá y mandale cualquier mensaje al bot: si tu chat no está autorizado, te
+                responde tu <b>chat id</b>.</li>
+              <li>Agregá ese id a <strong>chats autorizados</strong> y volvé a guardar.</li>
+            </ol>
+          </details>
+          <div class="row">
+            <button id="tg-save" class="btn primary" type="button">guardar</button>
+            <button id="tg-test" class="btn" type="button">probar token</button>
+            <span id="tg-msg" class="summary"></span>
+          </div>
+        </div>
       </section>
 
       <dialog id="folder-modal" class="modal folder-modal">

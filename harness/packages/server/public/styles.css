@@ -613,6 +613,8 @@ body.resizing * { cursor: col-resize !important; }
   word-break: break-word;
 }
 .chip.err { border-left-color: var(--danger); color: var(--danger); }
+.chip.ok { border-left-color: var(--ok); color: var(--ok); }
+.chip.warn { border-left-color: var(--warn); color: var(--warn); }
 details.reasoning { margin-top: 6px; }
 details.reasoning > summary { color: var(--muted); cursor: pointer; font-size: 12.5px; }
 details.reasoning .body { color: var(--muted); white-space: pre-wrap; margin-top: 4px; border-left: 1px solid var(--border); padding-left: 10px; }

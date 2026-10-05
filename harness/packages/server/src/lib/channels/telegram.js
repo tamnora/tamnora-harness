@@ -3,7 +3,7 @@
 // inline. Cada chat mapea a una sesion del harness.
 
 import { randomUUID } from 'node:crypto';
-import { runAgent, createTools, resolveMode, summarizeToolCall } from '../core.js';
+import { runAgent, createTools, resolveMode, summarizeToolCall, listProviderModels, PROVIDER_META } from '../core.js';
 import { resolveExistingDir } from '../workspace.js';
 
 const API = 'https://api.telegram.org';
@@ -11,11 +11,12 @@ const API = 'https://api.telegram.org';
 const HELP = [
   'Tamnora Harness — bot',
   '',
+  '/menu — panel con botones (modelo, modo, proveedor)',
   '/new — nueva sesión',
   '/status — proveedor, modelo, modo y sesión',
-  '/model <id> — cambia el modelo',
-  '/provider <id> — cambia el proveedor',
-  '/mode plan|build — cambia el modo',
+  '/model [id] — cambia el modelo (sin id: lista con botones)',
+  '/provider [id] — cambia el proveedor (sin id: lista)',
+  '/mode [plan|build] — cambia el modo (sin arg: panel)',
   '/stop — cancela la respuesta en curso',
   '/help — esta ayuda',
   '',
@@ -42,6 +43,17 @@ async function tg(token, method, payload) {
   return data.result;
 }
 
+/** Valida un token consultando `getMe`. Devuelve `{ ok, username, name }` o `{ ok:false, error }`. */
+export async function getTelegramBotInfo(token) {
+  if (!token) return { ok: false, error: 'Falta el token.' };
+  try {
+    const result = await tg(token, 'getMe', {});
+    return { ok: true, username: result?.username ?? null, name: result?.first_name ?? null };
+  } catch (error) {
+    return { ok: false, error: error?.message ?? String(error) };
+  }
+}
+
 async function downloadFile(token, fileId) {
   const file = await tg(token, 'getFile', { file_id: fileId });
   const res = await fetch(`${API}/file/bot${token}/${file.file_path}`);
@@ -58,6 +70,15 @@ function splitMessage(text, max = 3900) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Linea de cierre del turno (rondas, herramientas, duración). */
+export function completionFooter(stopReason, rounds, toolCalls, durationMs) {
+  const parts = [`${rounds ?? '?'} ronda${rounds === 1 ? '' : 's'}`];
+  if (toolCalls) parts.push(`${toolCalls} herramienta${toolCalls === 1 ? '' : 's'}`);
+  if (durationMs > 0) parts.push(durationMs >= 1000 ? `${(durationMs / 1000).toFixed(1)}s` : `${durationMs}ms`);
+  const maxed = stopReason === 'max_rounds';
+  return `${maxed ? '⚠ máximo de rondas' : '✓ terminado'} · ${parts.join(' · ')}`;
+}
+
 /**
  * Arranca el canal de Telegram. Devuelve `{ stop, notify }` o `null` sin token.
  */
@@ -66,6 +87,7 @@ export function startTelegramChannel(ctx, { token, allowedChatIds = [], transcri
   const allowed = new Set(allowedChatIds.map(String));
   const controllers = new Map();
   const ownSessions = new Set();
+  const modelChoices = new Map();
   let running = true;
   let offset = 0;
 
@@ -193,6 +215,7 @@ export function startTelegramChannel(ctx, { token, allowedChatIds = [], transcri
     const controller = new AbortController();
     controllers.set(String(chatId), controller);
     ownSessions.add(sessionId);
+    const startedAt = Date.now();
     const message = await send(chatId, '…');
     let full = '';
     let activity = '';
@@ -232,8 +255,24 @@ export function startTelegramChannel(ctx, { token, allowedChatIds = [], transcri
           }
         },
       });
-      await edit(chatId, message.message_id, result.content?.trim() || full || '(sin texto)');
-      ctx.store.addMessages(sessionId, result.messages.slice(messages.length));
+      const newMessages = result.messages.slice(messages.length);
+      const toolCalls = newMessages.filter((m) => m.role === 'tool').length;
+      const durationMs = Date.now() - startedAt;
+      let body = result.content?.trim() || full.trim();
+      if (!body) {
+        if (result.stopReason === 'max_rounds') {
+          body = `⚠ El agente alcanzó el máximo de rondas (${result.rounds}) sin respuesta final.${
+            toolCalls ? ` Hizo ${toolCalls} herramientas.` : ''
+          } Pedile que continúe o subí maxRounds.`;
+        } else if (toolCalls) {
+          body = '✓ El agente terminó sus herramientas, pero no devolvió un mensaje final.';
+        } else {
+          body = '(sin texto)';
+        }
+      }
+      const footer = completionFooter(result.stopReason, result.rounds, toolCalls, durationMs);
+      await edit(chatId, message.message_id, `${body}\n\n— ${footer}`);
+      ctx.store.addMessages(sessionId, newMessages);
       ctx.store.touchSession(sessionId, { provider: providerId, model });
     } catch (error) {
       await edit(chatId, message.message_id, error?.name === 'AbortError' ? 'Cancelado.' : `Error: ${error?.message ?? error}`);
@@ -244,12 +283,71 @@ export function startTelegramChannel(ctx, { token, allowedChatIds = [], transcri
     }
   }
 
+  async function sendMenu(chatId) {
+    const sessionId = ensureSession(chatId);
+    const session = ctx.store.getSession(sessionId);
+    const providerId = session?.provider || ctx.effectiveProviderId();
+    const model = session?.model || ctx.effectiveModel() || '—';
+    const mode = resolveMode(ctx.effectiveMode());
+    const text = ['⚙ Panel', `proveedor: ${providerId}`, `modelo: ${model}`, `modo: ${mode.label}`].join('\n');
+    await send(chatId, text, {
+      reply_markup: {
+        inline_keyboard: [
+          [
+            { text: mode.id === 'plan' ? '● Plan' : 'Plan', callback_data: 'mode:plan' },
+            { text: mode.id === 'agent' ? '● Build' : 'Build', callback_data: 'mode:agent' },
+          ],
+          [
+            { text: 'modelos', callback_data: 'menu:models' },
+            { text: 'proveedores', callback_data: 'menu:providers' },
+          ],
+          [
+            { text: '🆕 nueva', callback_data: 'menu:new' },
+            { text: '⏹ detener', callback_data: 'menu:stop' },
+          ],
+        ],
+      },
+    });
+  }
+
+  async function sendModels(chatId) {
+    const sessionId = ensureSession(chatId);
+    const providerId = ctx.store.getSession(sessionId)?.provider || ctx.effectiveProviderId();
+    const models = await listProviderModels({
+      ...ctx.providerSettings(providerId),
+      apiKey: ctx.apiKeyFor(providerId),
+    }).catch(() => []);
+
+    const current = ctx.store.getSession(sessionId)?.model || ctx.effectiveModel();
+    if (!models?.length) return send(chatId, 'No pude listar modelos. Usá /model <id>.');
+    const capped = models.slice(0, 12);
+    modelChoices.set(String(chatId), capped.map((m) => m.id));
+    const rows = capped.map((m, i) => [
+      { text: `${m.id === current ? '● ' : ''}${m.label || m.id}`, callback_data: `model:${i}` },
+    ]);
+    rows.push([{ text: '‹ panel', callback_data: 'menu:home' }]);
+    await send(chatId, `Modelos de ${providerId} (elegí uno):`, { reply_markup: { inline_keyboard: rows } });
+    if (models.length > capped.length) {
+      send(chatId, `Hay ${models.length} modelos; mostré 12. Para otro, usá /model <id>.`).catch(() => {});
+    }
+  }
+
+  async function sendProviders(chatId) {
+    const custom = ctx.customProviderDefs?.() ?? [];
+    const ids = [...new Set([...PROVIDER_META.map((p) => p.id), ...custom.map((p) => p.id)])];
+    const current = ctx.effectiveProviderId();
+    const rows = ids.map((id) => [{ text: `${id === current ? '● ' : ''}${id}`, callback_data: `provider:${id}` }]);
+    rows.push([{ text: '‹ panel', callback_data: 'menu:home' }]);
+    await send(chatId, 'Proveedores (elegí uno):', { reply_markup: { inline_keyboard: rows } });
+  }
+
   async function handleCommand(chatId, text) {
     const [raw, ...rest] = text.slice(1).split(/\s+/);
     const cmd = raw.toLowerCase();
     const arg = rest.join(' ').trim();
     const sessionId = ctx.store.getSetting(sessionKey(chatId));
     if (cmd === 'start' || cmd === 'help' || cmd === 'ayuda') return send(chatId, HELP);
+    if (cmd === 'menu' || cmd === 'panel' || cmd === 'config') return sendMenu(chatId);
     if (cmd === 'new' || cmd === 'nueva') {
       ctx.store.setSetting(sessionKey(chatId), null);
       return send(chatId, 'Nueva sesión. Mandá tu mensaje.');
@@ -261,20 +359,20 @@ export function startTelegramChannel(ctx, { token, allowedChatIds = [], transcri
         `proveedor: ${session?.provider || ctx.effectiveProviderId()}\nmodelo: ${session?.model || ctx.effectiveModel() || '—'}\nmodo: ${ctx.effectiveMode()}\nsesión: ${session?.title || '—'}`
       );
     }
-    if (cmd === 'model') {
-      if (!arg) return send(chatId, `modelo actual: ${ctx.effectiveModel() || '—'}`);
+    if (cmd === 'model' || cmd === 'modelo') {
+      if (!arg) return sendModels(chatId);
       ctx.store.setSetting('activeModel', arg);
       if (sessionId) ctx.store.touchSession(sessionId, { model: arg });
       return send(chatId, `modelo: ${arg}`);
     }
-    if (cmd === 'provider') {
-      if (!arg) return send(chatId, `proveedor actual: ${ctx.effectiveProviderId()}`);
+    if (cmd === 'provider' || cmd === 'proveedor') {
+      if (!arg) return sendProviders(chatId);
       ctx.store.setSetting('activeProvider', arg);
       if (sessionId) ctx.store.touchSession(sessionId, { provider: arg });
       return send(chatId, `proveedor: ${arg}`);
     }
     if (cmd === 'mode' || cmd === 'modo') {
-      if (!arg) return send(chatId, `modo actual: ${ctx.effectiveMode()}`);
+      if (!arg) return sendMenu(chatId);
       const id = arg.toLowerCase() === 'build' ? 'agent' : arg.toLowerCase();
       ctx.store.setSetting('activeMode', resolveMode(id).id);
       return send(chatId, `modo: ${resolveMode(id).label}`);
@@ -329,10 +427,46 @@ export function startTelegramChannel(ctx, { token, allowedChatIds = [], transcri
   }
 
   async function handleCallback(query) {
-    const [_, askId, action] = String(query.data ?? '').split(':');
-    if (askId) ctx.approvals.decide(askId, action === 'allow');
-    await tg(token, 'answerCallbackQuery', { callback_query_id: query.id, text: action === 'allow' ? 'Permitido' : 'Denegado' }).catch(() => null);
-    if (query.message) {
+    const chatId = String(query.message?.chat.id ?? '');
+    const [kind, a, b] = String(query.data ?? '').split(':');
+    let toast = '';
+
+    if (kind === 'perm') {
+      ctx.approvals.decide(a, b === 'allow');
+      toast = b === 'allow' ? 'Permitido' : 'Denegado';
+    } else if (kind === 'mode') {
+      ctx.store.setSetting('activeMode', resolveMode(a).id);
+      toast = `Modo ${resolveMode(a).label}`;
+    } else if (kind === 'provider') {
+      ctx.store.setSetting('activeProvider', a);
+      const sid = ctx.store.getSetting(sessionKey(chatId));
+      if (sid) ctx.store.touchSession(sid, { provider: a });
+      toast = `Proveedor ${a}`;
+    } else if (kind === 'model') {
+      const id = (modelChoices.get(chatId) ?? [])[Number(a)];
+      if (id) {
+        ctx.store.setSetting('activeModel', id);
+        const sid = ctx.store.getSetting(sessionKey(chatId));
+        if (sid) ctx.store.touchSession(sid, { model: id });
+        toast = `Modelo ${id}`;
+      }
+    } else if (kind === 'menu') {
+      if (a === 'models') await sendModels(chatId);
+      else if (a === 'providers') await sendProviders(chatId);
+      else if (a === 'home') await sendMenu(chatId);
+      else if (a === 'new') {
+        ctx.store.setSetting(sessionKey(chatId), null);
+        await send(chatId, 'Nueva sesión. Mandá tu mensaje.');
+      } else if (a === 'stop') {
+        controllers.get(chatId)?.abort();
+        await send(chatId, 'Cancelando…');
+      }
+      toast = 'ok';
+    }
+
+    await tg(token, 'answerCallbackQuery', { callback_query_id: query.id, text: toast }).catch(() => null);
+    // Solo los permisos cierran su tarjeta; el panel conserva los botones.
+    if (kind === 'perm' && query.message) {
       await tg(token, 'editMessageReplyMarkup', { chat_id: query.message.chat.id, message_id: query.message.message_id }).catch(() => null);
     }
   }

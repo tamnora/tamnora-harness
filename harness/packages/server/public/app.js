@@ -178,7 +178,7 @@ function activateTab(name) {
   hideMoreMenu();
   if (name === 'runs') refreshRuns();
   if (name === 'providers') refreshProviders();
-  if (name === 'ajustes') { refreshMcp(); refreshSkills(); }
+  if (name === 'ajustes') { refreshMcp(); refreshSkills(); refreshChannels(); }
 }
 
 document.querySelectorAll('.tab[data-tab]').forEach((t) =>
@@ -1531,6 +1531,25 @@ function handleAgentEvent(event, data, turn) {
   return true;
 }
 
+function formatDuration(ms) {
+  const value = Number(ms) || 0;
+  if (value <= 0) return '';
+  return value >= 1000 ? `${(value / 1000).toFixed(1)}s` : `${value}ms`;
+}
+
+/** Cierre del turno: siempre deja un resumen visible (rondas, tools, tiempo). */
+function renderCompletion(message, data) {
+  const tools = Number(data.toolCalls) || 0;
+  const parts = [`${data.rounds ?? '?'} ronda${data.rounds === 1 ? '' : 's'}`];
+  if (tools) parts.push(`${tools} herramienta${tools === 1 ? '' : 's'}`);
+  const duration = formatDuration(data.durationMs);
+  if (duration) parts.push(duration);
+  if (data.tokens?.total_tokens) parts.push(`${Number(data.tokens.total_tokens).toLocaleString('es')} tokens`);
+  const maxed = data.stopReason === 'max_rounds';
+  message.tools.appendChild(el('div', maxed ? 'chip warn' : 'chip ok', `${maxed ? '⚠ máximo de rondas' : '✓ terminado'} · ${parts.join(' · ')}`));
+  scrollMessages(paneOf(message));
+}
+
 function handleChatEvent(event, data, turn) {
   if (handleAgentEvent(event, data, turn)) return;
   if (event === 'agent_start') {
@@ -1603,7 +1622,23 @@ function handleChatEvent(event, data, turn) {
     turn.assistant().tools.appendChild(el('div', 'chip err', `✗ ${data.message}`));
   } else if (event === 'done') {
     setActivity(turn.active, null);
-    if (!data.content && !turn.sawText) setText(turn.assistant(), '(sin texto)');
+    const finalText = (turn.active?.textEl?.textContent ?? '').trim();
+    const tools = Number(data.toolCalls) || 0;
+    if (!finalText) {
+      if (data.stopReason === 'max_rounds') {
+        setText(
+          turn.assistant(),
+          `⚠ El agente alcanzó el máximo de rondas (${data.rounds ?? '?'}) sin dejar una respuesta final.${
+            tools ? ` Hizo ${tools} llamadas a herramientas.` : ''
+          } Pedile que continúe o subí \`maxRounds\`.`
+        );
+      } else if (tools) {
+        setText(turn.assistant(), '✓ El agente terminó sus herramientas, pero no devolvió un mensaje final.');
+      } else {
+        setText(turn.assistant(), '(sin texto)');
+      }
+    }
+    renderCompletion(turn.active, data);
     updateStatus({ rounds: data.rounds, stopReason: data.stopReason });
     addTokens(data.tokens);
   } else if (event === 'aborted') {
@@ -2361,6 +2396,10 @@ const mcpForm = $('#mcp-form');
 const skillListEl = $('#skill-list');
 const skillModal = $('#skill-modal');
 const skillForm = $('#skill-form');
+const tgTokenEl = $('#tg-token');
+const tgChatsEl = $('#tg-chats');
+const tgTranscribeEl = $('#tg-transcribe');
+const tgStatusEl = $('#tg-status');
 
 function setStatus(node, text, cls = '') {
   const elNode = $(node);
@@ -2575,6 +2614,55 @@ async function submitSkill(event) {
   refreshSkills();
 }
 
+async function refreshChannels() {
+  if (!tgStatusEl) return;
+  const data = await api('/api/channels').catch(() => null);
+  if (!data?.telegram) return;
+  const tg = data.telegram;
+  tgStatusEl.className = `summary${tg.running ? ' ok' : ''}`;
+  tgStatusEl.textContent = tg.running
+    ? `activo${tg.tokenHint ? ` · ${tg.tokenHint}` : ''}`
+    : tg.tokenSet
+      ? 'token guardado (bot detenido)'
+      : 'sin configurar';
+  if (tgChatsEl && document.activeElement !== tgChatsEl) {
+    tgChatsEl.value = (tg.allowedChatIds ?? []).join(', ');
+  }
+  if (tgTranscribeEl && document.activeElement !== tgTranscribeEl) {
+    tgTranscribeEl.value = tg.transcribeModel ?? 'whisper-1';
+  }
+  if (tgTokenEl && document.activeElement !== tgTokenEl) {
+    tgTokenEl.value = '';
+    tgTokenEl.placeholder = tg.tokenHint ? `${tg.tokenHint} (dejar vacío para no cambiar)` : '123456:ABC…';
+  }
+}
+
+async function submitChannel() {
+  if (!tgTokenEl) return;
+  setStatus('#tg-msg', 'guardando…');
+  const body = {
+    allowedChatIds: tgChatsEl?.value ?? '',
+    transcribeModel: tgTranscribeEl?.value.trim() || 'whisper-1',
+  };
+  const token = tgTokenEl.value.trim();
+  if (token) body.token = token;
+  const data = await api('/api/channels/telegram', { method: 'PUT', body }).catch((e) => ({ error: e.message }));
+  if (data?.error) return setStatus('#tg-msg', data.error, 'err');
+  setStatus('#tg-msg', data.telegram?.running ? 'guardado · bot activo' : 'guardado', 'ok');
+  refreshChannels();
+}
+
+async function testChannel() {
+  if (!tgTokenEl) return;
+  setStatus('#tg-msg', 'probando…');
+  const data = await api('/api/channels/telegram/test', {
+    method: 'POST',
+    body: { token: tgTokenEl.value.trim() },
+  }).catch((e) => ({ ok: false, error: e.message }));
+  if (data?.ok) setStatus('#tg-msg', `token OK${data.username ? ` · @${data.username}` : ''}`, 'ok');
+  else setStatus('#tg-msg', data?.error || 'token inválido', 'err');
+}
+
 async function importMcp() {
   const input = $('#mcp-import');
   const value = input.value.trim();
@@ -2622,6 +2710,8 @@ if (mcpListEl) {
     }
   });
   $('#mcp-reload').addEventListener('click', () => refreshMcp({ connect: true }));
+  $('#tg-save')?.addEventListener('click', submitChannel);
+  $('#tg-test')?.addEventListener('click', testChannel);
   $('#mcp-close').addEventListener('click', closeMcpForm);
   $('#mf-cancel').addEventListener('click', closeMcpForm);
   $('#mf-transport').addEventListener('change', syncMcpFormFields);

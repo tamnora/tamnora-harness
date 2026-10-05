@@ -20,7 +20,7 @@ import { skillsPrompt } from './lib/skills.js';
 import { createApprovalBroker } from './lib/approvals.js';
 import { createRunManager } from './lib/runManager.js';
 import { createProcManager } from './lib/procs.js';
-import { startChannels } from './lib/channels/index.js';
+import { createChannelsManager } from './lib/channels/index.js';
 import { createAgentTools } from './lib/agentTools.js';
 import { createStaticHandler } from './static.js';
 import { requireLogin, requireCsrf } from './auth.js';
@@ -32,6 +32,7 @@ import { registerModels } from './routes/models.js';
 import { registerProviders } from './routes/providers.js';
 import { registerMcp } from './routes/mcp.js';
 import { registerSkills } from './routes/skills.js';
+import { registerChannels } from './routes/channels.js';
 import { registerProcs } from './routes/procs.js';
 import { registerPreview } from './routes/preview.js';
 import { registerChat } from './routes/chat.js';
@@ -171,10 +172,11 @@ export async function createTamnoraServer({
   ctx.agentTools = createAgentTools(ctx);
 
   // Canales de mensajeria (Telegram via long polling) si hay token.
-  const channels = telegram
-    ? startChannels(ctx, { log: (message) => process.stderr.write(`${message}\n`) })
-    : { channels: [], enabled: false, stop() {} };
-  ctx.telegram = channels.enabled;
+  const channels = createChannelsManager(ctx, {
+    enabled: telegram,
+    log: (message) => process.stderr.write(`${message}\n`),
+  });
+  channels.load();
   ctx.channels = channels;
 
   const routes = [];
@@ -201,6 +203,7 @@ export async function createTamnoraServer({
   registerProviders(route, ctx);
   registerMcp(route, ctx);
   registerSkills(route, ctx);
+  registerChannels(route, ctx);
   registerProcs(route, ctx);
   const preview = registerPreview(route, ctx);
   registerChat(route, ctx);

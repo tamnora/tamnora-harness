@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createTamnoraServer } from '../src/index.js';
 import { setHome, ensureApp, readApp, writeApp, makeUser } from '../../core/src/index.js';
+import { completionFooter } from '../src/lib/channels/telegram.js';
 
 const fakeProvider = {
   id: 'fake',
@@ -220,6 +221,89 @@ test('keeps a run alive after the client disconnects and can stop it', async () 
     assert.equal(after.running, false);
   } finally {
     release();
+    await instance.close();
+  }
+});
+
+test('done reports max_rounds and the tool count when the model never answers', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-loop-'));
+  await writeFile(path.join(cwd, 'a.txt'), 'hola');
+  let seq = 0;
+  const provider = {
+    id: 'loop',
+    async streamChat() {
+      seq += 1;
+      return {
+        content: '',
+        reasoning: '',
+        toolCalls: [
+          { id: `call_${seq}`, function: { name: 'read', arguments: JSON.stringify({ path: 'a.txt' }) } },
+        ],
+      };
+    },
+  };
+  const { instance, base } = await startServer({ cwd, resolveProvider: () => ({ provider, config: {} }) });
+  try {
+    const sse = await (
+      await fetch(`${base}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ input: 'leé', model: 'm', maxRounds: 2 }),
+      })
+    ).text();
+    assert.match(sse, /event: done/);
+    assert.match(sse, /"stopReason":"max_rounds"/);
+    const match = sse.match(/"toolCalls":(\d+)/);
+    assert.ok(match && Number(match[1]) >= 2, 'el done debe reportar las tools usadas');
+    assert.match(sse, /"durationMs":\d+/);
+  } finally {
+    await instance.close();
+  }
+});
+
+test('completionFooter resume el cierre del turno', () => {
+  assert.equal(completionFooter('end_turn', 1, 0, 0), '✓ terminado · 1 ronda');
+  assert.equal(completionFooter('end_turn', 3, 5, 1200), '✓ terminado · 3 rondas · 5 herramientas · 1.2s');
+  assert.match(completionFooter('max_rounds', 2, 2, 300), /^⚠ máximo de rondas · 2 rondas · 2 herramientas · 300ms$/);
+});
+
+test('configures Telegram from the console (masked token)', async () => {
+  const { instance, base } = await startServer({ telegram: false });
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    let data = await (await fetch(`${base}/api/channels`)).json();
+    assert.equal(data.telegram.tokenSet, false);
+    assert.equal(data.telegram.transcribeModel, 'whisper-1');
+
+    let res = await fetch(`${base}/api/channels/telegram`, {
+      method: 'PUT',
+      headers: json,
+      body: JSON.stringify({ allowedChatIds: '123, 456', transcribeModel: '' }),
+    });
+    data = await res.json();
+    assert.deepEqual(data.telegram.allowedChatIds, ['123', '456']);
+    assert.equal(data.telegram.transcribeModel, 'whisper-1');
+
+    res = await fetch(`${base}/api/channels/telegram`, {
+      method: 'PUT',
+      headers: json,
+      body: JSON.stringify({ token: '123456:ABCDEFghij' }),
+    });
+    data = await res.json();
+    assert.equal(data.telegram.tokenSet, true);
+    assert.match(data.telegram.tokenHint, /ghij$/);
+    assert.doesNotMatch(JSON.stringify(data), /ABCDEF/);
+
+    // Mandar la mascara no pisa el token real.
+    res = await fetch(`${base}/api/channels/telegram`, {
+      method: 'PUT',
+      headers: json,
+      body: JSON.stringify({ token: data.telegram.tokenHint, allowedChatIds: ['1'] }),
+    });
+    data = await res.json();
+    assert.equal(data.telegram.tokenSet, true);
+    assert.match(data.telegram.tokenHint, /ghij$/);
+  } finally {
     await instance.close();
   }
 });

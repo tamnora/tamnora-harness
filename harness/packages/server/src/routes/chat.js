@@ -239,6 +239,7 @@ export function registerChat(route, ctx) {
     const prefixLength = messages.length;
 
     (async () => {
+      const startedAt = Date.now();
       const partials = createPartialThrottle(300, (name, payload) => ctx.runs.emit(sessionId, name, payload));
       try {
         const result = await runAgent({
@@ -293,7 +294,9 @@ export function registerChat(route, ctx) {
         const title =
           current && (!current.title || current.title === 'Nueva sesión') ? input.slice(0, 60) : undefined;
         ctx.store.touchSession(sessionId, { provider: providerId, model, title });
-        if (result.stopReason === 'aborted') ctx.runs.emit(sessionId, 'aborted', {});
+        const toolCalls = newMessages.filter((message) => message.role === 'tool').length;
+        const durationMs = Date.now() - startedAt;
+        if (result.stopReason === 'aborted') ctx.runs.emit(sessionId, 'aborted', { durationMs, toolCalls });
         else
           ctx.runs.emit(sessionId, 'done', {
             sessionId,
@@ -301,6 +304,8 @@ export function registerChat(route, ctx) {
             rounds: result.rounds,
             stopReason: result.stopReason,
             tokens: result.usage ?? null,
+            toolCalls,
+            durationMs,
           });
       } catch (error) {
         partials.flush();
