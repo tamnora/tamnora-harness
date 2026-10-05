@@ -164,7 +164,7 @@ pnpm tamnora doctor            # verifica Node, casa, puerto y base
 |---|---|
 | `GET /api/health`, `GET /api/providers`, `GET /api/models?provider=` | estado, proveedores y modelos |
 | `PUT /api/providers/:id`, `DELETE`, `POST /api/providers/:id/test` | alta/baja/edicion y prueba |
-| `GET/PUT /api/settings` | provider/model activos |
+| `GET/PUT /api/settings` | provider/model activos y límites (`maxRounds`/`maxTokens`/`maxDurationMs`) |
 | `GET/POST /api/sessions`, `GET/DELETE /api/sessions/:id` | sesiones + mensajes (`POST` acepta `cwd`) |
 | `POST /api/sessions/:id/truncate` | borra desde `fromId` (editar/regenerar/borrar en la consola) |
 | `GET /api/search?q=` | busca en titulos de sesion y contenido de mensajes (para la command palette) |
@@ -180,6 +180,12 @@ pnpm tamnora doctor            # verifica Node, casa, puerto y base
 
 - El chat usa `POST` + `fetch` con `ReadableStream` (no `EventSource`). El cliente
   parsea frames `event:`/`data:`/`id:`.
+- **Ajustes y accesos de la consola**: el panel *ajustes* usa **pestañas**
+  (Agente · Sesiones · MCP · Skills · Telegram · Límites) con ancho acotado; el
+  bloque modo/proveedor/modelo/auto se comparte (se muda de slot) entre la
+  pestaña Agente y el modal. El footer `#statusbar` abre ese modal al hacer
+  click, y el input del chat muestra un menú de comandos `/` al escribir `/`
+  (flechas + Enter; los comandos sin argumento se ejecutan al elegir).
 - **Actividad de tools colapsable**: las tarjetas de tools de lectura
   (`read/list/glob/grep/fetch_url/git_*`) salen **colapsadas** (y `task`); al hacer
   click se despliega args + resultado. El SSE manda un `preview` (no el volcado
@@ -209,6 +215,16 @@ pnpm tamnora doctor            # verifica Node, casa, puerto y base
 - Parciales SSE con throttle de 300 ms (`createPartialThrottle` en `routes/chat.js`).
 - Tokens: los parsers capturan `usage`; `runAgent` agrega por ronda y lo persiste en
   `messages.tokens_in/out`.
+- **Agente autonomo**: `runAgent` sigue hasta que el modelo deja de pedir tools
+  (`end_turn`); `maxRounds` es un techo de seguridad **opcional** (0 = sin limite,
+  default). Los frenos son: **no-progreso** (una misma llamada `name+args` repetida
+  `repeatLimit` veces, default 3, deja de ejecutarse; 2 rondas sin llamadas nuevas
+  cortan con `stopReason: 'no_progress'`) y presupuestos opcionales `maxTokens` /
+  `maxDurationMs` (`stopReason: 'budget'`). Al cortar, una **ronda final** sin tools
+  pide un resumen (`wrappedUp: true`) para no quedar sin respuesta. La consola ofrece
+  el boton **Continuar** (`continuable` en el evento `done`); en TUI/Telegram se
+  responde "continua". `maxRounds`/`maxTokens`/`maxDurationMs` se pueden fijar en
+  `tamnora.json` o persistir desde `PUT /api/settings`.
 
 ### Canales de mensajeria
 
@@ -230,8 +246,18 @@ HTTP y stdio. `connectMcpServer` elige el transporte (`mcpTransport`): `{ "url":
 ```jsonc
 // tamnora.json -> mcp[]   (las rutas son relativas al cwd = raiz del repo)
 { "id": "echo", "name": "Echo", "type": "stdio", "command": "node", "args": ["harness/scripts/mcp-echo-server.mjs"], "enabled": true }
+// credenciales por env (nunca por parametros): MYSQL_PASSWORD = "env:MYSQL_PASSWORD"
+{ "id": "db", "type": "stdio", "command": "node", "args": ["db-mcp.mjs"], "env": { "MYSQL_PASSWORD": "env:MYSQL_PASSWORD" } }
 ```
 
+- **Entorno confinado**: los MCP stdio **no heredan `process.env`**. Reciben solo un
+  baseline seguro (`PATH`, `HOME`, `TEMP`, ...) mas el `env` declarado, resuelto con
+  `env:VAR` (`core/src/config/secrets.js`). Para un MCP de confianza que necesite el
+  entorno completo, `"inheritEnv": true`. Las credenciales se pasan por `env`, no en
+  los argumentos de cada llamada.
+- **Redaccion**: los resultados MCP pasan por `redactSecrets` (`core/src/redact.js`),
+  que tapa valores de variables sensibles y patrones de tokens (`npm_…`, `sk-…`,
+  `ghp_…`, ...). `/api/mcp` devuelve el `env` **enmascarado** (`maskEnv`).
 - Las tools se exponen como `mcp__<servidor>__<tool>` (sanitizado, max. 64 chars) y se
   combinan con las locales en `createTools({ mcp })`.
 - **Recursos y prompts**: al conectar, si el server los anuncia se listan y se

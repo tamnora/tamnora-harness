@@ -85,6 +85,8 @@ export async function tuiCommand(argv) {
     onModeChange: (id) => store.setSetting('activeMode', id),
     systemPrompt: promptFor(mode),
     maxRounds: num(values['max-steps'], config.maxRounds),
+    maxTokens: config.maxTokens,
+    maxDurationMs: config.maxDurationMs,
     toolOptions: {
       root: cwd,
       enabled: enabledFor(mode),

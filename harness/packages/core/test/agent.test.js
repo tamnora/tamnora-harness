@@ -235,3 +235,96 @@ test('agent aggregates usage and stamps tokens on assistant messages', async () 
   assert.equal(assistants[1].tokens_in, 20);
   assert.equal(assistants[1].tokens_out, 5);
 });
+
+test('agent sigue solo hasta end_turn sin tope de rondas', async () => {
+  let round = 0;
+  const provider = {
+    async streamChat(_config, { tools }) {
+      if (!tools || tools.length === 0) return { content: 'listo', reasoning: '', toolCalls: [] };
+      round += 1;
+      if (round <= 10) {
+        return {
+          content: '',
+          reasoning: '',
+          toolCalls: [{ id: `c${round}`, function: { name: 'step', arguments: JSON.stringify({ n: round }) } }],
+        };
+      }
+      return { content: 'terminado', reasoning: '', toolCalls: [] };
+    },
+  };
+
+  const result = await runAgent({
+    provider,
+    config: {},
+    model: 'm',
+    messages: [{ role: 'user', content: 'x' }],
+    tools: [{ type: 'function', function: { name: 'step', parameters: {} } }],
+    execute: async () => 'ok',
+  });
+
+  assert.equal(result.stopReason, 'end_turn');
+  assert.equal(result.rounds, 11);
+  assert.equal(result.content, 'terminado');
+});
+
+test('agent corta por no progreso y cierra con resumen sin tools', async () => {
+  const provider = {
+    async streamChat(_config, { tools }) {
+      if (!tools || tools.length === 0) return { content: 'resumen final', reasoning: '', toolCalls: [] };
+      return {
+        content: '',
+        reasoning: '',
+        toolCalls: [{ id: 'x', function: { name: 'noop', arguments: '{}' } }],
+      };
+    },
+  };
+  let executions = 0;
+  const result = await runAgent({
+    provider,
+    config: {},
+    model: 'm',
+    messages: [{ role: 'user', content: 'x' }],
+    tools: [{ type: 'function', function: { name: 'noop', parameters: {} } }],
+    execute: async () => {
+      executions += 1;
+      return 'ok';
+    },
+    repeatLimit: 2,
+  });
+
+  assert.equal(result.stopReason, 'no_progress');
+  assert.equal(result.wrappedUp, true);
+  assert.equal(result.content, 'resumen final');
+  assert.equal(executions, 2);
+});
+
+test('agent respeta el presupuesto de tokens y cierra con resumen', async () => {
+  let round = 0;
+  const provider = {
+    async streamChat(_config, { tools }) {
+      if (!tools || tools.length === 0) {
+        return { content: 'cierre', reasoning: '', toolCalls: [], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } };
+      }
+      round += 1;
+      return {
+        content: '',
+        reasoning: '',
+        toolCalls: [{ id: `c${round}`, function: { name: 'step', arguments: JSON.stringify({ n: round }) } }],
+        usage: { prompt_tokens: 10, completion_tokens: 10, total_tokens: 20 },
+      };
+    },
+  };
+
+  const result = await runAgent({
+    provider,
+    config: {},
+    model: 'm',
+    messages: [{ role: 'user', content: 'x' }],
+    tools: [{ type: 'function', function: { name: 'step', parameters: {} } }],
+    execute: async () => 'ok',
+    maxTokens: 50,
+  });
+
+  assert.equal(result.stopReason, 'budget');
+  assert.equal(result.content, 'cierre');
+});

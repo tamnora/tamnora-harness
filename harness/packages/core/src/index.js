@@ -1,4 +1,14 @@
 export { getEnv, envValue } from './env.js';
+export {
+  redactSecrets,
+  redactDeep,
+  secretValues,
+  isSecretName,
+  maskSecret,
+  maskEnv,
+  REDACTED,
+} from './redact.js';
+export { resolveApiKey, resolveEnvMap } from './config/secrets.js';
 export { ensureUtf8Console } from './console.js';
 export { MAX_TOOL_ROUNDS, runAgent, parseToolArguments } from './agent/runAgent.js';
 export { estimateTokens, trimContext } from './agent/context.js';
@@ -20,10 +30,12 @@ export {
   connectMcpServer,
   connectMcpHttpServer,
   connectMcpStdioServer,
+  childEnv,
   buildMcpRegistry,
   mcpTransport,
   qualifiedToolName,
   mcpToolToDefinition,
+  mcpResultToText,
 } from './mcp/index.js';
 export {
   loadConfig,
@@ -65,7 +77,7 @@ export {
   toRel,
 } from './tools/index.js';
 export { Store, openDatabase } from './storage/sqlite.js';
-export { runTask, resolveApiKey } from './eval/runTask.js';
+export { runTask } from './eval/runTask.js';
 export { loadDataset } from './eval/dataset.js';
 export { runDataset, extractToolCalls } from './eval/runner.js';
 export { summarize } from './eval/report.js';

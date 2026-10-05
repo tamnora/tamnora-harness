@@ -11,6 +11,7 @@ import {
   mcpResourceToText,
   mcpPromptToText,
 } from './common.js';
+import { resolveEnvMap } from '../config/secrets.js';
 
 /**
  * On Windows, bare commands like `npx`/`uvx` are `.cmd` shims that require a
@@ -25,10 +26,48 @@ function shouldUseShell(server, command) {
   return true;
 }
 
+// Variables minimas para que un proceso hijo comun (node, npx, uvx) arranque.
+const BASE_ENV_KEYS = [
+  'PATH',
+  'PATHEXT',
+  'SystemRoot',
+  'windir',
+  'ComSpec',
+  'TEMP',
+  'TMP',
+  'TMPDIR',
+  'USERPROFILE',
+  'HOME',
+  'APPDATA',
+  'LOCALAPPDATA',
+  'LANG',
+  'LC_ALL',
+  'TZ',
+  'NUMBER_OF_PROCESSORS',
+  'PROCESSOR_ARCHITECTURE',
+];
+
+/**
+ * Construye el entorno del hijo MCP. Por defecto **no** hereda `process.env`
+ * (asi un MCP de terceros no puede leer tokens del shell); solo pasa un
+ * baseline seguro mas el `env` declarado. `inheritEnv: true` restaura la
+ * herencia completa para servidores de confianza.
+ */
+export function childEnv(server = {}) {
+  const declared = resolveEnvMap(server.env ?? {});
+  if (server.inheritEnv === true) return { ...process.env, ...declared };
+
+  const base = {};
+  for (const key of BASE_ENV_KEYS) {
+    if (process.env[key] !== undefined) base[key] = process.env[key];
+  }
+  return { ...base, ...declared };
+}
+
 /**
  * Launch an MCP stdio server, initialize it and list its tools.
  *
- * @param {{id:string, name?:string, command:string, args?:string[], env?:object, cwd?:string, shell?:boolean}} server
+ * @param {{id:string, name?:string, command:string, args?:string[], env?:object, inheritEnv?:boolean, cwd?:string, shell?:boolean}} server
  * @param {{signal?:AbortSignal, timeout?:number}} [opts]
  */
 export async function connectMcpStdioServer(server, { signal, timeout = 30000 } = {}) {
@@ -37,7 +76,7 @@ export async function connectMcpStdioServer(server, { signal, timeout = 30000 } 
 
   const child = spawn(command, server.args ?? [], {
     cwd: server.cwd,
-    env: { ...process.env, ...(server.env ?? {}) },
+    env: childEnv(server),
     stdio: ['pipe', 'pipe', 'pipe'],
     windowsHide: true,
     shell: shouldUseShell(server, command),

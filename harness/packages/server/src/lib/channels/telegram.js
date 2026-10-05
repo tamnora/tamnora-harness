@@ -75,8 +75,8 @@ export function completionFooter(stopReason, rounds, toolCalls, durationMs) {
   const parts = [`${rounds ?? '?'} ronda${rounds === 1 ? '' : 's'}`];
   if (toolCalls) parts.push(`${toolCalls} herramienta${toolCalls === 1 ? '' : 's'}`);
   if (durationMs > 0) parts.push(durationMs >= 1000 ? `${(durationMs / 1000).toFixed(1)}s` : `${durationMs}ms`);
-  const maxed = stopReason === 'max_rounds';
-  return `${maxed ? '⚠ máximo de rondas' : '✓ terminado'} · ${parts.join(' · ')}`;
+  const maxed = ['max_rounds', 'no_progress', 'budget'].includes(stopReason);
+  return `${maxed ? '⚠ corte de seguridad' : '✓ terminado'} · ${parts.join(' · ')}`;
 }
 
 /**
@@ -249,7 +249,9 @@ export function startTelegramChannel(
         tools: definitions,
         execute,
         signal: controller.signal,
-        maxRounds: ctx.config.maxRounds,
+        maxRounds: ctx.effectiveMaxRounds?.() ?? ctx.config.maxRounds,
+        maxTokens: ctx.effectiveMaxTokens?.() ?? 0,
+        maxDurationMs: ctx.effectiveMaxDurationMs?.() ?? 0,
         onEvent(event) {
           if (event.type === 'text') {
             full = event.full;
@@ -272,10 +274,14 @@ export function startTelegramChannel(
       const durationMs = Date.now() - startedAt;
       let body = result.content?.trim() || full.trim();
       if (!body) {
-        if (result.stopReason === 'max_rounds') {
+        if (result.stopReason === 'no_progress') {
+          body = '⚠ El agente se quedó repitiendo las mismas herramientas sin avanzar.';
+        } else if (result.stopReason === 'budget') {
+          body = '⚠ El agente alcanzó el presupuesto de tokens/tiempo sin respuesta final.';
+        } else if (result.stopReason === 'max_rounds') {
           body = `⚠ El agente alcanzó el máximo de rondas (${result.rounds}) sin respuesta final.${
             toolCalls ? ` Hizo ${toolCalls} herramientas.` : ''
-          } Pedile que continúe o subí maxRounds.`;
+          }`;
         } else if (toolCalls) {
           body = '✓ El agente terminó sus herramientas, pero no devolvió un mensaje final.';
         } else {

@@ -21,6 +21,12 @@ asi que se lo debe tratar como codigo con acceso a tu usuario.
 - **Credenciales**: las API keys de proveedores se guardan en la casa local del
   usuario (fuera del repo) y se cifran con una clave derivada de la passphrase.
   Nunca se commitean y se devuelven enmascaradas al cliente.
+- **Servidores MCP**: tratalos como codigo de terceros. Los MCP stdio **no heredan
+  `process.env`** por defecto: solo reciben un baseline minimo mas el `env` que
+  declares (`"env": { "TOKEN": "env:TOKEN" }`); `inheritEnv: true` es solo para
+  servidores de confianza. Un tool tipo `get-env` no puede leer tus secretos del
+  shell, y los resultados MCP se **redactan** (`redactSecrets`) por si devuelven un
+  token. No pases credenciales en los argumentos de las tools: van por `env`.
 
 ## Buenas practicas
 

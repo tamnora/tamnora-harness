@@ -206,7 +206,7 @@ tamnora run "<prompt>" [opciones]
 | `--session <id>` | Continuar una sesión existente |
 | `-c, --continue` | Continuar la última sesión |
 | `--system <texto>` | Instrucciones de sistema extra |
-| `--max-steps <n>` | Máximo de rondas de tools (default 8) |
+| `--max-steps <n>` | Techo de rondas de tools (opcional; `0` = sin límite, default) |
 | `--tools <lista>` | Tools habilitadas (coma), ej. `read,list,grep` |
 | `--no-tools` | Desactiva todas las tools |
 | `-y, --yes` | Aprueba automáticamente los `ask` |
@@ -484,7 +484,11 @@ runAgent(opts): Promise<AgentResult>
 | `toolContext` | object | `{}` | Pasa a `execute` |
 | `signal` | AbortSignal | — | Cancelación |
 | `onEvent` | Function | — | Callback de eventos |
-| `maxRounds` | number | `8` | Máximo de rondas |
+| `maxRounds` | number | `0` | Techo de rondas (`0` = sin límite: sigue hasta `end_turn`) |
+| `maxTokens` | number | `0` | Presupuesto de tokens totales (`0` = sin límite) |
+| `maxDurationMs` | number | `0` | Presupuesto de tiempo (`0` = sin límite) |
+| `repeatLimit` | number | `3` | Repeticiones de una misma llamada antes de frenarla (0 desactiva) |
+| `wrapUp` | boolean | `true` | Ronda final sin tools para resumir si se cortó |
 | `stallWarnMs` | number | `90000` | Aviso de estancamiento (0 desactiva) |
 | `retries` | number | `2` | Reintentos por ronda |
 | `retryDelayMs` | number | `500` | Base del backoff |
@@ -783,6 +787,13 @@ se le devuelve **enmascarada** (`apiKeyHint`).
 
 ## 8. Resiliencia y contexto
 
+- **Agente autónomo**: `runAgent` sigue hasta que el modelo deja de pedir tools
+  (`stopReason: 'end_turn'`); no hay tope fijo de rondas. Los frenos son el guard
+  de **no-progreso** (una llamada `name+args` repetida `repeatLimit` veces, default
+  3, deja de ejecutarse; 2 rondas sin llamadas nuevas → `no_progress`) y los
+  presupuestos opcionales `maxTokens` / `maxDurationMs` (`budget`). Al cortar, una
+  **ronda final** sin tools pide un resumen (`wrappedUp: true`). La consola ofrece
+  el botón **Continuar** cuando `continuable` es true.
 - **Reintentos**: `runAgent` reintenta cada ronda con backoff exponencial +
   jitter ante errores transitorios (429/5xx/red), **solo si la ronda no emitió
   contenido**. Emite `retry {attempt, delayMs, message}`.
@@ -851,12 +862,21 @@ Ambos transportes devuelven un objeto con: `server`, `transport`,
   "type": "stdio",                       // o { "url": "..." } para HTTP
   "command": "node",
   "args": ["harness/scripts/mcp-echo-server.mjs"],
-  "env": {},                             // opcional
+  "env": {},                             // opcional; soporta "env:VAR" para secretos
+  "inheritEnv": false,                   // opcional; true hereda process.env (solo confiable)
   "cwd": ".",                            // opcional
   "shell": false,                        // opcional (Windows)
   "enabled": true
 }
 ```
+
+- **Entorno confinado**: por defecto el MCP stdio **no hereda `process.env`**; solo
+  recibe un baseline seguro (`PATH`, `HOME`, `TEMP`, ...) más `env` resuelto con
+  `env:VAR`. `inheritEnv: true` es para servidores de confianza. `/api/mcp` devuelve
+  el `env` enmascarado (`maskEnv`).
+- **Redacción**: los resultados MCP pasan por `redactSecrets`, que tapa valores de
+  variables sensibles y patrones de tokens. No pases credenciales como argumentos de
+  tools: declaralas en `env`.
 
 En Windows, comandos "pelados" (`npx`, `uvx`) se lanzan con shell; los ejecutables
 reales (`node`, `deno`, `bun`, `python`, `php`) y las rutas absolutas, sin shell.
@@ -1090,14 +1110,14 @@ Helpers exportados por `server/src/auth.js`: `parseCookies`, `readSession`,
 | GET | `/api/models` | `?provider=&baseUrl=` | `{ provider, models, cached, stale? }` |
 | GET | `/api/modes` | — | `{ modes }` |
 | GET | `/api/settings` | — | `{ settings }` |
-| PUT | `/api/settings` | `{ provider?, model?, mode? }` | `{ settings }` |
+| PUT | `/api/settings` | `{ provider?, model?, mode?, maxRounds?, maxTokens?, maxDurationMs? }` | `{ settings }` |
 | GET | `/api/mcp` | `?connect=1` | `{ servers }` |
 | GET | `/api/folders` | `?path=` (solo loopback) | `{ path, parent, dirs }` |
 | POST | `/api/folders` | `{ parent, name }` (solo loopback) | `{ path }` |
 | GET | `/api/files` | `?root=&path=` (solo loopback) | `{ root, path, entries }` |
 | GET | `/api/files/content` | `?root=&path=` (solo loopback) | `{ path, size, content }` |
 | POST | `/api/permissions/:askId` | `{ allow, scope? }` | `{ ok, allow, scope }` |
-| POST | `/api/chat` | `{ input, images?, sessionId?, provider?, model?, mode?, cwd?, tools?, maxRounds?, contextTokens?, yes? }` | **SSE** |
+| POST | `/api/chat` | `{ input, images?, sessionId?, provider?, model?, mode?, cwd?, tools?, maxRounds?, maxTokens?, maxDurationMs?, contextTokens?, yes? }` | **SSE** |
 | POST | `/api/sessions/:id/stop` | — | `{ ok, stopped }` (cancela el run en curso) |
 | GET | `/api/sessions/:id/stream` | `?from=<cursor>` o `Last-Event-ID` | **SSE** de reconexión (`resumed`, `idle`) |
 | GET | `/api/sessions/:id/agents` | — | `{ agents }` (subagentes y su resumen) |
@@ -1203,7 +1223,9 @@ Claves de `localStorage`: `tamnora-console-theme`, `tamnora-open-tabs`,
   "provider": "openrouter",
   "model": "meta-llama/llama-3.3-8b-instruct:free",
   "instructions": ["AGENTS.md"],
-  "maxRounds": 8,
+  "maxRounds": 0,                    // 0 = sin límite (frena por no-progreso/budget)
+  "maxTokens": 0,                    // presupuesto opcional de tokens
+  "maxDurationMs": 0,                // presupuesto opcional de tiempo
   "tools": [],                       // [] = todas
   "permissions": {},                 // allow|ask|deny o mapa de patrones
   "mcp": [],

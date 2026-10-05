@@ -11,7 +11,7 @@ import {
 } from './common.js';
 
 export { connectMcpHttpServer } from './http.js';
-export { connectMcpStdioServer } from './stdio.js';
+export { connectMcpStdioServer, childEnv } from './stdio.js';
 export {
   PROTOCOL_VERSION,
   CLIENT_INFO,

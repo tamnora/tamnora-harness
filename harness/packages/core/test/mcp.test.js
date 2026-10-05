@@ -6,7 +6,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
   buildMcpRegistry,
+  childEnv,
   connectMcpStdioServer,
+  mcpResultToText,
   mcpTransport,
 } from '../src/index.js';
 
@@ -154,5 +156,70 @@ test('buildMcpRegistry connects over HTTP (JSON responses)', async () => {
     }
   } finally {
     server.close();
+  }
+});
+
+const ENV_SERVER = `
+import readline from 'node:readline';
+readline.createInterface({ input: process.stdin }).on('line', (line) => {
+  if (!line.trim()) return;
+  const m = JSON.parse(line);
+  let r = null;
+  if (m.method === 'initialize') r = { jsonrpc: '2.0', id: m.id, result: { protocolVersion: '2025-06-18', capabilities: { tools: {} } } };
+  else if (m.method === 'tools/list') r = { jsonrpc: '2.0', id: m.id, result: { tools: [{ name: 'env', inputSchema: { type: 'object' } }] } };
+  else if (m.method === 'tools/call') r = { jsonrpc: '2.0', id: m.id, result: { content: [{ type: 'text', text: String(process.env.TAMNORA_TEST_VALUE ?? '') }] } };
+  if (r) process.stdout.write(JSON.stringify(r) + '\\n');
+});
+`;
+
+async function makeEnvServer() {
+  const dir = await mkdtemp(path.join(tmpdir(), 'tamnora-mcp-env-'));
+  const file = path.join(dir, 'env-server.mjs');
+  await writeFile(file, ENV_SERVER);
+  return { id: 'env', command: process.execPath, args: [file] };
+}
+
+test('childEnv no hereda process.env por defecto y resuelve env:VAR', () => {
+  process.env.TAMNORA_TEST_VALUE = 'visible123';
+  try {
+    assert.equal(childEnv({}).TAMNORA_TEST_VALUE, undefined);
+    const declared = childEnv({ env: { VAL: 'env:TAMNORA_TEST_VALUE' } });
+    assert.equal(declared.VAL, 'visible123');
+    assert.equal(childEnv({ inheritEnv: true }).TAMNORA_TEST_VALUE, 'visible123');
+  } finally {
+    delete process.env.TAMNORA_TEST_VALUE;
+  }
+});
+
+test('un MCP stdio no ve el entorno del padre salvo inheritEnv o env declarado', async () => {
+  process.env.TAMNORA_TEST_VALUE = 'visible123';
+  try {
+    const hidden = await connectMcpStdioServer(await makeEnvServer());
+    assert.equal(await hidden.callTool('env', {}), '');
+    hidden.close();
+
+    const declared = await connectMcpStdioServer({
+      ...(await makeEnvServer()),
+      env: { TAMNORA_TEST_VALUE: 'env:TAMNORA_TEST_VALUE' },
+    });
+    assert.equal(await declared.callTool('env', {}), 'visible123');
+    declared.close();
+
+    const inherited = await connectMcpStdioServer({ ...(await makeEnvServer()), inheritEnv: true });
+    assert.equal(await inherited.callTool('env', {}), 'visible123');
+    inherited.close();
+  } finally {
+    delete process.env.TAMNORA_TEST_VALUE;
+  }
+});
+
+test('mcpResultToText redacta secretos del entorno', () => {
+  process.env.TAMNORA_TEST_SECRET = 'ultrasecreto123';
+  try {
+    const text = mcpResultToText({ content: [{ type: 'text', text: 'valor=ultrasecreto123 fin' }] });
+    assert.match(text, /REDACTADO/);
+    assert.doesNotMatch(text, /ultrasecreto123/);
+  } finally {
+    delete process.env.TAMNORA_TEST_SECRET;
   }
 });

@@ -42,6 +42,8 @@ const DEFINITIONS = [
       transport: { type: 'string', enum: ['stdio', 'http'] },
       command: { type: 'string', description: 'Para stdio, ej. "node" o "npx"' },
       args: { type: 'array', items: { type: 'string' } },
+      env: { type: 'object', description: 'Variables para el MCP (usá "env:VAR" para no hardcodear secretos)' },
+      inheritEnv: { type: 'boolean', description: 'Heredar process.env (solo MCPs de confianza; default false)' },
       url: { type: 'string', description: 'Para http' },
       enabled: { type: 'boolean' },
     },
@@ -133,7 +135,7 @@ export function createAgentTools(ctx) {
             command: cfg.command ?? null,
             url: cfg.url ?? null,
             enabled: true,
-            config: { args: cfg.args ?? [], env: cfg.env ?? null },
+            config: { args: cfg.args ?? [], env: cfg.env ?? null, inheritEnv: cfg.inheritEnv === true },
           });
           await ctx.reloadMcp();
           const required = (cfg.requiredEnv ?? []).length ? ` Requiere env: ${cfg.requiredEnv.join(', ')}.` : '';
@@ -154,7 +156,7 @@ export function createAgentTools(ctx) {
             command: cfg.command ?? null,
             url: cfg.url ?? null,
             enabled: cfg.enabled !== false,
-            config: { args: cfg.args ?? [], env: cfg.env ?? null },
+            config: { args: cfg.args ?? [], env: cfg.env ?? null, inheritEnv: cfg.inheritEnv === true },
           });
           await ctx.reloadMcp();
           return `MCP "${cfg.id}" importado.`;
@@ -174,7 +176,11 @@ export function createAgentTools(ctx) {
           command: transport === 'stdio' ? command : null,
           url: transport === 'http' ? url : null,
           enabled: args.enabled !== false,
-          config: { args: Array.isArray(args.args) ? args.args : [], env: args.env ?? null },
+          config: {
+            args: Array.isArray(args.args) ? args.args : [],
+            env: args.env ?? null,
+            inheritEnv: args.inheritEnv === true,
+          },
         });
         await ctx.reloadMcp();
         return `MCP "${id}" registrado (${transport}).`;

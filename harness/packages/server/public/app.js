@@ -178,7 +178,7 @@ function activateTab(name) {
   hideMoreMenu();
   if (name === 'runs') refreshRuns();
   if (name === 'providers') refreshProviders();
-  if (name === 'ajustes') { refreshMcp(); refreshSkills(); refreshChannels(); }
+  if (name === 'ajustes') { refreshMcp(); refreshSkills(); refreshChannels(); refreshLimits(); }
 }
 
 document.querySelectorAll('.tab[data-tab]').forEach((t) =>
@@ -203,27 +203,61 @@ document.addEventListener('keydown', (event) => {
 /* --- settings modal (modo / proveedor / modelo / auto) -------------------- */
 
 const settingsModal = $('#settings-modal');
+const agentControls = $('#agent-settings-controls');
+const agentControlsSlot = $('#agent-controls-slot');
+const settingsControlsSlot = $('#settings-controls-slot');
+
+/** Los controles modo/proveedor/modelo/auto se comparten entre el tab Agente
+ *  y el modal: se mueven de un slot al otro para no duplicar IDs ni estado. */
+function moveAgentControls(target) {
+  if (agentControls && target) target.appendChild(agentControls);
+}
+
+function openSettingsModal() {
+  if (!settingsModal) return;
+  moveAgentControls(settingsControlsSlot);
+  syncDefaultCwd();
+  settingsModal.showModal();
+}
+
+function closeSettingsModal() {
+  moveAgentControls(agentControlsSlot);
+  settingsModal?.close();
+}
+
 if (settingsModal) {
-  $('#settings-toggle')?.addEventListener('click', () => {
-    syncDefaultCwd();
-    settingsModal.showModal();
-  });
-  $('#settings-close')?.addEventListener('click', () => settingsModal.close());
-  $('#settings-done')?.addEventListener('click', () => settingsModal.close());
+  $('#settings-toggle')?.addEventListener('click', openSettingsModal);
+  $('#settings-close')?.addEventListener('click', closeSettingsModal);
+  $('#settings-done')?.addEventListener('click', closeSettingsModal);
   $('#settings-providers')?.addEventListener('click', () => {
-    settingsModal.close();
+    closeSettingsModal();
     activateTab('providers');
   });
-  $('#default-cwd-pick')?.addEventListener('click', () => {
-    settingsModal.close();
-    openFolderPicker('default');
-  });
+  $('#agent-settings-open')?.addEventListener('click', openSettingsModal);
+  $('#agent-providers')?.addEventListener('click', () => activateTab('providers'));
+  $('#default-cwd-pick')?.addEventListener('click', () => openFolderPicker('default'));
   $('#default-cwd-clear')?.addEventListener('click', () => {
     writeDefaultCwd('');
     syncDefaultCwd();
   });
   settingsModal.addEventListener('click', (event) => {
-    if (event.target === settingsModal) settingsModal.close();
+    if (event.target === settingsModal) closeSettingsModal();
+  });
+  settingsModal.addEventListener('close', () => moveAgentControls(agentControlsSlot));
+}
+
+// El footer (modo · proveedor · modelo · estado) abre el modal de ajustes.
+const statusbarEl = $('#statusbar');
+if (statusbarEl) {
+  statusbarEl.addEventListener('click', (event) => {
+    if (event.target.closest('#sb-context')) return;
+    openSettingsModal();
+  });
+  statusbarEl.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      openSettingsModal();
+    }
   });
 }
 
@@ -235,7 +269,7 @@ const PALETTE_COMMANDS = [
   { id: 'compact', label: 'Compactar la conversación', hint: '/compact', run: () => runSlash('compact') },
   { id: 'clear', label: 'Limpiar la conversación', hint: '/clear', run: () => runSlash('clear') },
   { id: 'mode', label: 'Cambiar Plan / Build', hint: 'Ctrl+.', run: () => toggleMode() },
-  { id: 'settings', label: 'Ajustes del agente (modelo, modo, auto)', run: () => { syncDefaultCwd(); settingsModal?.showModal(); } },
+  { id: 'settings', label: 'Ajustes del agente (modelo, modo, auto)', run: () => openSettingsModal() },
   { id: 'providers', label: 'Gestionar proveedores', run: () => activateTab('providers') },
   { id: 'ajustes', label: 'MCP y Skills (ajustes)', run: () => activateTab('ajustes') },
   { id: 'explorer', label: 'Mostrar u ocultar archivos', run: () => setExplorerOpen(!state.explorerOpen) },
@@ -1545,9 +1579,23 @@ function renderCompletion(message, data) {
   const duration = formatDuration(data.durationMs);
   if (duration) parts.push(duration);
   if (data.tokens?.total_tokens) parts.push(`${Number(data.tokens.total_tokens).toLocaleString('es')} tokens`);
-  const maxed = data.stopReason === 'max_rounds';
-  message.tools.appendChild(el('div', maxed ? 'chip warn' : 'chip ok', `${maxed ? '⚠ máximo de rondas' : '✓ terminado'} · ${parts.join(' · ')}`));
+  const cut = ['max_rounds', 'no_progress', 'budget'].includes(data.stopReason);
+  const label = cut ? (data.wrappedUp ? '⚠ corte de seguridad · resumen' : '⚠ corte de seguridad') : '✓ terminado';
+  message.tools.appendChild(el('div', cut ? 'chip warn' : 'chip ok', `${label} · ${parts.join(' · ')}`));
   scrollMessages(paneOf(message));
+}
+
+/** Retoma un turno cortado por límite/bucle sin tener que escribir "continúa". */
+function addContinueButton(turn, data) {
+  const btn = el('button', 'chip', data.wrappedUp ? '↻ Continuar el trabajo' : '↻ Continuar');
+  btn.type = 'button';
+  btn.addEventListener('click', () => {
+    if (state.panes.get(turn.sessionKey)?.working) return;
+    chatInput.value = 'Continuá donde quedaste.';
+    sendMessage();
+  });
+  turn.assistant().tools.appendChild(btn);
+  scrollMessages(paneOf(turn.assistant()));
 }
 
 function handleChatEvent(event, data, turn) {
@@ -1615,6 +1663,8 @@ function handleChatEvent(event, data, turn) {
     if (!turn.sawText) setText(turn.assistant(), `↻ reintentando (${data.attempt}) en ${Math.round((data.delayMs || 0) / 1000)} s...`);
   } else if (event === 'trim') {
     turn.assistant().tools.appendChild(el('div', 'chip', `✂ contexto recortado (${data.trimmed} resultados, ${data.dropped} mensajes)`));
+  } else if (event === 'repeat') {
+    turn.assistant().tools.appendChild(el('div', 'chip warn', `↻ ${data.name} repetida sin cambios`));
   } else if (event === 'warning') {
     turn.assistant().tools.appendChild(el('div', 'chip', `⚠ ${data.message}`));
   } else if (event === 'error') {
@@ -1625,12 +1675,16 @@ function handleChatEvent(event, data, turn) {
     const finalText = (turn.active?.textEl?.textContent ?? '').trim();
     const tools = Number(data.toolCalls) || 0;
     if (!finalText) {
-      if (data.stopReason === 'max_rounds') {
+      if (data.stopReason === 'no_progress') {
+        setText(turn.assistant(), '⚠ El agente se quedó repitiendo las mismas herramientas sin avanzar.');
+      } else if (data.stopReason === 'budget') {
+        setText(turn.assistant(), '⚠ El agente alcanzó el presupuesto de tokens/tiempo sin respuesta final.');
+      } else if (data.stopReason === 'max_rounds') {
         setText(
           turn.assistant(),
           `⚠ El agente alcanzó el máximo de rondas (${data.rounds ?? '?'}) sin dejar una respuesta final.${
             tools ? ` Hizo ${tools} llamadas a herramientas.` : ''
-          } Pedile que continúe o subí \`maxRounds\`.`
+          }`
         );
       } else if (tools) {
         setText(turn.assistant(), '✓ El agente terminó sus herramientas, pero no devolvió un mensaje final.');
@@ -1639,6 +1693,7 @@ function handleChatEvent(event, data, turn) {
       }
     }
     renderCompletion(turn.active, data);
+    if (data.continuable) addContinueButton(turn, data);
     updateStatus({ rounds: data.rounds, stopReason: data.stopReason });
     addTokens(data.tokens);
   } else if (event === 'aborted') {
@@ -1679,6 +1734,7 @@ async function attachRun(sessionKey, pane) {
 async function sendMessage() {
   const current = state.panes.get(state.sessionId);
   if (current?.working) return;
+  hideSlashMenu();
   let input = chatInput.value.trim();
   const images = state.attachments.slice();
   if (input.startsWith('/') && !images.length) {
@@ -1778,11 +1834,13 @@ chatForm.addEventListener('submit', (event) => {
   sendMessage();
 });
 chatInput.addEventListener('keydown', (event) => {
+  if (handleSlashKey(event)) return;
   if (event.key === 'Enter' && !event.shiftKey) {
     event.preventDefault();
     sendMessage();
   }
 });
+chatInput.addEventListener('input', onChatInputChanged);
 
 /* --- image attachments ---------------------------------------------------- */
 
@@ -1955,6 +2013,99 @@ async function runCommand(name, arg) {
       return { handled: true };
   }
 }
+
+/* --- menú de comandos "/" ------------------------------------------------- */
+
+const slashMenuEl = $('#slash-menu');
+let slashMatches = [];
+let slashIndex = 0;
+
+function slashCommandEntries() {
+  return COMMANDS.map(([cmd, desc]) => {
+    const name = cmd.split(' ')[0];
+    const takesArgs = cmd.includes(' ');
+    return { name, desc, insert: takesArgs ? `${name} ` : name, takesArgs };
+  });
+}
+
+function hideSlashMenu() {
+  if (!slashMenuEl) return;
+  slashMenuEl.hidden = true;
+  slashMenuEl.replaceChildren();
+  slashMatches = [];
+  slashIndex = 0;
+}
+
+function renderSlashMenu() {
+  if (!slashMenuEl) return;
+  slashMenuEl.replaceChildren();
+  slashMatches.forEach((entry, index) => {
+    const item = el('button', `slash-item${index === slashIndex ? ' active' : ''}`);
+    item.type = 'button';
+    item.append(el('span', 'slash-cmd', entry.name), el('span', 'slash-desc', entry.desc));
+    // mousedown (no click) para no perder el foco del textarea antes de elegir.
+    item.addEventListener('mousedown', (event) => {
+      event.preventDefault();
+      chooseSlash(index);
+    });
+    slashMenuEl.appendChild(item);
+  });
+  slashMenuEl.hidden = false;
+}
+
+function updateSlashMenu() {
+  if (!slashMenuEl) return;
+  const value = chatInput.value;
+  if (!value.startsWith('/') || /\s/.test(value)) return hideSlashMenu();
+  const query = value.slice(1).toLowerCase();
+  slashMatches = slashCommandEntries().filter((entry) => entry.name.slice(1).toLowerCase().startsWith(query));
+  if (!slashMatches.length) return hideSlashMenu();
+  if (slashIndex >= slashMatches.length) slashIndex = 0;
+  renderSlashMenu();
+}
+
+function chooseSlash(index) {
+  const entry = slashMatches[index];
+  if (!entry) return;
+  chatInput.value = entry.insert;
+  chatInput.focus();
+  hideSlashMenu();
+  if (!entry.takesArgs) sendMessage();
+}
+
+function handleSlashKey(event) {
+  if (!slashMenuEl || slashMenuEl.hidden || !slashMatches.length) return false;
+  if (event.key === 'ArrowDown') {
+    event.preventDefault();
+    slashIndex = (slashIndex + 1) % slashMatches.length;
+    renderSlashMenu();
+    return true;
+  }
+  if (event.key === 'ArrowUp') {
+    event.preventDefault();
+    slashIndex = (slashIndex - 1 + slashMatches.length) % slashMatches.length;
+    renderSlashMenu();
+    return true;
+  }
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    hideSlashMenu();
+    return true;
+  }
+  if (event.key === 'Enter' || event.key === 'Tab') {
+    event.preventDefault();
+    chooseSlash(slashIndex);
+    return true;
+  }
+  return false;
+}
+
+function onChatInputChanged() {
+  slashIndex = 0;
+  updateSlashMenu();
+}
+
+chatInput.addEventListener('blur', () => setTimeout(hideSlashMenu, 120));
 
 /* --- folder picker -------------------------------------------------------- */
 
@@ -2402,6 +2553,50 @@ const tgTranscribeEl = $('#tg-transcribe');
 const tgTranscribeProviderEl = $('#tg-transcribe-provider');
 const tgStatusEl = $('#tg-status');
 
+/* --- ajustes: pestañas internas + límites del agente --------------------- */
+
+const ajustesTabs = document.querySelectorAll('.ajustes-tab');
+
+function activateAjustesPanel(name) {
+  ajustesTabs.forEach((tab) => tab.classList.toggle('active', tab.dataset.panel === name));
+  document
+    .querySelectorAll('.ajustes-panel')
+    .forEach((panel) => panel.classList.toggle('active', panel.dataset.panel === name));
+  if (name === 'agente') moveAgentControls(agentControlsSlot);
+}
+
+ajustesTabs.forEach((tab) =>
+  tab.addEventListener('click', () => activateAjustesPanel(tab.dataset.panel))
+);
+
+const limitsRoundsEl = $('#limits-rounds');
+const limitsTokensEl = $('#limits-tokens');
+const limitsDurationEl = $('#limits-duration');
+
+async function refreshLimits() {
+  const data = await api('/api/settings').catch(() => null);
+  const settings = data?.settings;
+  if (!settings) return;
+  if (limitsRoundsEl) limitsRoundsEl.value = settings.maxRounds ?? 0;
+  if (limitsTokensEl) limitsTokensEl.value = settings.maxTokens ?? 0;
+  if (limitsDurationEl) limitsDurationEl.value = Math.round((settings.maxDurationMs ?? 0) / 1000);
+}
+
+$('#limits-save')?.addEventListener('click', async () => {
+  const body = {
+    maxRounds: Math.max(0, Number(limitsRoundsEl?.value) || 0),
+    maxTokens: Math.max(0, Number(limitsTokensEl?.value) || 0),
+    maxDurationMs: Math.max(0, Math.round((Number(limitsDurationEl?.value) || 0) * 1000)),
+  };
+  try {
+    await api('/api/settings', { method: 'PUT', body });
+    refreshLimits();
+    setStatus('#limits-msg', 'guardado', 'ok');
+  } catch (error) {
+    setStatus('#limits-msg', error.message, 'err');
+  }
+});
+
 function setStatus(node, text, cls = '') {
   const elNode = $(node);
   if (!elNode) return;
@@ -2443,6 +2638,8 @@ function syncMcpFormFields() {
   const http = $('#mf-transport').value === 'http';
   $('#mf-command-field').hidden = http;
   $('#mf-args-field').hidden = http;
+  $('#mf-env-field').hidden = http;
+  $('#mf-inherit-field').hidden = http;
   $('#mf-url-field').hidden = !http;
 }
 
@@ -2458,6 +2655,7 @@ function openMcpForm(server = null) {
   $('#mf-env').value = Object.entries(server?.env ?? {})
     .map(([key, value]) => `${key}=${value ?? ''}`)
     .join('\n');
+  $('#mf-inherit-env').checked = server?.inheritEnv === true;
   $('#mf-enabled').checked = server ? server.enabled !== false : true;
   syncMcpFormFields();
   setStatus('#mf-status', '');
@@ -2517,6 +2715,7 @@ async function submitMcp(event) {
     args: $('#mf-args').value.trim(),
     url: $('#mf-url').value.trim(),
     env: parseEnv($('#mf-env').value),
+    inheritEnv: $('#mf-inherit-env').checked,
     enabled: $('#mf-enabled').checked,
   };
   try {

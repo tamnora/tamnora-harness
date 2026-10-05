@@ -112,6 +112,7 @@ export function normalizeMcpConfig(input, fallbackId = 'mcp') {
     args: url ? [] : args,
     url: url ? String(url) : undefined,
     env: def.env && typeof def.env === 'object' ? def.env : undefined,
+    inheritEnv: def.inheritEnv === true,
     enabled: def.enabled !== false,
   };
 }

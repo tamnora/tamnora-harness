@@ -250,7 +250,9 @@ export function registerChat(route, ctx) {
           tools: definitions,
           execute,
           signal: ctx.runs.signal(sessionId),
-          maxRounds: Number(body.maxRounds) || ctx.config.maxRounds || MAX_TOOL_ROUNDS,
+          maxRounds: Number(body.maxRounds) || ctx.effectiveMaxRounds?.() || MAX_TOOL_ROUNDS,
+          maxTokens: Number(body.maxTokens) || ctx.effectiveMaxTokens?.() || 0,
+          maxDurationMs: Number(body.maxDurationMs) || ctx.effectiveMaxDurationMs?.() || 0,
           stallWarnMs: body.stallWarnMs ?? ctx.config.stallWarnMs,
           contextTokens: Number(body.contextTokens) || ctx.config.contextTokens || 0,
           onEvent(event) {
@@ -281,6 +283,9 @@ export function registerChat(route, ctx) {
               const { preview, truncated } = previewToolResult(event.name, event.result);
               const failed = /^Error|^Permiso denegado/i.test(String(event.result));
               ctx.runs.emit(sessionId, 'tool_result', { id: event.id, name: event.name, preview, truncated, failed });
+            } else if (event.type === 'repeat') {
+              partials.flush();
+              ctx.runs.emit(sessionId, 'repeat', { name: event.name, count: event.count });
             }
           },
         });
@@ -303,6 +308,8 @@ export function registerChat(route, ctx) {
             content: result.content,
             rounds: result.rounds,
             stopReason: result.stopReason,
+            wrappedUp: result.wrappedUp === true,
+            continuable: result.stopReason !== 'end_turn',
             tokens: result.usage ?? null,
             toolCalls,
             durationMs,

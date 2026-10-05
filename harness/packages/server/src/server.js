@@ -92,6 +92,7 @@ export async function createTamnoraServer({
       args: Array.isArray(row.config?.args) ? row.config.args : [],
       url: row.url ?? undefined,
       env: row.config?.env ?? undefined,
+      inheritEnv: row.config?.inheritEnv === true,
       enabled: row.enabled !== false,
       source: 'store',
     }));
@@ -137,6 +138,15 @@ export async function createTamnoraServer({
   const effectiveProviderId = () => store.getSetting('activeProvider') || config.provider;
   const effectiveModel = () => store.getSetting('activeModel') || config.model;
   const effectiveMode = () => store.getSetting('activeMode') || 'agent';
+  const settingNumber = (key, fallback) => {
+    const value = store.getSetting(key);
+    if (value === null || value === undefined || value === '') return fallback ?? 0;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : fallback ?? 0;
+  };
+  const effectiveMaxRounds = () => settingNumber('maxRounds', config.maxRounds);
+  const effectiveMaxTokens = () => settingNumber('maxTokens', config.maxTokens);
+  const effectiveMaxDurationMs = () => settingNumber('maxDurationMs', config.maxDurationMs);
 
   const ctx = {
     cwd,
@@ -152,6 +162,9 @@ export async function createTamnoraServer({
     effectiveProviderId,
     effectiveModel,
     effectiveMode,
+    effectiveMaxRounds,
+    effectiveMaxTokens,
+    effectiveMaxDurationMs,
     providerSettings,
     customProviderDefs,
     apiKeyFor: (id) => resolveApiKey(providerSettings(id).apiKey, process.env),

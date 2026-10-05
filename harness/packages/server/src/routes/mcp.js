@@ -4,6 +4,7 @@ import {
   getMcpRegistryServer,
   registryServerToConfig,
   normalizeMcpConfig,
+  maskEnv,
 } from '../lib/core.js';
 import { readJson, sendJson, sendError } from '../lib/http.js';
 
@@ -27,11 +28,26 @@ function listServers(ctx) {
     command: server.command ?? null,
     args: Array.isArray(server.args) ? server.args : [],
     url: server.url ?? null,
-    env: server.env ?? null,
+    inheritEnv: server.inheritEnv === true,
+    env: maskEnv(server.env),
   }));
 }
 
-function parseServer(body, id) {
+/**
+ * Conserva los valores secretos que la API devuelve enmascarados (`••••…`):
+ * un cliente que solo cambia `enabled` o un campo no debe pisar el secreto.
+ */
+function mergeEnv(existing, incoming) {
+  const stored = existing?.config?.env ?? existing?.env ?? {};
+  const result = {};
+  for (const [key, value] of Object.entries(incoming ?? {})) {
+    const text = String(value ?? '');
+    result[key] = text.startsWith('••••') && stored[key] !== undefined ? stored[key] : value;
+  }
+  return result;
+}
+
+function parseServer(body, id, existing = null) {
   const transport = body.transport === 'http' ? 'http' : 'stdio';
   const command = String(body.command ?? '').trim();
   const url = String(body.url ?? '').trim();
@@ -49,7 +65,14 @@ function parseServer(body, id) {
     command: transport === 'stdio' ? command : null,
     url: transport === 'http' ? url : null,
     enabled: body.enabled !== false,
-    config: { args, env: body.env ?? null },
+    config: {
+      args,
+      env: mergeEnv(existing, body.env),
+      inheritEnv:
+        body.inheritEnv === undefined
+          ? Boolean(existing?.config?.inheritEnv ?? existing?.inheritEnv)
+          : body.inheritEnv === true,
+    },
   };
 }
 
@@ -128,7 +151,7 @@ export function registerMcp(route, ctx) {
       command: record.command ?? null,
       url: record.url ?? null,
       enabled: record.enabled !== false,
-      config: { args: record.args ?? [], env: record.env ?? null },
+      config: { args: record.args ?? [], env: record.env ?? null, inheritEnv: record.inheritEnv === true },
     });
     await ctx.reloadMcp();
     sendJson(res, 200, {
@@ -142,9 +165,10 @@ export function registerMcp(route, ctx) {
     const id = String(params.id);
     if (!ID_PATTERN.test(id)) return sendError(res, 400, 'Id de servidor inválido.');
     const body = await readJson(req);
+    const existing = ctx.mergedMcpServers().find((s) => s.id === id) ?? null;
     let record;
     try {
-      record = parseServer(body, id);
+      record = parseServer(body, id, existing);
     } catch (error) {
       return sendError(res, 400, error.message);
     }

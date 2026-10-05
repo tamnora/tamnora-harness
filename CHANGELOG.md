@@ -5,6 +5,29 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [Unreleased]
+
+### Seguridad
+
+- **MCP sin filtracion de entorno**: los servidores stdio ya no heredan
+  `process.env`; reciben un baseline minimo mas el `env` declarado (`env:VAR`
+  soportado). `inheritEnv: true` es opt-in para servidores de confianza.
+- **Redaccion de secretos**: los resultados MCP pasan por `redactSecrets` y
+  `/api/mcp` devuelve el `env` enmascarado.
+
+### Cambiado
+
+- **Agente autonomo**: `runAgent` corre hasta `end_turn` (sin tope fijo de
+  rondas). Frena por **no-progreso** (llamadas repetidas) o por presupuestos
+  opcionales `maxTokens`/`maxDurationMs`, y cierra con un resumen
+  (`wrappedUp`). La consola agrega el boton **Continuar**.
+- **Ajustes de la consola**: Agente, Sesiones, MCP, Skills, Telegram y
+  **Límites** pasan a **pestañas** con ancho acotado (ya no ocupan todo el
+  ancho). El formulario MCP suma `inheritEnv` y `env` con `env:VAR`.
+- **Consola**: el footer (modo · proveedor · modelo · estado) ahora es
+  clickeable y abre el modal de ajustes; el input muestra un **menú de
+  comandos `/`** al escribir la barra.
+
 ## [0.6.2] - 2026-10-05
 
 ### Cambios

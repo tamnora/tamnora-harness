@@ -146,6 +146,8 @@ export async function replCommand(argv) {
         history,
         input: text,
         maxRounds,
+        maxTokens: config.maxTokens,
+        maxDurationMs: config.maxDurationMs,
         tools: toolDefs,
         execute,
         onEvent: printer.onEvent,

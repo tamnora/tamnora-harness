@@ -1,5 +1,7 @@
 // Shared MCP helpers used by both transports (HTTP and stdio).
 
+import { redactSecrets } from '../redact.js';
+
 export const PROTOCOL_VERSION = '2025-06-18';
 export const CLIENT_INFO = { name: 'tamnora', version: '1.0.0' };
 
@@ -24,27 +26,29 @@ export function mcpToolToDefinition(tool, server, qualifiedName) {
 /** Flatten an MCP `tools/call` result into plain text for the model. */
 export function mcpResultToText(result) {
   if (!result) return '';
-  if (typeof result.content === 'string') return result.content;
+  if (typeof result.content === 'string') return redactSecrets(result.content);
   if (Array.isArray(result.content)) {
     const text = result.content
       .map((c) => (c.type === 'text' ? c.text : `[${c.type}]`))
       .join('\n');
-    return result.isError ? `Error: ${text}` : text;
+    return redactSecrets(result.isError ? `Error: ${text}` : text);
   }
-  return JSON.stringify(result);
+  return redactSecrets(JSON.stringify(result));
 }
 
 /** Flatten a `resources/read` result into plain text. */
 export function mcpResourceToText(result) {
   const contents = result?.contents ?? [];
   if (!contents.length) return '(recurso vacío)';
-  return contents
-    .map((c) => {
-      if (typeof c.text === 'string') return c.text;
-      if (c.blob) return `[binario ${c.mimeType ?? ''} ${c.blob.length}b64]`;
-      return JSON.stringify(c);
-    })
-    .join('\n');
+  return redactSecrets(
+    contents
+      .map((c) => {
+        if (typeof c.text === 'string') return c.text;
+        if (c.blob) return `[binario ${c.mimeType ?? ''} ${c.blob.length}b64]`;
+        return JSON.stringify(c);
+      })
+      .join('\n')
+  );
 }
 
 /** Flatten a `prompts/get` result into plain text. */
@@ -59,7 +63,7 @@ export function mcpPromptToText(result) {
         : (message.content?.text ?? JSON.stringify(message.content));
     parts.push(`[${message.role}] ${content}`);
   }
-  return parts.join('\n') || '(prompt vacío)';
+  return redactSecrets(parts.join('\n')) || '(prompt vacío)';
 }
 
 /** Text summary of a `resources/list` result. */

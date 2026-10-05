@@ -68,15 +68,17 @@ export function registerProviders(route, ctx) {
     });
   });
 
+  const settingsView = () => ({
+    provider: ctx.effectiveProviderId(),
+    model: ctx.effectiveModel(),
+    mode: ctx.effectiveMode(),
+    maxRounds: ctx.effectiveMaxRounds(),
+    maxTokens: ctx.effectiveMaxTokens(),
+    maxDurationMs: ctx.effectiveMaxDurationMs(),
+  });
+
   route('GET', '/api/settings', ({ res }) => {
-    sendJson(res, 200, {
-      settings: {
-        provider: ctx.effectiveProviderId(),
-        model: ctx.effectiveModel(),
-        mode: ctx.effectiveMode(),
-        maxRounds: ctx.config.maxRounds,
-      },
-    });
+    sendJson(res, 200, { settings: settingsView() });
   });
 
   route('PUT', '/api/settings', async ({ req, res }) => {
@@ -84,13 +86,12 @@ export function registerProviders(route, ctx) {
     if (body.provider !== undefined) ctx.store.setSetting('activeProvider', String(body.provider) || null);
     if (body.model !== undefined) ctx.store.setSetting('activeModel', String(body.model) || null);
     if (body.mode !== undefined) ctx.store.setSetting('activeMode', resolveMode(String(body.mode)).id);
-    sendJson(res, 200, {
-      settings: {
-        provider: ctx.effectiveProviderId(),
-        model: ctx.effectiveModel(),
-        mode: ctx.effectiveMode(),
-      },
-    });
+    for (const key of ['maxRounds', 'maxTokens', 'maxDurationMs']) {
+      if (body[key] === undefined) continue;
+      const value = Number(body[key]);
+      ctx.store.setSetting(key, Number.isFinite(value) && value > 0 ? Math.round(value) : 0);
+    }
+    sendJson(res, 200, { settings: settingsView() });
   });
 
   route('PUT', '/api/providers/:id', async ({ req, res, params }) => {

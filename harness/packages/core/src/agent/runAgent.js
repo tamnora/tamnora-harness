@@ -1,12 +1,24 @@
 import { withRetry, isRetryableError } from '../providers/resilience.js';
 import { trimContext, estimateTokens } from './context.js';
 
-export const MAX_TOOL_ROUNDS = 8;
+// 0 = sin limite de rondas: el loop sigue hasta que el modelo deja de pedir
+// herramientas. Los frenos reales son el guard de no-progreso y, opcionalmente,
+// los presupuestos `maxTokens` / `maxDurationMs`.
+export const MAX_TOOL_ROUNDS = 0;
+
+/** Rondas seguidas sin ninguna llamada nueva antes de cortar (guard de loop). */
+const NO_PROGRESS_LIMIT = 2;
+
+export const WRAP_UP_PROMPT =
+  'Se agotó el presupuesto de esta ejecución. No pidas más herramientas: resumí brevemente lo que hiciste, lo que quedó pendiente y respondé al usuario con lo que tengas.';
+
+const NO_PROGRESS_MESSAGE =
+  'No repitas la misma herramienta con los mismos argumentos: no produce cambios. Usá el resultado anterior o probá otra estrategia.';
 
 /**
  * Provider-agnostic agent loop. Runs the model, executes any tool calls it
  * requests, feeds the results back, and repeats until the model answers
- * without tools (or `maxRounds` is reached).
+ * without tools (or a limit/budget stops it).
  *
  * Free of React and browser APIs so it can run headless in Node.
  *
@@ -20,13 +32,17 @@ export const MAX_TOOL_ROUNDS = 8;
  * @param {object} [opts.toolContext] - passed through to `execute`
  * @param {AbortSignal} [opts.signal]
  * @param {Function} [opts.onEvent] - streaming/lifecycle callback
- * @param {number} [opts.maxRounds]
+ * @param {number} [opts.maxRounds] - techo de seguridad de rondas (0 = sin limite)
+ * @param {number} [opts.maxTokens] - presupuesto de tokens totales (0 = sin limite)
+ * @param {number} [opts.maxDurationMs] - presupuesto de tiempo (0 = sin limite)
+ * @param {number} [opts.repeatLimit] - veces que una misma llamada puede repetirse (0 = desactivado)
+ * @param {boolean} [opts.wrapUp] - ronda final sin tools para resumir si se cortó
  * @param {number} [opts.stallWarnMs] - warn once if the model emits nothing for
  *   this long (0 disables; default 90000)
  * @param {number} [opts.retries] - reintentos por ronda ante error transitorio
  *   (default 2; solo si la ronda no emitio contenido todavia)
  * @param {number} [opts.retryDelayMs] - base del backoff (default 500)
- * @returns {Promise<{content, reasoning, toolCalls, messages, rounds, stopReason, usage}>}
+ * @returns {Promise<{content, reasoning, toolCalls, messages, rounds, stopReason, usage, wrappedUp}>}
  */
 export async function runAgent({
   provider,
@@ -39,6 +55,10 @@ export async function runAgent({
   signal,
   onEvent,
   maxRounds = MAX_TOOL_ROUNDS,
+  maxTokens = 0,
+  maxDurationMs = 0,
+  repeatLimit = 3,
+  wrapUp = true,
   stallWarnMs = 90000,
   retries = 2,
   retryDelayMs = 500,
@@ -46,18 +66,38 @@ export async function runAgent({
 }) {
   const working = [...messages];
   let usageTotal = null;
+  const startedAt = Date.now();
+  const fingerprints = new Map();
+  const unlimited = !(maxRounds > 0);
+  let noProgressStreak = 0;
+  let roundsRun = 0;
+  let stopReason = 'max_rounds';
+  let content = '';
 
-  for (let round = 1; round <= maxRounds; round++) {
+  const accumulateUsage = (roundUsage) => {
+    if (!roundUsage) return {};
+    usageTotal = {
+      prompt_tokens: (usageTotal?.prompt_tokens ?? 0) + roundUsage.prompt_tokens,
+      completion_tokens: (usageTotal?.completion_tokens ?? 0) + roundUsage.completion_tokens,
+      total_tokens: (usageTotal?.total_tokens ?? 0) + roundUsage.total_tokens,
+      // last round = current context footprint (for context meters)
+      last_prompt_tokens: roundUsage.prompt_tokens,
+      last_completion_tokens: roundUsage.completion_tokens,
+    };
+    return { tokens_in: roundUsage.prompt_tokens, tokens_out: roundUsage.completion_tokens };
+  };
+
+  const budgetExceeded = () => {
+    if (maxDurationMs > 0 && Date.now() - startedAt >= maxDurationMs) return 'duration';
+    if (maxTokens > 0 && (usageTotal?.total_tokens ?? 0) >= maxTokens) return 'tokens';
+    return null;
+  };
+
+  while (unlimited || roundsRun < maxRounds) {
+    roundsRun++;
     if (signal?.aborted) {
-      return {
-        content: '',
-        reasoning: '',
-        toolCalls: [],
-        messages: working,
-        rounds: Math.max(0, round - 1),
-        stopReason: 'aborted',
-        usage: usageTotal,
-      };
+      stopReason = 'aborted';
+      break;
     }
 
     const stall = createStallGuard(onEvent, stallWarnMs);
@@ -109,38 +149,20 @@ export async function runAgent({
       stall.dispose();
     }
 
-    const roundUsage = result.usage ?? null;
-    if (roundUsage) {
-      usageTotal = {
-        prompt_tokens: (usageTotal?.prompt_tokens ?? 0) + roundUsage.prompt_tokens,
-        completion_tokens: (usageTotal?.completion_tokens ?? 0) + roundUsage.completion_tokens,
-        total_tokens: (usageTotal?.total_tokens ?? 0) + roundUsage.total_tokens,
-        // last round = current context footprint (for context meters)
-        last_prompt_tokens: roundUsage.prompt_tokens,
-        last_completion_tokens: roundUsage.completion_tokens,
-      };
-    }
-    const tokens = roundUsage
-      ? { tokens_in: roundUsage.prompt_tokens, tokens_out: roundUsage.completion_tokens }
-      : {};
+    const tokens = accumulateUsage(result.usage ?? null);
 
     const calls = result.toolCalls ?? [];
     if (calls.length === 0) {
-      working.push({ role: 'assistant', content: result.content ?? '', ...tokens });
-      return {
-        content: result.content,
-        reasoning: result.reasoning ?? '',
-        toolCalls: [],
-        messages: working,
-        rounds: round,
-        stopReason: 'end_turn',
-        usage: usageTotal,
-      };
+      content = result.content ?? '';
+      working.push({ role: 'assistant', content, ...tokens });
+      stopReason = 'end_turn';
+      break;
     }
 
     working.push({ role: 'assistant', content: result.content || null, tool_calls: calls, ...tokens });
-    onEvent?.({ type: 'tool_round', round, toolCalls: calls, content: result.content });
+    onEvent?.({ type: 'tool_round', round: roundsRun, toolCalls: calls, content: result.content });
 
+    let newCalls = 0;
     for (let index = 0; index < calls.length; index++) {
       const call = calls[index];
       const name = call.function?.name ?? call.name;
@@ -162,20 +184,32 @@ export async function runAgent({
           reasoning: result.reasoning ?? '',
           toolCalls: calls,
           messages: working,
-          rounds: round,
+          rounds: roundsRun,
           stopReason: 'aborted',
           usage: usageTotal,
+          wrappedUp: false,
         };
       }
 
       const args = parseToolArguments(call);
       onEvent?.({ type: 'tool_call', id: call.id, name, args });
 
+      const fingerprint = `${name}\u0000${stableStringify(args)}`;
+      const seen = (fingerprints.get(fingerprint) ?? 0) + 1;
+      fingerprints.set(fingerprint, seen);
+
       let output;
-      try {
-        output = await execute(name, args, toolContext);
-      } catch (err) {
-        output = `Error ejecutando ${name}: ${err?.message ?? err}`;
+      if (repeatLimit > 0 && seen > repeatLimit) {
+        // Llamada identica repetida: no re-ejecutar, avisar al modelo.
+        onEvent?.({ type: 'repeat', name, count: seen });
+        output = NO_PROGRESS_MESSAGE;
+      } else {
+        newCalls++;
+        try {
+          output = await execute(name, args, toolContext);
+        } catch (err) {
+          output = `Error ejecutando ${name}: ${err?.message ?? err}`;
+        }
       }
 
       onEvent?.({ type: 'tool_result', id: call.id, name, result: output });
@@ -186,17 +220,67 @@ export async function runAgent({
         content: typeof output === 'string' ? output : JSON.stringify(output),
       });
     }
+
+    noProgressStreak = newCalls === 0 ? noProgressStreak + 1 : 0;
+    if (noProgressStreak >= NO_PROGRESS_LIMIT) {
+      stopReason = 'no_progress';
+      break;
+    }
+    if (budgetExceeded()) {
+      stopReason = 'budget';
+      break;
+    }
+  }
+
+  let wrappedUp = false;
+  if (wrapUp && (stopReason === 'max_rounds' || stopReason === 'no_progress' || stopReason === 'budget')) {
+    const wrap = await runFinalAnswer({ provider, config, model, working, signal, onEvent, maxRetries: retries, retryDelayMs });
+    if (wrap.usage) accumulateUsage(wrap.usage);
+    if (wrap.content) {
+      working.push({ role: 'assistant', content: wrap.content, tokens_in: wrap.usage?.prompt_tokens, tokens_out: wrap.usage?.completion_tokens });
+      content = wrap.content;
+      wrappedUp = true;
+    }
   }
 
   return {
-    content: '',
+    content,
     reasoning: '',
     toolCalls: [],
     messages: working,
-    rounds: maxRounds,
-    stopReason: 'max_rounds',
+    rounds: roundsRun,
+    stopReason,
     usage: usageTotal,
+    wrappedUp,
   };
+}
+
+/** Ronda final con tools deshabilitadas para forzar un cierre con texto. */
+async function runFinalAnswer({ provider, config, model, working, signal, onEvent, maxRetries, retryDelayMs }) {
+  try {
+    const result = await withRetry(
+      () =>
+        provider.streamChat(config, {
+          model,
+          messages: [...working, { role: 'system', content: WRAP_UP_PROMPT }],
+          tools: [],
+          signal,
+          onEvent,
+        }),
+      { retries: maxRetries, baseDelayMs: retryDelayMs, signal }
+    );
+    return { content: result?.content ?? '', usage: result?.usage ?? null };
+  } catch {
+    return { content: '', usage: null };
+  }
+}
+
+/** JSON estable (claves ordenadas) para huellar argumentos. */
+function stableStringify(value) {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  const keys = Object.keys(value).sort();
+  return `{${keys.map((key) => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(',')}}`;
 }
 
 /**

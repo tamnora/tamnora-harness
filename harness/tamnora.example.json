@@ -2,7 +2,9 @@
   "provider": "openrouter",
   "model": "meta-llama/llama-3.3-8b-instruct:free",
   "instructions": ["AGENTS.md"],
-  "maxRounds": 8,
+  "maxRounds": 0,
+  "maxTokens": 0,
+  "maxDurationMs": 0,
   "tools": [],
   "permissions": {},
   "mcp": [
@@ -13,6 +15,20 @@
       "command": "node",
       "args": ["harness/scripts/mcp-echo-server.mjs"],
       "enabled": true
+    },
+    {
+      "id": "database",
+      "name": "DB (ejemplo: credenciales por env, no por parametros)",
+      "type": "stdio",
+      "command": "node",
+      "args": ["ruta/al/servidor-mcp-db.mjs"],
+      "env": {
+        "MYSQL_HOST": "localhost",
+        "MYSQL_USER": "root",
+        "MYSQL_PASSWORD": "env:MYSQL_PASSWORD",
+        "MYSQL_DATABASE": "app"
+      },
+      "enabled": false
     },
     {
       "id": "playwright",

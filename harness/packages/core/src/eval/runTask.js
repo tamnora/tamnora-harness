@@ -1,18 +1,9 @@
 import { resolveProviderRuntime } from '../providers/index.js';
 import { runAgent } from '../agent/runAgent.js';
 import { buildMcpRegistry } from '../mcp/index.js';
+import { resolveApiKey } from '../config/secrets.js';
 
-/**
- * Resolve `env:VAR` references in a task's apiKey field.
- * @param {string} value
- * @param {Record<string,string>} env
- */
-export function resolveApiKey(value, env = {}) {
-  if (typeof value === 'string' && value.startsWith('env:')) {
-    return env[value.slice(4)] ?? '';
-  }
-  return value ?? '';
-}
+export { resolveApiKey } from '../config/secrets.js';
 
 /**
  * Run a single evaluation task headlessly.

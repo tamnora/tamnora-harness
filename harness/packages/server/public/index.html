@@ -118,6 +118,7 @@
             </div>
           </div>
           <form id="chat-form" class="composer">
+            <div id="slash-menu" class="slash-menu" hidden></div>
             <div id="attach-preview" class="attach-preview" hidden></div>
             <div class="composer-row">
               <span class="prompt-mark">❯</span>
@@ -134,7 +135,7 @@
               <button class="btn" type="button" id="stop-btn" title="Detener la respuesta" hidden>parar</button>
             </div>
           </form>
-          <div class="statusbar">
+          <div id="statusbar" class="statusbar" title="cambiar modo, proveedor y modelo" role="button" tabindex="0">
             <span id="sb-mode">agent</span>
             <span class="dot">·</span>
             <span id="sb-provider">—</span>
@@ -343,7 +344,62 @@
       </section>
 
       <section id="view-ajustes" class="view">
-        <div class="panel">
+        <div class="ajustes-wrap">
+          <nav class="ajustes-tabs" role="tablist" aria-label="secciones de ajustes">
+            <button type="button" class="ajustes-tab active" data-panel="agente" role="tab">Agente</button>
+            <button type="button" class="ajustes-tab" data-panel="sesiones" role="tab">Sesiones</button>
+            <button type="button" class="ajustes-tab" data-panel="mcp" role="tab">MCP</button>
+            <button type="button" class="ajustes-tab" data-panel="skills" role="tab">Skills</button>
+            <button type="button" class="ajustes-tab" data-panel="telegram" role="tab">Telegram</button>
+            <button type="button" class="ajustes-tab" data-panel="limites" role="tab">Límites</button>
+          </nav>
+
+        <div class="panel ajustes-panel active" data-panel="agente">
+          <div class="row between">
+            <h2>Agente</h2>
+          </div>
+          <p class="muted verify-line">
+            Modo, proveedor, modelo y aprobación automática del agente.
+          </p>
+          <div id="agent-controls-slot">
+            <div id="agent-settings-controls">
+              <label for="mode">Modo</label>
+              <select id="mode" title="modo de agente"></select>
+              <label for="provider">Proveedor</label>
+              <select id="provider" title="proveedor"></select>
+              <label for="model">Modelo</label>
+              <select id="model" title="modelo"></select>
+              <label class="check" title="aprobar automáticamente tools con permiso ask">
+                <input id="yes" type="checkbox" /> Aprobar automáticamente las tools (auto)
+              </label>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" id="agent-settings-open" class="btn">abrir en ventana</button>
+            <button type="button" id="agent-providers" class="btn">gestionar proveedores</button>
+          </div>
+        </div>
+
+        <div class="panel ajustes-panel" data-panel="sesiones">
+          <div class="row between">
+            <h2>Sesiones</h2>
+          </div>
+          <p class="muted verify-line">
+            Carpeta donde se abre el selector de carpetas y <code>/new</code> cuando no hay sesión.
+          </p>
+          <label for="default-cwd">Carpeta predeterminada para nuevas sesiones</label>
+          <div class="row default-cwd-row">
+            <input id="default-cwd" type="text" readonly placeholder="(la casa del usuario)" title="carpeta donde se abre el selector y /new sin sesión" />
+            <button type="button" id="default-cwd-pick" class="btn">elegir</button>
+            <button type="button" id="default-cwd-clear" class="btn icon" title="quitar la carpeta predeterminada" aria-label="quitar la carpeta predeterminada">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="panel ajustes-panel" data-panel="mcp">
           <div class="row between">
             <h2>Servidores MCP</h2>
             <div class="row">
@@ -362,7 +418,7 @@
           <ul id="mcp-list" class="providers"></ul>
         </div>
 
-        <div class="panel">
+        <div class="panel ajustes-panel" data-panel="skills">
           <div class="row between">
             <h2>Skills</h2>
             <button id="skill-new" class="btn">+ nueva</button>
@@ -378,7 +434,7 @@
           <ul id="skill-list" class="providers"></ul>
         </div>
 
-        <div class="panel">
+        <div class="panel ajustes-panel" data-panel="telegram">
           <div class="row between">
             <h2>Telegram</h2>
             <span id="tg-status" class="summary">cargando…</span>
@@ -415,6 +471,30 @@
             <button id="tg-test" class="btn" type="button">probar token</button>
             <span id="tg-msg" class="summary"></span>
           </div>
+        </div>
+
+        <div class="panel ajustes-panel" data-panel="limites">
+          <div class="row between">
+            <h2>Límites del agente</h2>
+          </div>
+          <p class="muted verify-line">
+            El agente trabaja hasta terminar solo (<code>end_turn</code>). Estos topes son
+            opcionales: <code>0</code> = sin límite. Al cortarse, cierra con un resumen.
+          </p>
+          <label class="field"><span>máximo de rondas de herramientas (0 = sin límite)</span>
+            <input id="limits-rounds" type="number" min="0" step="1" placeholder="0" />
+          </label>
+          <label class="field"><span>presupuesto de tokens (0 = sin límite)</span>
+            <input id="limits-tokens" type="number" min="0" step="1000" placeholder="0" />
+          </label>
+          <label class="field"><span>presupuesto de tiempo en segundos (0 = sin límite)</span>
+            <input id="limits-duration" type="number" min="0" step="1" placeholder="0" />
+          </label>
+          <div class="row">
+            <button id="limits-save" class="btn primary" type="button">guardar</button>
+            <span id="limits-msg" class="summary"></span>
+          </div>
+        </div>
         </div>
       </section>
 
@@ -485,25 +565,7 @@
             </svg>
           </button>
         </div>
-        <label for="mode">Modo</label>
-        <select id="mode" title="modo de agente"></select>
-        <label for="provider">Proveedor</label>
-        <select id="provider" title="proveedor"></select>
-        <label for="model">Modelo</label>
-        <select id="model" title="modelo"></select>
-        <label for="default-cwd">Carpeta predeterminada para nuevas sesiones</label>
-        <div class="row default-cwd-row">
-          <input id="default-cwd" type="text" readonly placeholder="(la casa del usuario)" title="carpeta donde se abre el selector y /new sin sesión" />
-          <button type="button" id="default-cwd-pick" class="btn">elegir</button>
-          <button type="button" id="default-cwd-clear" class="btn icon" title="quitar la carpeta predeterminada" aria-label="quitar la carpeta predeterminada">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M18 6 6 18M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-        <label class="check" title="aprobar automáticamente tools con permiso ask">
-          <input id="yes" type="checkbox" /> Aprobar automáticamente las tools (auto)
-        </label>
+        <div id="settings-controls-slot"></div>
         <div class="row between settings-actions">
           <button type="button" id="settings-providers" class="btn">gestionar proveedores</button>
           <button type="button" id="settings-done" class="btn primary">listo</button>
@@ -538,9 +600,10 @@
         <div class="row">
           <label class="field grow" id="mf-args-field"><span>args (separados por espacio)</span><input id="mf-args" spellcheck="false" placeholder="harness/scripts/mcp-echo-server.mjs" /></label>
         </div>
-        <label class="field"><span>env (KEY=valor por línea)</span>
-          <textarea id="mf-env" rows="3" spellcheck="false" placeholder="API_KEY=..."></textarea>
+        <label class="field" id="mf-env-field"><span>env (KEY=valor por línea · usá <code>env:VAR</code> para no hardcodear secretos)</span>
+          <textarea id="mf-env" rows="3" spellcheck="false" placeholder="API_KEY=env:MY_API_KEY"></textarea>
         </label>
+        <label class="check" id="mf-inherit-field"><input id="mf-inherit-env" type="checkbox" /> heredar todo el entorno (<code>inheritEnv</code>, solo MCPs de confianza)</label>
         <label class="check"><input id="mf-enabled" type="checkbox" checked /> habilitado</label>
         <div class="row between settings-actions">
           <button type="button" id="mf-cancel" class="btn">cancelar</button>

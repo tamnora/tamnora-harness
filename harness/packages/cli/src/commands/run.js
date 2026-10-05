@@ -106,6 +106,8 @@ export async function runCommand(argv) {
       history,
       input: prompt,
       maxRounds: num(values['max-steps'], config.maxRounds),
+      maxTokens: config.maxTokens,
+      maxDurationMs: config.maxDurationMs,
       signal: controller.signal,
       tools: toolDefs,
       execute,

@@ -43,6 +43,17 @@ test('serves health, providers and the console', async () => {
 
     const html = await (await fetch(`${base}/`)).text();
     assert.match(html, /Tamnora Console/);
+    for (const hook of [
+      'data-panel="agente"',
+      'data-panel="sesiones"',
+      'id="settings-controls-slot"',
+      'id="slash-menu"',
+      'id="statusbar"',
+    ]) {
+      assert.ok(html.includes(hook), `falta ${hook}`);
+    }
+    // Los controles de agente se declaran una sola vez (se mueven entre slots).
+    assert.equal((html.match(/id="mode"/g) ?? []).length, 1);
 
     const missing = await fetch(`${base}/api/nope`);
     assert.equal(missing.status, 404);
@@ -264,7 +275,8 @@ test('done reports max_rounds and the tool count when the model never answers', 
 test('completionFooter resume el cierre del turno', () => {
   assert.equal(completionFooter('end_turn', 1, 0, 0), '✓ terminado · 1 ronda');
   assert.equal(completionFooter('end_turn', 3, 5, 1200), '✓ terminado · 3 rondas · 5 herramientas · 1.2s');
-  assert.match(completionFooter('max_rounds', 2, 2, 300), /^⚠ máximo de rondas · 2 rondas · 2 herramientas · 300ms$/);
+  assert.match(completionFooter('max_rounds', 2, 2, 300), /^⚠ corte de seguridad · 2 rondas · 2 herramientas · 300ms$/);
+  assert.match(completionFooter('no_progress', 2, 2, 300), /^⚠ corte de seguridad/);
 });
 
 test('configures Telegram from the console (masked token)', async () => {
@@ -338,6 +350,69 @@ test('manages MCP servers from the console', async () => {
     assert.equal(res.status, 200);
     data = await res.json();
     assert.equal(data.servers.length, 0);
+  } finally {
+    await instance.close();
+  }
+});
+
+test('MCP: el env se enmascara y no se pisa al guardar sin cambios', async () => {
+  const { instance, base } = await startServer();
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    await fetch(`${base}/api/mcp/servers/db`, {
+      method: 'PUT',
+      headers: json,
+      body: JSON.stringify({
+        name: 'DB',
+        transport: 'stdio',
+        command: 'node',
+        args: ['db.mjs'],
+        env: { MYSQL_HOST: 'localhost', MYSQL_PASSWORD: 'supersecret' },
+      }),
+    });
+
+    let data = await (await fetch(`${base}/api/mcp`)).json();
+    const db = data.servers.find((s) => s.id === 'db');
+    assert.equal(db.env.MYSQL_HOST, 'localhost');
+    assert.equal(db.env.MYSQL_PASSWORD, '••••cret');
+
+    // Un toggle manda de vuelta el env enmascarado: no debe pisar el secreto.
+    await fetch(`${base}/api/mcp/servers/db`, {
+      method: 'PUT',
+      headers: json,
+      body: JSON.stringify({
+        name: db.name,
+        transport: 'stdio',
+        command: db.command,
+        args: db.args,
+        env: db.env,
+        enabled: false,
+      }),
+    });
+    const stored = instance.store.listMcpServers().find((s) => s.id === 'db');
+    assert.equal(stored.config.env.MYSQL_PASSWORD, 'supersecret');
+    assert.equal(stored.enabled, false);
+  } finally {
+    await instance.close();
+  }
+});
+
+test('guarda los límites del agente desde Ajustes', async () => {
+  const { instance, base } = await startServer();
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    const res = await fetch(`${base}/api/settings`, {
+      method: 'PUT',
+      headers: json,
+      body: JSON.stringify({ maxRounds: 20, maxTokens: 50000, maxDurationMs: 600000 }),
+    });
+    const data = await res.json();
+    assert.equal(data.settings.maxRounds, 20);
+    assert.equal(data.settings.maxTokens, 50000);
+    assert.equal(data.settings.maxDurationMs, 600000);
+
+    const again = await (await fetch(`${base}/api/settings`)).json();
+    assert.equal(again.settings.maxRounds, 20);
   } finally {
     await instance.close();
   }
