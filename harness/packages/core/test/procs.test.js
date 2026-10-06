@@ -1,9 +1,59 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import net from 'node:net';
 import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { detectProcs, packageManager, DEFAULT_PROCESS_ALLOW } from '../src/procs/detect.js';
+import { killPort } from '../src/procs/kill.js';
+
+async function waitForPort(port, attempts = 50) {
+  for (let i = 0; i < attempts; i++) {
+    const ok = await new Promise((resolve) => {
+      const socket = net.connect({ port, host: '127.0.0.1' });
+      socket.once('connect', () => {
+        socket.destroy();
+        resolve(true);
+      });
+      socket.once('error', () => resolve(false));
+    });
+    if (ok) return;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error('el puerto no abrió');
+}
+
+test('killPort rejects invalid ports', async () => {
+  await assert.rejects(() => killPort(0), /Puerto inválido/);
+  await assert.rejects(() => killPort(70000), /Puerto inválido/);
+  await assert.rejects(() => killPort('abc'), /Puerto inválido/);
+});
+
+test('killPort terminates the process listening on a port', async (t) => {
+  const port = 47000 + Math.floor(Math.random() * 1000);
+  const script = `const http=require('node:http');http.createServer((q,r)=>r.end('ok')).listen(${port},'127.0.0.1');setInterval(()=>{},1000);`;
+  const child = spawn(process.execPath, ['-e', script], { stdio: 'ignore', windowsHide: true });
+  t.after(() => {
+    try {
+      child.kill('SIGKILL');
+    } catch {
+      // already gone
+    }
+  });
+  await waitForPort(port);
+
+  const result = await killPort(port);
+  assert.ok(result.pids.length >= 1, 'debería encontrar el PID');
+  assert.ok(result.killed.length >= 1, 'debería matar el proceso');
+
+  await new Promise((resolve) => {
+    if (child.exitCode !== null || child.signalCode) return resolve();
+    child.once('exit', resolve);
+    setTimeout(resolve, 3000);
+  });
+  assert.ok(child.exitCode !== null || child.signalCode, 'el hijo debería haber terminado');
+});
 
 test('detectProcs finds node dev scripts with the right package manager', async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'tamnora-proc-'));

@@ -1,6 +1,6 @@
-import { detectProcs } from '../lib/core.js';
+import { detectProcs, killPort } from '../lib/core.js';
 import { readJson, sendJson, sendError } from '../lib/http.js';
-import { resolveExistingDir } from '../lib/workspace.js';
+import { isLoopback, resolveExistingDir } from '../lib/workspace.js';
 
 export function registerProcs(route, ctx) {
   route('GET', '/api/procs', ({ res }) => {
@@ -43,5 +43,17 @@ export function registerProcs(route, ctx) {
   route('POST', '/api/procs/:id/stop', ({ res, params }) => {
     if (!ctx.procs.stop(params.id)) return sendError(res, 404, 'Proceso no encontrado.');
     sendJson(res, 200, { ok: true });
+  });
+
+  route('POST', '/api/procs/kill', async ({ req, res }) => {
+    if (!isLoopback(req.socket.localAddress)) {
+      return sendError(res, 403, 'Matar procesos solo está disponible en conexiones locales.');
+    }
+    const body = await readJson(req);
+    try {
+      sendJson(res, 200, await killPort(body.port));
+    } catch (error) {
+      sendError(res, 400, error.message);
+    }
   });
 }

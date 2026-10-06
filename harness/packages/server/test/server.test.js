@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import { execFileSync } from 'node:child_process';
 import { mkdtemp, mkdir, writeFile, readFile, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -28,6 +29,21 @@ async function startServer(overrides = {}) {
   });
   const info = await instance.listen({ port: 0 });
   return { instance, base: info.url };
+}
+
+const HAS_GIT = (() => {
+  try {
+    execFileSync('git', ['--version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
+function gitInit(root) {
+  execFileSync('git', ['init', '-q'], { cwd: root });
+  execFileSync('git', ['config', 'user.email', 'test@tamnora.dev'], { cwd: root });
+  execFileSync('git', ['config', 'user.name', 'Test'], { cwd: root });
 }
 
 test('serves health, providers and the console', async () => {
@@ -570,6 +586,46 @@ test('detects, runs and stops dev processes', async () => {
   }
 });
 
+test('runs a console shell command and kills a port', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-shell-'));
+  const { instance, base } = await startServer({ cwd });
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    const shell = await fetch(`${base}/api/shell`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ command: 'echo hola-shell' }),
+    });
+    assert.equal(shell.status, 200);
+    const out = await shell.json();
+    assert.match(out.output, /hola-shell/);
+
+    const missing = await fetch(`${base}/api/shell`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ command: '   ' }),
+    });
+    assert.equal(missing.status, 400);
+
+    const badPort = await fetch(`${base}/api/procs/kill`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ port: 0 }),
+    });
+    assert.equal(badPort.status, 400);
+
+    const none = await fetch(`${base}/api/procs/kill`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ port: 47555 }),
+    });
+    assert.equal(none.status, 200);
+    assert.deepEqual((await none.json()).pids, []);
+  } finally {
+    await instance.close();
+  }
+});
+
 test('the agent can install a skill from chat (with approval)', async () => {
   const calls = { n: 0 };
   const toolProvider = {
@@ -770,6 +826,56 @@ test('lists and previews workspace files, confining to the root', async () => {
     assert.equal((await list({ root, path: '../../' })).status, 400);
     assert.equal((await list({ root: path.join(root, 'nope') })).status, 400);
     assert.equal((await content({ root, path: 'zeta.bin' })).status, 415);
+  } finally {
+    await instance.close();
+  }
+});
+
+test('reports git status and per-file diffs', { skip: !HAS_GIT }, async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'tamnora-git-'));
+  gitInit(root);
+  await writeFile(path.join(root, 'app.js'), 'const a = 1;\n');
+  execFileSync('git', ['add', 'app.js'], { cwd: root });
+  execFileSync('git', ['commit', '-q', '-m', 'init'], { cwd: root });
+  await writeFile(path.join(root, 'app.js'), 'const a = 2;\n');
+  await writeFile(path.join(root, 'nuevo.txt'), 'hola\n');
+
+  const { instance, base } = await startServer();
+  try {
+    const status = await (
+      await fetch(`${base}/api/git/status?${new URLSearchParams({ cwd: root })}`)
+    ).json();
+    assert.equal(status.isRepo, true);
+    assert.ok(status.branch);
+    assert.deepEqual(
+      status.entries.map((e) => e.path).sort(),
+      ['app.js', 'nuevo.txt']
+    );
+    assert.equal(status.entries.find((e) => e.path === 'app.js').status, 'modified');
+    assert.equal(status.entries.find((e) => e.path === 'nuevo.txt').status, 'untracked');
+
+    const diff = await (
+      await fetch(`${base}/api/git/diff?${new URLSearchParams({ cwd: root, path: 'app.js' })}`)
+    ).json();
+    assert.match(diff.diff, /-const a = 1;/);
+    assert.match(diff.diff, /\+const a = 2;/);
+
+    const untracked = await (
+      await fetch(`${base}/api/git/diff?${new URLSearchParams({ cwd: root, path: 'nuevo.txt' })}`)
+    ).json();
+    assert.equal(untracked.untracked, true);
+    assert.match(untracked.diff, /\+hola/);
+
+    const outside = await fetch(
+      `${base}/api/git/diff?${new URLSearchParams({ cwd: root, path: '../fuera' })}`
+    );
+    assert.equal(outside.status, 400);
+
+    const plain = await mkdtemp(path.join(tmpdir(), 'tamnora-nogit-'));
+    const none = await (
+      await fetch(`${base}/api/git/status?${new URLSearchParams({ cwd: plain })}`)
+    ).json();
+    assert.equal(none.isRepo, false);
   } finally {
     await instance.close();
   }

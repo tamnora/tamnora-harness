@@ -264,6 +264,9 @@ export function registerChat(route, ctx) {
             } else if (event.type === 'retry') {
               partials.flush();
               ctx.runs.emit(sessionId, 'retry', { attempt: event.attempt, delayMs: event.delayMs, message: event.message });
+            } else if (event.type === 'usage') {
+              partials.flush();
+              ctx.runs.emit(sessionId, 'usage', { tokens: event.usage });
             } else if (event.type === 'trim') {
               partials.flush();
               ctx.runs.emit(sessionId, 'trim', { trimmed: event.trimmed, dropped: event.dropped, tokens: event.tokens });

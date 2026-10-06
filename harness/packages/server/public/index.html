@@ -132,6 +132,7 @@
           <form id="chat-form" class="composer">
             <div id="slash-menu" class="slash-menu" hidden></div>
             <div id="attach-preview" class="attach-preview" hidden></div>
+            <div id="chat-queue" class="chat-queue" hidden></div>
             <div class="composer-row">
               <span class="prompt-mark">❯</span>
               <button type="button" id="attach-image" class="btn icon" title="Adjuntar imagen (o pegala / arrastrala)" aria-label="adjuntar imagen">
@@ -172,6 +173,7 @@
               <button type="button" class="xtab is-active" data-xp="files">estructura</button>
               <button type="button" class="xtab" data-xp="preview">preview</button>
               <button type="button" class="xtab" data-xp="procs">procs</button>
+              <button type="button" class="xtab" data-xp="git">git</button>
             </div>
             <span class="spacer"></span>
             <button id="explorer-refresh" type="button" class="btn icon" title="refrescar" aria-label="refrescar">
@@ -234,6 +236,18 @@
             <ul id="procs-list" class="providers"></ul>
             <pre id="procs-log" class="procs-log"></pre>
           </div>
+
+          <div id="xp-git" class="xp-pane" hidden>
+            <div class="xp-bar">
+              <span id="git-branch" class="git-branch">…</span>
+              <span id="git-sync" class="muted grow"></span>
+            </div>
+            <div class="explorer-filter">
+              <input id="git-filter" placeholder="filtrar por nombre…" spellcheck="false" />
+            </div>
+            <ul id="git-list" class="git-list"></ul>
+            <div id="git-status" class="explorer-status"></div>
+          </div>
         </aside>
 
         <button id="sidebar-handle" type="button" class="panel-handle panel-handle-left" title="mostrar sesiones" aria-label="mostrar panel de sesiones" aria-pressed="false">
@@ -278,6 +292,23 @@
             <div id="file-stage" class="preview-stage" data-device="auto" hidden>
               <iframe id="file-frame" class="file-frame" title="vista previa del archivo"></iframe>
             </div>
+          </div>
+        </dialog>
+
+        <dialog id="git-modal" class="modal file-modal">
+          <div class="modal-card">
+            <div class="row between">
+              <h3 id="git-title">cambios</h3>
+              <div class="file-actions">
+                <span id="git-meta" class="muted"></span>
+                <button id="git-close" type="button" class="btn icon" title="cerrar" aria-label="cerrar">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M18 6 6 18M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <pre id="git-diff" class="file-preview git-diff"></pre>
           </div>
         </dialog>
       </section>

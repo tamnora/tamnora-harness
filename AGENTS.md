@@ -170,7 +170,10 @@ pnpm tamnora doctor            # verifica Node, casa, puerto y base
 | `GET /api/search?q=` | busca en titulos de sesion y contenido de mensajes (para la command palette) |
 | `GET /api/folders` / `POST /api/folders` | navegador y creacion de carpetas (solo loopback) |
 | `GET /api/files`, `GET /api/files/content` | explorador de archivos del workspace (solo lectura) |
-| `POST /api/chat` | **SSE**: `start`, `text`, `reasoning`, `stall`, `retry`, `trim`, `tool_call`, `tool_result`, `agent_*`, `done`, `warning`, `error` |
+| `GET /api/git/status`, `GET /api/git/diff?path=&staged=` | estado del arbol git y diff por archivo (solo loopback, solo lectura) |
+| `POST /api/shell` | comando de shell directo en el workspace (comando `!` de la consola; solo loopback) |
+| `POST /api/procs/kill` | mata el proceso que escucha en un puerto (`/kill <puerto>`; solo loopback) |
+| `POST /api/chat` | **SSE**: `start`, `text`, `reasoning`, `usage`, `stall`, `retry`, `trim`, `tool_call`, `tool_result`, `agent_*`, `done`, `warning`, `error` |
 | `POST /api/sessions/:id/stop` | cancela el run en curso de la sesion |
 | `GET /api/sessions/:id/stream?from=` | **SSE** de reconexion: reproduce el run log y sigue en vivo (`resumed`, `idle`) |
 | `GET /api/sessions/:id/agents` | subagentes del turno (estado + resumen) |
@@ -187,9 +190,14 @@ pnpm tamnora doctor            # verifica Node, casa, puerto y base
   click, y el input del chat muestra un menú de comandos `/` al escribir `/`
   (flechas + Enter; los comandos sin argumento se ejecutan al elegir). El
   indicador de "pensando/trabajando" vive en el footer (`#sb-activity`, solo la
-  sesión activa) y las acciones del mensaje (copiar/regenerar/editar/borrar) se
+  sesión activa), el medidor de contexto usa el **uso de la ultima ronda**
+  (evento `usage`) y las acciones del mensaje (copiar/regenerar/editar/borrar) se
   agrupan en un menú `⋮`. La vista previa maximizada se mueve a `body` para
   cubrir toda la pantalla.
+- **Entrada del chat**: si el agente esta trabajando, lo que se envia queda en
+  una **cola** visible (`#chat-queue`) y se procesa solo al terminar el turno
+  (`drainQueue`). `! comando` ejecuta un shell directo (`POST /api/shell`) sin
+  pasar por el modelo; `/kill <puerto>` mata el proceso que escucha en el puerto.
 - **Markdown y scroll**: `public/markdown.js` renderiza **tablas** (`|`, con
   alineación y escape de celdas) además del resto del Markdown; los paneles de
   chat muestran **saltos de scroll** flotantes (`#scroll-nav`, `scheduleScrollNav`

@@ -150,6 +150,9 @@ export async function runAgent({
     }
 
     const tokens = accumulateUsage(result.usage ?? null);
+    // Uso de la ronda para el medidor de contexto en vivo (last_prompt_tokens
+    // es el tamano real de contexto de esta ronda).
+    if (result.usage) onEvent?.({ type: 'usage', usage: { ...usageTotal } });
 
     const calls = result.toolCalls ?? [];
     if (calls.length === 0) {
