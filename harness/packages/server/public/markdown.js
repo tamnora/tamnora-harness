@@ -73,6 +73,27 @@ function inline(text) {
   return out.replace(/\uE000(\d+)\uE000/g, (_, idx) => `<code>${codes[Number(idx)]}</code>`);
 }
 
+const CELL_PIPE = '';
+
+function splitRow(line) {
+  const masked = line.trim().replace(/\\\|/g, CELL_PIPE);
+  const inner = masked.replace(/^\s*\|/, '').replace(/\|\s*$/, '');
+  return inner.split('|').map((cell) => cell.trim().split(CELL_PIPE).join('|'));
+}
+
+function isDelimiterRow(line) {
+  if (!line.includes('|')) return false;
+  const cells = splitRow(line);
+  return cells.length > 0 && cells.every((cell) => /^:?-+:?$/.test(cell));
+}
+
+function cellAlign(cell) {
+  if (cell.startsWith(':') && cell.endsWith(':')) return 'center';
+  if (cell.endsWith(':')) return 'right';
+  if (cell.startsWith(':')) return 'left';
+  return '';
+}
+
 /** Render a Markdown string to safe HTML. */
 export function renderMarkdown(text) {
   const lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n');
@@ -130,6 +151,28 @@ export function renderMarkdown(text) {
       flush();
       out.push('<hr />');
       i += 1;
+      continue;
+    }
+
+    if (line.includes('|') && i + 1 < lines.length && isDelimiterRow(lines[i + 1])) {
+      flush();
+      const header = splitRow(line);
+      const aligns = splitRow(lines[i + 1]).map(cellAlign);
+      i += 2;
+      const rows = [];
+      while (i < lines.length && lines[i].trim() && lines[i].includes('|')) {
+        rows.push(splitRow(lines[i]));
+        i += 1;
+      }
+      const cols = Math.max(header.length, aligns.length);
+      const attr = (idx) => (aligns[idx] ? ` style="text-align:${aligns[idx]}"` : '');
+      const cells = (row, tag) =>
+        Array.from({ length: cols }, (_, idx) => `<${tag}${attr(idx)}>${inline(row[idx] ?? '')}</${tag}>`).join('');
+      out.push(
+        `<div class="table-wrap"><table><thead><tr>${cells(header, 'th')}</tr></thead><tbody>` +
+          rows.map((row) => `<tr>${cells(row, 'td')}</tr>`).join('') +
+          '</tbody></table></div>'
+      );
       continue;
     }
 

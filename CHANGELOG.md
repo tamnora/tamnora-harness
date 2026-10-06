@@ -5,6 +5,32 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [Unreleased]
+
+### Agregado
+
+- **Tablas markdown**: la consola renderiza tablas con `|` (encabezado, alineación
+  `:--`/`:-:`/`--:`, celdas con `inline` y escape de HTML y de `\|`).
+- **Saltos de scroll**: botones flotantes para ir al inicio o al final de la
+  conversación, visibles solo cuando hay scroll.
+
+### Corregido
+
+- **Vista previa maximizada**: cubre toda la pantalla. El `backdrop-filter` del
+  panel creaba un *containing block* que dejaba el `position: fixed` encerrado en
+  la barra; ahora el contenedor se mueve a `body` al maximizar y vuelve a su lugar
+  al restaurar (también al cerrar el explorador).
+- **Arranque de la consola**: `scrollNavFrame` se declaraba después de
+  `initLayout()` y disparaba un `ReferenceError` (TDZ) al cargar.
+
+### Cambiado
+
+- **Indicador de actividad en el footer**: la animación de "pensando/trabajando"
+  deja de quedar pegada en cada respuesta; ahora hay una sola en el footer
+  (`#sb-activity`) para la sesión activa.
+- **Acciones del mensaje**: *copiar / regenerar / editar / borrar desde acá* se
+  agrupan en un menú de **tres puntos** (`⋮`) en vez de mostrarse siempre.
+
 ## [0.7.0] - 2026-10-05
 
 ### Seguridad

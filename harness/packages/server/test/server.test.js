@@ -49,6 +49,7 @@ test('serves health, providers and the console', async () => {
       'id="settings-controls-slot"',
       'id="slash-menu"',
       'id="statusbar"',
+      'id="sb-activity"',
     ]) {
       assert.ok(html.includes(hook), `falta ${hook}`);
     }

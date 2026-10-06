@@ -185,7 +185,11 @@ pnpm tamnora doctor            # verifica Node, casa, puerto y base
   bloque modo/proveedor/modelo/auto se comparte (se muda de slot) entre la
   pestaña Agente y el modal. El footer `#statusbar` abre ese modal al hacer
   click, y el input del chat muestra un menú de comandos `/` al escribir `/`
-  (flechas + Enter; los comandos sin argumento se ejecutan al elegir).
+  (flechas + Enter; los comandos sin argumento se ejecutan al elegir). El
+  indicador de "pensando/trabajando" vive en el footer (`#sb-activity`, solo la
+  sesión activa) y las acciones del mensaje (copiar/regenerar/editar/borrar) se
+  agrupan en un menú `⋮`. La vista previa maximizada se mueve a `body` para
+  cubrir toda la pantalla.
 - **Actividad de tools colapsable**: las tarjetas de tools de lectura
   (`read/list/glob/grep/fetch_url/git_*`) salen **colapsadas** (y `task`); al hacer
   click se despliega args + resultado. El SSE manda un `preview` (no el volcado

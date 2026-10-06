@@ -58,6 +58,7 @@ const ICON_PATHS = {
   file: ['M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z', 'M14 2v4a2 2 0 0 0 2 2h4'],
   'refresh-cw': ['M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8', 'M21 3v5h-5', 'M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16', 'M8 16H3v5'],
   trash: ['M3 6h18', 'M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6', 'M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2', 'M10 11v6', 'M14 11v6'],
+  'dots-vertical': ['M12 5h.01', 'M12 12h.01', 'M12 19h.01'],
 };
 
 function icon(name, size = 16, className = '') {
@@ -523,11 +524,13 @@ function persistLayout() {
   } catch {
     // storage unavailable
   }
+  scheduleScrollNav();
 }
 
 function applyPanelWidths() {
   panels.sidebar.el.style.width = `${panels.sidebar.width}px`;
   panels.explorer.el.style.width = `${panels.explorer.width}px`;
+  scheduleScrollNav();
 }
 
 function attachResizer(panel) {
@@ -608,6 +611,10 @@ function initLayout() {
   if (sidebarBackdrop) sidebarBackdrop.addEventListener('click', () => setSidebarOpen(false));
   mobileQuery.addEventListener('change', () => setSidebarOpen(isMobile() ? false : readSidebarPref()));
 }
+
+// `scrollNavFrame` debe existir antes de `initLayout()`: `applyPanelWidths`
+// llama a `scheduleScrollNav()` durante el arranque (evita el TDZ).
+let scrollNavFrame = 0;
 
 initLayout();
 
@@ -733,11 +740,49 @@ const controllers = new Map();
 const sessionsEl = $('#sessions');
 
 let activePane = blankPane;
+let restorePreviewMax = null;
 const paneOf = (message) => message?.bubble?.closest('.messages') ?? activePane;
 
 const scrollMessages = (pane = activePane) => {
   if (pane) pane.scrollTop = pane.scrollHeight;
 };
+
+const scrollNav = $('#scroll-nav');
+const scrollTopBtn = $('#scroll-top');
+const scrollDownBtn = $('#scroll-down');
+
+/** Muestra/oculta los saltos de scroll según el pane activo. */
+function updateScrollNav() {
+  const pane = activePane;
+  if (!pane) return;
+  const max = pane.scrollHeight - pane.clientHeight;
+  const visible = max > 40;
+  scrollNav.hidden = !visible;
+  if (!visible) return;
+  scrollTopBtn.disabled = pane.scrollTop < 40;
+  scrollDownBtn.disabled = max - pane.scrollTop < 40;
+}
+
+function scheduleScrollNav() {
+  if (scrollNavFrame) return;
+  scrollNavFrame = requestAnimationFrame(() => {
+    scrollNavFrame = 0;
+    updateScrollNav();
+  });
+}
+
+scrollTopBtn.addEventListener('click', () => activePane?.scrollTo({ top: 0, behavior: 'smooth' }));
+scrollDownBtn.addEventListener('click', () =>
+  activePane?.scrollTo({ top: activePane.scrollHeight, behavior: 'smooth' })
+);
+// `scroll` no burbujea: se escucha en captura desde el contenedor de los panes.
+panesEl.addEventListener('scroll', scheduleScrollNav, true);
+window.addEventListener('resize', scheduleScrollNav);
+new MutationObserver(scheduleScrollNav).observe(panesEl, {
+  childList: true,
+  characterData: true,
+  subtree: true,
+});
 
 function addMessage(role, text = '', pane = activePane) {
   pane.querySelector('.empty')?.remove();
@@ -755,12 +800,10 @@ function addMessage(role, text = '', pane = activePane) {
   const bubble = el('div', 'bubble');
   const textEl = el('div', 'text');
   const tools = el('div', 'tools');
-  const activity = el('div', 'activity');
-  activity.hidden = true;
-  bubble.append(textEl, tools, activity);
+  bubble.append(textEl, tools);
   wrap.append(label, bubble);
   pane.appendChild(wrap);
-  const message = { role, wrap, bubble, label, modeEl, textEl, tools, activity, reasoningEl: null, id: null };
+  const message = { role, wrap, bubble, label, modeEl, textEl, tools, reasoningEl: null, id: null };
   addMessageActions(message);
   if (text) setText(message, text);
   scrollMessages(pane);
@@ -775,18 +818,79 @@ function setMessageMode(message, modeId) {
   message.modeEl.hidden = false;
 }
 
+let openMessageMenu = null;
+
+/** El menu flota (position: fixed) para no quedar recortado por el scroll. */
+function positionMessageMenu() {
+  if (!openMessageMenu) return;
+  const { menu, trigger } = openMessageMenu;
+  const rect = trigger.getBoundingClientRect();
+  const size = menu.getBoundingClientRect();
+  let top = rect.bottom + 4;
+  if (top + size.height > window.innerHeight - 8) top = Math.max(8, rect.top - size.height - 4);
+  let left = rect.left;
+  if (left + size.width > window.innerWidth - 8) left = Math.max(8, window.innerWidth - size.width - 8);
+  menu.style.top = `${top}px`;
+  menu.style.left = `${left}px`;
+}
+
+function closeMessageMenus() {
+  if (!openMessageMenu) return;
+  const current = openMessageMenu;
+  openMessageMenu = null;
+  current.menu.hidden = true;
+  current.trigger.setAttribute('aria-expanded', 'false');
+  current.actions?.appendChild(current.menu);
+}
+
+function toggleMessageMenu(message) {
+  const wasOpen = openMessageMenu === message;
+  closeMessageMenus();
+  if (wasOpen) return;
+  document.body.appendChild(message.menu);
+  message.menu.hidden = false;
+  message.trigger.setAttribute('aria-expanded', 'true');
+  openMessageMenu = message;
+  positionMessageMenu();
+}
+
+document.addEventListener('click', (event) => {
+  if (!openMessageMenu) return;
+  if (event.target.closest('.msg-menu') || event.target.closest('.msg-menu-btn')) return;
+  closeMessageMenus();
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') closeMessageMenus();
+});
+window.addEventListener('resize', positionMessageMenu);
+document.addEventListener('scroll', positionMessageMenu, true);
+
 function addMessageActions(message) {
   const actions = el('div', 'msg-actions');
-  actions.appendChild(button('copiar', () => copyMessage(message), 'msg-act'));
-  if (message.role === 'assistant') {
-    actions.appendChild(button('regenerar', () => regenerate(message), 'msg-act'));
-  }
-  if (message.role === 'user') {
-    actions.appendChild(button('editar', () => editMessage(message), 'msg-act'));
-  }
-  actions.appendChild(button('borrar desde acá', () => deleteFrom(message), 'msg-act danger'));
+  const trigger = button('Opciones...', () => toggleMessageMenu(message), 'msg-menu-btn');
+  trigger.title = 'opciones';
+  trigger.setAttribute('aria-haspopup', 'menu');
+  trigger.setAttribute('aria-expanded', 'false');
+  trigger.setAttribute('aria-label', 'opciones del mensaje');
+
+  const menu = el('div', 'msg-menu');
+  menu.hidden = true;
+  const addItem = (label, run, cls = 'msg-act') => {
+    menu.appendChild(button(label, () => {
+      closeMessageMenus();
+      run();
+    }, cls));
+  };
+  addItem('copiar', () => copyMessage(message));
+  if (message.role === 'assistant') addItem('regenerar', () => regenerate(message));
+  if (message.role === 'user') addItem('editar', () => editMessage(message));
+  addItem('borrar desde acá', () => deleteFrom(message), 'msg-act danger');
+
+  actions.append(trigger, menu);
   message.bubble.appendChild(actions);
   message.actions = actions;
+  message.menu = menu;
+  message.trigger = trigger;
 }
 
 function messageId(message) {
@@ -857,17 +961,25 @@ const ACTIVITY = {
   waiting: { cls: 'loader-thinking', label: 'esperando aprobación…' },
 };
 
-function setActivity(message, kind) {
-  if (!message.activity) return;
+const footerActivityEl = $('#sb-activity');
+
+/** El indicador de "pensando/trabajando" vive en el footer (una sola vez). */
+function renderFooterActivity(kind) {
+  if (!footerActivityEl) return;
   if (!kind) {
-    message.activity.hidden = true;
-    message.activity.replaceChildren();
+    footerActivityEl.hidden = true;
+    footerActivityEl.replaceChildren();
     return;
   }
-  const def = ACTIVITY[kind];
-  message.activity.hidden = false;
-  message.activity.replaceChildren(el('span', `loader ${def.cls}`), el('span', 'activity-label', def.label));
-  scrollMessages(paneOf(message));
+  const def = ACTIVITY[kind] ?? ACTIVITY.thinking;
+  footerActivityEl.hidden = false;
+  footerActivityEl.replaceChildren(el('span', `loader ${def.cls}`), el('span', 'activity-label', def.label));
+}
+
+function setActivity(message, kind) {
+  // Solo el turno de la sesion activa refleja su actividad en el footer.
+  if (paneOf(message) !== activePane) return;
+  renderFooterActivity(kind);
 }
 
 function setText(message, text) {
@@ -1336,6 +1448,8 @@ function showPane(id) {
   for (const item of state.panes.values()) item.el.hidden = item.id !== id;
   blankPane.hidden = Boolean(record);
   activePane = record ? record.el : blankPane;
+  renderFooterActivity(record?.working ? 'thinking' : null);
+  scheduleScrollNav();
 }
 
 function renderTabs() {
@@ -1395,8 +1509,9 @@ function activateSession(id) {
 
 function auditStatus(record) {
   submitBtn.disabled = record.working;
-  $('#sb-rounds').textContent = record.working ? 'pensando…' : 'listo';
+  $('#sb-rounds').textContent = record.working ? '' : 'listo';
   $('#sb-rounds').classList.toggle('running', record.working);
+  renderFooterActivity(record.working ? 'thinking' : null);
 }
 
 function closeTab(id) {
@@ -1437,8 +1552,9 @@ function setWorking(id, working) {
   if (id === state.sessionId) {
     submitBtn.disabled = working;
     if (stopBtn) stopBtn.hidden = !working;
-    $('#sb-rounds').textContent = working ? 'pensando.' : 'listo';
+    $('#sb-rounds').textContent = working ? '' : 'listo';
     $('#sb-rounds').classList.toggle('running', working);
+    renderFooterActivity(working ? 'thinking' : null);
   }
 }
 
@@ -3096,6 +3212,7 @@ function setExplorerOpen(open) {
   state.explorerOpen = open;
   explorer.hidden = !open;
   panels.explorer.resizer.hidden = !open;
+  if (!open) restorePreviewMax?.();
   const handle = $('#explorer-handle');
   if (handle) {
     handle.hidden = open;
@@ -3363,14 +3480,23 @@ function setPreviewStatus(text, isError = false) {
 }
 
 /* Ancho por dispositivo + maximizar, compartido por preview y visor de archivos. */
-function setupPreviewTools({ container, stage, frame, select, maxButton }) {
+function setupPreviewTools({ container, stage, frame, select, maxButton, teleport = false }) {
   const applyDevice = () => {
     const value = select?.value || 'auto';
     if (stage) stage.dataset.device = value;
     frame.style.width = value === 'auto' ? '100%' : `${value}px`;
   };
   select?.addEventListener('change', applyDevice);
+  // El panel del explorador usa `backdrop-filter`, que crea un containing block
+  // y dejaria el `position: fixed` encerrado en la barra. Al maximizar movemos
+  // el contenedor a `body` y lo devolvemos a su lugar al restaurar.
+  const home = teleport ? container?.parentNode : null;
+  const homeAfter = teleport ? container?.nextSibling : null;
   const setMax = (on) => {
+    if (teleport && container && home) {
+      if (on) document.body.appendChild(container);
+      else if (!home.contains(container)) home.insertBefore(container, homeAfter ?? null);
+    }
     container?.classList.toggle('preview-maximized', on);
     maxButton?.setAttribute('aria-pressed', String(on));
     if (maxButton) maxButton.title = on ? 'restaurar' : 'maximizar';
@@ -3388,7 +3514,9 @@ const previewTools = setupPreviewTools({
   frame: previewFrame,
   select: $('#preview-device'),
   maxButton: $('#preview-max'),
+  teleport: true,
 });
+restorePreviewMax = () => previewTools.setMax(false);
 previewTools.applyDevice();
 
 function loadPreview(url) {
