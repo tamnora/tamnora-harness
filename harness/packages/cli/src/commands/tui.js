@@ -113,7 +113,7 @@ Opciones:
   --model <id>      Modelo (por defecto: el activo)
   --mode <id>       Modo de agente: agent | plan
   --dir <path>      Directorio del proyecto
-  --max-steps <n>   Máximo de rondas de herramientas
+  --max-steps <n>   Techo de rondas de herramientas (0 = sin límite, default)
   --tools <lista>   Tools habilitadas (coma)   --no-tools
   -y, --yes         Auto-aprobar tools con permiso "ask"`);
 }

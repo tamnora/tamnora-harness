@@ -6,7 +6,7 @@ servidor HTTP.
 
 - **Paquete**: `@danieltmn/tamnora` (raíz del repo).
 - **Runtime**: Node.js puro (sin dependencias en tiempo de ejecución).
-- **Versión documentada**: `0.1.0` (ver [`CHANGELOG.md`](CHANGELOG.md)).
+- **Versión documentada**: `0.7.1` (ver [`CHANGELOG.md`](CHANGELOG.md)).
 
 ---
 
@@ -464,7 +464,7 @@ Primer valor definido y no vacío entre los nombres dados.
 ### 5.2 Agente — `core/src/agent/runAgent.js`
 
 ```js
-MAX_TOOL_ROUNDS // 8
+MAX_TOOL_ROUNDS // 0 (sin tope por defecto: corre hasta end_turn)
 ```
 
 ```js
@@ -503,7 +503,8 @@ runAgent(opts): Promise<AgentResult>
   toolCalls: object[],
   messages: object[],       // historial final (working, con tool results)
   rounds: number,
-  stopReason: 'end_turn' | 'aborted' | 'max_rounds',
+  stopReason: 'end_turn' | 'aborted' | 'max_rounds' | 'no_progress' | 'budget',
+  wrappedUp: boolean,       // true si cerró con una ronda final sin tools
   usage: {
     prompt_tokens, completion_tokens, total_tokens,
     last_prompt_tokens, last_completion_tokens
@@ -666,6 +667,21 @@ makeUser(name, password, prev = null): User
 composeProviderSettings({ providerId, stored = {}, config = {}, customProviders = [] }): Settings
 ```
 
+```js
+// config/secrets.js
+resolveApiKey(value, env = getEnv()): string   // "env:VAR" → getEnv()["VAR"]
+resolveEnvMap(map, env = getEnv()): object      // resuelve cada valor "env:VAR"
+```
+
+```js
+// redact.js (core/src/redact.js)
+redactSecrets(text): string     // tapa valores de variables sensibles y patrones de tokens (sk-…, ghp-…, npm_…)
+redactDeep(value): any          // recursivo sobre strings de objetos/arrays
+maskSecret(value): string       // clave enmascarada para mostrar (apiKeyHint)
+maskEnv(env): object            // env con valores enmascarados (/api/mcp)
+REDACTED                        // marcador de reemplazo
+```
+
 ### 5.9 Almacenamiento — `core/src/storage/sqlite.js`
 
 ```js
@@ -683,7 +699,7 @@ createTaskWorkspace(task, { rootDir, parentDir })
   : Promise<{ dir, parent, cleanup }>
 normalizeExpect(expect): ScorerSpec[]
 runTask(task, { env, onEvent, signal, execute }): Promise<AgentResult>
-resolveApiKey(value, env = {}): string        // soporta "env:VAR"
+resolveApiKey(value, env = {}): string        // vive en config/secrets.js (re-export); soporta "env:VAR"
 runDataset(opts): Promise<Result[]>
 extractToolCalls(messages = []): { name, args }[]
 runScorers(task, ctx, scorerNames = DEFAULT_SCORER_NAMES)
@@ -1202,10 +1218,16 @@ Funciones destacadas del front-end:
 
 - Temas (`paper`/`dark`), pestañas de sesión, paneles redimensionables,
   explorador de archivos, drawer responsive en móvil.
-- Acciones por mensaje: copiar, editar, regenerar, borrar desde ese punto
-  (`POST /api/sessions/:id/truncate`).
+- Markdown seguro con **tablas** (`|` con encabezado y alineación `:--`/`:-:`/`--:`,
+  celdas saneadas) y colorizado de código.
+- **Saltos de scroll** flotantes (ir al inicio/final del turno) que aparecen solo
+  cuando hay contenido para desplazar.
+- Acciones por mensaje agrupadas en un menú `⋮`: copiar, editar, regenerar y
+  borrar desde ese punto (`POST /api/sessions/:id/truncate`).
+- Indicador de "pensando/trabajando" único en el pie (`#sb-activity`) para la
+  sesión activa.
 - Command palette + búsqueda global (`Ctrl/Cmd+K`, `GET /api/search`).
-- Ajustes del agente en modal (modo, proveedor, modelo, auto).
+- Ajustes en modal/pestañas (Agente · Sesiones · MCP · Skills · Telegram · Límites).
 - Diff coloreado para `write`/`edit`.
 
 Claves de `localStorage`: `tamnora-console-theme`, `tamnora-open-tabs`,

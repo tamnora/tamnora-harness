@@ -84,6 +84,10 @@ menu "mas" (los tres puntitos). En el chat:
 - **Actividad colapsable**: las tools de lectura (`read`, `list`, `glob`, `grep`,
   `fetch_url`, `git_*`) salen **plegadas** y al hacer click se ve el detalle
   (args + resultado); el volcado completo se pide bajo demanda.
+- **Markdown con tablas**: las respuestas renderizan tablas (`|`, con alineacion
+  y celdas saneadas) y botones flotantes para saltar al inicio/final del turno.
+- **Acciones por mensaje**: copiar, editar, regenerar y borrar se agrupan en un
+  menu `⋮`; el indicador de "pensando/trabajando" vive en el pie (`#sb-activity`).
 - **Runs durables**: cerrar el celular o cortar la red **no cancela** el turno; al
   volver, la consola **reconecta** y reconstruye el progreso. Para cortarlo se usa
   el boton de detener (o `POST /api/sessions/:id/stop`).
@@ -148,6 +152,11 @@ Los servidores MCP se configuran en `tamnora.json` (`mcp[]`) y soportan HTTP y
 stdio. Las tools se exponen como `mcp__<servidor>__<tool>` y, si el servidor los
 anuncia, tambien sus **recursos** y **prompts** (`list_resources`,
 `read_resource`, `list_prompts`, `get_prompt`).
+
+Los MCP stdio **no heredan `process.env`**: reciben un baseline minimo mas el
+`env` declarado (`"KEY": "env:VAR"`), y sus resultados pasan por `redactSecrets`
+(ver [`SECURITY.md`](SECURITY.md)). Para un servidor de confianza que necesite el
+entorno completo, `"inheritEnv": true`.
 
 ## Tools
 

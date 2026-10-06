@@ -190,6 +190,10 @@ pnpm tamnora doctor            # verifica Node, casa, puerto y base
   sesión activa) y las acciones del mensaje (copiar/regenerar/editar/borrar) se
   agrupan en un menú `⋮`. La vista previa maximizada se mueve a `body` para
   cubrir toda la pantalla.
+- **Markdown y scroll**: `public/markdown.js` renderiza **tablas** (`|`, con
+  alineación y escape de celdas) además del resto del Markdown; los paneles de
+  chat muestran **saltos de scroll** flotantes (`#scroll-nav`, `scheduleScrollNav`
+  con `requestAnimationFrame`) cuando hay contenido para desplazar.
 - **Actividad de tools colapsable**: las tarjetas de tools de lectura
   (`read/list/glob/grep/fetch_url/git_*`) salen **colapsadas** (y `task`); al hacer
   click se despliega args + resultado. El SSE manda un `preview` (no el volcado

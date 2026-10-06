@@ -68,10 +68,12 @@
                   <p>
                     El agente corre rondas de tool-calling contra el proveedor activo.
                     Elegís el modelo desde <code class="inline">tamnora init</code> o la consola,
-                    y el harness maneja streaming, reintentos y recorte de contexto.
+                    y el harness maneja streaming, reintentos, recorte de contexto y el
+                    bucle autónomo.
                   </p>
                   <ul class="checklist">
                     <li>OpenRouter, OpenAI y proveedores compatibles (DeepSeek, Groq, Mistral, xAI, Together, Fireworks, Cerebras, Perplexity) y Ollama.</li>
+                    <li><strong>Autónomo</strong>: sigue hasta que el modelo deja de pedir tools. Frena por <em>no-progreso</em> (llamadas repetidas) o por presupuestos (<code class="inline">maxTokens</code> / <code class="inline">maxDurationMs</code>), y cierra con un resumen (botón <strong>Continuar</strong>).</li>
                     <li>Modos <code class="inline">agent</code> y <code class="inline">plan</code>: en plan el agente solo lee.</li>
                     <li><strong>Subagentes</strong> con la tool <code class="inline">task</code>: contexto y toolset propios (solo lectura por defecto) y un resumen de vuelta.</li>
                     <li>Reintentos con backoff ante 429/5xx y aviso de estancamiento.</li>
@@ -130,6 +132,7 @@
                     <li>Transporte HTTP (<code class="inline">url</code>) o stdio (<code class="inline">command</code>/<code class="inline">args</code>).</li>
                     <li>Tools expuestas como <code class="inline">mcp__servidor__tool</code>.</li>
                     <li>Recursos y prompts (<code class="inline">list_resources</code>, <code class="inline">get_prompt</code>) y reconexión de stdio.</li>
+                    <li><strong>Entorno confinado</strong>: los MCP stdio no heredan <code class="inline">process.env</code>; los secretos van por <code class="inline">env</code> (<code class="inline">env:VAR</code>) y los resultados se redactan.</li>
                   </ul>
                 </div>
                 <div class="terminal" aria-hidden="true">
@@ -139,7 +142,7 @@
                   <div class="t-line">tools: echo, add</div>
                   <div class="t-line c-info">→ mcp__echo__echo · mcp__echo__add</div>
                   <div class="t-line c-ok">✓ 2 tools importadas</div>
-                  <div class="t-line c-muted">sin recursos ni prompts</div>
+                  <div class="t-line c-muted">recurso echo://welcome · prompt saludo</div>
                 </div>
               </div>
             </div>
@@ -160,6 +163,7 @@
                     <li>Paneles laterales colapsables y pie con uso de contexto y barra de porcentaje.</li>
                     <li><strong>Actividad de tools colapsable</strong>: las tools de lectura salen plegadas y el detalle completo se pide bajo demanda.</li>
                     <li><strong>Runs durables</strong>: cerrar el celular no cancela el turno; la consola reconecta y reconstruye el progreso.</li>
+                    <li><strong>Markdown con tablas</strong> (alineación y celdas saneadas), saltos de scroll al inicio/final y acciones del mensaje en un menú <code class="inline">⋮</code>.</li>
                     <li>Preview de dev servers, sitios estáticos sin dependencias y visor con vista previa de HTML/SVG/Markdown (tamaños y maximizar).</li>
                     <li><code class="inline">tamnora bridge</code> abre un túnel con QR para el celular.</li>
                   </ul>
@@ -211,7 +215,8 @@
               <div class="icon">⛨</div>
               <h3>Local y privado</h3>
               <p>El estado vive en tu casa de Tamnora y las claves en local o vía
-                <code>env:VAR</code>. Nada se sube a un servicio de terceros.</p>
+                <code>env:VAR</code>. Tamnora no manda nada a un servicio propio: solo
+                el modelo que elijas ve el prompt (local con Ollama, o el proveedor remoto).</p>
               <div class="tags"><span class="tag">local</span><span class="tag">privacidad</span></div>
             </article>
 
@@ -268,7 +273,7 @@
             </div>
             <div class="stat" data-reveal data-delay="90">
               <b data-count="11">11</b>
-              <span>Proveedores compatibles</span>
+              <span>Proveedores integrados</span>
             </div>
             <div class="stat" data-reveal data-delay="180">
               <b data-count="9">9</b>

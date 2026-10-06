@@ -160,7 +160,7 @@ Opciones:
   --session <id>     Continuar una sesión existente
   -c, --continue     Continuar la última sesión
   --system <texto>   Instrucciones extra de sistema
-  --max-steps <n>    Máximo de rondas de herramientas (default: 8)
+  --max-steps <n>    Techo de rondas de herramientas (0 = sin límite, default)
   --tools <lista>    Tools habilitadas (coma), ej. read,list,grep
   --no-tools         Deshabilitar todas las tools
   -y, --yes          Aprobar automáticamente los permisos "ask"

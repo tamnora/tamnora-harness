@@ -60,6 +60,7 @@
               <h4>En esta guía</h4>
               <a href="#inicio-rapido" class="is-active">Inicio rápido</a>
               <a href="#configuracion">Configuración</a>
+              <a href="#agente">Agente autónomo</a>
               <a href="#tools">Tools y permisos</a>
               <a href="#mcp">MCP</a>
               <a href="#evaluacion">Evaluación</a>
@@ -153,6 +154,25 @@ tamnora user --name ana --password ****   # login local</code></pre>
                 </p>
               </section>
 
+              <!-- Agente autónomo -->
+              <section class="doc-section" id="agente">
+                <h2>Agente autónomo</h2>
+                <p>
+                  El agente <strong>no tiene un tope fijo de rondas</strong>: sigue ejecutando
+                  tools hasta que el modelo deja de pedirlas (<code class="inline">end_turn</code>).
+                  Los frenos son:
+                </p>
+                <ul class="checklist">
+                  <li><strong>No-progreso</strong>: una misma llamada (<code class="inline">name</code> + <code class="inline">args</code>) repetida deja de ejecutarse; dos rondas sin llamadas nuevas cortan la tarea.</li>
+                  <li><strong>Presupuestos opcionales</strong>: <code class="inline">maxTokens</code> y <code class="inline">maxDurationMs</code> (en <code class="inline">tamnora.json</code> o Ajustes → Límites).</li>
+                  <li><strong>Cierre</strong>: al cortar, una ronda final sin tools pide un resumen; la consola ofrece el botón <strong>Continuar</strong>.</li>
+                </ul>
+                <p>
+                  El techo de rondas también se puede fijar con <code class="inline">--max-steps</code>
+                  en <code class="inline">tamnora run</code> (<code class="inline">0</code> = sin límite, default).
+                </p>
+              </section>
+
               <!-- Tools y permisos -->
               <section class="doc-section" id="tools">
                 <h2>Tools y permisos</h2>
@@ -207,6 +227,13 @@ tamnora run "..." --yes</code></pre>
                   (<code class="inline">list_resources</code>, <code class="inline">read_resource</code>,
                   <code class="inline">list_prompts</code>, <code class="inline">get_prompt</code>).
                   Inspeccionalos con <code class="inline">tamnora mcp [--json]</code>.
+                </p>
+                <p>
+                  Los MCP <strong>stdio no heredan <code class="inline">process.env</code></strong>:
+                  reciben un baseline mínimo más el <code class="inline">env</code> declarado
+                  (<code class="inline">"KEY": "env:VAR"</code>). Sus resultados pasan por
+                  <code class="inline">redactSecrets</code>, que tapa tokens; para un servidor de
+                  confianza que necesite el entorno completo, <code class="inline">inheritEnv: true</code>.
                 </p>
                 <p>
                   Para webs con JavaScript o Cloudflare (que <code class="inline">fetch_url</code>
@@ -287,6 +314,13 @@ tamnora autostart install # arranque automático del server</code></pre>
                   <code class="inline">glob</code>, <code class="inline">grep</code>,
                   <code class="inline">fetch_url</code> y las de Git) salen plegadas y al hacer
                   click se ve el detalle completo del resultado.
+                </p>
+                <p>
+                  Las respuestas se renderizan como <strong>Markdown con tablas</strong> (con
+                  alineación y celdas saneadas), hay <strong>botones de salto de scroll</strong>
+                  al inicio o final del turno, y las acciones del mensaje
+                  (copiar/editar/regenerar/borrar) se agrupan en un menú
+                  <code class="inline">⋮</code>.
                 </p>
                 <p>
                   Los <strong>runs son durables</strong>: si cerrás el celular o se corta la red,

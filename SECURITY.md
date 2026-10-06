@@ -15,12 +15,17 @@ asi que se lo debe tratar como codigo con acceso a tu usuario.
 - **Local (loopback)**: quien ya tiene tu sesion de usuario ya puede correr
   comandos; el server no agrega una barrera adicional mas alla del login.
 - **Acceso remoto por tunel (tunnelmole)**: la URL publica es accesible desde
-  Internet. Es obligatorio (a) una passphrase fuerte, (b) login real en toda la
-  API, (c) limite de intentos y (d) restringir el picker de carpetas a roots
-  permitidos. Nunca expongas un server sin passphrase.
-- **Credenciales**: las API keys de proveedores se guardan en la casa local del
-  usuario (fuera del repo) y se cifran con una clave derivada de la passphrase.
-  Nunca se commitean y se devuelven enmascaradas al cliente.
+  Internet. Configura un **usuario** (asi toda `/api/*` pide sesion) con una
+  **contrasena fuerte**; nunca expongas un server sin login. El tunnel reenvia
+  por loopback, de modo que una vez autenticado se alcanza toda la consola
+  (incluidos el explorador de archivos y el selector de carpetas): tratalo como
+  acceso completo a tu maquina. Cierra el tunnel (`tamnora bridge --stop`) cuando
+  no lo uses.
+- **Credenciales**: las API keys de proveedores se guardan en la base SQLite de
+  la casa local (fuera del repo) **en texto plano**; protege el archivo con los
+  permisos del sistema. Para no persistirlas, usa `"apiKey": "env:VAR"` y
+  define la variable en el entorno. Nunca se commitean y se devuelven
+  enmascaradas al cliente (`apiKeyHint`).
 - **Servidores MCP**: tratalos como codigo de terceros. Los MCP stdio **no heredan
   `process.env`** por defecto: solo reciben un baseline minimo mas el `env` que
   declares (`"env": { "TOKEN": "env:TOKEN" }`); `inheritEnv: true` es solo para

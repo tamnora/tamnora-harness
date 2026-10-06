@@ -5,6 +5,18 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [Unreleased]
+
+### Documentacion
+
+- **Revision de docs y sitio**: se audito cada afirmacion contra el codigo y se
+  corrigieron varias inexactas (las API keys **no** se cifran —van en texto plano
+  en SQLite—; `--max-steps` no tiene default `8`; "nada se sube a terceros" es
+  falso si se elige un proveedor remoto). Se sumaron al sitio y a la guia las
+  features de 0.7.1 (tablas markdown, saltos de scroll, agente autonomo y MCP
+  con entorno confinado/redaccion). Actualiza `README.md`, `document.md`,
+  `AGENTS.md`, `SECURITY.md`, `website/` y la landing.
+
 ## [0.7.1] - 2026-10-06
 
 ### Agregado
