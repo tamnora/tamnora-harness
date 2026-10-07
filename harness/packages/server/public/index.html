@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Tamnora Console</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23231a17'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='18' font-weight='700' fill='%23e8dfd6' text-anchor='middle'%3ET%3C/text%3E%3C/svg%3E" />
     <script>
       (function () {
         var theme = null;
@@ -29,7 +30,7 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Libre+Baskerville:wght@400;700&family=Manrope:wght@400;500;600;700&display=swap"
     />
-    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <header class="topbar">
@@ -57,6 +58,12 @@
         </div>
       </nav>
       <div class="settings">
+        <button id="new-session-top" type="button" class="btn topbar-new" title="nueva sesión" aria-label="nueva sesión">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          <span class="topbar-new-label">nueva sesión</span>
+        </button>
         <button id="search-toggle" type="button" class="btn icon" title="buscar (Ctrl/Cmd+K)" aria-label="buscar">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="11" cy="11" r="8" />
@@ -130,8 +137,10 @@
             </div>
           </div>
           <form id="chat-form" class="composer">
-            <div id="slash-menu" class="slash-menu" hidden></div>
-            <div id="attach-preview" class="attach-preview" hidden></div>
+<div id="slash-menu" class="slash-menu" hidden></div>
+        <div id="toasts" class="toasts" aria-live="polite"></div>
+        <div id="perm-banner" class="perm-banner" role="alert" aria-live="assertive" hidden></div>
+        <div id="attach-preview" class="attach-preview" hidden></div>
             <div id="chat-queue" class="chat-queue" hidden></div>
             <div class="composer-row">
               <span class="prompt-mark">❯</span>
@@ -156,6 +165,8 @@
             <span id="sb-model">—</span>
             <span class="dot">·</span>
             <span id="sb-activity" class="sb-activity" hidden></span>
+            <span id="sb-sync" class="sb-channel retrying" hidden title="sin sincronía con el server"></span>
+            <span id="sb-channel" class="sb-channel" hidden title="canal de eventos entre dispositivos"></span>
             <span id="sb-rounds">listo</span>
             <span class="spacer"></span>
             <span id="sb-context" class="ctx muted" title="uso del contexto del modelo">
@@ -395,6 +406,7 @@
             <button type="button" class="ajustes-tab" data-panel="mcp" role="tab">MCP</button>
             <button type="button" class="ajustes-tab" data-panel="skills" role="tab">Skills</button>
             <button type="button" class="ajustes-tab" data-panel="telegram" role="tab">Telegram</button>
+            <button type="button" class="ajustes-tab" data-panel="voz" role="tab">Voz</button>
             <button type="button" class="ajustes-tab" data-panel="limites" role="tab">Límites</button>
           </nav>
 
@@ -514,6 +526,52 @@
             <button id="tg-save" class="btn primary" type="button">guardar</button>
             <button id="tg-test" class="btn" type="button">probar token</button>
             <span id="tg-msg" class="summary"></span>
+          </div>
+        </div>
+
+        <div class="panel ajustes-panel" data-panel="voz">
+          <div class="row between">
+            <h2>Voz</h2>
+            <span id="voz-status" class="summary">cargando…</span>
+          </div>
+          <p class="muted verify-line">
+            El agente cuenta lo que hace con frases cortas (voces neuronales de Edge, sin API
+            key): arranque, herramientas y cierre. No lee la respuesta entera. En Telegram llega
+            como nota de voz al terminar.
+          </p>
+          <label class="check" title="hablar mientras trabaja">
+            <input id="voz-enabled" type="checkbox" /> Hablar mientras trabaja
+          </label>
+          <label class="field"><span>voz</span>
+            <select id="voz-voice" title="voz del catálogo de Edge"></select>
+          </label>
+          <label class="field"><span>velocidad</span>
+            <select id="voz-rate" title="velocidad del habla">
+              <option value="-20%">más lenta</option>
+              <option value="+0%">normal</option>
+              <option value="+20%">más rápida</option>
+            </select>
+          </label>
+          <div class="voz-announce">
+            <span class="muted">qué cuenta:</span>
+            <label class="check" title="avisar al arrancar el turno">
+              <input id="voz-ann-start" type="checkbox" /> el arranque
+            </label>
+            <label class="check" title="avisar las herramientas (como mucho una cada 20 s)">
+              <input id="voz-ann-tools" type="checkbox" /> las herramientas
+            </label>
+            <label class="check" title="avisar al terminar">
+              <input id="voz-ann-end" type="checkbox" /> el cierre
+            </label>
+          </div>
+          <p id="voz-ffmpeg" class="muted" hidden>
+            Sin <code>ffmpeg</code> en el PATH, en Telegram llega como audio MP3 en vez de nota
+            de voz.
+          </p>
+          <div class="row">
+            <button id="voz-save" class="btn primary" type="button">guardar</button>
+            <button id="voz-test" class="btn" type="button">probar voz</button>
+            <span id="voz-msg" class="summary"></span>
           </div>
         </div>
 
@@ -698,6 +756,6 @@
       </div>
     </dialog>
 
-    <script type="module" src="/app.js"></script>
+      <script type="module" src="app.js"></script>
   </body>
 </html>

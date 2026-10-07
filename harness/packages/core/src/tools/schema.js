@@ -136,6 +136,23 @@ export const TOOL_DEFINITIONS = [
   {
     type: 'function',
     function: {
+      name: 'speak',
+      description:
+        'Speak a short text aloud to the user with text-to-speech. Use it when the user asks to hear something (e.g. an audio summary). Keep it concise: the web console plays it and Telegram sends it as a voice note.',
+      parameters: {
+        type: 'object',
+        properties: {
+          texto: { type: 'string', description: 'Text to speak (long text is trimmed)' },
+          voice: { type: 'string', description: 'Optional voice id, e.g. "es-AR-ElenaNeural"' },
+          rate: { type: 'string', description: 'Optional speed, e.g. "+10%"' },
+        },
+        required: ['texto'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
       name: 'git_status',
       description: 'Show the git working-tree status (short) and current branch.',
       parameters: { type: 'object', properties: {}, required: [] },

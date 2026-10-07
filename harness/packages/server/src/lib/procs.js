@@ -1,30 +1,15 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { DEFAULT_PROCESS_ALLOW } from './core.js';
+import { DEFAULT_PROCESS_ALLOW, killPidTree } from './core.js';
 
 const MAX_LOG_LINES = 400;
 
 function killTree(child) {
   if (!child || child.killed) return;
-  const pid = child.pid;
+  killPidTree(child.pid);
   try {
-    if (process.platform === 'win32' && pid) {
-      spawn('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true });
-    } else {
-      if (pid) {
-        try {
-          process.kill(-pid, 'SIGTERM');
-        } catch {
-          /* sin grupo */
-        }
-      }
-      try {
-        child.kill('SIGTERM');
-      } catch {
-        /* ya murio */
-      }
-    }
+    child.kill('SIGTERM');
   } catch {
     /* ya murio */
   }

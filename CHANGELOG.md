@@ -5,6 +5,89 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Agregado
+
+- **Voz (TTS)**: el agente **narra su progreso** con frases cortas armadas por
+  plantillas sobre los eventos del run (nada de leer la respuesta) y las adjunta
+  como `say`. La consola las reproduce y Telegram manda una **nota de voz** al
+  cerrar el turno. El cliente (`core/src/tts/edge.js`) usa el **WebSocket global
+  de Node** contra las voces de Edge Read Aloud: gratis, sin API key ni
+  dependencias. Ajustes en la pestaña Voz (`app.json` -> `tts`).
+- **Tool `speak`**: el agente puede pedir leer un texto en voz alta (por ejemplo,
+  un resumen en audio cuando se lo pedís). La consola lo reproduce en la tarjeta
+  del tool y Telegram lo manda como nota de voz.
+- **`GET /api/state`, la verdad del servidor**: un snapshot chico con
+  `running`/`awaiting` de cada sesion y los permisos pendientes, en un solo
+  request y **sin mensajes**. Antes la consola necesitaba dos o tres round trips
+  por ciclo, y sobre el tunel cada uno es caro y una oportunidad de fallar.
+- **Reconciliador con la logica testeada** (`public/reconcile.js` +
+  `test/reconcile.test.js`): `diffState` es puro y decide enganchar, soltar,
+  recargar y que permisos son nuevos o resueltos. Los SSE pasaron a ser **atajos
+  de latencia**: si se caen se pierde inmediatez, no correctitud. Antes la misma
+  decision estaba repartida en el canal global, un sweep y el handler de
+  permisos, y se contradijian.
+- **Cadencia adaptativa**: 5 s cuando hay un permiso esperando una decision tuya,
+  10 s con un run activo, 25 s idle.
+- **Banner de permisos** (`#perm-banner`): no descartable, en el composer, con
+  `denegar` / `permitir una vez` / `autorizar todo`. Se puede decidir **desde
+  cualquier pestana o sesion**, sin estar enganchado al run.
+- **Los argumentos de un permiso se leen en una linea**: `summarizeArgs` (puro,
+  en `reconcile.js`) muestra el comando de `bash`, la ruta y el tamano de `write`,
+  o la url de `fetch_url`. Antes se volcaba el JSON crudo y al pedir permiso para
+  escribir un archivo se veia medio archivo con los `\n` escapados.
+- **Señales cuando la pestana esta en background**: `document.title` con `(⚠ n)`
+  y favicon con punto rojo. Con iOS mandando la app a background son las unicas
+  que quedan.
+- **El server abre la consola en el navegador**: al quedar escuchando, `tamnora
+  server` abre la URL en el navegador predeterminado (tambien cuando ya estaba
+  corriendo). Se apaga con `--no-open`. New `core/src/open.js`; en Windows usa
+  `rundll32` para no pasar la URL por un shell.
+- **SSE resumible** (`server/public/runStream.js`): el watchdog de silencio (45 s;
+  30 s para el canal global) detecta el stream colgado en el que
+  `reader.read()` espera para siempre —tipico en un corte de tunel— y reconecta
+  con backoff desde el ultimo cursor, sin repintar el pane.
+- **Canal global de eventos** (`GET /api/events`): un SSE por pestana con
+  `run_start`/`run_end`, permisos y un `snapshot`. Sirve para enterarse al
+  instante de una tarea pedida desde otro dispositivo.
+- **Varios clientes en la misma sesion**: al pedir una tarea mientras otro cliente
+  tiene el turno, el mensaje va a la cola visible en vez de desaparecer; un
+  cliente observador ahora dibuja el mensaje del usuario (se emitia antes de
+  persistirse).
+
+### Corregido
+
+- **Aprobar un permiso ya no lo hace reaparecer en bucle**: `decide()` se
+  tragaba el error del `POST` (`.catch(() => {})`). La UI se cerraba igual,
+  borraba el permiso local y el siguiente snapshot lo volvia a traer porque el
+  server seguia tenerlo pendiente: la tarjeta reaparecia una y otra vez sin
+  decir por que. Ahora el fallo **se avisa y se revierte**, y un 404 se
+  distingue como "ese permiso ya no aplicaba" en vez de dejarlo esperando.
+- **Los permisos ya no se esconden**: eran estado invisible que solo existia
+  dentro del stream SSE de su sesion. Con el celular sin ese stream (o con el
+  tunel caido) la IA se quedaba esperando una decision que no aparecia en ningun
+  lado, y recargar la pagina dejaba el run bloqueado para siempre. Ahora son
+  estado de primera clase y se pueden resolver desde donde estes mirando.
+- **Un permiso ya no desaparece al re-renderizar**: `renderPane` borra el pane
+  entero y los permisos no son mensajes, asi que la tarjeta se ve y al primer
+  re-render se perdia para siempre. Ahora se repintan.
+- **Los fallos de red se ven**: cada camino era un `.catch(() => null)`, con lo
+  que un fallo se veía **exactamente igual** que "no hay nada pendiente" (y por eso
+  no se podia diagnosticar nada). Ahora hay backoff, `#sb-sync` con el motivo en
+  el tooltip y avisos flotantes.
+- **Un error de la consola ya no se disfraza de corte de red**: si el handler de
+  un evento tiraba una excepcion, `streamSse` la propagaba como si fuera una
+  caida del transporte y se reintentaba en bucle — el sintoma era un
+  "reconectando..." perpetuo que no contaba nada. Ahora se propaga marcado como
+  error del handler, no se reintenta y se avisa con el mensaje real.
+- **`tamnora server --stop` podia quedar colgado**: `close()` nunca destruia los
+  sockets SSE abiertos, asi que esperaba indefinidamente.
+- **Cierre del server**: la base SQLite se cerraba antes de cortar las
+  conexiones, y un run abortado terminaba escribiendo sobre una base cerrada.
+- Se mano `attachRun` sin reconexion: un corte de tunel dejaba el turno en
+  "pensando..." para siempre sin error que reintentar.
+
 ## [0.8.0] - 2026-10-06
 
 ### Documentacion

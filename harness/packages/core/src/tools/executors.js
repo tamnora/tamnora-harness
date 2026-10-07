@@ -404,6 +404,21 @@ export async function gitCommitTool(root, { message, files } = {}) {
   return runGit(root, ['commit', '-m', message]);
 }
 
+const MAX_SPEAK_TEXT = 1200;
+
+/**
+ * Pedido de audio: valida el texto y lo devuelve. La sintesis y la reproduccion
+ * son del cliente (la consola lo reproduce y Telegram lo manda como nota de
+ * voz), asi que aca solo se normaliza el pedido y se acota el largo.
+ */
+export function speakTool(_root, { texto, voice, rate } = {}) {
+  const value = String(texto ?? '').replace(/\s+/g, ' ').trim();
+  if (!value) return 'Error: falta "texto".';
+  const recortado = value.length > MAX_SPEAK_TEXT ? `${value.slice(0, MAX_SPEAK_TEXT - 1).trimEnd()}…` : value;
+  const opciones = [voice, rate].filter(Boolean).join(', ');
+  return `Audio pedido${opciones ? ` (${opciones})` : ''}: "${recortado}". El cliente lo reproduce o lo envía como nota de voz.`;
+}
+
 export const EXECUTORS = {
   read: readTool,
   write: writeTool,
@@ -417,4 +432,5 @@ export const EXECUTORS = {
   git_diff: gitDiffTool,
   git_log: gitLogTool,
   git_commit: gitCommitTool,
+  speak: speakTool,
 };

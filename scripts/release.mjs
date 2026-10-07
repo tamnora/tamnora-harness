@@ -139,9 +139,9 @@ function changelogNotes() {
 export function renderChangelog(cl, version, notes, date) {
   const day = date || new Date().toISOString().slice(0, 10);
   const header = `## [${version}] - ${day}`;
-  // Si hay una seccion [Unreleased], se promueve a la version nueva (conserva su
-  // contenido en vez de duplicarlo).
-  const un = /(^|\n)## \[Unreleased\][^\n]*\n([\s\S]*?)(?=\n## \[|$)/.exec(cl);
+  // Si hay una seccion sin publicar ([Unreleased] o [No publicado]), se promueve
+  // a la version nueva (conserva su contenido en vez de duplicarlo).
+  const un = /(^|\n)## \[(?:Unreleased|No publicado)\][^\n]*\n([\s\S]*?)(?=\n## \[|$)/.exec(cl);
   if (un) {
     const body = un[2].replace(/^\n+/, '').replace(/\s+$/, '') || `### Cambios\n\n${notes}`;
     const promoted = `${header}\n\n${body}\n`;
@@ -150,8 +150,8 @@ export function renderChangelog(cl, version, notes, date) {
     return `${head ? `${head}\n\n` : ''}${promoted}${after}`;
   }
   const section = `${header}\n\n### Cambios\n\n${notes}\n`;
-  // Inserta antes del primer `## [x.y.z]` (que no sea `## [Unreleased]`).
-  const marker = /\n## \[(?!Unreleased)/;
+  // Inserta antes del primer `## [x.y.z]` (que no sea la seccion sin publicar).
+  const marker = /\n## \[(?!Unreleased|No publicado)/;
   const m = marker.exec(cl);
   if (!m) return `${cl.replace(/\s*$/, '')}\n\n${section}`;
   return cl.slice(0, m.index + 1) + section + '\n' + cl.slice(m.index + 1);

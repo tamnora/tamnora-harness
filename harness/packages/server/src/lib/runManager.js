@@ -38,6 +38,25 @@ export function createRunManager({ store }) {
         }
       }
     }
+    notify(sessionId, type, data, event.id);
+    return event;
+  }
+
+  /**
+   * Ciclo de vida del run hacia los suscriptores globales (`subscribeAll`).
+   *
+   * A diferencia de `emit`, esto NO se persiste: es una notificacion, no parte
+   * del log del run. Persistirla desalinearia el cursor de `?from=` y ademas la
+   * borraria `clearSessionEvents` al empezar el siguiente run. El `id: 0` marca
+   * "esto no viene del log".
+   */
+  function announce(sessionId, phase, extra = {}) {
+    const type = phase === 'start' ? 'run_start' : 'run_end';
+    notify(sessionId, type, { sessionId, ...extra }, 0);
+  }
+
+  function notify(sessionId, type, data, id) {
+    const event = { id, type, data, agentId: null };
     for (const listener of [...listeners]) {
       try {
         listener(sessionId, event);
@@ -45,7 +64,6 @@ export function createRunManager({ store }) {
         // un listener caido no debe frenar el run
       }
     }
-    return event;
   }
 
   function start(sessionId) {
@@ -54,6 +72,7 @@ export function createRunManager({ store }) {
     const run = { sessionId, controller, subscribers: new Set(), lastEvent: null, startedAt: Date.now() };
     runs.set(sessionId, run);
     store.clearSessionEvents(sessionId);
+    announce(sessionId, 'start', { at: run.startedAt });
     return run;
   }
 
@@ -62,6 +81,7 @@ export function createRunManager({ store }) {
     if (!run) return;
     run.subscribers.clear();
     runs.delete(sessionId);
+    announce(sessionId, 'end', { durationMs: Date.now() - run.startedAt });
   }
 
   function cancel(sessionId) {
@@ -69,8 +89,10 @@ export function createRunManager({ store }) {
   }
 
   function cancelAll() {
-    for (const run of runs.values()) run.controller.abort();
+    const active = [...runs.values()];
+    for (const run of active) run.controller.abort();
     runs.clear();
+    for (const run of active) announce(run.sessionId, 'end', { durationMs: Date.now() - run.startedAt, reason: 'shutdown' });
   }
 
   function isActive(sessionId) {

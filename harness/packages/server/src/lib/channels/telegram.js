@@ -3,8 +3,18 @@
 // inline. Cada chat mapea a una sesion del harness.
 
 import { randomUUID } from 'node:crypto';
-import { runAgent, createTools, resolveMode, summarizeToolCall, listProviderModels, PROVIDER_META } from '../core.js';
+import { runAgent, createTools, resolveMode, listProviderModels, PROVIDER_META, sintetizar, MAX_TEXTO } from '../core.js';
 import { resolveExistingDir } from '../workspace.js';
+import {
+  combineToolset,
+  composeAgentMessages,
+  buildUserMessage,
+  resolveProviderFor,
+  toolCallPayload,
+} from '../agentRun.js';
+import { fraseFin } from '../announcer.js';
+import { mp3AOgg } from '../ffmpeg.js';
+import { resolveTts } from '../ttsSettings.js';
 
 const API = 'https://api.telegram.org';
 
@@ -61,6 +71,23 @@ async function downloadFile(token, fileId) {
   return Buffer.from(await res.arrayBuffer());
 }
 
+/** Variante multipart de `tg` (sendVoice/sendAudio llevan el archivo adjunto). */
+async function tgForm(token, method, form) {
+  const res = await fetch(`${API}/bot${token}/${method}`, { method: 'POST', body: form });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+    data = null;
+  }
+  if (!data?.ok) {
+    const error = new Error(data?.description || `HTTP ${res.status}`);
+    error.status = res.status;
+    throw error;
+  }
+  return data.result;
+}
+
 function splitMessage(text, max = 3900) {
   const value = String(text ?? '').trim() || '(sin texto)';
   const parts = [];
@@ -113,6 +140,39 @@ export function startTelegramChannel(
     for (let i = 1; i < parts.length; i++) {
       await tg(token, 'sendMessage', { chat_id: chatId, text: parts[i], disable_web_page_preview: true }).catch(() => null);
     }
+  }
+
+  /**
+   * Nota de voz con un texto cualquiera. Con ffmpeg manda OGG/Opus
+   * (`sendVoice`, aparece como nota de voz); sin ffmpeg cae a audio MP3.
+   * Un fallo del TTS no debe romper el run: se loguea y sigue.
+   */
+  async function enviarNotaDeVoz(chatId, texto, { voice, rate } = {}) {
+    const tts = resolveTts(ctx.app);
+    const frase = String(texto ?? '').trim().slice(0, MAX_TEXTO);
+    if (!frase) return;
+    try {
+      const mp3 = await sintetizar(frase, { voice: voice || tts.voice, rate: rate || tts.rate });
+      const ogg = await mp3AOgg(mp3);
+      const form = new FormData();
+      form.append('chat_id', chatId);
+      if (ogg) {
+        form.append('voice', new Blob([ogg], { type: 'audio/ogg' }), 'resumen.ogg');
+        await tgForm(token, 'sendVoice', form);
+      } else {
+        form.append('audio', new Blob([mp3], { type: 'audio/mpeg' }), 'resumen.mp3');
+        await tgForm(token, 'sendAudio', form);
+      }
+    } catch (error) {
+      log(`telegram: nota de voz falló: ${error?.message ?? error}`);
+    }
+  }
+
+  /** Resumen hablado del cierre del turno, según los ajustes de voz. */
+  async function sendResumenDeVoz(chatId, texto) {
+    const tts = resolveTts(ctx.app);
+    if (!tts.enabled || tts.announce.end === false) return;
+    await enviarNotaDeVoz(chatId, texto);
   }
 
   function ensureSession(chatId) {
@@ -205,24 +265,10 @@ export function startTelegramChannel(
     });
     const exposeAdmin = !mode.tools;
     const admin = ctx.agentTools;
-    const definitions = exposeAdmin ? [...local.definitions, ...admin.definitions] : local.definitions;
-    const execute = (name, args, context) =>
-      exposeAdmin && admin.handles(name)
-        ? admin.execute(name, args, { approve: onAsk })
-        : local.execute(name, args, context);
-    const { provider, config } = ctx.resolveProvider({
-      ...ctx.providerSettings(providerId),
-      apiKey: ctx.apiKeyFor(providerId),
-    });
-    const basePrompt = await ctx.systemPromptFor(cwd);
-    const userMessage = images.length
-      ? { role: 'user', content: [{ type: 'text', text: input }, ...images.map((url) => ({ type: 'image_url', image_url: { url } }))] }
-      : { role: 'user', content: input };
-    const messages = [
-      { role: 'system', content: mode.systemPrompt ? `${basePrompt}\n\n${mode.systemPrompt}` : basePrompt },
-      ...history,
-      userMessage,
-    ];
+    const { definitions, execute } = combineToolset({ local, admin, exposeAdmin, approve: onAsk });
+    const { provider, config } = resolveProviderFor(ctx, providerId);
+    const userMessage = buildUserMessage(input, images);
+    const messages = await composeAgentMessages({ ctx, cwd, mode, history, userMessage });
 
     const controller = new AbortController();
     controllers.set(String(chatId), controller);
@@ -256,7 +302,10 @@ export function startTelegramChannel(
           if (event.type === 'text') {
             full = event.full;
           } else if (event.type === 'tool_call') {
-            activity = `${event.name} ${summarizeToolCall(event.name, event.args)}`.trim();
+            activity = `${event.name} ${toolCallPayload(event).summary}`.trim();
+            if (event.name === 'speak') {
+              enviarNotaDeVoz(chatId, event.args?.texto, { voice: event.args?.voice, rate: event.args?.rate });
+            }
           } else if (event.type === 'tool_result') {
             activity = `${event.name} ✓`;
           } else {
@@ -290,6 +339,7 @@ export function startTelegramChannel(
       }
       const footer = completionFooter(result.stopReason, result.rounds, toolCalls, durationMs);
       await edit(chatId, message.message_id, `${body}\n\n— ${footer}`);
+      await sendResumenDeVoz(chatId, fraseFin({ stopReason: result.stopReason, rounds: result.rounds, toolCalls, durationMs }));
       ctx.store.addMessages(sessionId, newMessages);
       ctx.store.touchSession(sessionId, { provider: providerId, model });
     } catch (error) {
@@ -527,8 +577,23 @@ export function startTelegramChannel(
       if (!chatId) return;
       if (event.type === 'done') {
         send(chatId, `✅ Sesión terminada.\n\n${String(event.data?.content ?? '').slice(0, 3500)}`).catch(() => {});
+        sendResumenDeVoz(
+          chatId,
+          event.data?.say ??
+            fraseFin({
+              stopReason: event.data?.stopReason,
+              rounds: event.data?.rounds,
+              toolCalls: event.data?.toolCalls,
+              durationMs: event.data?.durationMs,
+            })
+        );
       } else if (event.type === 'error') {
         send(chatId, `✗ Error en la sesión: ${event.data?.message ?? ''}`).catch(() => {});
+      } else if (event.type === 'tool_call' && event.data?.name === 'speak') {
+        enviarNotaDeVoz(chatId, event.data?.args?.texto, {
+          voice: event.data?.args?.voice,
+          rate: event.data?.args?.rate,
+        });
       } else if (event.type === 'agent_end') {
         send(chatId, `🤖 Subagente ${event.data?.status}: ${String(event.data?.content ?? '').slice(0, 1500)}`).catch(() => {});
       } else if (event.type === 'permission') {

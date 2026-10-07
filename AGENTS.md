@@ -113,6 +113,7 @@ de rutas (`resolveInRoot`) y permisos:
 | `write` / `edit` | crear/sobrescribir y reemplazo exacto (`replaceAll` opcional); devuelven un **diff** (`tools/diff.js`) que la consola colorea |
 | `bash` | comando en el root del workspace (timeout, cap de output) |
 | `fetch_url` | GET http(s) y devuelve el contenido (HTML→texto); bloquea hosts privados; `raw` para el cuerpo crudo |
+| `speak` | pedir leer un texto en voz alta (resumen en audio): la consola lo reproduce y Telegram lo manda como nota de voz (`allow`) |
 | `git_status` / `git_diff` / `git_log` | estado, diff y log (solo lectura, `allow`) |
 | `git_commit` | `add` opcional + `commit`; **no** hace push (`ask`) |
 
@@ -145,6 +146,12 @@ pnpm tamnora server --status   # estado   ·   --stop   ·   --reload   ·   --l
 pnpm tamnora doctor            # verifica Node, casa, puerto y base
 ```
 
+- **Abre el navegador**: al quedar escuchando, `tamnora server` abre la consola en
+  el navegador predeterminado (tambien si ya estaba corriendo); `--no-open` lo
+  desactiva y hay que propagarlo al hijo detached. El helper es `openBrowser`
+  (`core/src/open.js`) y es best-effort: si no hay navegador solo avisa y sigue.
+  En Windows usa `rundll32` justamente para **no** pasar la URL por un shell.
+
 - **Casa de Tamnora** (`core/src/config/home.js`): `TAMNORA_HOME` (o `--home`) o el
   directorio de datos del sistema (`%APPDATA%\tamnora`, `~/Library/Application Support/tamnora`,
   `~/.config/tamnora`). Guarda `app.json`, `tamnora.db`, `logs/` y `runtime.json`.
@@ -173,18 +180,24 @@ pnpm tamnora doctor            # verifica Node, casa, puerto y base
 | `GET /api/git/status`, `GET /api/git/diff?path=&staged=` | estado del arbol git y diff por archivo (solo loopback, solo lectura) |
 | `POST /api/shell` | comando de shell directo en el workspace (comando `!` de la consola; solo loopback) |
 | `POST /api/procs/kill` | mata el proceso que escucha en un puerto (`/kill <puerto>`; solo loopback) |
-| `POST /api/chat` | **SSE**: `start`, `text`, `reasoning`, `usage`, `stall`, `retry`, `trim`, `tool_call`, `tool_result`, `agent_*`, `done`, `warning`, `error` |
+| `POST /api/chat` | **SSE**: `start`, `text`, `reasoning`, `usage`, `stall`, `retry`, `trim`, `tool_call`, `tool_result`, `agent_*`, `done`, `warning`, `error` (los de progreso llevan `say`: la frase hablada) |
 | `POST /api/sessions/:id/stop` | cancela el run en curso de la sesion |
 | `GET /api/sessions/:id/stream?from=` | **SSE** de reconexion: reproduce el run log y sigue en vivo (`resumed`, `idle`) |
+| `GET /api/state` | **la verdad**: snapshot chico con `running`/`awaiting` de cada sesion + permisos pendientes (sin mensajes) |
+| `GET /api/events` | **SSE** global (uno por pestana), solo atajo de latencia: `snapshot`, `run_start`, `run_end`, `permission`, `permission_resolved` |
+| `GET /api/permissions`, `POST /api/permissions/:askId` | permisos pendientes (`?sessionId=`) y resolverlos |
 | `GET /api/sessions/:id/agents` | subagentes del turno (estado + resumen) |
 | `GET /api/sessions/:id/tool-result?callId=` | resultado completo de un tool-call persistido |
+| `GET /api/tts?texto=&voice=&rate=` | sintesis de voz (MP3, Edge Read Aloud) para el player de la consola |
+| `GET/PUT /api/tts/settings` | ajustes de voz (`app.json` -> `tts`: `enabled`, `voice`, `rate`, `announce`) |
+| `GET /api/tts/voices?filter=es-` | catalogo de voces (cacheado 10 min) |
 | `POST /api/eval`, `GET /api/runs`, `GET /api/runs/:id` | evaluacion (SSE) e historial |
 | `GET /` | consola web (vanilla JS, sin build) |
 
 - El chat usa `POST` + `fetch` con `ReadableStream` (no `EventSource`). El cliente
   parsea frames `event:`/`data:`/`id:`.
 - **Ajustes y accesos de la consola**: el panel *ajustes* usa **pestañas**
-  (Agente · Sesiones · MCP · Skills · Telegram · Límites) con ancho acotado; el
+  (Agente · Sesiones · MCP · Skills · Telegram · Voz · Límites) con ancho acotado; el
   bloque modo/proveedor/modelo/auto se comparte (se muda de slot) entre la
   pestaña Agente y el modal. El footer `#statusbar` abre ese modal al hacer
   click, y el input del chat muestra un menú de comandos `/` al escribir `/`
@@ -213,6 +226,67 @@ pnpm tamnora doctor            # verifica Node, casa, puerto y base
   abortando entre tools). Cada evento se persiste con un cursor (`id`) y
   `GET /api/sessions/:id/stream?from=` lo reproduce. La consola reconecta sola y
   reconstruye el turno en curso (`attachRun`).
+- **SSE resumible** (`server/public/runStream.js`, testeado en `test/runStream.test.js`):
+  por el tunel una conexion puede quedar colgada **sin cerrar el socket**, y
+  `reader.read()` espera para siempre. `streamSse` tiene un **watchdog de
+  silencio** (45 s; 30 s para el canal global, re-armado con *cualquier* byte
+  porque el heartbeat es un comentario `: ping` que nunca llega a `onEvent`),
+  recuerda el `id:` del ultimo frame y `followRun` reconecta con backoff
+`[1,2,4,8,10] s`. `followRunSession` es la unica duena de un run: un
+   `AbortController` externo (el que dispara el boton `parar`) mas uno por intento;
+   al reconectar **no** se vuelve a pintar el pane, porque borraria el mensaje del
+   asistente en vuelo y sus tarjetas de tools. El cursor se puede arrastrar entre
+   runs sin riesgo: `session_events.id` es `AUTOINCREMENT` y `clearSessionEvents`
+   es un `DELETE`, asi que los ids **no** se reinician y un `?from=` viejo nunca
+   saltea eventos. Los `AbortError` **ni los `eventHandler`** reintentan: una
+   excepcion del handler de la consola es un bug, no una caida del transporte, y
+   si se reintentara taparia el sintoma con un "reconectando" eterno.
+- **La verdad es `/api/state`, no un stream** (`routes/state.js` +
+  `public/reconcile.js` + `test/reconcile.test.js`). Un snapshot chico en un solo
+  request: sesiones (`running`/`awaiting`) + permisos pendientes, **sin
+  mensajes**. El cliente lo reconcilia con `diffState` — que es **puro y
+  testeado**— y decide enganchar/desenganchar/recargar. Los SSE son **atajos de
+  latencia**: si se caen, se pierde inmediatez, no correctitud. Esto existe
+  porque un SSE se cuelga en cualquier enlace movil y porque **iOS congela los
+  timers y mata los SSE al mandar la pestana a background**.
+  - `pollDelayMs` **adapta la cadencia**: 5 s con un permiso pendiente (algo te
+    esta esperando), 10 s con un run activo, 25 s idle.
+  - `applyState` es el unico que decide. Antes la misma decision estaba
+    repartida en el canal global, un sweep y `notePermission`, y se contradijian.
+  - Los fallos **se ven**: `#sb-sync` muestra "sin sincronía" con el motivo en el
+    tooltip. Antes cada camino era un `.catch(() => null)`, con lo que un fallo
+    de red se veia **exactamente igual** que "no hay nada pendiente".
+  - El sidebar se dibuja del snapshot (`renderSessions`), no de su propio GET:
+    un solo camino de datos.
+- **Canal global** (`routes/events.js`): un SSE por pestana con
+  `run_start`/`run_end`, `permission`/`permission_resolved` y un `snapshot` al
+  conectar. **No decide nada**: cada evento dispara `reconcile()`. Solo acorta
+  el retardo. **Filtra el detalle del turno**: `subscribeAll` ve cada parcial de
+  texto de todos los runs y reenviarlos duplicaria el stream por sesion. El ciclo
+  de vida sale de `runManager.announce()`, que **no persiste** (si lo hiciera
+  desalinearia `?from=`).
+- **Permisos pendientes = estado, no evento** (`lib/approvals.js`): el broker
+  guarda tambien el `meta` de que se pidio (`ask(id, meta)`) y expone `list()`.
+  Sin esto un permiso vivia **solo** dentro del stream SSE de su sesion: un
+  cliente sin ese stream no tenia forma de enterarse de que la IA estaba
+  esperando una decision suya, y recargar la pagina lo dejaba bloqueado para
+  siempre (`approvals.ask()` es en memoria). Por eso existen `GET
+  /api/permissions`, `permissions` en el detalle de sesion y `awaiting` en
+  `/api/state`. Y `renderPane` los repinta: `replaceChildren` los borra, asi que
+  sin eso la tarjeta se ve y al primer re-render desaparece.
+- **El permiso se decide desde cualquier parte** (`#perm-banner`): banner en el
+  composer, **no descartable**, con `denegar`/`permitir una vez`/`autorizar
+  todo`. Resuelve con `POST /api/permissions/:askId`, indexado por `askId` y no
+  por stream — por eso se puede autorizar **sin estar enganchado al run y desde
+  cualquier pestana o sesion**. Junto a el, `document.title` con `(⚠ n)` y el
+  favicon con punto rojo: cuando iOS manda la pestana a background, titulo y
+  favicon son las **unicas** señales disponibles.
+- **Escribir con otro cliente usando la sesion**: `POST /api/chat` devuelve 409 si
+  ya hay un run; la consola saca lo que dibujo, avisa y **encola** el mensaje en la
+  cola visible (que se drena sola). El evento `user` se emite antes de persistirse,
+  asi que un cliente observador lo dibuja desde el evento (con guarda
+  anti-duplicado para la reconexion). Los permisos `ask` son compartidos: el
+  `askId` que ve una ventana es el mismo en todas.
 - **Subagentes** (`server/src/lib/tasks.js`): la tool `task` delega en un
   subagente con contexto y toolset propios (solo lectura por defecto, `plan`).
   Los eventos salen con `agentId` (`agent_start`, `text`/`tool_*` con `agentId`,
@@ -252,6 +326,40 @@ con **botones inline** y se resuelven contra `ctx.approvals`. Cuando un run de l
 consola pertenece a una sesion vinculada a un chat (setting
 `telegram:session:<id>`), el canal recibe `notify` (fin, error, subagente, permiso).
 Sumar otro proveedor es implementar la misma interfaz en `channels/`.
+
+### Voz (TTS)
+
+El agente **narra su progreso**, no lee la respuesta: frases cortas armadas con
+**plantillas** a partir de los eventos del run (`lib/announcer.js`), sin llamar al
+modelo. El cliente de sintesis (`core/src/tts/edge.js`, port del cliente de
+voice-tts) usa el **WebSocket global de Node 22+** (undici acepta `origin`/`headers`
+como bag no estandar) contra el servicio Edge Read Aloud: voces neuronales gratis,
+sin API key ni dependencias. Salida **buffered** (`sintetizar(texto) -> Buffer`):
+las frases son cortas y el MP3 ronda los 50-150 KB.
+
+- Los eventos del turno llevan `say` (la frase): `start`, `tool_call` (deduplicada y
+  **como mucho una cada 20 s**, `createFiltroTools`), `done`/`aborted`/`error`.
+  `say` viaja en el payload del evento, asi la consola no duplica plantillas.
+- **Consola web**: la pestaña Voz de ajustes (activar, voz, velocidad, que anunciar)
+  persiste en `app.json` -> `tts` y el player (`new Audio('/api/tts?...')`) encola
+  frases secuenciales. Solo habla un turno **vivo** (`turn.live`): el replay de una
+  reconexion no narra el pasado, y una frase encolada hace mas de 45 s se descarta.
+  El autoplay lo habilita el click en el switch de ajustes.
+- **Tool `speak`** (`core/src/tools/`): cuando el usuario pide audio, el agente
+  llama `speak({ texto })` y el **cliente** sintetiza y entrega (la consola muestra
+  un `<audio>` en la tarjeta del tool y lo reproduce en vivo; Telegram manda una
+  nota de voz). El executor solo valida/acota el texto (`MAX_SPEAK_TEXT`), porque la
+  entrega depende de cada cliente; el endpoint `/api/tts` vuelve a acotar a
+  `MAX_TEXTO` (2000).
+- **Telegram**: al terminar el turno (propio o de una sesion vinculada via
+  `notify`) manda una **nota de voz** con el resumen de cierre: con `ffmpeg` en el
+  PATH sale OGG/Opus (`sendVoice`, `lib/ffmpeg.js`); sin ffmpeg cae a audio MP3
+  (`sendAudio`). Un fallo del TTS se loguea y no rompe el run.
+- Servicio no oficial: si todo empieza a dar 403, cambio de protocolo/token de
+  Edge (actualizar `EDGE_VERSION`/`TRUSTED_CLIENT_TOKEN`). Tope de texto por
+  sintesis: `MAX_TEXTO` (2000).
+- Voz default `es-AR-ElenaNeural` (`VOZ_POR_DEFECTO`), configurable desde la
+  pestaña Voz o `PUT /api/tts/settings`.
 
 ## MCP
 
@@ -301,6 +409,13 @@ HTTP y stdio. `connectMcpServer` elige el transporte (`mcpTransport`): `{ "url":
 
 - Variables de entorno del harness se acceden con `envValue`/`getEnv` (`core/src/env.js`).
 - Las API keys nunca se hardcodean ni se commitean; van en `.tamnora/` o via `env:VAR`.
+- **Deploy del relay** (`harness.tamnora.com`): credenciales FTPS de cPanel en
+  `.deploy.env` (gitignored), con `.deploy.env.example` como plantilla commiteable.
+  Mismo formato que el deploy de openbridge: `DEPLOY_PROTOCOL=ftps`,
+  `DEPLOY_HOST=ftp.tamnora.com`, `DEPLOY_PORT=21`, `DEPLOY_USER`, `DEPLOY_PASS`,
+  `DEPLOY_REMOTE`, `DEPLOY_INSECURE=1`. Nunca commitear el `.env` real.
+  cPanel no acepta conexiones entrantes: el relay solo sube archivos, el
+  tunel de datos va aparte.
 
 ## Estado y persistencia
 

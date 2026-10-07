@@ -93,7 +93,20 @@ export {
   registryServerToConfig,
   normalizeMcpConfig,
 } from './mcp/registry.js';
-export { parseTunnelmoleUrls, startTunnelmole, startTunnel } from './tunnel.js';
+export { parseTunnelmoleUrls, startTunnelmole, startRelay, startTunnel, tunnelState, tunnelActive } from './tunnel.js';
+export {
+  TRUSTED_CLIENT_TOKEN,
+  EDGE_VERSION,
+  FORMATO_POR_DEFECTO,
+  MAX_TEXTO,
+  VOZ_POR_DEFECTO,
+  generarSecMsGec,
+  generarSsml,
+  sintetizar,
+  listarVoces,
+} from './tts/edge.js';
+export { pidAlive, killPidTree } from './pid.js';
+export { openBrowser, openerFor } from './open.js';
 export { detectProcs, packageManager, DEFAULT_PROCESS_ALLOW, staticServerChip } from './procs/detect.js';
 export { killPort } from './procs/kill.js';
 export { readPackageVersion } from './version.js';

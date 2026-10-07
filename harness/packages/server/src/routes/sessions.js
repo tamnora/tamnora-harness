@@ -1,27 +1,16 @@
 import { runAgent } from '../lib/core.js';
 import { readJson, sendJson, sendError } from '../lib/http.js';
 import { workspaceForRequest } from '../lib/workspace.js';
-
-function view(session) {
-  return {
-    id: session.id,
-    title: session.title,
-    provider: session.provider,
-    model: session.model,
-    cwd: session.cwd,
-    goal: session.meta?.goal ?? null,
-    hasSummary: Boolean(session.meta?.summary),
-    createdAt: session.created_at,
-    updatedAt: session.updated_at,
-  };
-}
+import { sessionView, sessionState, awaitingBySession } from '../lib/sessionView.js';
 
 const COMPACT_INSTRUCTION =
   'Resumí la conversación en un texto conciso que preserve decisiones tomadas, archivos tocados, hallazgos y el estado actual, para poder continuar el trabajo sin el historial completo.';
 
 export function registerSessions(route, ctx) {
   route('GET', '/api/sessions', ({ res }) => {
-    sendJson(res, 200, { sessions: ctx.store.listSessions(50).map(view) });
+    const awaiting = awaitingBySession(ctx.approvals.list());
+    const sessions = ctx.store.listSessions(50).map((session) => sessionState(session, ctx, awaiting.get(session.id) ?? 0));
+    sendJson(res, 200, { sessions });
   });
 
   route('GET', '/api/search', ({ res, query }) => {
@@ -38,7 +27,7 @@ export function registerSessions(route, ctx) {
       return text.replace(/\s+/g, ' ').trim().slice(0, 200);
     };
     sendJson(res, 200, {
-      sessions: ctx.store.searchSessions(q, limit).map(view),
+      sessions: ctx.store.searchSessions(q, limit).map(sessionView),
       messages: ctx.store.searchMessages(q, limit).map((m) => ({
         id: m.id,
         sessionId: m.sessionId,
@@ -66,17 +55,21 @@ export function registerSessions(route, ctx) {
       cwd,
       meta,
     });
-    sendJson(res, 201, { session: view(ctx.store.getSession(id)) });
+    sendJson(res, 201, { session: sessionView(ctx.store.getSession(id)) });
   });
 
   route('GET', '/api/sessions/:id', ({ res, params }) => {
     const session = ctx.store.getSession(params.id);
     if (!session) return sendError(res, 404, 'Sesión no encontrada.');
     sendJson(res, 200, {
-      session: view(session),
+      session: sessionView(session),
       tokens: ctx.store.sessionTokens(params.id),
       messages: ctx.store.getMessages(params.id),
       running: ctx.runs?.isActive(params.id) ?? false,
+      // Un permiso pendiente NO se reconstruye desde los mensajes (no son
+      // mensajes), asi que va aparte: sin esto, recargar la pagina dejaba el run
+      // esperando una decision que no se podia tomar.
+      permissions: ctx.approvals.list({ sessionId: params.id }),
     });
   });
 
@@ -104,7 +97,7 @@ export function registerSessions(route, ctx) {
     if ('title' in body) patch.title = String(body.title || '').slice(0, 80) || session.title;
     if ('goal' in body) patch.meta = { goal: body.goal ? String(body.goal) : undefined };
     ctx.store.touchSession(params.id, patch);
-    sendJson(res, 200, { session: view(ctx.store.getSession(params.id)) });
+    sendJson(res, 200, { session: sessionView(ctx.store.getSession(params.id)) });
   });
 
   route('DELETE', '/api/sessions/:id/messages', ({ res, params }) => {

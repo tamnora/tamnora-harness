@@ -31,9 +31,13 @@ Thumbs.db
 
 # Tamnora: estado local (SQLite, runs) y casa global
 .tamnora/
+.tamnora-relay/
 *.db
 *.db-wal
 *.db-shm
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
 
 # Credenciales locales (nunca commitear)
 .env

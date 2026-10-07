@@ -1,25 +1,17 @@
 import path from 'node:path';
 import { gitStatus, gitDiff } from '../lib/core.js';
 import { sendJson, sendError } from '../lib/http.js';
-import { isLoopback, resolveExistingDir } from '../lib/workspace.js';
-
-function isInside(root, target) {
-  const rel = path.relative(root, target);
-  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
-}
+import { isInside, localOk, requireLocal, resolveDirOr400 } from '../lib/workspace.js';
 
 export function registerGit(route, ctx) {
   const resolveRoot = (req, res, raw) => {
-    if (!isLoopback(req.socket.localAddress)) {
-      sendError(res, 403, 'El estado de git solo está disponible en conexiones locales.');
+    if (!ctx.authEnabled && !requireLocal(req, res, 'El estado de git solo está disponible en conexiones locales.')) {
       return null;
     }
-    try {
-      return resolveExistingDir(raw || ctx.cwd);
-    } catch (error) {
-      sendError(res, 400, error.message);
-      return null;
-    }
+    // Con auth (sesion ya validada) se permite por el tunel, pero el cwd
+    // pedido queda confinado al workspace salvo conexion local de verdad.
+    const root = resolveDirOr400(res, localOk(req) ? raw : null, ctx.cwd);
+    return root;
   };
 
   route('GET', '/api/git/status', async ({ req, res, query }) => {

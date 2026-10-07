@@ -3,28 +3,20 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { readJson, sendJson, sendError } from '../lib/http.js';
 import { staticServerChip } from '../lib/core.js';
-import { isLoopback, resolveExistingDir } from '../lib/workspace.js';
+import { isInside, localOk, requireLocal, resolveDirOr400 } from '../lib/workspace.js';
 
 const MAX_PREVIEW = 200 * 1024;
 const IGNORED = new Set(['node_modules', '.git', '.tamnora', '.playwright-mcp', 'dist', '.cache']);
 
-function isInside(root, target) {
-  const rel = path.relative(root, target);
-  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
-}
-
 /** Resolve `?root` + `?path` into a confined filesystem target, or send an error. */
-function resolveTarget(req, res, query, fallback) {
-  if (!isLoopback(req.socket.localAddress)) {
-    sendError(res, 403, 'Explorar archivos solo está disponible en conexiones locales.');
-    return null;
-  }
+function resolveTarget(req, res, query, fallback, { allowAnyRoot }) {
   let root;
-  try {
-    root = resolveExistingDir(query.get('root') || fallback);
-  } catch (error) {
-    sendError(res, 400, error.message);
-    return null;
+  if (allowAnyRoot) {
+    root = resolveDirOr400(res, query.get('root'), fallback);
+    if (!root) return null;
+  } else {
+    // Sin conexion local de verdad: root fijo al workspace, se ignora ?root.
+    root = fallback;
   }
   const rel = String(query.get('path') ?? '').replace(/^[/\\]+/, '');
   const target = path.resolve(root, rel);
@@ -39,7 +31,11 @@ const toPosix = (value) => value.split(path.sep).join('/');
 
 export function registerFiles(route, ctx) {
   route('GET', '/api/files', ({ req, res, query }) => {
-    const resolved = resolveTarget(req, res, query, ctx.cwd);
+    const local = localOk(req);
+    if (!local && !ctx.authEnabled) {
+      return sendError(res, 403, 'Explorar archivos solo está disponible en conexiones locales.');
+    }
+    const resolved = resolveTarget(req, res, query, ctx.cwd, { allowAnyRoot: local });
     if (!resolved) return;
 
     let stat;
@@ -87,7 +83,11 @@ export function registerFiles(route, ctx) {
   });
 
   route('GET', '/api/files/content', async ({ req, res, query }) => {
-    const resolved = resolveTarget(req, res, query, ctx.cwd);
+    const local = localOk(req);
+    if (!local && !ctx.authEnabled) {
+      return sendError(res, 403, 'Explorar archivos solo está disponible en conexiones locales.');
+    }
+    const resolved = resolveTarget(req, res, query, ctx.cwd, { allowAnyRoot: local });
     if (!resolved) return;
 
     let stat;
@@ -117,19 +117,15 @@ export function registerFiles(route, ctx) {
   });
 
   route('POST', '/api/files/preview', async ({ req, res }) => {
-    if (!isLoopback(req.socket.localAddress)) {
-      return sendError(res, 403, 'La vista previa solo está disponible en conexiones locales.');
+    if (!requireLocal(req, res, 'La vista previa solo está disponible en conexiones locales.')) {
+      return;
     }
     if (!ctx.procsEnabled) {
       return sendError(res, 403, 'Los procesos están deshabilitados (processes.enabled = false).');
     }
     const body = await readJson(req);
-    let root;
-    try {
-      root = resolveExistingDir(body.root || ctx.cwd);
-    } catch (error) {
-      return sendError(res, 400, error.message);
-    }
+    const root = resolveDirOr400(res, body.root, ctx.cwd);
+    if (!root) return;
     const rel = String(body.path ?? '').replace(/^[/\\]+/, '');
     const target = path.resolve(root, rel);
     if (!isInside(root, target)) return sendError(res, 400, 'La ruta queda fuera del workspace.');

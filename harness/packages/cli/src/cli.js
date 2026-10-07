@@ -70,7 +70,7 @@ Uso:
   tamnora run "<prompt>"          Ejecutar una tarea headless
   tamnora eval <dataset.jsonl>    Correr un dataset de evaluación
   tamnora mcp                     Listar servidores y herramientas MCP
-  tamnora server [--init|--start|--reload|--stop|--status|--logs]   Server en segundo plano
+  tamnora server [--init|--start|--reload|--stop|--status|--logs]   Server en segundo plano (abre el navegador)
   tamnora user                    Usuario local (login del server)
   tamnora bridge [--start|--reload|--stop|--status]   Tunel publico (tunnelmole) + QR
   tamnora autostart install|remove    Arranque automatico del server

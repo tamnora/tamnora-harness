@@ -32,3 +32,12 @@ test('renderChangelog promotes the Unreleased section', () => {
   assert.doesNotMatch(out, /## \[Unreleased\]/);
   assert.match(out, /## \[1\.0\.0\]/);
 });
+
+test('renderChangelog promotes the [No publicado] section', () => {
+  const cl = '# Changelog\n\n## [No publicado]\n\n### Agregado\n\n- algo\n\n## [1.0.0] - 2026-01-01\n\n- viejo\n';
+  const out = renderChangelog(cl, '1.1.0', '- nota', '2026-02-02');
+  assert.match(out, /## \[1\.1\.0\] - 2026-02-02/);
+  assert.match(out, /- algo/);
+  assert.doesNotMatch(out, /## \[No publicado\]/);
+  assert.match(out, /## \[1\.0\.0\]/);
+});

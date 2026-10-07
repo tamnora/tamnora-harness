@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { mkdir } from 'node:fs/promises';
 import { readJson, sendJson, sendError } from '../lib/http.js';
-import { isLoopback, rootDirs, listSubdirs, resolveExistingDir } from '../lib/workspace.js';
+import { requireLocal, rootDirs, listSubdirs, resolveDirOr400 } from '../lib/workspace.js';
 
 const INVALID_NAME = /[\\/:*?"<>|]/;
 
@@ -12,8 +12,8 @@ function validFolderName(name) {
 
 export function registerFolders(route) {
   route('GET', '/api/folders', ({ req, res, query }) => {
-    if (!isLoopback(req.socket.localAddress)) {
-      return sendError(res, 403, 'El navegador de carpetas solo está disponible en conexiones locales.');
+    if (!requireLocal(req, res, 'El navegador de carpetas solo está disponible en conexiones locales.')) {
+      return;
     }
 
     const raw = String(query.get('path') ?? '').trim();
@@ -26,12 +26,8 @@ export function registerFolders(route) {
       });
     }
 
-    let dir;
-    try {
-      dir = resolveExistingDir(raw);
-    } catch (error) {
-      return sendError(res, 400, error.message);
-    }
+    const dir = resolveDirOr400(res, raw);
+    if (!dir) return;
 
     let dirs;
     try {
@@ -49,8 +45,8 @@ export function registerFolders(route) {
   });
 
   route('POST', '/api/folders', async ({ req, res }) => {
-    if (!isLoopback(req.socket.localAddress)) {
-      return sendError(res, 403, 'Crear carpetas solo está disponible en conexiones locales.');
+    if (!requireLocal(req, res, 'Crear carpetas solo está disponible en conexiones locales.')) {
+      return;
     }
     const body = await readJson(req);
     const name = String(body.name ?? '').trim();
@@ -61,12 +57,8 @@ export function registerFolders(route) {
     if (!String(body.parent ?? '').trim()) {
       return sendError(res, 400, 'Elegí la carpeta contenedora primero.');
     }
-    let parent;
-    try {
-      parent = resolveExistingDir(body.parent);
-    } catch (error) {
-      return sendError(res, 400, error.message);
-    }
+    const parent = resolveDirOr400(res, body.parent);
+    if (!parent) return;
 
     const target = path.join(parent, name);
     try {

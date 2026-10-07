@@ -34,10 +34,13 @@ import { registerProviders } from './routes/providers.js';
 import { registerMcp } from './routes/mcp.js';
 import { registerSkills } from './routes/skills.js';
 import { registerChannels } from './routes/channels.js';
+import { registerTts } from './routes/tts.js';
 import { registerProcs } from './routes/procs.js';
 import { registerShell } from './routes/shell.js';
 import { registerPreview } from './routes/preview.js';
 import { registerChat } from './routes/chat.js';
+import { registerEvents } from './routes/events.js';
+import { registerState } from './routes/state.js';
 import { registerEval } from './routes/eval.js';
 
 const VERSION = readPackageVersion();
@@ -220,10 +223,13 @@ export async function createTamnoraServer({
   registerMcp(route, ctx);
   registerSkills(route, ctx);
   registerChannels(route, ctx);
+  registerTts(route, ctx);
   registerProcs(route, ctx);
   registerShell(route, ctx);
   const preview = registerPreview(route, ctx);
   registerChat(route, ctx);
+  registerEvents(route, ctx);
+  registerState(route, ctx);
   registerEval(route, ctx);
 
   function matchRoute(method, pathname) {
@@ -247,6 +253,10 @@ export async function createTamnoraServer({
 
   const serveStatic = createStaticHandler(staticDir ?? DEFAULT_PUBLIC_DIR);
 
+  // Los SSE (turno, stream de sesion, canal global) son conexiones que no
+  // terminan solas: sin registrarlas, `server.close()` espera indefinidamente y
+  // `tamnora server --stop` queda colgado.
+  const sockets = new Set();
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host ?? 'localhost'}`);
 
@@ -286,6 +296,11 @@ export async function createTamnoraServer({
     }
   });
 
+  server.on('connection', (socket) => {
+    sockets.add(socket);
+    socket.on('close', () => sockets.delete(socket));
+  });
+
   const listen = (options = {}) =>
     new Promise((resolve, reject) => {
       server.once('error', reject);
@@ -315,12 +330,17 @@ export async function createTamnoraServer({
     } catch {
       // ignore MCP shutdown errors
     }
+    // Cortar las conexiones abiertas ANTES de esperar al server, y la base
+    // DESPUES: un run abortado termina en otro tick y emite `aborted`.
+    for (const socket of sockets) socket.destroy();
+    sockets.clear();
+    await new Promise((resolve) => server.close(() => resolve()));
+    await new Promise((resolve) => setTimeout(resolve, 50));
     try {
       store.close();
     } catch {
       // already closed
     }
-    await new Promise((resolve) => server.close(() => resolve()));
   };
 
   return { server, config, store, ctx, listen, close, staticDir: staticDir ?? DEFAULT_PUBLIC_DIR };

@@ -50,6 +50,8 @@ export function summarizeToolCall(name, args = {}) {
     }
     case 'fetch_url':
       return shorten(a.url, 90);
+    case 'speak':
+      return shorten(a.texto, 90);
     case 'git_diff':
       return [a.ref ? `vs ${shorten(a.ref, 30)}` : a.staged ? 'staged' : 'unstaged', a.path ? path(a.path) : '']
         .filter(Boolean)

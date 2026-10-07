@@ -1,5 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { sendError } from './lib/http.js';
+import { tunnelState } from './lib/core.js';
+import { isLoopback } from './lib/workspace.js';
 
 /**
  * Autenticacion web con cookie de sesion firmada (stateless), CSRF y bloqueo
@@ -37,14 +39,25 @@ export function parseCookies(header) {
 }
 
 // Detras del tunel el server recibe desde loopback: solo ahi confiamos en
-// X-Forwarded-Proto para marcar la cookie Secure.
+// X-Forwarded-Proto para marcar la cookie Secure. Como el cliente del tunel
+// corre en la misma maquina, un request por el tunel es indistinguible de uno
+// local por direccion: usamos el Host (localhost/127.0.0.1 = local) y el
+// estado del bridge para no mandar la cookie sin Secure por el tunel.
+function isLocalHost(req) {
+  const host = String(req.headers.host || '').split(':')[0].toLowerCase();
+  return !host || host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]';
+}
+
 function isSecure(req) {
   if (req.socket && req.socket.encrypted) return true;
   const remote = req.socket && req.socket.remoteAddress;
-  const loopback = !remote || remote === '127.0.0.1' || remote === '::1' || remote === '::ffff:127.0.0.1';
+  const loopback = !remote || isLoopback(remote);
   if (!loopback) return false;
   const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
-  return proto === 'https';
+  if (proto === 'https') return true;
+  // Peticion por el tunel (host publico + bridge activo): la URL publica es
+  // HTTPS, la cookie no tiene que poder viajar por la variante http.
+  return Boolean(tunnelState()) && !isLocalHost(req);
 }
 
 function serializeCookie(value, req, maxAge) {
@@ -112,15 +125,25 @@ export function requireCsrf(app, req, res) {
 // ---------------------------------------------------------------------------
 // Bloqueo por intentos fallidos (en memoria: el server es un proceso).
 // ---------------------------------------------------------------------------
+// La clave usa remoteAddress: X-Forwarded-For lo controla el cliente y con un
+// header falsificado se rotaba de IP y se esquivaba el bloqueo.
 const MAX_ATTEMPTS = 5;
 const WINDOW_MS = 15 * 60 * 1000;
 const LOCK_MS = 15 * 60 * 1000;
+const MAX_KEYS = 256;
 const attempts = new Map();
 
 function clientKey(req, user) {
-  const xff = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-  const ip = xff || (req.socket && req.socket.remoteAddress) || 'desconocido';
+  const ip = (req.socket && req.socket.remoteAddress) || 'desconocido';
   return `${ip}|${String(user || '').trim().toLowerCase()}`;
+}
+
+function sweepStale(now) {
+  if (attempts.size < MAX_KEYS) return;
+  for (const [key, st] of attempts) {
+    const expired = (!st.lockUntil || st.lockUntil < now) && now - st.first > WINDOW_MS;
+    if (expired) attempts.delete(key);
+  }
 }
 
 export function loginLockRemaining(req, user) {
@@ -133,6 +156,7 @@ export function loginLockRemaining(req, user) {
 
 export function loginRecordFailure(req, user) {
   const now = Date.now();
+  sweepStale(now);
   const key = clientKey(req, user);
   let st = attempts.get(key);
   if (!st || (!st.lockUntil && now - st.first > WINDOW_MS)) st = { count: 0, first: now, lockUntil: 0 };

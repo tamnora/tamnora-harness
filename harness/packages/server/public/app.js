@@ -1,6 +1,9 @@
 // Tamnora console — dependency-free client for the harness server (terminal theme).
 
 import { renderMarkdown } from './markdown.js';
+import { streamSse, followRun } from './runStream.js';
+import { diffState, pollDelayMs, localState, summarizeArgs } from './reconcile.js';
+import { installRelayTransport, showRelayTokenGate } from './relayClient.js';
 
 const $ = (sel) => document.querySelector(sel);
 let csrfToken = '';
@@ -21,6 +24,15 @@ const state = {
   activeTab: null,
   collapsedGroups: new Set(),
   queues: new Map(),
+  // Sesiones con un run vivo segun el canal global de eventos. El sidebar lo
+  // usa para el punto de actividad antes de abrir la sesion.
+  remoteActive: new Set(),
+  // Permisos esperando decision: askId -> { sessionId, name, args }. Vive fuera
+  // del stream a proposito: un cliente sin stream abierto igual tiene que poder
+  // ver que la IA esta esperando una autorizacion suya.
+  pendingAsks: new Map(),
+  // Ponerlo en cola para reconciliar apenas termine la que esta en curso.
+  reconcileAgain: false,
 };
 
 function setCwd(value) {
@@ -78,20 +90,38 @@ function icon(name, size = 16, className = '') {
   return svg;
 }
 
-function truncate(value, max = 400) {
-  const text = String(value ?? '');
-  return text.length > max ? `${text.slice(0, max)}…` : text;
-}
-
 /* --- HTTP / SSE ---------------------------------------------------------- */
 
-async function api(path, { method = 'GET', body } = {}) {
-  const headers = {};
-  if (body) headers['Content-Type'] = 'application/json';
-  if (method !== 'GET' && csrfToken) headers['x-csrf'] = csrfToken;
+// Tamnora Relay: cuando la consola se sirve desde harness.tamnora.com/console,
+// el page define `window.TAMNORA_RELAY = { base }` y todo el trafico /api pasa
+// por el mailbox del relay (relaClient). Sin esa variable es el harness local.
+const RELAY_CONFIG = window.TAMNORA_RELAY ?? null;
+const relayToken = RELAY_CONFIG
+  ? new URLSearchParams(location.search).get('t') || localStorage.getItem('tamnora-relay-token') || ''
+  : '';
+const relayTransport = RELAY_CONFIG
+  ? installRelayTransport({ base: RELAY_CONFIG.base, token: relayToken })
+  : null;
+
+if (RELAY_CONFIG && !relayTransport.enabled) {
+  showRelayTokenGate();
+  throw new Error('[relay] falta el token de acceso');
+}
+
+async function api(path, { method = 'GET', body, headers = {} } = {}) {
+  if (relayTransport?.enabled) {
+    return relayTransport.request(path, {
+      method,
+      body,
+      headers: method !== 'GET' && csrfToken ? { 'x-csrf': csrfToken, ...headers } : headers,
+    });
+  }
+  const init = {};
+  if (body) init['Content-Type'] = 'application/json';
+  if (method !== 'GET' && csrfToken) init['x-csrf'] = csrfToken;
   const res = await fetch(path, {
     method,
-    headers,
+    headers: { ...init, ...headers },
     body: body ? JSON.stringify(body) : undefined,
   });
   if (!res.ok) {
@@ -101,63 +131,64 @@ async function api(path, { method = 'GET', body } = {}) {
     } catch {
       // keep statusText
     }
-    throw new Error(message);
+    const error = new Error(message);
+    // El status importa: un 409 significa que otro cliente tiene el turno.
+    error.status = res.status;
+    throw error;
   }
   return res.json();
 }
 
-async function streamSse(url, { method = 'GET', body, signal } = {}, onEvent) {
-  const headers = {};
-  if (body) headers['Content-Type'] = 'application/json';
-  if (method !== 'GET' && csrfToken) headers['x-csrf'] = csrfToken;
-  const res = await fetch(url, {
-    method,
-    headers,
-    body: body ? JSON.stringify(body) : undefined,
-    signal,
-  });
-  if (!res.ok) {
-    let message = res.statusText;
-    try {
-      message = (await res.json()).error ?? message;
-    } catch {
-      // keep statusText
-    }
-    throw new Error(message);
-  }
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    let index;
-    while ((index = buffer.indexOf('\n\n')) !== -1) {
-      const frame = buffer.slice(0, index);
-      buffer = buffer.slice(index + 2);
-      let event = 'message';
-      let data = '';
-      let id = null;
-      for (const line of frame.split('\n')) {
-        if (line.startsWith('event:')) event = line.slice(6).trim();
-        else if (line.startsWith('data:')) data += line.slice(5).trim();
-        else if (line.startsWith('id:')) id = line.slice(3).trim();
-      }
-      let parsed = {};
-      if (data) {
-        try {
-          parsed = JSON.parse(data);
-        } catch {
-          parsed = { raw: data };
-        }
-      }
-      onEvent(event, parsed, id);
-    }
-  }
-}
+const streamPost = (url, body, onEvent, signal) =>
+  relayTransport?.enabled
+    ? relayTransport.stream(url, { method: 'POST', body, signal, headers: csrfToken ? { 'x-csrf': csrfToken } : {} }, onEvent)
+    : streamSse(url, { method: 'POST', body, csrf: csrfToken, signal }, onEvent);
 
-const streamPost = (url, body, onEvent, signal) => streamSse(url, { method: 'POST', body, signal }, onEvent);
+/** SSE GET de la consola (/api/sessions/:id/stream, /api/events). */
+const openStream = (url, opts, onEvent) =>
+  relayTransport?.enabled ? relayTransport.stream(url, opts, onEvent) : streamSse(url, opts, onEvent);
+
+/* --- localStorage (todas las lecturas/escrituras pasan por aca) ------------ */
+
+const storage = {
+  get(key, fallback = null) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw === null ? fallback : raw;
+    } catch {
+      return fallback;
+    }
+  },
+  getJson(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw === null ? fallback : JSON.parse(raw);
+    } catch {
+      return fallback;
+    }
+  },
+  set(key, value) {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      // storage unavailable
+    }
+  },
+  setJson(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      // storage unavailable
+    }
+  },
+  remove(key) {
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      // storage unavailable
+    }
+  },
+};
 
 /* --- tabs ---------------------------------------------------------------- */
 
@@ -182,7 +213,7 @@ function activateTab(name) {
   hideMoreMenu();
   if (name === 'runs') refreshRuns();
   if (name === 'providers') refreshProviders();
-  if (name === 'ajustes') { refreshMcp(); refreshSkills(); refreshChannels(); refreshLimits(); }
+  if (name === 'ajustes') { refreshMcp(); refreshSkills(); refreshChannels(); refreshLimits(); refreshVoz(); }
 }
 
 document.querySelectorAll('.tab[data-tab]').forEach((t) =>
@@ -473,11 +504,7 @@ const themeToggle = $('#theme-toggle');
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
   themeToggle.title = theme === 'paper' ? 'cambiar a oscuro' : 'cambiar a papel';
-  try {
-    localStorage.setItem('tamnora-console-theme', theme);
-  } catch {
-    // storage unavailable
-  }
+  storage.set('tamnora-console-theme', theme);
 }
 themeToggle.addEventListener('click', () =>
   applyTheme(document.documentElement.dataset.theme === 'paper' ? 'dark' : 'paper')
@@ -493,7 +520,7 @@ if (logout) {
     } catch {
       // igual salimos
     }
-    location.href = '/landing';
+    location.href = relayTransport?.enabled ? location.pathname : '/landing';
   });
 }
 
@@ -511,22 +538,14 @@ function isMobile() {
 }
 
 function readSidebarPref() {
-  try {
-    return localStorage.getItem('tamnora-sidebar-open') !== '0';
-  } catch {
-    return true;
-  }
+  return storage.get('tamnora-sidebar-open', '0') !== '0';
 }
 
 function persistLayout() {
-  try {
-    localStorage.setItem(
-      'tamnora-panel-widths',
-      JSON.stringify({ sidebar: panels.sidebar.width, explorer: panels.explorer.width })
-    );
-  } catch {
-    // storage unavailable
-  }
+  storage.setJson('tamnora-panel-widths', {
+    sidebar: panels.sidebar.width,
+    explorer: panels.explorer.width,
+  });
   scheduleScrollNav();
 }
 
@@ -582,28 +601,15 @@ function setSidebarOpen(open) {
     handle.setAttribute('aria-pressed', String(open));
   }
   if (!isMobile()) {
-    try {
-      localStorage.setItem('tamnora-sidebar-open', open ? '1' : '0');
-    } catch {
-      // storage unavailable
-    }
+    storage.set('tamnora-sidebar-open', open ? '1' : '0');
   }
 }
 
 function initLayout() {
-  let widths = {};
-  try {
-    widths = JSON.parse(localStorage.getItem('tamnora-panel-widths') || '{}');
-  } catch {
-    widths = {};
-  }
+  const widths = storage.getJson('tamnora-panel-widths', {}) || {};
   if (Number(widths.sidebar)) panels.sidebar.width = Math.min(panels.sidebar.max, Math.max(panels.sidebar.min, widths.sidebar));
   if (Number(widths.explorer)) panels.explorer.width = Math.min(panels.explorer.max, Math.max(panels.explorer.min, widths.explorer));
-  try {
-    state.collapsedGroups = new Set(JSON.parse(localStorage.getItem('tamnora-collapsed-groups') || '[]'));
-  } catch {
-    state.collapsedGroups = new Set();
-  }
+  state.collapsedGroups = new Set(storage.getJson('tamnora-collapsed-groups', []) || []);
   // En movil el panel arranca cerrado (drawer); en desktop, la preferencia guardada.
   applyPanelWidths();
   attachResizer(panels.sidebar);
@@ -941,6 +947,10 @@ async function renderPane(id) {
   record.el.replaceChildren();
   renderStoredMessages(detail.messages, record.el);
   if (!detail.messages.length) record.el.appendChild(el('div', 'empty', 'Sesión vacía.'));
+  // Los permisos pendientes no son mensajes, asi que `replaceChildren` los
+  // borra. Hay que repintarlos aca: sin esto una tarjeta de permiso se ve y
+  // al primer re-render (run_start, sweep, reconexion) desaparece para siempre.
+  for (const ask of detail.permissions ?? []) showStandalonePermission(record, ask);
   return detail;
 }
 
@@ -989,6 +999,7 @@ const ACTIVITY = {
   thinking: { cls: 'loader-thinking', label: 'pensando…' },
   working: { cls: 'loader-working', label: 'trabajando…' },
   waiting: { cls: 'loader-thinking', label: 'esperando aprobación…' },
+  reconnecting: { cls: 'loader-working', label: 'reconectando…' },
 };
 
 const footerActivityEl = $('#sb-activity');
@@ -1132,6 +1143,8 @@ function toolSummary(name, args) {
       return shortText(String(a.command ?? '').split('\n')[0], 90);
     case 'fetch_url':
       return shortText(a.url, 90);
+    case 'speak':
+      return shortText(a.texto, 90);
     case 'git_diff':
       return [a.ref ? `vs ${shortText(a.ref, 30)}` : a.staged ? 'staged' : 'unstaged', a.path ? shortText(a.path, 40) : '']
         .filter(Boolean)
@@ -1156,6 +1169,26 @@ function parseToolArgs(call) {
     return JSON.parse(raw);
   } catch {
     return {};
+  }
+}
+
+function isFailedToolText(text) {
+  return /^Error|^Permiso denegado/i.test(String(text ?? ''));
+}
+
+/** Cierra la tarjeta de un tool-call (evento tool_result o mensaje persistido). */
+function finishToolCard(entry, data) {
+  if (!entry) return;
+  const preview = data?.preview ?? data?.result ?? '';
+  const failed = data?.failed ?? isFailedToolText(preview);
+  renderToolOut(entry.out, preview);
+  entry.card.classList.remove('running');
+  entry.card.classList.toggle('failed', failed);
+  if (!failed) entry.card.classList.add('done');
+  entry.glyph.textContent = failed ? '✗' : '✓';
+  if (data?.truncated) {
+    entry.truncated = true;
+    entry.more.hidden = false;
   }
 }
 
@@ -1212,35 +1245,72 @@ async function loadFullToolResult(entry, message) {
   }
 }
 
-function addToolCard(message, name, args, { callId = null, open = null, round = null } = {}) {
+/** Reproductor del tool `speak`: sintetiza el texto pedido contra /api/tts. */
+function speakAudio(args) {
+  const texto = String(args?.texto ?? '').trim();
+  if (!texto) return null;
+  const params = new URLSearchParams({ texto });
+  if (args?.voice) params.set('voice', args.voice);
+  if (args?.rate) params.set('rate', args.rate);
+  const audio = el('audio', 'tool-audio');
+  audio.controls = true;
+  audio.preload = 'none';
+  audio.src = `/api/tts?${params.toString()}`;
+  return audio;
+}
+
+/** Texto de la tarjeta: el server ya manda `summary` calculado; esto es el fallback. */
+function addToolCard(message, name, args, { callId = null, open = null, round = null, summary = null } = {}) {
   const collapsed = open === null ? isReadOnlyTool(name) : !open;
   const card = el('details', 'tool-card running');
   card.open = !collapsed;
   if (round != null) card.dataset.round = String(round);
   const head = el('summary', 'tool-head');
   const glyph = el('span', 'tool-glyph', '⏺');
-  const argsEl = el('span', 'tool-args', toolSummary(name, args));
+  const argsEl = el('span', 'tool-args', summary ?? toolSummary(name, args));
   head.append(glyph, el('span', 'tool-name', name), argsEl);
   const out = el('div', 'tool-out');
+  const audio = name === 'speak' ? speakAudio(args) : null;
   const more = button('ver completo', () => loadFullToolResult(entry, message), 'tool-more');
   more.hidden = true;
-  card.append(head, out, more);
+  card.append(head, out);
+  if (audio) card.appendChild(audio);
+  card.appendChild(more);
   message.tools.appendChild(card);
   ensureToolsToggle(message);
   scrollMessages(paneOf(message));
 
-  const entry = { card, out, glyph, argsEl, more, callId, full: false, truncated: false };
+  const entry = { card, out, glyph, argsEl, more, audio, callId, full: false, truncated: false };
   card.addEventListener('toggle', () => {
     if (card.open && entry.truncated && !entry.full) loadFullToolResult(entry, message);
   });
   return entry;
 }
 
+/**
+ * La tarjeta de un permiso que sigue en el DOM, o null si ya no esta (la
+ * borraron, p. ej. un re-render del pane). Evita dibujar dos tarjetas por el
+ * mismo permiso sin dejar entradas huerfanas.
+ */
+function livePermission(askId) {
+  const entry = state.permissionCards.get(askId);
+  return entry && entry.card.isConnected ? entry : null;
+}
+
 function addPermissionCard(message, data) {
+  // Llega por el stream de la sesion y por el canal global: sin esta guarda se
+  // dibujan dos tarjetas por el mismo permiso. Pero `renderPane` borra el pane,
+  // asi que si la tarjeta vieja quedo desconectada hay que rehacerla en vez de
+  // dejar el mapa apuntando a algo que ya no esta en el DOM.
+  const previous = state.permissionCards.get(data.askId);
+  if (previous && previous.card.isConnected) return previous.card;
   const card = el('div', 'perm-card');
   const head = el('div', 'perm-head');
-  head.append(el('span', 'perm-icon', '⚠'), el('span', 'perm-title', `permiso para ${data.name}`));
-  const args = el('div', 'perm-args', truncate(JSON.stringify(data.args ?? {}), 400));
+  head.append(
+    el('span', 'perm-icon', '⚠'),
+    el('span', 'perm-title', `permiso para ${data.name}${repeatedToolNotice(data.name)}`)
+  );
+  const args = el('div', 'perm-args', summarizeArgs(data.name, data.args, 300));
   const actions = el('div', 'perm-actions');
   const verdict = el('span', 'muted', 'requiere aprobación');
   const buttons = {
@@ -1250,9 +1320,15 @@ function addPermissionCard(message, data) {
   };
   actions.append(verdict, el('span', 'spacer'), buttons.deny, buttons.once, buttons.always);
   card.append(head, args, actions);
+  // Una vez resuelta queda minima, pero se puede reabrir para leer que se pidio.
+  // Sin esto la tarjeta es info muerta: nunca se puede volver a desplegar.
+  head.addEventListener('click', () => {
+    if (!card.classList.contains('approved') && !card.classList.contains('denied')) return;
+    card.classList.toggle('collapsed');
+  });
   message.tools.appendChild(card);
   scrollMessages(paneOf(message));
-  state.permissionCards.set(data.askId, { card, verdict, buttons });
+  state.permissionCards.set(data.askId, { card, verdict, buttons, message });
 
   async function decide(allow, scope) {
     for (const btn of Object.values(buttons)) btn.disabled = true;
@@ -1262,13 +1338,78 @@ function addPermissionCard(message, data) {
     verdict.textContent =
       allow && scope === 'session' ? 'autorizado para toda la sesión' : allow ? 'aprobado' : 'denegado';
     if (allow && scope === 'session') yesInput.checked = true;
-    await api(`/api/permissions/${encodeURIComponent(data.askId)}`, {
-      method: 'POST',
-      body: { allow, scope },
-    }).catch(() => {});
+    try {
+      await api(`/api/permissions/${encodeURIComponent(data.askId)}`, {
+        method: 'POST',
+        body: { allow, scope },
+      });
+    } catch (error) {
+      // Esto se tragaba el error. La UI se cerraba igual, se borraba el permiso
+      // local y el siguiente reconcile lo volvia a traer porque el server
+      // seguia tenerlo pendiente: el permiso reaparecia una y otra vez sin
+      // decir por que.
+      if (error?.status === 404) {
+        // El server ya no tiene ese permiso (expiro o lo resolvio otra
+        // ventana): la tarjeta era vieja, no hay nada que decidir.
+        card.classList.remove('pending');
+        card.classList.add('collapsed', 'denied');
+        verdict.textContent = 'ya no aplica';
+        state.pendingAsks.delete(data.askId);
+        toast('Ese permiso ya no estaba esperando decisión.');
+        reconcile({ immediate: true });
+        return;
+      }
+      for (const btn of Object.values(buttons)) btn.disabled = false;
+      card.classList.remove('approved', 'denied');
+      card.classList.add('pending');
+      card.querySelector('.perm-icon').textContent = '⚠';
+      verdict.textContent = 'requiere aprobación';
+      toast(`No se pudo resolver el permiso: ${error.message}`);
+      reconcile({ immediate: true });
+      return;
+    }
+    rememberDecision(data.name);
+    // El permiso dejo de existir en el server: que el proximo snapshot no lo
+    // vuelva a marcar como pendiente ni lo vuelva a pintar.
+    state.pendingAsks.delete(data.askId);
+    reconcile({ immediate: true });
   }
   card.classList.add('pending');
   return card;
+}
+
+/** Tool -> momento en que se aprobo por ultima vez. */
+state.recentDecisions = new Map();
+
+function rememberDecision(name) {
+  state.recentDecisions.set(name, Date.now());
+  // No crecer sin limite: solo interesa "lo acabo de aprobar".
+  for (const [tool, at] of state.recentDecisions) {
+    if (Date.now() - at > 120000) state.recentDecisions.delete(tool);
+  }
+}
+
+/**
+ * Si la misma tool vuelve a pedir permiso segundos despues de que la
+ * aprobaste, es una peticion **nueva** (otro `askId`), no la misma que vuelve:
+ * la tarjeta lo dice, asi que el agente reintentando no parece un bug.
+ */
+function repeatedToolNotice(name) {
+  const at = state.recentDecisions.get(name);
+  if (!at) return '';
+  const seconds = Math.round((Date.now() - at) / 1000);
+  return seconds < 120 ? ` · lo pidió de nuevo (aprobaste hace ${seconds} s)` : '';
+}
+
+/** Resuelve una tarjeta desde aca (banner o `permission_resolved` de otro). */
+function resolvePermissionCard(entry, allow) {
+  if (!entry) return;
+  for (const btn of Object.values(entry.buttons)) btn.disabled = true;
+  entry.card.classList.remove('pending');
+  if (allow === null) return;
+  entry.card.classList.add('collapsed', allow ? 'approved' : 'denied');
+  entry.card.querySelector('.perm-icon').textContent = allow ? '✓' : '✗';
+  entry.verdict.textContent = allow ? 'aprobado desde otra ventana' : 'denegado desde otra ventana';
 }
 
 function userText(content) {
@@ -1317,15 +1458,8 @@ function renderStored(message, pane) {
   } else if (message.role === 'tool') {
     const tool = toolCardIndex.get(message.tool_call_id);
     if (!tool) return;
-    const failed = /^Error|^Permiso denegado/i.test(String(message.content));
     const { preview, truncated } = previewText(message.content);
-    renderToolOut(tool.out, preview);
-    tool.card.classList.remove('running');
-    tool.card.classList.toggle('failed', failed);
-    if (!failed) tool.card.classList.add('done');
-    tool.glyph.textContent = failed ? '✗' : '✓';
-    tool.truncated = truncated;
-    if (truncated) tool.more.hidden = false;
+    finishToolCard(tool, { preview, truncated, failed: isFailedToolText(message.content) });
   }
 }
 
@@ -1340,26 +1474,24 @@ function basename(p) {
 }
 
 function persistCollapsedGroups() {
-  try {
-    localStorage.setItem('tamnora-collapsed-groups', JSON.stringify([...state.collapsedGroups]));
-  } catch {
-    // storage unavailable
-  }
+  storage.setJson('tamnora-collapsed-groups', [...state.collapsedGroups]);
 }
 
 function persistTabs() {
-  try {
-    localStorage.setItem('tamnora-open-tabs', JSON.stringify({ ids: state.tabOrder, active: state.activeTab }));
-  } catch {
-    // storage unavailable
-  }
+  storage.setJson('tamnora-open-tabs', { ids: state.tabOrder, active: state.activeTab });
 }
 
-async function refreshSessions() {
-  const data = await api('/api/sessions').catch(() => ({ sessions: [] }));
+/**
+ * Dibuja el sidebar desde el ultimo snapshot.
+ *
+ * Antes hacia su propio `GET /api/sessions`: dos caminos de datos que se
+ * contradician. Ahora el unico que habla con el server es `reconcile`.
+ */
+function renderSessions(sessions) {
+  const list = sessions ?? [];
   clear(sessionsEl);
   const groups = new Map();
-  for (const session of data.sessions) {
+  for (const session of list) {
     const key = session.cwd || '';
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(session);
@@ -1396,6 +1528,21 @@ async function refreshSessions() {
     for (const session of items) {
       const li = el('li', `session-item${session.id === state.sessionId ? ' active' : ''}`);
       li.appendChild(el('span', 'session-title', session.title || '(sin título)'));
+      // Punto de actividad: el server lo dice en el listado, y el reconciliador
+      // lo mantiene al dia si el run arranca despues de este render. El estado
+      // "esperandote a vos" tiene su propio color: un run trabajando en otra
+      // pestana no necesita tu atencion, un permiso si.
+      const awaiting = session.awaiting || [...state.pendingAsks.values()].filter((ask) => ask.sessionId === session.id).length;
+      if (awaiting) {
+        const dot = el('span', 'session-await');
+        dot.title = `${awaiting} permiso(s) esperando tu decision`;
+        li.appendChild(dot);
+      }
+      if (session.running || state.remoteActive.has(session.id)) {
+        const dot = el('span', 'session-live');
+        dot.title = 'el agente está trabajando en esta sesión';
+        li.appendChild(dot);
+      }
       li.title = `${session.provider ?? ''}/${session.model ?? ''}${session.cwd ? ` · ${session.cwd}` : ''}`;
       const del = el('button', 'session-del');
       del.type = 'button';
@@ -1416,7 +1563,15 @@ async function refreshSessions() {
     groupLi.append(head, list);
     sessionsEl.appendChild(groupLi);
   }
-  if (!data.sessions.length) sessionsEl.appendChild(el('li', 'muted', 'sin sesiones'));
+  if (!list.length) sessionsEl.appendChild(el('li', 'muted', 'sin sesiones'));
+}
+
+/**
+ * Pedir el estado fresco. Es un alias de `reconcile` que queda para los ~20
+ * call sites que ya existian (despues de mandar un mensaje, borrar, etc.).
+ */
+function refreshSessions() {
+  reconcile({ immediate: true });
 }
 
 function closeSessionsOf(cwd) {
@@ -1425,29 +1580,57 @@ function closeSessionsOf(cwd) {
   }
 }
 
+/** confirm + DELETE + notify + refresh: patron repetido en todo el panel. */
+async function deleteEntity(url, { confirmText, label = 'eliminar', after = null, refresh = null }) {
+  if (!window.confirm(confirmText)) return;
+  const error = await api(url, { method: 'DELETE' }).then(() => null).catch((e) => e);
+  if (error) return notify(`No se pudo ${label}: ${error.message}`, 'notice err');
+  await after?.();
+  await refresh?.();
+}
+
+/** Import en un input de texto + status + refresh (MCP y skills). */
+async function importEntity({ url, body, input, statusSel, refresh, okMessage }) {
+  setStatus(statusSel, 'importando…');
+  const data = await api(url, { method: 'POST', body }).catch((e) => ({ error: e.message }));
+  if (data?.error) return setStatus(statusSel, data.error, 'err');
+  input.value = '';
+  setStatus(statusSel, okMessage(data), 'ok');
+  await refresh?.();
+}
+
+/** Cambia el estado enabled de una entidad (PUT de cuerpo completo o POST toggle). */
+async function toggleEntity(url, { method = 'PUT', body = undefined, errorLabel, refresh }) {
+  await api(url, { method, body }).catch((error) =>
+    notify(`No se pudo ${errorLabel}: ${error.message}`, 'notice err')
+  );
+  await refresh?.();
+}
+
 async function removeSession(session) {
   const name = session.title || '(sin título)';
-  if (!window.confirm(`¿Eliminar la sesión "${name}"? No se puede deshacer.`)) return;
-  const error = await api(`/api/sessions/${session.id}`, { method: 'DELETE' }).then(() => null).catch((e) => e);
-  if (error) return notify(`No se pudo eliminar: ${error.message}`, 'notice err');
-  if (state.panes.has(session.id)) closeTab(session.id);
-  refreshSessions();
+  await deleteEntity(`/api/sessions/${session.id}`, {
+    confirmText: `¿Eliminar la sesión "${name}"? No se puede deshacer.`,
+    after: () => {
+      if (state.panes.has(session.id)) closeTab(session.id);
+    },
+    refresh: refreshSessions,
+  });
 }
 
 async function removeProject(cwd, count) {
   const label = cwd ? basename(cwd) : 'sin carpeta';
-  if (!window.confirm(`¿Eliminar ${count} sesión(es) del proyecto "${label}"? No se tocan los archivos del disco.`)) return;
-  const error = await api(`/api/projects?cwd=${encodeURIComponent(cwd ?? '')}`, { method: 'DELETE' })
-    .then(() => null)
-    .catch((e) => e);
-  if (error) return notify(`No se pudo eliminar el proyecto: ${error.message}`, 'notice err');
-  closeSessionsOf(cwd);
-  refreshSessions();
+  await deleteEntity(`/api/projects?cwd=${encodeURIComponent(cwd ?? '')}`, {
+    confirmText: `¿Eliminar ${count} sesión(es) del proyecto "${label}"? No se tocan los archivos del disco.`,
+    label: 'eliminar el proyecto',
+    after: () => closeSessionsOf(cwd),
+    refresh: refreshSessions,
+  });
 }
 
 /* --- session tabs --------------------------------------------------------- */
 
-function registerSession(session, messages = [], tokens = { in: 0, out: 0 }, running = false) {
+function registerSession(session, messages = [], tokens = { in: 0, out: 0 }, running = false, permissions = []) {
   const id = session.id;
   if (state.panes.has(id)) return state.panes.get(id);
   const pane = document.createElement('div');
@@ -1470,7 +1653,27 @@ function registerSession(session, messages = [], tokens = { in: 0, out: 0 }, run
     pane.appendChild(el('div', 'empty', `Sesión vacía${session.cwd ? ` en ${basename(session.cwd)}` : ''}.`));
   }
   if (running) attachRun(id, pane);
+  // Los permisos pendientes no son mensajes: vienen aparte en el detalle de la
+  // sesion. Sin esto, recargar con un permiso en el aire dejaba el run
+  // bloqueado esperando una decision que no se podia tomar.
+  for (const ask of permissions) showStandalonePermission(record, ask);
   return record;
+}
+
+/**
+ * Un permiso que sigue esperando, recreado desde `/api/state` o del detalle de
+ * la sesion. Va en una tarjeta propia al final del pane (no hay mensaje al que
+ * colgarse todavia).
+ */
+function showStandalonePermission(record, ask) {
+  if (livePermission(ask.askId)) return;
+  record.el.querySelector('.empty')?.remove();
+  const holder = addMessage('assistant', '', record.el);
+  holder.textEl.remove();
+  setActivity(holder, 'waiting');
+  addPermissionCard(holder, { askId: ask.askId, name: ask.name, args: ask.args });
+  state.pendingAsks.set(ask.askId, { sessionId: record.id, name: ask.name ?? '', args: ask.args ?? {} });
+  renderAlertSignals();
 }
 
 function showPane(id) {
@@ -1516,7 +1719,7 @@ async function openTab(id) {
     return null;
   });
   if (!data) return;
-  registerSession(data.session, data.messages, data.tokens, data.running);
+  registerSession(data.session, data.messages, data.tokens, data.running, data.permissions);
   activateSession(id);
 }
 
@@ -1600,27 +1803,27 @@ function setWorking(id, working) {
 }
 
 async function restoreTabs() {
-  let saved = null;
-  try {
-    saved = JSON.parse(localStorage.getItem('tamnora-open-tabs') || 'null');
-  } catch {
-    saved = null;
-  }
+  const saved = storage.getJson('tamnora-open-tabs', null);
   const ids = Array.isArray(saved?.ids) ? saved.ids : [];
   for (const id of ids) {
     if (state.panes.has(id)) continue;
     const data = await api(`/api/sessions/${id}`).catch(() => null);
-    if (data) registerSession(data.session, data.messages, data.tokens, data.running);
+    if (data) registerSession(data.session, data.messages, data.tokens, data.running, data.permissions);
   }
   const active = saved?.active && state.panes.has(saved.active) ? saved.active : state.tabOrder[state.tabOrder.length - 1];
   if (active) activateSession(active);
   else renderTabs();
 }
 
-$('#new-session').addEventListener('click', () => {
+// El mismo handler para el boton del sidebar y el del topbar: en movil el
+// sidebar es un drawer, asi que sin el del topbar crear una sesion eran dos
+// toques y un menu escondido.
+function startNewSession() {
   if (isMobile()) setSidebarOpen(false);
   openFolderPicker();
-});
+}
+$('#new-session').addEventListener('click', startNewSession);
+$('#new-session-top').addEventListener('click', startNewSession);
 
 const INIT_PROMPT =
   'Analizá este proyecto (estructura, stack, convenciones, comandos de build/test) y creá o actualizá un archivo AGENTS.md en la raíz con instrucciones claras para futuros agentes. Inspeccioná archivos reales antes de escribir.';
@@ -1629,8 +1832,15 @@ function createChatTurn(pane, sessionKey) {
   const turn = {
     pane,
     sessionKey,
+    // Turno iniciado desde esta consola: solo los turnos propios hablan (el
+    // replay de una reconexion o de otra pestaña no narran el pasado).
+    live: false,
     active: null,
     sawText: false,
+    // Cursor del log del run (`id:` del ultimo frame): reanuda desde aca.
+    cursor: 0,
+    // Si esta consola ya dibujo el mensaje del usuario de este turno.
+    sawUser: false,
     lastTool: null,
     startNewOnText: false,
     agents: new Map(),
@@ -1702,20 +1912,9 @@ function handleAgentEvent(event, data, turn) {
     agent.reasoning.hidden = false;
     if (!agent.sawText) agent.reasoningEl.textContent = data.full;
   } else if (event === 'tool_call') {
-    agent.lastTool = addToolCard(agent.message, data.name, data.args, { callId: data.id });
+    agent.lastTool = addToolCard(agent.message, data.name, data.args, { callId: data.id, summary: data.summary });
   } else if (event === 'tool_result') {
-    if (agent.lastTool) {
-      const failed = data.failed ?? /^Error|^Permiso denegado/i.test(String(data.preview ?? data.result));
-      renderToolOut(agent.lastTool.out, data.preview ?? data.result);
-      agent.lastTool.card.classList.remove('running');
-      agent.lastTool.card.classList.toggle('failed', failed);
-      if (!failed) agent.lastTool.card.classList.add('done');
-      agent.lastTool.glyph.textContent = failed ? '✗' : '✓';
-      if (data.truncated) {
-        agent.lastTool.truncated = true;
-        agent.lastTool.more.hidden = false;
-      }
-    }
+    finishToolCard(agent.lastTool, data);
   } else {
     return false;
   }
@@ -1757,6 +1956,7 @@ function addContinueButton(turn, data) {
 
 function handleChatEvent(event, data, turn) {
   if (handleAgentEvent(event, data, turn)) return;
+  narrar(event, data, turn);
   if (event === 'agent_start') {
     turn.agents.set(data.agentId, addAgentCard(turn.assistant(), data));
   } else if (event === 'agent_end') {
@@ -1772,6 +1972,17 @@ function handleChatEvent(event, data, turn) {
     if (data.cwd) setCwd(data.cwd);
     if (data.mode) turn.turnMode = data.mode;
     if (turn.active) setMessageMode(turn.active, turn.turnMode);
+  } else if (event === 'user') {
+    // Otro cliente (el celular, Telegram) mando esto: hay que dibujarlo, pero
+    // sin duplicar lo que esta consola ya renderizo o lo que vino de SQLite.
+    const content = String(data?.content ?? '');
+    if (turn.sawUser || !content) return;
+    if (lastMessageMatches(turn.pane, 'user', content)) {
+      turn.sawUser = true;
+      return;
+    }
+    addMessage('user', content, turn.pane);
+    turn.sawUser = true;
   } else if (event === 'text') {
     turn.sawText = true;
     const target = turn.flowTarget();
@@ -1786,33 +1997,47 @@ function handleChatEvent(event, data, turn) {
   } else if (event === 'tool_call') {
     const target = turn.assistant();
     setActivity(target, 'working');
-    turn.lastTool = addToolCard(target, data.name, data.args, { callId: data.id });
+    turn.lastTool = addToolCard(target, data.name, data.args, { callId: data.id, summary: data.summary });
+    if (turn.live && data.name === 'speak') {
+      const player = turn.lastTool?.audio;
+      if (player) player.play?.().catch?.(() => {});
+    }
   } else if (event === 'tool_result') {
     setActivity(turn.assistant(), 'thinking');
-    if (turn.lastTool) {
-      const failed = data.failed ?? /^Error|^Permiso denegado/i.test(String(data.preview ?? data.result));
-      renderToolOut(turn.lastTool.out, data.preview ?? data.result);
-      turn.lastTool.card.classList.remove('running');
-      turn.lastTool.card.classList.toggle('failed', failed);
-      if (!failed) turn.lastTool.card.classList.add('done');
-      turn.lastTool.glyph.textContent = failed ? '✗' : '✓';
-      if (data.truncated) {
-        turn.lastTool.truncated = true;
-        turn.lastTool.more.hidden = false;
-      }
-    }
+    finishToolCard(turn.lastTool, data);
   } else if (event === 'permission') {
-    setActivity(turn.assistant(), 'waiting');
-    addPermissionCard(turn.assistant(), data);
+    // Si la tarjeta ya esta en el DOM (la creo `renderPane` antes del replay, o
+    // llego por el canal global) no hay que crear OTRO mensaje del asistente
+    // vacio para colgarla.
+    const existing = livePermission(data.askId);
+    const target = existing ? existing.message : turn.assistant();
+    if (!existing) addPermissionCard(target, data);
+    setActivity(target, 'waiting');
+    state.pendingAsks.set(data.askId, {
+      sessionId: data.sessionId ?? turn.sessionKey,
+      name: data.name ?? '',
+      args: data.args ?? {},
+    });
+    renderAlertSignals();
+    // `setActivity` solo pinta el footer de la sesion activa. Si el permiso cae
+    // en otra pestaña, sin esto la tarjeta queda enterrada y el run bloqueado
+    // esperando una decision que nadie ve.
+    if (paneOf(turn.active) !== activePane) {
+      toast(`Permiso pendiente: ${data.name} en otra pestaña.`);
+    }
   } else if (event === 'permission_resolved') {
     setActivity(turn.assistant(), 'thinking');
+    state.pendingAsks.delete(data?.askId);
+    renderAlertSignals();
     const entry = state.permissionCards.get(data.askId);
+    // Solo entra aca si el veredicto sigue pendiente, o sea que **otra** ventana
+    // (la PC, otro celular, Telegram) lo resolvio: decirlo evita que el celular
+    // muestre "aprobado" como si hubiera sido su decision.
     if (entry && entry.verdict.textContent === 'requiere aprobación') {
-      entry.card.classList.add('collapsed', data.allow ? 'approved' : 'denied');
-      entry.card.classList.remove('pending');
-      entry.card.querySelector('.perm-icon').textContent = data.allow ? '✓' : '✗';
-      entry.verdict.textContent = data.allow ? 'aprobado' : 'denegado (sin respuesta)';
-      for (const btn of Object.values(entry.buttons)) btn.disabled = true;
+      resolvePermissionCard(entry, data.allow);
+      if (paneOf(turn.assistant()) === activePane) {
+        toast(`Permiso ${data.allow ? 'aprobado' : 'denegado'} desde otra ventana.`);
+      }
     }
   } else if (event === 'stall') {
     if (!turn.sawText) setText(turn.assistant(), `⚠ ${data.seconds} s sin respuesta del modelo (proveedor caído o muy lento). Sigo esperando...`);
@@ -1858,6 +2083,105 @@ function handleChatEvent(event, data, turn) {
   } else if (event === 'aborted') {
     setActivity(turn.active, null);
     setText(turn.assistant(), '⏹ cancelado.');
+  } else if (event === 'resumed') {
+    // Reconexion al stream de la sesion: el server dice hasta donde replayo.
+    turn.cursor = Number(data.cursor) || turn.cursor;
+    if (data.active === false) closeTurn(turn, 'El turno ya había terminado.');
+  } else if (event === 'idle') {
+    // El server cerro el stream porque no hay nada corriendo.
+    closeTurn(turn, '');
+  }
+}
+
+/**
+ * Cierra un turno cuyo stream se agoto sin `done`: deja el mensaje en un estado
+ * coherente en vez de colgado en "pensando...".
+ */
+function closeTurn(turn, text) {
+  setActivity(turn.active, null);
+  const message = turn.assistant();
+  if (!text) return;
+  if ((message.textEl?.textContent ?? '').trim()) return;
+  setText(message, text);
+}
+
+/**
+ * El mensaje del usuario se emite antes de persistirse (routes/chat.js), asi que
+ * un cliente que se engancha a mitad de run no lo tiene todavia. Y al reconectar
+ * el mismo evento se vuelve a reproducir, cuando `renderPane` ya lo dibujo desde
+ * SQLite: por eso la doble guarda.
+ */
+function lastMessageMatches(pane, role, text) {
+  const nodes = pane.querySelectorAll(':scope > .msg');
+  const last = nodes[nodes.length - 1];
+  if (!last || !last.classList.contains(role)) return false;
+  return last.textContent.trim() === String(text ?? '').trim();
+}
+
+/**
+ * Dueña de un run: mantiene el stream vivo hasta que el turno termina.
+ *
+ * Un corte del tunel (4G, pantalla bloqueada, proxy) deja el `fetch` colgado
+ * sin error, asi que reconectamos con backoff desde el ultimo cursor en vez de
+ * dejar la UI en "pensando..." para siempre. El server honra `?from=`, asi que
+ * reanudar no duplica eventos.
+ *
+ * `rerender` solo aplica al primer intento: al reconectar NO hay que volver a
+ * pintar el pane, porque borraria el mensaje del asistente en vuelo y sus
+ * tarjetas de tools.
+ */
+async function followRunSession(sessionKey, turn, { from = 0, rerender = false, attempts = 6 } = {}) {
+  const record = state.panes.get(sessionKey);
+  const controller = new AbortController();
+  controllers.set(sessionKey, controller);
+  if (record) setWorking(sessionKey, true);
+  let needsRerender = rerender;
+  let chip = null;
+
+  try {
+    await followRun({
+      attempts,
+      from,
+      signal: controller.signal,
+      open: async (cursor) => {
+        if (needsRerender) {
+          needsRerender = false;
+          await renderPane(sessionKey);
+        }
+        await openStream(
+          `/api/sessions/${sessionKey}/stream?from=${cursor}`,
+          { signal: controller.signal },
+          (event, data, id) => {
+            if (id !== null) turn.cursor = Number(id) || turn.cursor;
+            handleChatEvent(event, data, turn);
+          }
+        );
+        return { finished: true, cursor: turn.cursor };
+      },
+      onRetry: ({ attempt, delay }) => {
+        setActivity(turn.active, 'reconnecting');
+        if (!chip) {
+          chip = el('div', 'chip warn', '⟳ reconectando…');
+          turn.assistant().tools.appendChild(chip);
+        }
+        chip.textContent = `⟳ reconectando (intento ${attempt}, en ${Math.round(delay / 1000)} s)…`;
+      },
+    });
+  } catch (error) {
+    // Un error del handler (no del transporte) no reintenta: es un bug de la
+    // consola y dejarlo pasar deja un "reconectando" que no dice nada.
+    if (error?.eventHandler) {
+      setActivity(turn.active, null);
+      toast(`Error de la consola al procesar el stream: ${error.message}`);
+    }
+    throw error;
+  } finally {
+    controllers.delete(sessionKey);
+    if (chip) chip.remove();
+    if (state.panes.get(sessionKey) === record) setWorking(sessionKey, false);
+    setActivity(turn.active, null);
+    renderAlertSignals();
+    reconcile({ immediate: true });
   }
 }
 
@@ -1869,25 +2193,10 @@ function handleChatEvent(event, data, turn) {
 async function attachRun(sessionKey, pane) {
   const record = state.panes.get(sessionKey);
   if (record?.working) return;
-  await renderPane(sessionKey);
-  const controller = new AbortController();
-  controllers.set(sessionKey, controller);
-  if (record) setWorking(sessionKey, true);
+  // `reconcile` puede pedirlo dos veces seguidas (sweep + canal global).
+  if (controllers.has(sessionKey)) return;
   const turn = createChatTurn(pane, sessionKey);
-  try {
-    await streamSse(
-      `/api/sessions/${sessionKey}/stream?from=0`,
-      { signal: controller.signal },
-      (event, data) => handleChatEvent(event, data, turn)
-    );
-  } catch {
-    // si falla la reconexion, el historial persistido queda visible
-  } finally {
-    controllers.delete(sessionKey);
-    if (state.panes.get(sessionKey) === record) setWorking(sessionKey, false);
-    setActivity(turn.active, null);
-    refreshSessions();
-  }
+  await followRunSession(sessionKey, turn, { from: 0, rerender: true });
 }
 
 function contextTokensForRequest() {
@@ -1899,6 +2208,9 @@ async function startTurn(sessionKey, pane, input, images) {
   const user = addMessage('user', input || `(${images.length} imagen${images.length > 1 ? 'es' : ''})`, pane);
   appendImages(user, images);
   const turn = createChatTurn(pane, sessionKey);
+  // Lo dibujamos nosotros, asi que el evento `user` del server no lo repite.
+  turn.sawUser = true;
+  turn.live = true;
   turn.active = addMessage('assistant', '', pane);
   setMessageMode(turn.active, turn.turnMode);
   const controller = new AbortController();
@@ -1918,29 +2230,36 @@ async function startTurn(sessionKey, pane, input, images) {
         yes: yesInput.checked ? true : undefined,
         contextTokens: contextTokensForRequest(),
       },
-      (event, data) => handleChatEvent(event, data, turn),
+      (event, data, id) => {
+        if (id !== null) turn.cursor = Number(id) || turn.cursor;
+        handleChatEvent(event, data, turn);
+      },
       controller.signal
     );
   } catch (error) {
     if (error.name === 'AbortError') {
       setActivity(turn.active, null);
       setText(turn.assistant(), '⏹ cancelado.');
+    } else if (error.status === 409) {
+      // Otro cliente (celular, Telegram) tiene el turno: este mensaje no se
+      // guardo, asi que sacamos lo que se dibujo y va a la cola visible.
+      const bubble = turn.active;
+      turn.active = null;
+      user.wrap.remove();
+      bubble?.wrap.remove();
+      enqueueMessage(sessionKey, input, images);
+      toast('La sesión ya tiene una respuesta en curso; tu mensaje quedó en la cola.');
     } else {
-      const detail = await api(`/api/sessions/${sessionKey}`).catch(() => null);
-      if (detail?.running) {
-        controllers.delete(sessionKey);
-        setWorking(sessionKey, false);
-        await attachRun(sessionKey, pane);
-      } else {
-        setActivity(turn.active, null);
-        setText(turn.assistant(), `Error: ${error.message}`);
-      }
+      // El POST se cayo pero el run puede seguir vivo: seguimos el turno con el
+      // mismo `turn` para no perder las tools ya dibujadas.
+      setActivity(turn.active, 'reconnecting');
+      await followRunSession(sessionKey, turn, { from: turn.cursor, rerender: false });
     }
   } finally {
-    controllers.delete(sessionKey);
+    if (controllers.get(sessionKey) === controller) controllers.delete(sessionKey);
     setActivity(turn.active, null);
     setWorking(sessionKey, false);
-    refreshSessions();
+    renderAlertSignals();
     drainQueue(sessionKey);
   }
 }
@@ -2206,6 +2525,26 @@ function notify(markdown, kind = 'notice') {
   return message;
 }
 
+/**
+ * Aviso flotante para eventos de fondo (un permiso en otra pestana, un run que
+ * arranco desde el celular).
+ *
+ * NO usar `notify` para esto: esa escribe un mensaje en la conversacion del pane
+ * activo, asi que un permiso caido en otra pestana terminaba-chatrandeando en
+ * el chat que estabas leyendo.
+ */
+function toast(text) {
+  const host = $('#toasts');
+  if (!host) return;
+  const item = el('div', 'toast', text);
+  host.appendChild(item);
+  const timer = setTimeout(() => item.remove(), 6000);
+  item.addEventListener('click', () => {
+    clearTimeout(timer);
+    item.remove();
+  });
+}
+
 function needSession() {
   notify('Abrí o creá una sesión primero (`/new`).', 'notice err');
   return { handled: true };
@@ -2398,20 +2737,12 @@ const DEFAULT_CWD_KEY = 'tamnora-default-cwd';
 let folderPickerMode = 'session';
 
 function readDefaultCwd() {
-  try {
-    return localStorage.getItem(DEFAULT_CWD_KEY) || '';
-  } catch {
-    return '';
-  }
+  return storage.get(DEFAULT_CWD_KEY, '') || '';
 }
 
 function writeDefaultCwd(value) {
-  try {
-    if (value) localStorage.setItem(DEFAULT_CWD_KEY, value);
-    else localStorage.removeItem(DEFAULT_CWD_KEY);
-  } catch {
-    // storage unavailable
-  }
+  if (value) storage.set(DEFAULT_CWD_KEY, value);
+  else storage.remove(DEFAULT_CWD_KEY);
 }
 
 function syncDefaultCwd() {
@@ -2435,9 +2766,19 @@ function folderIcon() {
   return svg;
 }
 
+function setSummaryText(node, text, cls = '') {
+  node.className = `summary ${cls}`.trim();
+  node.textContent = text;
+}
+
+/** Variante para una linea de estado propia (explorer/preview/git). */
+function setStatusText(node, text, isError = false) {
+  node.textContent = text;
+  node.classList.toggle('err', isError);
+}
+
 function setFolderStatus(text, cls = '') {
-  folderStatusEl.className = `summary ${cls}`.trim();
-  folderStatusEl.textContent = text;
+  setSummaryText(folderStatusEl, text, cls);
 }
 
 function closeFolderPicker() {
@@ -2750,9 +3091,7 @@ function closeProviderForm() {
 }
 
 function setProviderStatus(text, cls = '') {
-  const node = $('#pf-status');
-  node.className = `summary ${cls}`.trim();
-  node.textContent = text;
+  setSummaryText($('#pf-status'), text, cls);
 }
 
 async function submitProvider(event) {
@@ -2777,10 +3116,11 @@ async function submitProvider(event) {
 }
 
 async function removeProvider(id) {
-  if (!confirm(`¿Borrar la configuración de "${id}"?`)) return;
-  await api(`/api/providers/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => null);
-  await refreshProviders();
-  await loadModels();
+  await deleteEntity(`/api/providers/${encodeURIComponent(id)}`, {
+    confirmText: `¿Borrar la configuración de "${id}"?`,
+    after: loadModels,
+    refresh: refreshProviders,
+  });
 }
 
 async function testProvider() {
@@ -2825,6 +3165,13 @@ const tgChatsEl = $('#tg-chats');
 const tgTranscribeEl = $('#tg-transcribe');
 const tgTranscribeProviderEl = $('#tg-transcribe-provider');
 const tgStatusEl = $('#tg-status');
+const vozEnabledEl = $('#voz-enabled');
+const vozVoiceEl = $('#voz-voice');
+const vozRateEl = $('#voz-rate');
+const vozAnnStartEl = $('#voz-ann-start');
+const vozAnnToolsEl = $('#voz-ann-tools');
+const vozAnnEndEl = $('#voz-ann-end');
+const vozFfmpegEl = $('#voz-ffmpeg');
 
 /* --- ajustes: pestañas internas + límites del agente --------------------- */
 
@@ -2873,8 +3220,7 @@ $('#limits-save')?.addEventListener('click', async () => {
 function setStatus(node, text, cls = '') {
   const elNode = $(node);
   if (!elNode) return;
-  elNode.className = `summary ${cls}`.trim();
-  elNode.textContent = text;
+  setSummaryText(elNode, text, cls);
 }
 
 async function refreshMcp({ connect = false } = {}) {
@@ -2941,8 +3287,7 @@ function closeMcpForm() {
 }
 
 async function toggleMcp(server) {
-  await api(`/api/mcp/servers/${encodeURIComponent(server.id)}`, {
-    method: 'PUT',
+  await toggleEntity(`/api/mcp/servers/${encodeURIComponent(server.id)}`, {
     body: {
       name: server.name,
       transport: server.transport,
@@ -2952,17 +3297,16 @@ async function toggleMcp(server) {
       env: server.env,
       enabled: !server.enabled,
     },
-  }).catch((error) => notify(`No se pudo actualizar MCP: ${error.message}`, 'notice err'));
-  refreshMcp();
+    errorLabel: 'actualizar MCP',
+    refresh: refreshMcp,
+  });
 }
 
 async function removeMcp(id) {
-  if (!window.confirm(`¿Eliminar el servidor MCP "${id}"?`)) return;
-  const error = await api(`/api/mcp/servers/${encodeURIComponent(id)}`, { method: 'DELETE' })
-    .then(() => null)
-    .catch((e) => e);
-  if (error) return notify(`No se pudo eliminar: ${error.message}`, 'notice err');
-  refreshMcp();
+  await deleteEntity(`/api/mcp/servers/${encodeURIComponent(id)}`, {
+    confirmText: `¿Eliminar el servidor MCP "${id}"?`,
+    refresh: refreshMcp,
+  });
 }
 
 function parseEnv(text) {
@@ -3052,20 +3396,18 @@ function closeSkillForm() {
 }
 
 async function toggleSkill(id) {
-  const error = await api(`/api/skills/${encodeURIComponent(id)}/toggle`, { method: 'POST' })
-    .then(() => null)
-    .catch((e) => e);
-  if (error) return notify(`No se pudo cambiar la skill: ${error.message}`, 'notice err');
-  refreshSkills();
+  await toggleEntity(`/api/skills/${encodeURIComponent(id)}/toggle`, {
+    method: 'POST',
+    errorLabel: 'cambiar la skill',
+    refresh: refreshSkills,
+  });
 }
 
 async function removeSkill(id) {
-  if (!window.confirm(`¿Eliminar la skill "${id}"?`)) return;
-  const error = await api(`/api/skills/${encodeURIComponent(id)}`, { method: 'DELETE' })
-    .then(() => null)
-    .catch((e) => e);
-  if (error) return notify(`No se pudo eliminar: ${error.message}`, 'notice err');
-  refreshSkills();
+  await deleteEntity(`/api/skills/${encodeURIComponent(id)}`, {
+    confirmText: `¿Eliminar la skill "${id}"?`,
+    refresh: refreshSkills,
+  });
 }
 
 async function submitSkill(event) {
@@ -3140,34 +3482,172 @@ async function testChannel() {
   else setStatus('#tg-msg', data?.error || 'token inválido', 'err');
 }
 
+/* --- ajustes: voz (TTS) ---------------------------------------------------- */
+
+const voz = {
+  settings: {
+    enabled: false,
+    voice: 'es-AR-ElenaNeural',
+    rate: '+0%',
+    announce: { start: true, tools: true, end: true },
+  },
+  cola: Promise.resolve(),
+};
+
+/** Reproduce una frase contra el endpoint de sintesis del server. */
+function reproducirVoz(frase, { voice, rate } = {}) {
+  return new Promise((resolve, reject) => {
+    const params = new URLSearchParams({
+      texto: frase,
+      voice: voice ?? voz.settings.voice,
+      rate: rate ?? voz.settings.rate,
+    });
+    const audio = new Audio(`/api/tts?${params}`);
+    audio.onended = () => resolve();
+    audio.onerror = () => reject(new Error('no se pudo reproducir (¿sin conexión?)'));
+    audio.play().catch(() => reject(new Error('el navegador bloqueó el audio: tocá la página y probá de nuevo')));
+  });
+}
+
+/**
+ * Encola una frase para hablar (secuencial: una a la vez). Si el turno tarda y
+ * la frase quedó vieja en la cola, se descarta: narrar el pasado no informa.
+ */
+function hablar(texto) {
+  const frase = String(texto ?? '').trim();
+  if (!frase || !voz.settings.enabled) return;
+  const creado = Date.now();
+  voz.cola = voz.cola
+    .then(() => (Date.now() - creado > 45000 ? null : reproducirVoz(frase)))
+    .catch(() => {});
+}
+
+/** Habla el progreso de un turno EN VIVO: el replay de una reconexion no habla. */
+function narrar(event, data, turn) {
+  if (!turn?.live) return;
+  const { enabled, announce } = voz.settings;
+  if (!enabled) return;
+  if (event === 'start' && announce.start) hablar(data?.say);
+  else if (event === 'tool_call' && announce.tools) hablar(data?.say);
+  else if ((event === 'done' || event === 'aborted' || event === 'error') && announce.end) hablar(data?.say);
+}
+
+async function cargarVoces() {
+  if (!vozVoiceEl || vozVoiceEl.options.length) return;
+  const data = await api('/api/tts/voices').catch(() => null);
+  if (!data?.voices?.length) return;
+  for (const v of [...data.voices].sort((a, b) => String(a.ShortName).localeCompare(String(b.ShortName)))) {
+    const option = el('option', '', `${v.ShortName}${v.Gender === 'Female' ? ' · femenina' : v.Gender === 'Male' ? ' · masculina' : ''}`);
+    option.value = v.ShortName;
+    vozVoiceEl.appendChild(option);
+  }
+}
+
+async function aplicarVoz(data) {
+  if (!data) return;
+  voz.settings = {
+    enabled: data.enabled === true,
+    voice: data.voice || 'es-AR-ElenaNeural',
+    rate: data.rate || '+0%',
+    announce: {
+      start: data.announce?.start !== false,
+      tools: data.announce?.tools !== false,
+      end: data.announce?.end !== false,
+    },
+  };
+  if (vozEnabledEl) vozEnabledEl.checked = voz.settings.enabled;
+  if (vozFfmpegEl) vozFfmpegEl.hidden = data.ffmpeg !== false;
+  if (vozVoiceEl) {
+    await cargarVoces();
+    if (![...vozVoiceEl.options].some((o) => o.value === voz.settings.voice)) {
+      const option = el('option', '', voz.settings.voice);
+      option.value = voz.settings.voice;
+      vozVoiceEl.appendChild(option);
+    }
+    vozVoiceEl.value = voz.settings.voice;
+  }
+  if (vozRateEl) vozRateEl.value = voz.settings.rate;
+  if (vozAnnStartEl) vozAnnStartEl.checked = voz.settings.announce.start;
+  if (vozAnnToolsEl) vozAnnToolsEl.checked = voz.settings.announce.tools;
+  if (vozAnnEndEl) vozAnnEndEl.checked = voz.settings.announce.end;
+  const estado = $('#voz-status');
+  if (estado) {
+    estado.className = `summary${voz.settings.enabled ? ' ok' : ''}`;
+    estado.textContent = voz.settings.enabled ? 'activa' : 'apagada';
+  }
+}
+
+async function refreshVoz() {
+  if (!vozEnabledEl) return;
+  const data = await api('/api/tts/settings').catch(() => null);
+  if (data) aplicarVoz(data);
+}
+
+async function submitVoz() {
+  setStatus('#voz-msg', 'guardando…');
+  const body = {
+    enabled: vozEnabledEl?.checked === true,
+    voice: vozVoiceEl?.value,
+    rate: vozRateEl?.value,
+    announce: {
+      start: vozAnnStartEl?.checked !== false,
+      tools: vozAnnToolsEl?.checked !== false,
+      end: vozAnnEndEl?.checked !== false,
+    },
+  };
+  const data = await api('/api/tts/settings', { method: 'PUT', body }).catch((e) => ({ error: e.message }));
+  if (data?.error) return setStatus('#voz-msg', data.error, 'err');
+  await aplicarVoz(data);
+  setStatus('#voz-msg', 'guardado', 'ok');
+}
+
+async function testVoz() {
+  setStatus('#voz-msg', 'sintetizando…');
+  try {
+    await reproducirVoz('Hola, así cuento lo que estoy haciendo.', {
+      voice: vozVoiceEl?.value,
+      rate: vozRateEl?.value,
+    });
+    setStatus('#voz-msg', 'sonó', 'ok');
+  } catch (error) {
+    setStatus('#voz-msg', error.message, 'err');
+  }
+}
+
 async function importMcp() {
   const input = $('#mcp-import');
   const value = input.value.trim();
   if (!value) return;
-  setStatus('#mcp-import-status', 'importando…');
   const payload = value.startsWith('{')
     ? { json: value }
     : /^https?:\/\//i.test(value)
       ? { url: value }
       : { name: value };
-  const data = await api('/api/mcp/import', { method: 'POST', body: payload }).catch((e) => ({ error: e.message }));
-  if (data?.error) return setStatus('#mcp-import-status', data.error, 'err');
-  input.value = '';
-  const required = (data.requiredEnv ?? []).length ? ` · requiere env: ${data.requiredEnv.join(', ')}` : '';
-  setStatus('#mcp-import-status', `Importado ${data.imported}${required}`, 'ok');
-  refreshMcp();
+  await importEntity({
+    url: '/api/mcp/import',
+    body: payload,
+    input,
+    statusSel: '#mcp-import-status',
+    refresh: refreshMcp,
+    okMessage: (data) => {
+      const required = (data.requiredEnv ?? []).length ? ` · requiere env: ${data.requiredEnv.join(', ')}` : '';
+      return `Importado ${data.imported}${required}`;
+    },
+  });
 }
 
 async function importSkill() {
   const input = $('#skill-import');
   const ref = input.value.trim();
   if (!ref) return;
-  setStatus('#skill-import-status', 'importando desde GitHub…');
-  const data = await api('/api/skills/import', { method: 'POST', body: { ref } }).catch((e) => ({ error: e.message }));
-  if (data?.error) return setStatus('#skill-import-status', data.error, 'err');
-  input.value = '';
-  setStatus('#skill-import-status', `Importada ${data.installed} (${data.source})`, 'ok');
-  refreshSkills();
+  await importEntity({
+    url: '/api/skills/import',
+    body: { ref },
+    input,
+    statusSel: '#skill-import-status',
+    refresh: refreshSkills,
+    okMessage: (data) => `Importada ${data.installed} (${data.source})`,
+  });
 }
 
 if (mcpListEl) {
@@ -3189,6 +3669,8 @@ if (mcpListEl) {
   $('#mcp-reload').addEventListener('click', () => refreshMcp({ connect: true }));
   $('#tg-save')?.addEventListener('click', submitChannel);
   $('#tg-test')?.addEventListener('click', testChannel);
+  $('#voz-save')?.addEventListener('click', submitVoz);
+  $('#voz-test')?.addEventListener('click', testVoz);
   $('#mcp-close').addEventListener('click', closeMcpForm);
   $('#mf-cancel').addEventListener('click', closeMcpForm);
   $('#mf-transport').addEventListener('change', syncMcpFormFields);
@@ -3235,8 +3717,7 @@ function parseTasks(text) {
 }
 
 function setEvalSummary(text, cls = '') {
-  evalSummary.className = `summary ${cls}`.trim();
-  evalSummary.textContent = text;
+  setSummaryText(evalSummary, text, cls);
 }
 
 function detailOf(entry) {
@@ -3361,8 +3842,7 @@ const explorerFilter = $('#explorer-filter');
 const explorerStatus = $('#explorer-status');
 
 function setExplorerStatus(text, isError = false) {
-  explorerStatus.textContent = text;
-  explorerStatus.classList.toggle('err', isError);
+  setStatusText(explorerStatus, text, isError);
 }
 
 function setExplorerOpen(open) {
@@ -3375,11 +3855,7 @@ function setExplorerOpen(open) {
     handle.hidden = open;
     handle.setAttribute('aria-pressed', String(open));
   }
-  try {
-    localStorage.setItem('tamnora-explorer-open', open ? '1' : '0');
-  } catch {
-    // storage unavailable
-  }
+  storage.set('tamnora-explorer-open', open ? '1' : '0');
   if (open) refreshExplorerMode();
 }
 
@@ -3633,8 +4109,7 @@ const previewUrlInput = $('#preview-url');
 const previewStatusEl = $('#preview-status');
 
 function setPreviewStatus(text, isError = false) {
-  previewStatusEl.textContent = text;
-  previewStatusEl.classList.toggle('err', isError);
+  setStatusText(previewStatusEl, text, isError);
 }
 
 /* Ancho por dispositivo + maximizar, compartido por preview y visor de archivos. */
@@ -3807,8 +4282,7 @@ const GIT_BADGES = {
 };
 
 function setGitStatus(text, isError = false) {
-  gitStatusEl.textContent = text;
-  gitStatusEl.classList.toggle('err', isError);
+  setStatusText(gitStatusEl, text, isError);
 }
 
 function gitGroup(entry) {
@@ -3941,9 +4415,271 @@ gitModalEl?.addEventListener('click', (event) => {
 });
 
 try {
-  setExplorerOpen(localStorage.getItem('tamnora-explorer-open') === '1');
+  setExplorerOpen(storage.get('tamnora-explorer-open') === '1');
 } catch {
   setExplorerOpen(false);
+}
+
+/* --- reconciliacion: la verdad no depende del canal ------------------------ */
+
+// El canal global lleva el heartbeat de 15 s del server, asi que 30 s son tres
+// pings: menos espera cuando lo que se pierde tiempo es que aparezca un permiso
+// que te esta esperando.
+const CHANNEL_SILENCE_MS = 30000;
+
+let lastState = null;
+let reconciling = false;
+let reconcileTimer = null;
+let syncStale = false;
+
+/**
+ * Un solo lugar decide que hacer con el estado remoto.
+ *
+ * Antes esto estaba repartido entre el canal global y un sweep: dos caminos que
+ * se contradijian, lo que hacia que un SSE caido se tradujera en "no me entero
+ * de nada". La logica de diff vive en `reconcile.js`, que es puro y testeado.
+ *
+ * La verdad es `/api/state`: un request corto. Los SSE son atajos de latencia.
+ */
+async function reconcile({ immediate = false } = {}) {
+  if (reconciling) {
+    // Si hay una en curso, encadenamos otra: si no, una mutacion que cae justo
+    // en medio se pierde.
+    if (immediate) state.reconcileAgain = true;
+    return;
+  }
+  reconciling = true;
+  try {
+    const remote = await api('/api/state');
+    syncStale = false;
+    renderSyncState();
+    applyState(diffState(localState({ panes: state.panes, asks: state.pendingAsks.keys() }), remote));
+    lastState = remote;
+    scheduleReconcile();
+  } catch (error) {
+    // Esto antes era un `.catch(() => null)` silencioso: un fallo de red se via
+    // exactamente igual que "no hay nada pendiente", y por eso no se podia
+    // diagnosticar nada.
+    syncStale = true;
+    renderSyncState(error);
+    scheduleReconcile();
+  } finally {
+    reconciling = false;
+    if (state.reconcileAgain) {
+      state.reconcileAgain = false;
+      reconcile();
+    }
+  }
+}
+
+function scheduleReconcile() {
+  if (reconcileTimer) clearTimeout(reconcileTimer);
+  // Con un permiso pendiente hay algo esperandonos: la latencia se nota.
+  reconcileTimer = setTimeout(() => reconcile(), pollDelayMs(lastState));
+}
+
+function applyState(diff) {
+  for (const id of diff.gone) closeTab(id);
+  for (const id of diff.toDetach) reloadPane(id);
+  for (const id of diff.toAttach) reloadPane(id);
+  for (const askId of diff.resolvedAsks) {
+    state.pendingAsks.delete(askId);
+    // `null` = alguien lo resolvio en otro lado: la tarjeta ya se cerro alla y
+    // solo hay que apagarla.
+    resolvePermissionCard(state.permissionCards.get(askId), null);
+  }
+  for (const ask of diff.newAsks) {
+    if (state.pendingAsks.has(ask.askId)) continue;
+    state.pendingAsks.set(ask.askId, ask);
+    toast(`Permiso pendiente: ${ask.name || 'una tool'}${state.panes.has(ask.sessionId) ? '' : ' en otra sesión'}.`);
+  }
+  // Los permisos pendientes se pintan siempre, sin importar por donde llegaron:
+  // asi tambien se ven cuando el canal estaba caido y llego por el snapshot.
+  for (const [askId, ask] of state.pendingAsks) {
+    const record = state.panes.get(ask.sessionId);
+    if (record && !livePermission(askId)) showStandalonePermission(record, ask);
+  }
+  state.remoteActive = new Set(diff.remoteActive);
+  renderSessions(diff.sessions);
+  renderTabs();
+  renderAlertSignals();
+}
+
+/* --- señales de alerta: que se note aun mirando otra cosa ----------------- */
+
+const FAVICON_IDLE =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23231a17'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='18' font-weight='700' fill='%23e8dfd6' text-anchor='middle'%3ET%3C/text%3E%3C/svg%3E";
+const FAVICON_ALERT =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23231a17'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='18' font-weight='700' fill='%23e8dfd6' text-anchor='middle'%3ET%3C/text%3E%3Ccircle cx='24' cy='9' r='5' fill='%23d9704a'/%3E%3C/svg%3E";
+
+let baseTitle = '';
+
+/**
+ * Cuando iOS manda la pestana a background mata los timers y los SSE. El
+ * titulo y el favicon son las **unicas** señales que quedan, asi que los dos
+ * tienen que marcar que hay un permiso esperando.
+ */
+function renderAlertSignals() {
+  const pending = state.pendingAsks.size;
+  if (!baseTitle) baseTitle = document.title;
+  const clean = baseTitle.replace(/^\(⚠ \d+\) /, '');
+  document.title = pending > 0 ? `(⚠ ${pending}) ${clean}` : clean;
+  const link = document.querySelector('link[rel="icon"]');
+  if (link) link.href = pending > 0 ? FAVICON_ALERT : FAVICON_IDLE;
+  renderPermissionBanner();
+}
+
+function sessionLabel(id) {
+  const record = state.panes.get(id);
+  if (record?.title) return record.title;
+  return lastState?.sessions?.find((session) => session.id === id)?.title ?? '';
+}
+
+/**
+ * Aviso de un permiso que caio en **otra** sesion.
+ *
+ * Deliberadamente **sin botones**: la decision se toma en la tarjeta que vive
+ * dentro del chat de esa sesion. Poner los botones aca duplicaba la misma
+ * pregunta en pantalla, y ademas los dos caminos competian por el mismo
+ * `askId`, lo que es una forma de Invite a resolverlo dos veces.
+ */
+function renderPermissionBanner() {
+  const host = $('#perm-banner');
+  if (!host) return;
+  clear(host);
+  // Los permisos de la sesion que estas mirando ya tienen su tarjeta en el
+  // chat: el aviso es solo para los que no ves.
+  const others = [...state.pendingAsks.entries()].filter(([, ask]) => {
+    const record = state.panes.get(ask.sessionId);
+    return !(record && livePermission(ask.askId));
+  });
+  host.hidden = others.length === 0;
+  for (const [askId, ask] of others) {
+    const row = el('div', 'perm-banner-row');
+    const label = el('div', 'perm-banner-label');
+    label.appendChild(el('span', 'perm-banner-icon', '⚠'));
+    label.appendChild(el('span', 'perm-banner-title', `permiso para ${ask.name || 'una tool'}`));
+    label.appendChild(el('span', 'perm-banner-session', sessionLabel(ask.sessionId) || 'otra sesión'));
+    row.appendChild(label);
+    const summary = summarizeArgs(ask.name, ask.args, 160);
+    if (summary) row.appendChild(el('div', 'perm-banner-args', summary));
+    row.appendChild(
+      button('abrir', () => {
+        host.hidden = true;
+        openTab(ask.sessionId).then(() => {
+          // La tarjeta se pinta al abrir; si el tab ya existia, `openTab` solo
+          // la activa y hay que repintarla.
+          const record = state.panes.get(ask.sessionId);
+          if (record && !livePermission(askId)) showStandalonePermission(record, ask);
+        });
+      }, 'btn')
+    );
+    host.appendChild(row);
+}
+}
+
+/* --- canal global: solo latencia ------------------------------------------ */
+
+/**
+ * Un SSE por pestana para enterarse al instante. **No decide nada**: dispara
+ * `reconcile()`. Si se cae -que es lo normal en un tunel, y lo que hace iOS al
+ * mandar la pestana a background- solo perdemos inmediatez, no correctitud.
+ */
+function handleGlobalEvent(event) {
+  // No decide nada: solo pide el estado fresco. El diff es el unico que sabe
+  // que hay que hacer.
+  if (event === 'run_start' || event === 'run_end' || event === 'permission' || event === 'permission_resolved' || event === 'snapshot') {
+    reconcile({ immediate: true });
+  }
+}
+
+let eventsController = null;
+let channelState = 'off';
+let channelReason = '';
+
+function renderChannelState() {
+  const node = $('#sb-channel');
+  if (!node) return;
+  if (channelState === 'live') {
+    node.hidden = true;
+    return;
+  }
+  node.hidden = false;
+  node.className = `sb-channel ${channelState}`;
+  node.textContent = channelState === 'off' ? 'sin canal' : 'reconectando…';
+  node.title = channelReason
+    ? `Canal de eventos caido (${channelReason}). Los cambios llegan igual por sondeo cada ${Math.round(pollDelayMs(lastState) / 1000)} s, pero con retardo.`
+    : 'Canal de eventos: sin novedades instantaneas.';
+}
+
+/** El sondeo de /api/state tambien puede caerse; eso si hay que verlo. */
+function renderSyncState(error) {
+  const node = $('#sb-sync');
+  if (!node) return;
+  node.hidden = !syncStale;
+  node.className = 'sb-channel retrying';
+  node.textContent = 'sin sincronía';
+  node.title = error
+    ? `No pude leer el estado del server: ${error.message}. Reintentando cada ${Math.round(pollDelayMs(lastState) / 1000)} s.`
+    : 'No pude leer el estado del server. Reintentando.';
+}
+
+async function followEvents() {
+  if (eventsController && !eventsController.signal.aborted) return;
+  const controller = new AbortController();
+  eventsController = controller;
+  channelState = 'waiting';
+  channelReason = '';
+  renderChannelState();
+  await followRun({
+    signal: controller.signal,
+    attempts: Infinity,
+    backoff: [1000, 2000, 5000, 10000, 15000],
+    onRetry: ({ attempt, error }) => {
+      channelState = 'retrying';
+      channelReason = error?.message ? `${error.message} (intento ${attempt})` : `sin datos (intento ${attempt})`;
+      renderChannelState();
+    },
+    open: (cursor, signal) =>
+      openStream('/api/events', { signal, silenceMs: CHANNEL_SILENCE_MS }, (event, data) => {
+        channelState = 'live';
+        channelReason = '';
+        renderChannelState();
+        handleGlobalEvent(event, data);
+      }),
+  })
+    .catch((error) => {
+      // Un AbortError es que estamos cerrando. Cualquier otra cosa es un bug de
+      // la consola: se avisa en vez de dejar un "reconectando" que no dice nada.
+      if (error?.name === 'AbortError') return;
+      channelState = 'off';
+      channelReason = error?.message ?? String(error);
+      renderChannelState();
+      toast(`Canal de eventos roto: ${error?.message ?? error}`);
+    })
+    .finally(() => {
+      if (eventsController === controller) {
+        channelState = 'off';
+        renderChannelState();
+      }
+    });
+}
+
+/* --- ciclo de vida --------------------------------------------------------- */
+
+function watchLifecycle() {
+  // Volver a `visible` es el momento de reconciliar: iOS congela los timers en
+  // background, asi que esperar al proximo tick puede ser Mucho tiempo.
+  const wake = () => {
+    reconcile({ immediate: true });
+    if (!eventsController || eventsController.signal.aborted) followEvents();
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') wake();
+  });
+  window.addEventListener('pageshow', wake);
+  window.addEventListener('online', wake);
+  window.addEventListener('focus', wake);
 }
 
 /* --- boot ---------------------------------------------------------------- */
@@ -3970,7 +4706,11 @@ async function boot() {
   await refreshProviders();
   await loadModes();
   await loadModels();
-  await refreshSessions();
+  await reconcile();
   await restoreTabs();
+  renderPermissionBanner();
+  renderAlertSignals();
+  followEvents();
+  watchLifecycle();
 }
 boot();

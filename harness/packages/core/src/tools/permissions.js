@@ -13,6 +13,7 @@ export const DEFAULT_PERMISSIONS = {
   git_diff: 'allow',
   git_log: 'allow',
   fetch_url: 'allow',
+  speak: 'allow',
   write: 'ask',
   edit: 'ask',
   bash: 'ask',

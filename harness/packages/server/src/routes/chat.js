@@ -4,12 +4,19 @@ import {
   createTools,
   resolveMode,
   MAX_TOOL_ROUNDS,
-  summarizeToolCall,
-  previewToolResult,
 } from '../lib/core.js';
 import { openSse, readJson, sendJson, sendError } from '../lib/http.js';
 import { workspaceForRequest, resolveExistingDir } from '../lib/workspace.js';
 import { createSubagentTool } from '../lib/tasks.js';
+import {
+  combineToolset,
+  composeAgentMessages,
+  buildUserMessage,
+  resolveProviderFor,
+  toolCallPayload,
+  toolResultPayload,
+} from '../lib/agentRun.js';
+import { fraseInicio, fraseFin, fraseError, createFiltroTools } from '../lib/announcer.js';
 
 /**
  * Emit streaming partials at most once per `ms` window, keeping only the
@@ -55,6 +62,13 @@ export function registerChat(route, ctx) {
     const scope = body.scope === 'session' ? 'session' : 'once';
     if (allow && scope === 'session' && meta?.sessionId) ctx.setAutoApprove(meta.sessionId, true);
     sendJson(res, 200, { ok: true, allow, scope });
+  });
+
+  // Lo pendiente, para que un cliente sin stream abierto (el celular mirando
+  // otra sesion) sepa igual que hay un permiso esperando.
+  route('GET', '/api/permissions', ({ res, query }) => {
+    const sessionId = query.get('sessionId') ?? undefined;
+    sendJson(res, 200, { pending: ctx.approvals.list({ sessionId }) });
   });
 
   route('POST', '/api/sessions/:id/stop', ({ res, params }) => {
@@ -146,7 +160,14 @@ export function registerChat(route, ctx) {
     const autoApprove = body.yes ?? ctx.yes;
     const asked = new Set();
 
-    ctx.runs.emit(sessionId, 'start', { sessionId, provider: providerId, model, mode: mode.id, cwd: sessionCwd });
+    ctx.runs.emit(sessionId, 'start', {
+      sessionId,
+      provider: providerId,
+      model,
+      mode: mode.id,
+      cwd: sessionCwd,
+      say: fraseInicio(),
+    });
     ctx.runs.emit(sessionId, 'user', { content: input });
 
     let mcp = null;
@@ -165,7 +186,7 @@ export function registerChat(route, ctx) {
           asked.add(askId);
           askMeta.set(askId, { sessionId });
           ctx.runs.emit(sessionId, 'permission', { askId, sessionId, name, args });
-          const allow = await ctx.approvals.ask(askId);
+          const allow = await ctx.approvals.ask(askId, { sessionId, name, args });
           asked.delete(askId);
           askMeta.delete(askId);
           ctx.runs.emit(sessionId, 'permission_resolved', { askId, allow });
@@ -194,45 +215,24 @@ export function registerChat(route, ctx) {
       exclude: admin.definitions.map((d) => d.function.name),
       emit: emitAgent,
     });
-    const definitions = [
-      ...(exposeAdmin ? [...local.definitions, ...admin.definitions] : local.definitions),
-      ...tasks.definitions,
-    ];
-    const execute = (name, args, context) => {
-      if (tasks.handles(name)) return tasks.execute(name, args);
-      if (exposeAdmin && admin.handles(name)) {
-        return admin.execute(name, args, { approve: autoApprove ? async () => true : onAsk });
-      }
-      return local.execute(name, args, context);
-    };
+    const approve = autoApprove ? async () => true : (name, args) => onAsk(name, args);
+    const { definitions, execute } = combineToolset({ local, admin, tasks, exposeAdmin, approve });
 
-    const { provider, config } = ctx.resolveProvider({
-      ...ctx.providerSettings(providerId),
-      apiKey: ctx.apiKeyFor(providerId),
+    const { provider, config } = resolveProviderFor(ctx, providerId, {
       baseUrl: body.baseUrl || ctx.providerSettings(providerId).baseUrl,
     });
 
-    const userMessage = images.length
-      ? {
-          role: 'user',
-          content: [
-            { type: 'text', text: input },
-            ...images.map((url) => ({ type: 'image_url', image_url: { url } })),
-          ],
-        }
-      : { role: 'user', content: input };
+    const userMessage = buildUserMessage(input, images);
 
     const sessionRecord = ctx.store.getSession(sessionId);
-    const goal = sessionRecord?.meta?.goal;
-    const summary = sessionRecord?.meta?.summary;
-    const basePrompt = await ctx.systemPromptFor(sessionCwd);
-    const messages = [
-      { role: 'system', content: mode.systemPrompt ? `${basePrompt}\n\n${mode.systemPrompt}` : basePrompt },
-      ...(goal ? [{ role: 'system', content: `Objetivo de la sesión: ${goal}` }] : []),
-      ...(summary ? [{ role: 'system', content: `Resumen de la conversación anterior:\n${summary}` }] : []),
-      ...history,
+    const messages = await composeAgentMessages({
+      ctx,
+      cwd: sessionCwd,
+      mode,
+      history,
       userMessage,
-    ];
+      sessionRecord,
+    });
     // Persistimos el mensaje del usuario ya: asi sobrevive a un corte y la
     // reconexion puede reconstruir el turno desde el historial.
     ctx.store.addMessage(sessionId, userMessage);
@@ -240,6 +240,7 @@ export function registerChat(route, ctx) {
 
     (async () => {
       const startedAt = Date.now();
+      const filtroTools = createFiltroTools();
       const partials = createPartialThrottle(300, (name, payload) => ctx.runs.emit(sessionId, name, payload));
       try {
         const result = await runAgent({
@@ -275,17 +276,15 @@ export function registerChat(route, ctx) {
               ctx.runs.emit(sessionId, 'tools', { toolCalls: event.toolCalls });
             } else if (event.type === 'tool_call') {
               partials.flush();
-              ctx.runs.emit(sessionId, 'tool_call', {
-                id: event.id,
-                name: event.name,
-                args: event.args,
-                summary: summarizeToolCall(event.name, event.args),
-              });
+              const payload = toolCallPayload(event);
+              ctx.runs.emit(sessionId, 'tool_call', { ...payload, say: filtroTools(event.name, payload.summary) });
             } else if (event.type === 'tool_result') {
               partials.flush();
-              const { preview, truncated } = previewToolResult(event.name, event.result);
-              const failed = /^Error|^Permiso denegado/i.test(String(event.result));
-              ctx.runs.emit(sessionId, 'tool_result', { id: event.id, name: event.name, preview, truncated, failed });
+              ctx.runs.emit(sessionId, 'tool_result', {
+                id: event.id,
+                name: event.name,
+                ...toolResultPayload(event),
+              });
             } else if (event.type === 'repeat') {
               partials.flush();
               ctx.runs.emit(sessionId, 'repeat', { name: event.name, count: event.count });
@@ -304,7 +303,8 @@ export function registerChat(route, ctx) {
         ctx.store.touchSession(sessionId, { provider: providerId, model, title });
         const toolCalls = newMessages.filter((message) => message.role === 'tool').length;
         const durationMs = Date.now() - startedAt;
-        if (result.stopReason === 'aborted') ctx.runs.emit(sessionId, 'aborted', { durationMs, toolCalls });
+        if (result.stopReason === 'aborted')
+          ctx.runs.emit(sessionId, 'aborted', { durationMs, toolCalls, say: fraseFin({ stopReason: 'aborted' }) });
         else
           ctx.runs.emit(sessionId, 'done', {
             sessionId,
@@ -316,11 +316,12 @@ export function registerChat(route, ctx) {
             tokens: result.usage ?? null,
             toolCalls,
             durationMs,
+            say: fraseFin({ stopReason: result.stopReason, rounds: result.rounds, toolCalls, durationMs }),
           });
       } catch (error) {
         partials.flush();
-        if (error?.name === 'AbortError') ctx.runs.emit(sessionId, 'aborted', {});
-        else ctx.runs.emit(sessionId, 'error', { message: error?.message ?? String(error) });
+        if (error?.name === 'AbortError') ctx.runs.emit(sessionId, 'aborted', { say: fraseFin({ stopReason: 'aborted' }) });
+        else ctx.runs.emit(sessionId, 'error', { message: error?.message ?? String(error), say: fraseError() });
       } finally {
         unsubscribe();
         sse.close();

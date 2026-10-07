@@ -1,69 +1,121 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs';
+import path from 'node:path';
 import {
+  setHome,
+  ensureHome,
   runtimePath,
   pidPath,
-  bridgeLogPath,
+  bridgeStatePath,
   serverLogPath,
+  bridgeLogPath,
+  killPidTree,
+  pidAlive,
 } from '../../../core/src/index.js';
 
 /** Mata un proceso y su arbol de hijos (taskkill en Windows; grupo en POSIX). */
 export function killPid(pid) {
-  if (!pid) return;
-  try {
-    if (process.platform === 'win32') {
-      spawn('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true });
-    } else {
-      try {
-        process.kill(-pid, 'SIGTERM');
-      } catch {
-        /* sin grupo propio */
-      }
-      try {
-        process.kill(pid, 'SIGTERM');
-      } catch {
-        /* ya no esta */
-      }
-    }
-  } catch {
-    /* ya no esta */
-  }
+  killPidTree(pid);
 }
 
-export function pidAlive(pid) {
-  if (!pid) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
+export { pidAlive };
+
+/** Crea `setHome` + env TAMNORA_HOME a partir de `--home` (comun a CLI commands). */
+export function applyHomeOverride(values) {
+  if (!values?.home) return;
+  setHome(values.home);
+  process.env.TAMNORA_HOME = path.resolve(values.home);
 }
+
+/** read/write/clear de un archivo JSON de estado (runtime del server, bridge). */
+function jsonStateIO(file, { extraClear = [] } = {}) {
+  return {
+    read() {
+      try {
+        return JSON.parse(readFileSync(file, 'utf8'));
+      } catch {
+        return null;
+      }
+    },
+    write(data) {
+      ensureHome();
+      try {
+        writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
+      } catch {
+        /* sin estado no detenemos nada */
+      }
+    },
+    clear() {
+      for (const f of [file, ...extraClear]) {
+        try {
+          unlinkSync(f);
+        } catch {
+          /* nada */
+        }
+      }
+    },
+  };
+}
+
+export const runtimeState = jsonStateIO(runtimePath(), { extraClear: [pidPath()] });
+export const bridgeState = jsonStateIO(bridgeStatePath());
 
 export function readRuntime() {
-  try {
-    return JSON.parse(readFileSync(runtimePath(), 'utf8'));
-  } catch {
-    return null;
-  }
+  return runtimeState.read();
 }
-
 export function writeRuntime(data) {
-  try {
-    writeFileSync(runtimePath(), `${JSON.stringify(data, null, 2)}\n`);
-  } catch {
-    /* sin runtime no detenemos nada */
-  }
+  runtimeState.write(data);
+}
+export function clearRuntime() {
+  runtimeState.clear();
 }
 
-export function clearRuntime() {
-  for (const file of [runtimePath(), pidPath()]) {
+/** Logger con timestamp a archivo + consola (server, bridge, tunnel). */
+export function createFileLogger(logPath) {
+  return (line) => {
+    const text = `[${new Date().toISOString()}] ${line}`;
     try {
-      unlinkSync(file);
+      ensureHome();
+      appendFileSync(logPath, `${text}\n`);
     } catch {
-      /* nada */
+      /* sin log no detenemos nada */
     }
-  }
+    console.log(text);
+  };
+}
+
+/** Hijo detached con un flag de env que marca que es el proceso child. */
+export function spawnDetached(args, { envFlag, env = process.env } = {}) {
+  const child = spawn(process.execPath, args, {
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: true,
+    env: envFlag ? { ...env, [envFlag]: '1' } : { ...env },
+  });
+  child.unref();
+  let dead = false;
+  child.on('exit', () => {
+    dead = true;
+  });
+  return { child, isDead: () => dead };
+}
+
+/**
+ * Espera a que `readFn()` devuelva un estado cuyo pid este vivo (y sea el
+ * child esperado, si hay). Null si el child murio o vencio el timeout.
+ */
+export function waitForState(readFn, { childPid, isDead = () => false, timeoutMs = 30000, tickMs = 400 } = {}) {
+  return new Promise((resolve) => {
+    const start = Date.now();
+    const tick = () => {
+      if (isDead()) return resolve(null);
+      const state = readFn();
+      if (state?.pid && pidAlive(state.pid) && (!childPid || state.pid === childPid)) return resolve(state);
+      if (Date.now() - start > timeoutMs) return resolve(null);
+      setTimeout(tick, tickMs);
+    };
+    tick();
+  });
 }
 
 /** PIDs escuchando en un puerto TCP (netstat en Windows; lsof en el resto). */

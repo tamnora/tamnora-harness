@@ -157,3 +157,15 @@ test('bash runs inside the workspace root', async () => {
   assert.match(out, /hola/);
   assert.match(out, /\[exit 0\]/);
 });
+
+test('la tool speak valida el texto y la recorta', async () => {
+  const root = await makeWorkspace();
+  const reg = createToolRegistry({ root });
+  assert.equal(evaluatePermission('speak', {}, {}), 'allow');
+  assert.match(await reg.execute('speak', {}), /falta "texto"/);
+  assert.match(await reg.execute('speak', { texto: 'Hola mundo' }), /Hola mundo/);
+  const largo = await reg.execute('speak', { texto: 'a'.repeat(2000) });
+  assert.ok(largo.length < 2000, 'el texto largo se recorta');
+  const { definitions } = createTools({ root: await makeWorkspace() });
+  assert.ok(definitions.some((d) => d.function.name === 'speak'));
+});

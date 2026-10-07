@@ -1,8 +1,6 @@
-import { spawn } from 'node:child_process';
-import { appendFileSync, writeFileSync, readFileSync } from 'node:fs';
+import { writeFileSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
-  setHome,
   homeDir,
   ensureHome,
   homeExists,
@@ -12,10 +10,12 @@ import {
   databasePath,
   pidPath,
   serverLogPath,
+  openBrowser,
 } from '../../../core/src/index.js';
 import { createTamnoraServer } from '../../../server/src/index.js';
 import { parse, num } from '../lib/util.js';
 import {
+  applyHomeOverride,
   killPid,
   pidAlive,
   readRuntime,
@@ -23,6 +23,9 @@ import {
   clearRuntime,
   stopRunningServer,
   portHint,
+  createFileLogger,
+  spawnDetached,
+  waitForState,
   tailLines,
 } from '../lib/daemon.js';
 
@@ -42,29 +45,16 @@ const OPTIONS = {
   dir: { type: 'string' },
   home: { type: 'string' },
   force: { type: 'boolean' },
+  'no-open': { type: 'boolean' },
   yes: { type: 'boolean', short: 'y' },
   help: { type: 'boolean', short: 'h' },
 };
 
 function applyHome(values) {
-  const override = values.home ? path.resolve(values.home) : process.env.TAMNORA_HOME || null;
-  if (values.home) {
-    setHome(values.home);
-    process.env.TAMNORA_HOME = override;
-  }
-  return override;
+  applyHomeOverride(values);
 }
 
-function log(line) {
-  const text = `[${new Date().toISOString()}] ${line}`;
-  try {
-    ensureHome();
-    appendFileSync(serverLogPath(), `${text}\n`);
-  } catch {
-    /* sin log no detenemos nada */
-  }
-  console.log(text);
-}
+const log = createFileLogger(serverLogPath());
 
 export async function serverCommand(argv) {
   const { values } = parse(argv, OPTIONS);
@@ -118,34 +108,29 @@ async function cmdStart(values) {
   const isChild = Boolean(process.env.TAMNORA_DETACHED);
   const foreground = Boolean(values.stream || values.foreground) || isChild;
 
-  if (!isChild) {
+if (!isChild) {
     const cur = readRuntime();
     if (cur && pidAlive(cur.pid)) {
       console.log(`Tamnora ya esta corriendo (pid ${cur.pid}).`);
       printStatus(cur);
+      // Aprovechamos que ya esta sirviendo para abrir la consola.
+      if (!values['no-open']) await openBrowser(cur.url, { log: (line) => console.warn(line) });
       return 0;
     }
   }
 
-  if (!foreground) {
+if (!foreground) {
     const bin = process.argv[1];
     const args = [bin, 'server', '--stream', '--port', String(port), '--host', host];
     if (values.dir) args.push('--dir', cwd);
     if (process.env.TAMNORA_HOME) args.push('--home', process.env.TAMNORA_HOME);
     if (values.yes) args.push('--yes');
-    const child = spawn(process.execPath, args, {
-      detached: true,
-      stdio: 'ignore',
-      windowsHide: true,
-      env: { ...process.env, TAMNORA_DETACHED: '1' },
-    });
-    child.unref();
-    let dead = false;
-    child.on('exit', () => {
-      dead = true;
-    });
+    // El hijo es quien.listen() y por lo tanto quien abre el navegador: el flag
+    // tiene que viajar con el o `--no-open` no serviria de nada.
+    if (values['no-open']) args.push('--no-open');
+    const { child, isDead } = spawnDetached(args, { envFlag: 'TAMNORA_DETACHED' });
     console.log(`Tamnora arrancando en segundo plano (pid ${child.pid})...`);
-    const rt = await waitForRuntime(child.pid, () => dead, 30000);
+    const rt = await waitForState(() => readRuntime(), { childPid: child.pid, isDead, timeoutMs: 30000, tickMs: 400 });
     const tail = rt ? '' : tailLines(serverLogPath(), 8);
     if (tail) {
       console.log('');
@@ -202,10 +187,13 @@ async function runForeground({ values, port, host, cwd }) {
   } catch {
     /* nada */
   }
-  log(`Tamnora escuchando en ${info.url} (workspace ${cwd})`);
-  if (!instance.ctx.authEnabled) {
+log(`Tamnora escuchando en ${info.url} (workspace ${cwd})`);
+if (!instance.ctx.authEnabled) {
     log('aviso: sin usuario configurado; el server no pide login. Crea uno: tamnora user --name <n> --password <p>');
   }
+  // Abrir la consola es lo esperable al arrancar. Solo cuando queda escuchando:
+  // si hubo EADDRINUSE ya hay una consola abierta sirviendo.
+  if (!values['no-open']) await openBrowser(info.url, { log: (line) => log(line) });
 
   return new Promise((resolve) => {
     let closing = false;
@@ -247,8 +235,9 @@ async function cmdStop() {
 }
 
 async function cmdReload(values) {
+  const previous = readRuntime();
   await cmdStop();
-  for (let i = 0; i < 25 && pidAlive(readPid()); i++) {
+  for (let i = 0; i < 25 && previous?.pid && pidAlive(previous.pid); i++) {
     await new Promise((r) => setTimeout(r, 200));
   }
   return cmdStart(values);
@@ -308,20 +297,6 @@ function readPid() {
   }
 }
 
-function waitForRuntime(childPid, isDead, timeoutMs) {
-  return new Promise((resolve) => {
-    const start = Date.now();
-    const tick = () => {
-      if (isDead()) return resolve(null);
-      const rt = readRuntime();
-      if (rt && rt.pid && pidAlive(rt.pid) && (!childPid || rt.pid === childPid)) return resolve(rt);
-      if (Date.now() - start > timeoutMs) return resolve(null);
-      setTimeout(tick, 400);
-    };
-    tick();
-  });
-}
-
 function printHelp() {
   console.log(`Uso: tamnora server [accion] [opciones]
 
@@ -341,5 +316,6 @@ Opciones:
   --host <addr>     Interfaz (default: 127.0.0.1)
   --dir <path>      Workspace del server
   --home <path>     Casa de Tamnora (default: TAMNORA_HOME o datos del sistema)
+  --no-open         No abrir la consola en el navegador al arrancar
   -y, --yes         Auto-aprobar tools con permiso "ask"`);
 }

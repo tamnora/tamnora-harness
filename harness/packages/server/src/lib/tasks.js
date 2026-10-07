@@ -3,7 +3,8 @@
 // del subagente se emiten con `agentId` para que la consola los anide, y su
 // resumen final se devuelve como resultado de la tool.
 
-import { runAgent, createTools, resolveMode, summarizeToolCall, previewToolResult } from './core.js';
+import { runAgent, createTools, resolveMode } from './core.js';
+import { toolCallPayload, toolResultPayload } from './agentRun.js';
 
 const SUBAGENT_PROMPT = [
   'Sos un subagente de Tamnora. Ejecutá de forma autónoma la tarea encomendada',
@@ -91,15 +92,9 @@ export function createSubagentTool(ctx, options) {
           if (event.type === 'text') emit('text', { full: event.full, agentId }, agentId);
           else if (event.type === 'reasoning') emit('reasoning', { full: event.full, agentId }, agentId);
           else if (event.type === 'tool_call') {
-            emit(
-              'tool_call',
-              { id: event.id, name: event.name, args: event.args, summary: summarizeToolCall(event.name, event.args), agentId },
-              agentId
-            );
+            emit('tool_call', { ...toolCallPayload(event), agentId }, agentId);
           } else if (event.type === 'tool_result') {
-            const { preview, truncated } = previewToolResult(event.name, event.result);
-            const failed = /^Error|^Permiso denegado/i.test(String(event.result));
-            emit('tool_result', { id: event.id, name: event.name, preview, truncated, failed, agentId }, agentId);
+            emit('tool_result', { id: event.id, name: event.name, ...toolResultPayload(event), agentId }, agentId);
           }
         },
       });
