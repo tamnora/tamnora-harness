@@ -998,7 +998,6 @@ async function deleteFrom(message) {
 const ACTIVITY = {
   thinking: { cls: 'loader-thinking', label: 'pensando…' },
   working: { cls: 'loader-working', label: 'trabajando…' },
-  waiting: { cls: 'loader-thinking', label: 'esperando aprobación…' },
   reconnecting: { cls: 'loader-working', label: 'reconectando…' },
 };
 
@@ -1670,7 +1669,6 @@ function showStandalonePermission(record, ask) {
   record.el.querySelector('.empty')?.remove();
   const holder = addMessage('assistant', '', record.el);
   holder.textEl.remove();
-  setActivity(holder, 'waiting');
   addPermissionCard(holder, { askId: ask.askId, name: ask.name, args: ask.args });
   state.pendingAsks.set(ask.askId, { sessionId: record.id, name: ask.name ?? '', args: ask.args ?? {} });
   renderAlertSignals();
@@ -1790,7 +1788,11 @@ function refreshTokensDefaults() {
 
 function setWorking(id, working) {
   const record = state.panes.get(id);
-  if (record) record.working = working;
+  // `attached` tiene que acompanar a `working`: mientras el pane sigue un run
+  // (tiene un controller vivo) el reconciliador NO debe recrearlo, o el
+  // `replaceChildren` de `renderPane` borra lo que el agente viene haciendo y
+  // solo se recupera recargando.
+  if (record) record.working = record.attached = working;
   renderTabs();
   if (id === state.sessionId) {
     submitBtn.disabled = false;
@@ -2012,15 +2014,14 @@ function handleChatEvent(event, data, turn) {
     const existing = livePermission(data.askId);
     const target = existing ? existing.message : turn.assistant();
     if (!existing) addPermissionCard(target, data);
-    setActivity(target, 'waiting');
     state.pendingAsks.set(data.askId, {
       sessionId: data.sessionId ?? turn.sessionKey,
       name: data.name ?? '',
       args: data.args ?? {},
     });
     renderAlertSignals();
-    // `setActivity` solo pinta el footer de la sesion activa. Si el permiso cae
-    // en otra pestaña, sin esto la tarjeta queda enterrada y el run bloqueado
+    // La tarjeta vive solo en el chat de esta sesion. Si el permiso cae en otra
+    // pestaña, sin este aviso la tarjeta queda enterrada y el run bloqueado
     // esperando una decision que nadie ve.
     if (paneOf(turn.active) !== activePane) {
       toast(`Permiso pendiente: ${data.name} en otra pestaña.`);
@@ -4526,56 +4527,6 @@ function renderAlertSignals() {
   document.title = pending > 0 ? `(⚠ ${pending}) ${clean}` : clean;
   const link = document.querySelector('link[rel="icon"]');
   if (link) link.href = pending > 0 ? FAVICON_ALERT : FAVICON_IDLE;
-  renderPermissionBanner();
-}
-
-function sessionLabel(id) {
-  const record = state.panes.get(id);
-  if (record?.title) return record.title;
-  return lastState?.sessions?.find((session) => session.id === id)?.title ?? '';
-}
-
-/**
- * Aviso de un permiso que caio en **otra** sesion.
- *
- * Deliberadamente **sin botones**: la decision se toma en la tarjeta que vive
- * dentro del chat de esa sesion. Poner los botones aca duplicaba la misma
- * pregunta en pantalla, y ademas los dos caminos competian por el mismo
- * `askId`, lo que es una forma de Invite a resolverlo dos veces.
- */
-function renderPermissionBanner() {
-  const host = $('#perm-banner');
-  if (!host) return;
-  clear(host);
-  // Los permisos de la sesion que estas mirando ya tienen su tarjeta en el
-  // chat: el aviso es solo para los que no ves.
-  const others = [...state.pendingAsks.entries()].filter(([, ask]) => {
-    const record = state.panes.get(ask.sessionId);
-    return !(record && livePermission(ask.askId));
-  });
-  host.hidden = others.length === 0;
-  for (const [askId, ask] of others) {
-    const row = el('div', 'perm-banner-row');
-    const label = el('div', 'perm-banner-label');
-    label.appendChild(el('span', 'perm-banner-icon', '⚠'));
-    label.appendChild(el('span', 'perm-banner-title', `permiso para ${ask.name || 'una tool'}`));
-    label.appendChild(el('span', 'perm-banner-session', sessionLabel(ask.sessionId) || 'otra sesión'));
-    row.appendChild(label);
-    const summary = summarizeArgs(ask.name, ask.args, 160);
-    if (summary) row.appendChild(el('div', 'perm-banner-args', summary));
-    row.appendChild(
-      button('abrir', () => {
-        host.hidden = true;
-        openTab(ask.sessionId).then(() => {
-          // La tarjeta se pinta al abrir; si el tab ya existia, `openTab` solo
-          // la activa y hay que repintarla.
-          const record = state.panes.get(ask.sessionId);
-          if (record && !livePermission(askId)) showStandalonePermission(record, ask);
-        });
-      }, 'btn')
-    );
-    host.appendChild(row);
-}
 }
 
 /* --- canal global: solo latencia ------------------------------------------ */
@@ -4708,7 +4659,6 @@ async function boot() {
   await loadModels();
   await reconcile();
   await restoreTabs();
-  renderPermissionBanner();
   renderAlertSignals();
   followEvents();
   watchLifecycle();
