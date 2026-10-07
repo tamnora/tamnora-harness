@@ -5,6 +5,12 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [0.9.4] - 2026-10-07
+
+### Cambios
+
+- feat: navegador headless (screenshot/console_errors) y permisos de Telegram
+
 ## [0.9.3] - 2026-10-07
 
 ### Cambios
