@@ -5,6 +5,13 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [0.9.3] - 2026-10-07
+
+### Cambios
+
+- feat(telegram): audio solo cuando el usuario lo pide
+- feat: diff lado a lado en TUI, proveedores Anthropic/Gemini y mejoras de consola
+
 ## [0.9.2] - 2026-10-07
 
 ### Cambios
