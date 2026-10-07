@@ -627,6 +627,17 @@ body.resizing * { cursor: col-resize !important; }
   font: 600 12px var(--sans);
 }
 .tool-card > .tool-audio-btn:hover { background: var(--theirs); }
+.tool-card > .tool-shot {
+  display: block;
+  max-width: calc(100% - 28px);
+  max-height: 420px;
+  width: auto;
+  margin: 6px 0 4px 18px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: zoom-in;
+  background: #fff;
+}
 
 /* Reproductor único de audio (narración, speak, resumen): visible y detenible. */
 .audio-player {

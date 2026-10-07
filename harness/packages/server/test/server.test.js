@@ -6,7 +6,7 @@ import { mkdtemp, mkdir, writeFile, readFile, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createTamnoraServer } from '../src/index.js';
-import { setHome, ensureApp, readApp, writeApp, makeUser } from '../../core/src/index.js';
+import { setHome, ensureApp, readApp, writeApp, makeUser, screenshotsDir } from '../../core/src/index.js';
 import { completionFooter } from '../src/lib/channels/telegram.js';
 
 const fakeProvider = {
@@ -1792,7 +1792,21 @@ test('plan mode exposes only read-only tools and adds guidance', async () => {
         body: JSON.stringify({ input: 'planificá', model: 'm', mode: 'plan' }),
       })
     ).text();
-    assert.deepEqual(captured.tools, ['fetch_url', 'git_diff', 'git_log', 'git_status', 'glob', 'grep', 'list', 'read', 'speak', 'task']);
+    assert.deepEqual(captured.tools, [
+      'console_errors',
+      'fetch_url',
+      'git_diff',
+      'git_log',
+      'git_status',
+      'glob',
+      'grep',
+      'list',
+      'preview_url',
+      'read',
+      'screenshot',
+      'speak',
+      'task',
+    ]);
     assert.match(captured.system, /modo PLAN/);
   } finally {
     await instance.close();
@@ -2039,3 +2053,25 @@ test('truncates a session from a message id', async () => {
     await instance.close();
   }
 });
+
+test('serves browser screenshots from the home dir, confined to png names', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-shots-'));
+  const { instance, base } = await startServer({ cwd });
+  try {
+    const dir = screenshotsDir();
+    await mkdir(dir, { recursive: true });
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    await writeFile(path.join(dir, 'abc-123.png'), png);
+
+    const ok = await fetch(`${base}/api/screenshots/abc-123.png`);
+    assert.equal(ok.status, 200);
+    assert.equal(ok.headers.get('content-type'), 'image/png');
+    assert.equal((await ok.arrayBuffer()).byteLength, png.length);
+
+    assert.equal((await fetch(`${base}/api/screenshots/bad.txt`)).status, 400);
+    assert.equal((await fetch(`${base}/api/screenshots/missing.png`)).status, 404);
+  } finally {
+    await instance.close();
+  }
+});
+

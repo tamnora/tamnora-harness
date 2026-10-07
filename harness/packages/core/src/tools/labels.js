@@ -50,6 +50,10 @@ export function summarizeToolCall(name, args = {}) {
     }
     case 'fetch_url':
       return shorten(a.url, 90);
+    case 'screenshot':
+    case 'console_errors':
+    case 'preview_url':
+      return shorten(a.url, 90);
     case 'speak':
       return shorten(a.texto, 90);
     case 'git_diff':

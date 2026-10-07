@@ -5,8 +5,13 @@ con TUI, consola web, tools locales, MCP y evaluacion de modelos.
 
 - **Sin dependencias**: solo modulos de Node (`node:sqlite`, `node:crypto`, ...).
 - **Local**: corre en tu maquina y guarda el estado en tu casa local.
-- **Multi-proveedor**: OpenRouter, OpenAI, proveedores compatibles (DeepSeek,
-  Groq, Mistral, xAI, Together, Fireworks, Cerebras, Perplexity) y Ollama.
+- **Multi-proveedor**: OpenRouter, OpenAI, Anthropic (Claude), Google Gemini,
+  proveedores compatibles (DeepSeek, Groq, Mistral, xAI, Together, Fireworks,
+  Cerebras, Perplexity) y Ollama.
+- **Navegador headless**: tools `screenshot` y `console_errors` (renderiza JS y
+  saca una captura PNG o lista los errores de consola) y `preview_url`.
+- **Voz**: el agente narra su progreso y puede mandar audio bajo pedido
+  (`speak`, `/audioresumen`).
 
 ## Instalacion
 
@@ -39,7 +44,8 @@ tamnora tui --mode plan   # modo plan: solo lectura, sin escritura ni bash
 Atajos: `enter` enviar · `↑/↓` historial · `←/→` cursor · `home/end` inicio/fin ·
 `pgup/pgdn` scroll · `ctrl+l` limpiar · `ctrl+c` cancelar/salir · `/salir`,
 `/limpiar`. El pegado de bloques multilinea entra como un solo texto y el header
-muestra el contexto usado (`ctx <tokens>`).
+muestra el contexto usado (`ctx <tokens>`). Las tools `write`/`edit` muestran un
+**diff lado a lado** (viejo en rojo, nuevo en verde, con numeros de linea).
 
 ### Server como servicio
 
@@ -91,6 +97,11 @@ menu "mas" (los tres puntitos). En el chat:
 - **Runs durables**: cerrar el celular o cortar la red **no cancela** el turno; al
   volver, la consola **reconecta** y reconstruye el progreso. Para cortarlo se usa
   el boton de detener (o `POST /api/sessions/:id/stop`).
+- **Audio**: un unico reproductor encola la narracion, el tool `speak` y
+  `/audioresumen`, y reproduce de a uno con pausa y detener.
+- **Comandos**: el input muestra un menu al escribir `/` (`/new`, `/init`, `/goal`,
+  `/resumen`, `/audioresumen`, `/compact`, `/clear`, `/cwd`, `/kill`, `/help`).
+- **Capturas**: el tool `screenshot` muestra la imagen inline en su tarjeta.
 
 ### Preview
 
@@ -136,10 +147,15 @@ Con un token de bot (`telegram.token` en `tamnora.json`, `app.json` o
 `TAMNORA_TELEGRAM_TOKEN`) podes manejar el harness desde el chat. Cada chat mapea
 a una sesion y el bot soporta:
 
-- texto, **imagenes** y **notas de voz** (transcripcion con `telegram.transcribeModel`,
-  default `whisper-1`, via `POST {baseUrl}/audio/transcriptions`);
-- aprobaciones `ask` con **botones inline** (permitir/denegar);
-- comandos `/new`, `/status`, `/model`, `/provider`, `/mode`, `/stop`, `/help`;
+- texto, **imagenes** (entrantes y salientes: el tool `screenshot` llega como foto)
+  y **notas de voz** (transcripcion con `telegram.transcribeModel`, default
+  `whisper-1`, via `POST {baseUrl}/audio/transcriptions`);
+- aprobaciones `ask` con **botones inline** y una explicacion de lo que va a hacer
+  el agente (`Permitir` / `Permitir todo` / `Denegar`); "Permitir todo" deja de
+  preguntar por el resto de la sesion;
+- el bot **solo manda audio cuando lo pedis** (tool `speak` o `/audioresumen`);
+- comandos `/new`, `/resumen`, `/audioresumen`, `/status`, `/model`, `/provider`,
+  `/mode`, `/stop`, `/help`;
 - **notificaciones**: si un run de la consola pertenece a una sesion vinculada a un
   chat, el canal avisa el fin, los errores, los subagentes y los permisos.
 
@@ -161,11 +177,15 @@ entorno completo, `"inheritEnv": true`.
 ## Tools
 
 Tools locales confinadas al workspace (`read`, `list`, `glob`, `grep`, `write`,
-`edit`, `bash`, `fetch_url`) y de Git (`git_status`, `git_diff`, `git_log`,
+`edit`, `bash`, `fetch_url`), de navegador (`screenshot`, `console_errors`,
+`preview_url`), de voz (`speak`) y de Git (`git_status`, `git_diff`, `git_log`,
 `git_commit`), con permisos `allow`/`ask`/`deny` por tool o por patron.
+
 `fetch_url` lee URLs (HTML a texto) y avisa cuando un sitio exige JavaScript o
-esta detras de Cloudflare; para esos casos, registra un MCP de navegador (por
-ejemplo Playwright).
+esta detras de Cloudflare; para esos casos las tools `screenshot` / `console_errors`
+usan el **Chrome/Edge/Chromium del sistema** como navegador headless (sin
+dependencias): sacan una captura PNG y recolectan los errores de consola. Para
+automatizacion mas completa, registra un MCP (por ejemplo Playwright).
 
 ## Subagentes
 

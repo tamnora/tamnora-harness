@@ -6,7 +6,7 @@ import path from 'node:path';
 import { Store } from '../../core/src/index.js';
 import { createApprovalBroker } from '../src/lib/approvals.js';
 import { createPresence } from '../src/lib/presence.js';
-import { startTelegramChannel } from '../src/lib/channels/telegram.js';
+import { startTelegramChannel, describePermission } from '../src/lib/channels/telegram.js';
 
 const reply = (data) => ({ ok: true, json: async () => data });
 
@@ -227,15 +227,36 @@ test('notify de permiso incluye el proyecto y los botones', async () => {
     log: () => {},
   });
   try {
-    channel.notify(sessionId, { type: 'permission', data: { askId: 'ask-1', name: 'bash' } });
-    await waitFor(() => mock.sent.some((m) => /Permiso para bash/.test(m.text ?? '')));
-    const msg = mock.sent.find((m) => /Permiso para bash/.test(m.text ?? ''));
+    channel.notify(sessionId, {
+      type: 'permission',
+      data: { askId: 'ask-1', sessionId, name: 'bash', args: { command: 'npm test' } },
+    });
+    await waitFor(() => mock.sent.some((m) => /Permiso:/.test(m.text ?? '')));
+    const msg = mock.sent.find((m) => /Permiso:/.test(m.text ?? ''));
     assert.match(msg.text, new RegExp(`\\[${path.basename(cwd)}\\]`));
+    assert.match(msg.text, /ejecutar un comando/);
+    assert.match(msg.text, /npm test/);
     const datas = msg.reply_markup.inline_keyboard.flat().map((b) => b.callback_data);
     assert.ok(datas.includes('perm:ask-1:allow'));
+    assert.ok(datas.includes('perm:ask-1:all'));
+    assert.ok(datas.includes('perm:ask-1:deny'));
   } finally {
     channel.stop();
     mock.restore();
     ctx.store.close();
   }
+});
+
+test('describePermission explica la accion sin volcar el JSON', () => {
+  assert.deepEqual(describePermission('bash', { command: 'npm test' }), {
+    action: 'ejecutar un comando en el proyecto',
+    detail: 'npm test',
+  });
+  const write = describePermission('write', { path: 'nota.txt', content: 'hola mundo' });
+  assert.match(write.action, /escribir el archivo nota\.txt/);
+  assert.match(write.detail, /Contenido: 10 B/);
+  assert.doesNotMatch(write.detail, /hola mundo/);
+  assert.match(describePermission('edit', { path: 'a.js', oldString: 'const a = 1;' }).detail, /const a = 1;/);
+  assert.match(describePermission('screenshot', { url: 'http://127.0.0.1:5173' }).detail, /127\.0\.0\.1/);
+  assert.match(describePermission('desconocida', { x: 1 }).action, /desconocida/);
 });

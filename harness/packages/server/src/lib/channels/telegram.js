@@ -4,8 +4,18 @@
 // proyecto (una carpeta de la raiz configurada en la consola).
 
 import path from 'node:path';
+import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
-import { runAgent, createTools, resolveMode, listProviderModels, PROVIDER_META, sintetizar, MAX_TEXTO } from '../core.js';
+import {
+  runAgent,
+  createTools,
+  resolveMode,
+  listProviderModels,
+  PROVIDER_META,
+  sintetizar,
+  MAX_TEXTO,
+  screenshotsDir,
+} from '../core.js';
 import { resolveExistingDir, listSubdirs } from '../workspace.js';
 import {
   combineToolset,
@@ -41,6 +51,72 @@ const HELP = [
   '',
   'Podés mandar texto, imágenes o notas de voz.',
 ].join('\n');
+
+function humanSize(bytes) {
+  const n = Number(bytes) || 0;
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function oneLine(value, max = 400) {
+  const text = String(value ?? '').replace(/\s+/g, ' ').trim();
+  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+}
+
+/**
+ * Explica en una frase qué va a hacer el agente si se aprueba el permiso, en
+ * vez de volcar el JSON crudo (que para `write` mostraba medio archivo).
+ */
+export function describePermission(name, args = {}) {
+  const a = args && typeof args === 'object' ? args : {};
+  switch (name) {
+    case 'bash':
+      return { action: 'ejecutar un comando en el proyecto', detail: oneLine(a.command, 700) };
+    case 'write':
+      return {
+        action: `escribir el archivo ${a.path ?? '(sin ruta)'}`,
+        detail: a.content ? `Contenido: ${humanSize(Buffer.byteLength(String(a.content)))}` : '',
+      };
+    case 'edit':
+      return {
+        action: `editar el archivo ${a.path ?? '(sin ruta)'}`,
+        detail: a.oldString ? `Reemplaza: "${oneLine(a.oldString, 100)}"` : '',
+      };
+    case 'git_commit':
+      return { action: 'hacer un commit', detail: oneLine(a.message, 200) };
+    case 'screenshot':
+      return { action: 'sacar una captura de la página', detail: oneLine(a.url, 200) };
+    case 'console_errors':
+      return { action: 'revisar la consola de una página', detail: oneLine(a.url, 200) };
+    case 'fetch_url':
+      return { action: 'consultar una URL', detail: oneLine(a.url, 200) };
+    case 'read':
+      return { action: `leer ${oneLine(a.path, 120) || 'un archivo'}`, detail: '' };
+    default:
+      return { action: `usar la herramienta "${name}"`, detail: oneLine(JSON.stringify(a), 200) };
+  }
+}
+
+function permissionMessage(project, name, args) {
+  const { action, detail } = describePermission(name, args);
+  const lines = [`⚠ [${project}] Permiso: el agente quiere ${action}.`];
+  if (detail) lines.push('', detail);
+  lines.push('', '¿Qué hacemos?');
+  return lines.join('\n');
+}
+
+function permissionKeyboard(askId) {
+  return {
+    inline_keyboard: [
+      [
+        { text: 'Permitir', callback_data: `perm:${askId}:allow` },
+        { text: 'Permitir todo', callback_data: `perm:${askId}:all` },
+      ],
+      [{ text: 'Denegar', callback_data: `perm:${askId}:deny` }],
+    ],
+  };
+}
 
 async function tg(token, method, payload) {
   const res = await fetch(`${API}/bot${token}/${method}`, {
@@ -144,6 +220,7 @@ export function startTelegramChannel(
   const modelChoices = new Map();
   const projectChoices = new Map();
   const pendingInputs = new Map();
+  const askSessions = new Map(); // askId -> sessionId, para "Permitir todo"
   let running = true;
   let offset = 0;
 
@@ -192,6 +269,32 @@ export function startTelegramChannel(
     } catch (error) {
       log(`telegram: nota de voz falló: ${error?.message ?? error}`);
     }
+  }
+
+  /** Manda una imagen (una captura del tool `screenshot`). */
+  async function enviarFoto(chatId, buffer, caption) {
+    try {
+      const form = new FormData();
+      form.append('chat_id', chatId);
+      if (caption) form.append('caption', String(caption).slice(0, 1000));
+      form.append('photo', new Blob([buffer], { type: 'image/png' }), 'captura.png');
+      await tgForm(token, 'sendPhoto', form);
+    } catch (error) {
+      log(`telegram: foto falló: ${error?.message ?? error}`);
+    }
+  }
+
+  /** Entrega una captura guardada en la casa (por nombre, sin path traversal). */
+  async function enviarCaptura(chatId, name, caption) {
+    const safe = String(name ?? '');
+    if (!/^[a-z0-9][a-z0-9-]*\.png$/i.test(safe)) return;
+    let buffer;
+    try {
+      buffer = await readFile(path.join(screenshotsDir(), safe));
+    } catch {
+      return;
+    }
+    await enviarFoto(chatId, buffer, caption);
   }
 
   // --- proyectos ------------------------------------------------------------
@@ -351,19 +454,15 @@ export function startTelegramChannel(
     }
 
     const onAsk = async (name, args) => {
+      // "Permitir todo" activa el auto-approve de la sesion (compartido con la
+      // consola): a partir de ahi no se vuelve a preguntar.
+      if (ctx.isAutoApprove?.(sessionId)) return true;
       const askId = randomUUID();
-      const preview = JSON.stringify(args ?? {}).slice(0, 300);
-      await send(chatId, `⚠ [${projectLabel(session)}] Permiso para ${name}\n${preview}`, {
-        reply_markup: {
-          inline_keyboard: [
-            [
-              { text: 'Permitir', callback_data: `perm:${askId}:allow` },
-              { text: 'Denegar', callback_data: `perm:${askId}:deny` },
-            ],
-          ],
-        },
+      askSessions.set(askId, sessionId);
+      await send(chatId, permissionMessage(projectLabel(session), name, args), {
+        reply_markup: permissionKeyboard(askId),
       });
-      return ctx.approvals.ask(askId);
+      return ctx.approvals.ask(askId, { sessionId, name, args });
     };
 
     const local = createTools({
@@ -419,6 +518,9 @@ export function startTelegramChannel(
             }
           } else if (event.type === 'tool_result') {
             activity = `${event.name} ✓`;
+            if (event.name === 'screenshot' && event.meta?.screenshot?.name) {
+              enviarCaptura(chatId, event.meta.screenshot.name, event.meta.screenshot.url);
+            }
           } else {
             return;
           }
@@ -656,8 +758,12 @@ export function startTelegramChannel(
     let toast = '';
 
     if (kind === 'perm') {
-      ctx.approvals.decide(a, b === 'allow');
-      toast = b === 'allow' ? 'Permitido' : 'Denegado';
+      const all = b === 'all';
+      ctx.approvals.decide(a, b === 'allow' || all);
+      const sessionId = askSessions.get(a);
+      if (sessionId) askSessions.delete(a);
+      if (all && sessionId) ctx.setAutoApprove?.(sessionId, true);
+      toast = all ? 'Permitidos todos' : b === 'allow' ? 'Permitido' : 'Denegado';
     } else if (kind === 'proj') {
       if (a === 'root') {
         await selectProject(chatId, projectRoot());
@@ -755,7 +861,7 @@ export function startTelegramChannel(
     notify(sessionId, event) {
       if (ownSessions.has(sessionId)) return;
 
-      // La tool `speak` entrega audio en vivo a un chat vinculado.
+      // Las tools `speak` y `screenshot` entregan en vivo a un chat vinculado.
       if (event.type === 'tool_call') {
         if (event.data?.name !== 'speak') return;
         const linked = ctx.store.getSetting(reverseKey(sessionId));
@@ -765,6 +871,12 @@ export function startTelegramChannel(
             rate: event.data?.args?.rate,
           });
         }
+        return;
+      }
+      if (event.type === 'tool_result' && event.data?.name === 'screenshot') {
+        const linked = ctx.store.getSetting(reverseKey(sessionId));
+        const shot = event.data?.meta?.screenshot;
+        if (linked && shot?.name) enviarCaptura(linked, shot.name, shot.url);
         return;
       }
 
@@ -785,17 +897,10 @@ export function startTelegramChannel(
       } else if (event.type === 'permission' && notifyConfig.permission) {
         const askId = event.data?.askId;
         if (!askId) return;
+        if (event.data?.sessionId) askSessions.set(askId, event.data.sessionId);
+        const text = permissionMessage(project, event.data?.name ?? 'una tool', event.data?.args);
         for (const chatId of targets) {
-          send(chatId, `[${project}] ⚠ Permiso para ${event.data?.name ?? 'una tool'}`, {
-            reply_markup: {
-              inline_keyboard: [
-                [
-                  { text: 'Permitir', callback_data: `perm:${askId}:allow` },
-                  { text: 'Denegar', callback_data: `perm:${askId}:deny` },
-                ],
-              ],
-            },
-          }).catch(() => {});
+          send(chatId, text, { reply_markup: permissionKeyboard(askId) }).catch(() => {});
         }
       }
     },

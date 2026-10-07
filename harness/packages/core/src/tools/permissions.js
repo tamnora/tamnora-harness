@@ -14,6 +14,9 @@ export const DEFAULT_PERMISSIONS = {
   git_log: 'allow',
   fetch_url: 'allow',
   speak: 'allow',
+  screenshot: 'allow',
+  console_errors: 'allow',
+  preview_url: 'allow',
   write: 'ask',
   edit: 'ask',
   bash: 'ask',
@@ -43,6 +46,7 @@ function subjectFor(name, args) {
   if (name === 'bash') return args?.command ?? '';
   if (name === 'git_commit') return args?.message ?? '';
   if (name === 'fetch_url') return args?.url ?? '';
+  if (name === 'screenshot' || name === 'console_errors' || name === 'preview_url') return args?.url ?? '';
   return args?.path ?? '';
 }
 

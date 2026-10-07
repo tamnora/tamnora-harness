@@ -115,6 +115,9 @@ de rutas (`resolveInRoot`) y permisos:
 | `bash` | comando en el root del workspace (timeout, cap de output) |
 | `fetch_url` | GET http(s) y devuelve el contenido (HTML→texto); bloquea hosts privados; `raw` para el cuerpo crudo |
 | `speak` | pedir leer un texto en voz alta (resumen en audio): la consola lo reproduce y Telegram lo manda como nota de voz (`allow`) |
+| `screenshot` | captura PNG de una URL con el navegador headless (ejecuta JS); devuelve tambien los errores de consola (`allow`) |
+| `console_errors` | abre una URL con el navegador headless y devuelve los mensajes/errores de consola (`allow`) |
+| `preview_url` | pedir abrir una URL en el panel de vista previa de la consola (entrega por cliente, como `speak`; `allow`) |
 | `git_status` / `git_diff` / `git_log` | estado, diff y log (solo lectura, `allow`) |
 | `git_commit` | `add` opcional + `commit`; **no** hace push (`ask`) |
 
@@ -122,6 +125,24 @@ de rutas (`resolveInRoot`) y permisos:
   mapa de patrones para `bash`). Default: lectura `allow`, escritura/bash `ask`.
 - En headless, `ask` se **deniega** salvo `--yes`. En el REPL, `ask` pregunta por consola.
 - `--tools read,list,grep` limita las tools; `--no-tools` las desactiva.
+
+### Navegador headless
+
+`core/src/browser/` maneja el Chrome/Edge/Chromium del sistema por el protocolo
+DevTools (CDP) sobre el **WebSocket global de Node 22+** (sin dependencias,
+`findBrowserPath`; `TAMNORA_BROWSER` forca la ruta). `fetch_url` es un GET crudo y
+no ejecuta JS; esto cubre las webs con JavaScript.
+
+- `screenshot` guarda el PNG en la casa (`screenshots/`), devuelve los errores de
+  consola vistos al cargar y adjunta `meta.screenshot` (`name`, `url`, `width`,
+  `height`). La consola lo muestra inline (`GET /api/screenshots/:name`) y Telegram
+  lo manda como foto (`sendPhoto`).
+- `console_errors` recolecta `Runtime.consoleAPICalled`, `Runtime.exceptionThrown`
+  y `Log.entryAdded` (nivel error/warning) y los devuelve como texto.
+- Un executor puede devolver `{ content, meta }`: `normalizeToolOutput`
+  (`agent/runAgent.js`) separa el texto que ve el modelo del `meta` que viaja en el
+  evento `tool_result` (y se persiste en el run log). El contenido sigue siendo texto.
+- `preview_url` es solo del cliente: la consola abre la URL en la pestaña preview.
 
 ### Evaluacion
 
@@ -180,6 +201,7 @@ pnpm tamnora doctor            # verifica Node, casa, puerto y base
 | `GET /api/search?q=` | busca en titulos de sesion y contenido de mensajes (para la command palette) |
 | `GET /api/folders` / `POST /api/folders` | navegador y creacion de carpetas (solo loopback) |
 | `GET /api/files`, `GET /api/files/content` | explorador de archivos del workspace (solo lectura) |
+| `GET /api/screenshots/:name` | captura PNG del tool `screenshot` (vive en la casa, no en el workspace) |
 | `GET /api/git/status`, `GET /api/git/diff?path=&staged=` | estado del arbol git y diff por archivo (solo loopback, solo lectura) |
 | `POST /api/shell` | comando de shell directo en el workspace (comando `!` de la consola; solo loopback) |
 | `POST /api/procs/kill` | mata el proceso que escucha en un puerto (`/kill <puerto>`; solo loopback) |
@@ -362,10 +384,17 @@ proveedor viaja en el `502` (no un genérico).
 ### Canales de mensajeria
 
 `server/src/lib/channels/` abstrae los canales (`stop`, `notify`) y hoy implementa
-**Telegram** (`channels/telegram.js`, long polling). Soporta texto, imágenes y notas
-de voz (transcripción vía `lib/transcribe.js` -> `POST {baseUrl}/audio/transcriptions`,
+**Telegram** (`channels/telegram.js`, long polling). Soporta texto, imágenes
+(entrantes y salientes: manda la captura del tool `screenshot` con `sendPhoto`) y
+notas de voz (transcripción vía `lib/transcribe.js` -> `POST {baseUrl}/audio/transcriptions`,
 modelo `telegram.transcribeModel`, default `whisper-1`). Las aprobaciones `ask` se piden
 con **botones inline** y se resuelven contra `ctx.approvals`.
+
+- **Permisos**: el mensaje explica en una frase qué va a hacer el agente
+  (`describePermission` en `channels/telegram.js`, p. ej. "ejecutar un comando" con el
+  comando, o "escribir el archivo X" con el tamaño) en vez de volcar el JSON. Botones
+  `Permitir` / **`Permitir todo`** (`perm:<askId>:all`, activa `ctx.setAutoApprove` de
+  la sesión, compartido con la consola) / `Denegar`.
 
 - **Proyecto por chat**: al iniciar (o con `/proyecto`, `/proyectos`, `/new`) el bot
   pregunta en qué proyecto trabajar y lista las subcarpetas de la **raíz**
@@ -451,11 +480,13 @@ HTTP y stdio. `connectMcpServer` elige el transporte (`mcpTransport`): `{ "url":
   vez si el proceso murio. `tamnora mcp [--json]` y `/api/mcp?connect=1` los muestran.
 - En Windows, comandos "pelados" (`npx`, `uvx`) se lanzan con shell; rutas absolutas sin
   shell (`server.shell` lo fuerza).
-- **Webs con JavaScript/Cloudflare**: `fetch_url` es un GET crudo y no las puede leer.
-  Para eso, registrar un MCP de navegador headless (Playwright) desde Ajustes → MCP o
-  con `install_mcp` (`npx -y @playwright/mcp@latest`); ver `harness/tamnora.example.json`
-  (entrada `playwright`, deshabilitada por default). Para el catalogo de MCP, usar el
-  registro oficial (`list_mcp`/`install_mcp`), no scrapear `mcpservers.org`.
+- **Webs con JavaScript/Cloudflare**: `fetch_url` es un GET crudo y no las puede
+  leer, pero las tools `screenshot` / `console_errors` si (navegador headless). Para
+  automatizacion de navegador mas completa, registrar un MCP (Playwright) desde
+  Ajustes → MCP o con `install_mcp` (`npx -y @playwright/mcp@latest`); ver
+  `harness/tamnora.example.json` (entrada `playwright`, deshabilitada por default).
+  Para el catalogo de MCP, usar el registro oficial (`list_mcp`/`install_mcp`), no
+  scrapear `mcpservers.org`.
 
 ## Convenciones de codigo
 

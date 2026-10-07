@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { readJson, sendJson, sendError } from '../lib/http.js';
-import { staticServerChip } from '../lib/core.js';
+import { staticServerChip, screenshotsDir } from '../lib/core.js';
 import { isInside, localOk, requireLocal, resolveDirOr400 } from '../lib/workspace.js';
 
 const MAX_PREVIEW = 200 * 1024;
@@ -143,5 +143,29 @@ export function registerFiles(route, ctx) {
       url: `http://127.0.0.1:${proc.port}/${toPosix(path.relative(root, target))}`,
       port: proc.port,
     });
+  });
+
+  // Capturas del tool `screenshot`: viven en la casa, no en el workspace.
+  route('GET', '/api/screenshots/:name', ({ req, res, params }) => {
+    const local = localOk(req);
+    if (!local && !ctx.authEnabled) {
+      return sendError(res, 403, 'Las capturas solo están disponibles en conexiones locales.');
+    }
+    const name = String(params.name ?? '');
+    if (!/^[a-z0-9][a-z0-9-]*\.png$/i.test(name)) return sendError(res, 400, 'Nombre de captura inválido.');
+    const file = path.join(screenshotsDir(), name);
+    let info;
+    try {
+      info = fs.statSync(file);
+    } catch {
+      return sendError(res, 404, 'La captura no existe.');
+    }
+    if (!info.isFile()) return sendError(res, 404, 'La captura no existe.');
+    res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': info.size, 'Cache-Control': 'no-store' });
+    if (req.method === 'HEAD') {
+      res.end();
+      return;
+    }
+    fs.createReadStream(file).pipe(res);
   });
 }

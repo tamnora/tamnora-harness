@@ -110,7 +110,9 @@ export function summarizeArgs(name, args, max = 240) {
   if ((name === 'write' || name === 'edit' || name === 'read') && a.path) {
     return a.content ? `${a.path} · ${humanSize(a.content)}` : String(a.path);
   }
-  if ((name === 'fetch_url' || name === 'preview_url') && a.url) return cut(a.url);
+  if ((name === 'fetch_url' || name === 'preview_url' || name === 'screenshot' || name === 'console_errors') && a.url) {
+    return cut(a.url);
+  }
   if (name === 'task' && (a.description || a.prompt)) return cut(a.description || a.prompt);
   const keys = Object.keys(a);
   if (keys.length === 1 && typeof a[keys[0]] === 'string') return cut(a[keys[0]]);

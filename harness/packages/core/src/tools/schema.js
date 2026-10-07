@@ -153,6 +153,53 @@ export const TOOL_DEFINITIONS = [
   {
     type: 'function',
     function: {
+      name: 'screenshot',
+      description:
+        'Take a screenshot of a web page with a headless browser (renders JavaScript). Use it to show the user a preview of a page (e.g. a local dev server like http://127.0.0.1:5173) or to inspect it visually. Returns the console errors seen while loading.',
+      parameters: {
+        type: 'object',
+        properties: {
+          url: { type: 'string', description: 'Absolute http(s) URL to capture' },
+          fullPage: { type: 'boolean', description: 'Capture the full scrollable page (default: viewport)' },
+          width: { type: 'integer', description: 'Viewport width in px (default 1280)' },
+          height: { type: 'integer', description: 'Viewport height in px (default 720)' },
+        },
+        required: ['url'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'console_errors',
+      description:
+        'Open a web page with a headless browser (executes JavaScript) and return its console messages and errors. Use it to check a page for runtime errors.',
+      parameters: {
+        type: 'object',
+        properties: {
+          url: { type: 'string', description: 'Absolute http(s) URL' },
+          waitMs: { type: 'integer', description: 'Extra ms to wait after load for async errors (default 1500)' },
+        },
+        required: ['url'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'preview_url',
+      description:
+        'Open a URL in the console preview panel for the user. Use it to show a page or dev server without leaving the chat.',
+      parameters: {
+        type: 'object',
+        properties: { url: { type: 'string', description: 'Absolute http(s) URL to preview' } },
+        required: ['url'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
       name: 'git_status',
       description: 'Show the git working-tree status (short) and current branch.',
       parameters: { type: 'object', properties: {}, required: [] },

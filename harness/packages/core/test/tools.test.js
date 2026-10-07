@@ -6,7 +6,7 @@ import path from 'node:path';
 import { resolveInRoot, toRel } from '../src/tools/paths.js';
 import { evaluatePermission } from '../src/tools/permissions.js';
 import { createTools, createToolRegistry } from '../src/tools/index.js';
-import { fetchUrlTool } from '../src/tools/executors.js';
+import { fetchUrlTool, previewUrlTool, screenshotTool, consoleTool } from '../src/tools/executors.js';
 
 async function makeWorkspace() {
   const root = await mkdtemp(path.join(tmpdir(), 'tamnora-ws-'));
@@ -168,4 +168,19 @@ test('la tool speak valida el texto y la recorta', async () => {
   assert.ok(largo.length < 2000, 'el texto largo se recorta');
   const { definitions } = createTools({ root: await makeWorkspace() });
   assert.ok(definitions.some((d) => d.function.name === 'speak'));
+});
+
+test('screenshot, console_errors y preview_url validan la URL sin lanzar el navegador', async () => {
+  assert.match(previewUrlTool(null, { url: 'https://example.com/x' }), /example\.com/);
+  assert.match(previewUrlTool(null, {}), /falta "url"/);
+  assert.match(await screenshotTool(null, { url: 'ftp://x' }), /Solo se admite http/);
+  assert.match(await screenshotTool(null, {}), /falta "url"/);
+  assert.match(await consoleTool(null, { url: 'no-url' }), /URL inválida/);
+  assert.equal(evaluatePermission('screenshot', {}, {}), 'allow');
+  assert.equal(evaluatePermission('console_errors', {}, {}), 'allow');
+  assert.equal(evaluatePermission('preview_url', {}, {}), 'allow');
+  const { definitions } = createTools({ root: await makeWorkspace() });
+  for (const name of ['screenshot', 'console_errors', 'preview_url']) {
+    assert.ok(definitions.some((d) => d.function.name === name), `falta ${name}`);
+  }
 });

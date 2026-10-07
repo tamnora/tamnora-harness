@@ -4,6 +4,8 @@ import path from 'node:path';
 import { resolveInRoot, toRel } from './paths.js';
 import { globToRegExp, walkFiles } from './glob.js';
 import { diffLines } from './diff.js';
+import { captureScreenshot, readConsole } from '../browser/index.js';
+import { screenshotsDir } from '../config/home.js';
 
 const MAX_READ_LINES = 2000;
 const MAX_LIST = 500;
@@ -419,6 +421,97 @@ export function speakTool(_root, { texto, voice, rate } = {}) {
   return `Audio pedido${opciones ? ` (${opciones})` : ''}: "${recortado}". El cliente lo reproduce o lo envía como nota de voz.`;
 }
 
+function normalizeHttpUrl(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw) return { error: 'falta "url".' };
+  let parsed;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return { error: `URL inválida: "${raw}".` };
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return { error: 'Solo se admite http(s).' };
+  return { url: parsed.toString() };
+}
+
+function clampInt(value, fallback, min, max) {
+  const n = Math.round(Number(value));
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(Math.max(n, min), max);
+}
+
+/**
+ * Pide abrir una URL en el panel de vista previa de la consola. La entrega es
+ * del cliente (igual que `speak`): aca solo se valida la URL.
+ */
+export function previewUrlTool(_root, { url } = {}) {
+  const parsed = normalizeHttpUrl(url);
+  if (parsed.error) return `Error: ${parsed.error}`;
+  return `Vista previa pedida: ${parsed.url}. La consola la abre en el panel de vista previa.`;
+}
+
+/**
+ * Captura de pantalla con el navegador headless del sistema. La guarda en la
+ * casa (`screenshots/`) y devuelve un `meta.screenshot` para que la consola la
+ * muestre y Telegram la mande como foto.
+ */
+export async function screenshotTool(_root, { url, fullPage, width, height } = {}) {
+  const parsed = normalizeHttpUrl(url);
+  if (parsed.error) return `Error: ${parsed.error}`;
+  const size = {
+    width: clampInt(width, 1280, 320, 3840),
+    height: clampInt(height, 720, 240, 2160),
+  };
+
+  let shot;
+  try {
+    shot = await captureScreenshot(parsed.url, { fullPage: Boolean(fullPage), ...size });
+  } catch (error) {
+    return `Error capturando ${parsed.url}: ${error?.message ?? error}`;
+  }
+
+  let name;
+  try {
+    const dir = screenshotsDir();
+    await mkdir(dir, { recursive: true });
+    name = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.png`;
+    await writeFile(path.join(dir, name), shot.buffer);
+  } catch (error) {
+    return `Error guardando la captura: ${error?.message ?? error}`;
+  }
+
+  const errors = shot.consoleErrors ?? [];
+  const head = `Captura de ${parsed.url} → capturas/${name} (${size.width}x${size.height}, ${Math.round(shot.buffer.length / 1024)} KB)`;
+  const detail = errors.length
+    ? `Errores de consola al cargar (${errors.length}):\n${errors.slice(0, 10).map((e) => `- ${e.text}`).join('\n')}`
+    : 'Sin errores de consola al cargar.';
+  return {
+    content: `${head}\n${detail}`,
+    meta: { screenshot: { name, url: parsed.url, width: size.width, height: size.height } },
+  };
+}
+
+/** Errores y mensajes de consola de una pagina (ejecutando su JS). */
+export async function consoleTool(_root, { url, waitMs } = {}) {
+  const parsed = normalizeHttpUrl(url);
+  if (parsed.error) return `Error: ${parsed.error}`;
+
+  let result;
+  try {
+    result = await readConsole(parsed.url, { waitMs: clampInt(waitMs, 1500, 0, 15000) });
+  } catch (error) {
+    return `Error leyendo la consola de ${parsed.url}: ${error?.message ?? error}`;
+  }
+
+  const { errors, messages } = result;
+  const head = errors.length
+    ? `Consola de ${parsed.url}: ${errors.length} error(es), ${messages.length} mensaje(s).`
+    : `Consola de ${parsed.url}: sin errores (${messages.length} mensaje(s)).`;
+  if (!messages.length) return head;
+  const shown = messages.slice(0, 100).map((m) => `[${m.level}] ${m.text}`);
+  return [head, ...shown].join('\n');
+}
+
 export const EXECUTORS = {
   read: readTool,
   write: writeTool,
@@ -433,4 +526,7 @@ export const EXECUTORS = {
   git_log: gitLogTool,
   git_commit: gitCommitTool,
   speak: speakTool,
+  preview_url: previewUrlTool,
+  screenshot: screenshotTool,
+  console_errors: consoleTool,
 };

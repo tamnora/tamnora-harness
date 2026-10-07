@@ -215,12 +215,19 @@ export async function runAgent({
         }
       }
 
-      onEvent?.({ type: 'tool_result', id: call.id, name, result: output });
+      const normalized = normalizeToolOutput(output);
+      onEvent?.({
+        type: 'tool_result',
+        id: call.id,
+        name,
+        result: normalized.content,
+        meta: normalized.meta,
+      });
       working.push({
         role: 'tool',
         tool_call_id: call.id,
         name,
-        content: typeof output === 'string' ? output : JSON.stringify(output),
+        content: normalized.content,
       });
     }
 
@@ -313,6 +320,20 @@ function createStallGuard(onEvent, stallWarnMs) {
       clearInterval(timer);
     },
   };
+}
+
+/**
+ * Normaliza el resultado de un tool a `{ content, meta }`. Un executor puede
+ * devolver un string (lo normal) o `{ content, meta }` cuando necesita mandar
+ * metadata al cliente sin ensuciar lo que ve el modelo (p. ej. una captura).
+ */
+export function normalizeToolOutput(output) {
+  if (typeof output === 'string') return { content: output };
+  if (output && typeof output === 'object' && typeof output.content === 'string') {
+    return { content: output.content, meta: output.meta };
+  }
+  if (output == null) return { content: '' };
+  return { content: JSON.stringify(output) };
 }
 
 async function defaultExecute(name) {

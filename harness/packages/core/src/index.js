@@ -10,7 +10,7 @@ export {
 } from './redact.js';
 export { resolveApiKey, resolveEnvMap } from './config/secrets.js';
 export { ensureUtf8Console } from './console.js';
-export { MAX_TOOL_ROUNDS, runAgent, parseToolArguments } from './agent/runAgent.js';
+export { MAX_TOOL_ROUNDS, runAgent, parseToolArguments, normalizeToolOutput } from './agent/runAgent.js';
 export { estimateTokens, trimContext } from './agent/context.js';
 export { diffLines, diffRows } from './tools/diff.js';
 export { isGitRepo, gitStatus, gitDiff } from './git/index.js';
@@ -52,6 +52,7 @@ export {
   setHome,
   homeDir,
   homePath,
+  screenshotsDir,
   appConfigPath,
   databaseFile,
   runtimePath,

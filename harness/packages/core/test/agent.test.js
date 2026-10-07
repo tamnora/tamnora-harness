@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { runAgent, parseToolArguments } from '../src/agent/runAgent.js';
+import { runAgent, parseToolArguments, normalizeToolOutput } from '../src/agent/runAgent.js';
 import { createTools } from '../src/tools/index.js';
 
 test('agent executes tool calls then returns the final answer', async () => {
@@ -327,4 +327,33 @@ test('agent respeta el presupuesto de tokens y cierra con resumen', async () => 
 
   assert.equal(result.stopReason, 'budget');
   assert.equal(result.content, 'cierre');
+});
+
+test('normalizeToolOutput acepta string y { content, meta }', () => {
+  assert.deepEqual(normalizeToolOutput('hola'), { content: 'hola' });
+  assert.deepEqual(normalizeToolOutput({ content: 'ok', meta: { a: 1 } }), { content: 'ok', meta: { a: 1 } });
+  assert.deepEqual(normalizeToolOutput({ x: 1 }), { content: '{"x":1}' });
+  assert.deepEqual(normalizeToolOutput(undefined), { content: '' });
+});
+
+test('tool_result propaga el meta del executor sin ensuciar el contenido', async () => {
+  const events = [];
+  const provider = {
+    async streamChat(_config, { messages }) {
+      if (messages.some((m) => m.role === 'tool')) return { content: 'listo', reasoning: '', toolCalls: [] };
+      return { content: '', reasoning: '', toolCalls: [{ id: 'c1', function: { name: 'shot', arguments: '{}' } }] };
+    },
+  };
+  await runAgent({
+    provider,
+    config: {},
+    model: 'm',
+    messages: [{ role: 'user', content: 'x' }],
+    tools: [{ type: 'function', function: { name: 'shot', parameters: {} } }],
+    execute: async () => ({ content: 'captura', meta: { screenshot: { name: 'a.png' } } }),
+    onEvent: (e) => events.push(e),
+  });
+  const result = events.find((e) => e.type === 'tool_result');
+  assert.equal(result.result, 'captura');
+  assert.deepEqual(result.meta, { screenshot: { name: 'a.png' } });
 });

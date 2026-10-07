@@ -1158,6 +1158,10 @@ function toolSummary(name, args) {
       return shortText(a.url, 90);
     case 'speak':
       return shortText(a.texto, 90);
+    case 'screenshot':
+    case 'console_errors':
+    case 'preview_url':
+      return shortText(a.url, 90);
     case 'git_diff':
       return [a.ref ? `vs ${shortText(a.ref, 30)}` : a.staged ? 'staged' : 'unstaged', a.path ? shortText(a.path, 40) : '']
         .filter(Boolean)
@@ -1189,6 +1193,26 @@ function isFailedToolText(text) {
   return /^Error|^Permiso denegado/i.test(String(text ?? ''));
 }
 
+/** Nombre de archivo de una captura, del meta o del texto del resultado. */
+function screenshotName(data, text) {
+  const fromMeta = data?.meta?.screenshot?.name;
+  if (fromMeta) return String(fromMeta);
+  const match = /capturas\/([a-z0-9][a-z0-9-]*\.png)/i.exec(String(text ?? ''));
+  return match ? match[1] : null;
+}
+
+/** Muestra la captura del tool `screenshot` en su tarjeta (clic para ampliar). */
+function showScreenshot(entry, name) {
+  if (!entry || !name || entry.shot) return;
+  entry.shot = true;
+  const img = el('img', 'tool-shot');
+  img.loading = 'lazy';
+  img.alt = 'captura de pantalla';
+  img.src = `/api/screenshots/${encodeURIComponent(name)}`;
+  img.addEventListener('click', () => window.open(img.src, '_blank'));
+  entry.card.appendChild(img);
+}
+
 /** Cierra la tarjeta de un tool-call (evento tool_result o mensaje persistido). */
 function finishToolCard(entry, data) {
   if (!entry) return;
@@ -1203,6 +1227,7 @@ function finishToolCard(entry, data) {
     entry.truncated = true;
     entry.more.hidden = false;
   }
+  if (!failed) showScreenshot(entry, screenshotName(data, preview));
 }
 
 function previewText(value, maxLines = 24, maxChars = 4000) {
@@ -2025,6 +2050,10 @@ function handleChatEvent(event, data, turn) {
     if (turn.live && data.name === 'speak') {
       const texto = String(data.args?.texto ?? '').trim();
       if (texto) reproducirVoz(texto, { voice: data.args?.voice, rate: data.args?.rate, label: 'voz' }).catch(() => {});
+    }
+    if (turn.live && data.name === 'preview_url' && data.args?.url) {
+      setExplorerMode('preview');
+      loadPreview(data.args.url);
     }
   } else if (event === 'tool_result') {
     setActivity(turn.assistant(), 'thinking');

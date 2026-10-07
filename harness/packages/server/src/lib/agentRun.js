@@ -6,10 +6,10 @@ import { summarizeToolCall, previewToolResult } from './core.js';
 
 const FAILED_RE = /^Error|^Permiso denegado/i;
 
-/** Payload estandar de un tool_result para eventos SSE: preview + failed. */
+/** Payload estandar de un tool_result para eventos SSE: preview + failed (+ meta). */
 export function toolResultPayload(event) {
   const { preview, truncated } = previewToolResult(event.name, event.result);
-  return { preview, truncated, failed: FAILED_RE.test(String(event.result)) };
+  return { preview, truncated, failed: FAILED_RE.test(String(event.result)), meta: event.meta };
 }
 
 export function toolCallPayload(event) {

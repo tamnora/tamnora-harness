@@ -1,0 +1,289 @@
+// Navegador headless sin dependencias: usa el Chrome/Edge/Chromium del sistema y
+// lo maneja por el protocolo DevTools (CDP) sobre el WebSocket global de Node
+// 22+ (el mismo recurso que usa el cliente de TTS de Edge). Permite sacar una
+// captura de una pagina y leer los errores de consola, que es lo que un
+// `fetch_url` (GET crudo, sin JS) no puede hacer.
+
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+const LAUNCH_TIMEOUT_MS = 15000;
+
+function winPaths() {
+  const roots = [process.env['ProgramFiles'], process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA].filter(Boolean);
+  const out = [];
+  for (const root of roots) {
+    out.push(path.join(root, 'Google', 'Chrome', 'Application', 'chrome.exe'));
+    out.push(path.join(root, 'Microsoft', 'Edge', 'Application', 'msedge.exe'));
+  }
+  return out;
+}
+
+const CANDIDATES = {
+  win32: winPaths(),
+  darwin: [
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Chromium.app/Contents/MacOS/Chromium',
+    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+  ],
+  linux: [
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    '/usr/bin/microsoft-edge',
+    '/snap/bin/chromium',
+  ],
+};
+
+/** Ruta al navegador headless, o null. `TAMNORA_BROWSER` la forca. */
+export function findBrowserPath() {
+  const override = process.env.TAMNORA_BROWSER;
+  if (override && existsSync(override)) return override;
+  for (const candidate of CANDIDATES[process.platform] ?? []) {
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function launchBrowser(bin) {
+  return new Promise((resolve, reject) => {
+    const profile = mkdtempSync(path.join(tmpdir(), 'tamnora-browser-'));
+    const args = [
+      '--headless=new',
+      '--disable-gpu',
+      '--hide-scrollbars',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--disable-extensions',
+      '--disable-background-networking',
+      '--remote-debugging-port=0',
+      `--user-data-dir=${profile}`,
+      'about:blank',
+    ];
+    let child;
+    try {
+      child = spawn(bin, args, { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
+    } catch (error) {
+      reject(new Error(`no se pudo ejecutar el navegador: ${error.message}`));
+      return;
+    }
+
+    let settled = false;
+    let stderr = '';
+    const finish = (fn) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      fn();
+    };
+    const timer = setTimeout(
+      () => finish(() => reject(new Error('el navegador no arrancó (timeout de DevTools)'))),
+      LAUNCH_TIMEOUT_MS
+    );
+
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk.toString();
+      const match = /DevTools listening on (ws:\/\/\S+)/.exec(stderr);
+      if (match) finish(() => resolve({ child, wsUrl: match[1], profile }));
+    });
+    child.on('error', (error) => finish(() => reject(new Error(`no se pudo ejecutar el navegador: ${error.message}`))));
+    child.on('exit', () => finish(() => reject(new Error('el navegador se cerró antes de estar listo'))));
+  });
+}
+
+class CdpConnection {
+  constructor(ws) {
+    this.ws = ws;
+    this.seq = 0;
+    this.pending = new Map();
+    this.listeners = new Set();
+    ws.addEventListener('message', (event) => {
+      let message;
+      try {
+        message = JSON.parse(typeof event.data === 'string' ? event.data : String(event.data));
+      } catch {
+        return;
+      }
+      if (message.id && this.pending.has(message.id)) {
+        const { resolve, reject } = this.pending.get(message.id);
+        this.pending.delete(message.id);
+        if (message.error) reject(new Error(message.error.message || 'error de CDP'));
+        else resolve(message.result ?? {});
+      } else {
+        for (const listener of this.listeners) listener(message);
+      }
+    });
+  }
+
+  open() {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('timeout conectando al navegador')), 10000);
+      this.ws.addEventListener('open', () => {
+        clearTimeout(timer);
+        resolve();
+      }, { once: true });
+      this.ws.addEventListener('error', () => {
+        clearTimeout(timer);
+        reject(new Error('no se pudo conectar al navegador'));
+      }, { once: true });
+    });
+  }
+
+  send(method, params = {}, sessionId) {
+    const id = ++this.seq;
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      this.ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
+    });
+  }
+
+  on(listener) {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  close() {
+    try {
+      this.ws.close();
+    } catch {
+      /* nada */
+    }
+  }
+}
+
+function describeArg(arg) {
+  if (!arg) return '';
+  if ('value' in arg) {
+    return typeof arg.value === 'string' ? arg.value : JSON.stringify(arg.value);
+  }
+  if (arg.description) return arg.description;
+  if (arg.preview?.properties?.length) {
+    return arg.preview.properties.map((p) => `${p.name}: ${p.value}`).join(', ');
+  }
+  return String(arg.type ?? '');
+}
+
+async function openPage(wsUrl, url, { timeoutMs = 20000, collectMessages = true } = {}) {
+  const cdp = new CdpConnection(new WebSocket(wsUrl));
+  await cdp.open();
+  const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' });
+  const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
+
+  const messages = [];
+  const push = (level, text) => {
+    const value = String(text ?? '').replace(/\s+/g, ' ').trim();
+    if (value) messages.push({ level, text: value });
+  };
+  if (collectMessages) {
+    cdp.on((message) => {
+      if (message.sessionId && message.sessionId !== sessionId) return;
+      if (message.method === 'Runtime.consoleAPICalled') {
+        const level = message.params.type === 'warning' ? 'warning' : message.params.type;
+        push(level, (message.params.args ?? []).map(describeArg).join(' '));
+      } else if (message.method === 'Runtime.exceptionThrown') {
+        const details = message.params.exceptionDetails ?? {};
+        push('error', details.exception?.description || details.text || 'excepción');
+      } else if (message.method === 'Log.entryAdded') {
+        const entry = message.params.entry ?? {};
+        if (entry.level === 'error' || entry.level === 'warning') push(entry.level, entry.text);
+      }
+    });
+  }
+
+  await cdp.send('Page.enable', {}, sessionId);
+  await cdp.send('Runtime.enable', {}, sessionId);
+  await cdp.send('Log.enable', {}, sessionId).catch(() => {});
+
+  const loaded = new Promise((resolve) => {
+    const off = cdp.on((message) => {
+      if (message.method === 'Page.loadEventFired' && message.sessionId === sessionId) {
+        off();
+        resolve();
+      }
+    });
+  });
+  await cdp.send('Page.navigate', { url }, sessionId);
+  await Promise.race([loaded, delay(timeoutMs)]);
+
+  return { cdp, sessionId, targetId, messages };
+}
+
+/** Cierra el navegador y sus hijos. En Windows `child.kill` no mata el arbol. */
+function killBrowser(child) {
+  if (!child || child.killed) return;
+  if (process.platform === 'win32') {
+    try {
+      spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+    } catch {
+      /* nada */
+    }
+  } else {
+    try {
+      child.kill('SIGKILL');
+    } catch {
+      /* nada */
+    }
+  }
+}
+
+async function withBrowser(url, options, run) {
+  const bin = findBrowserPath();
+  if (!bin) {
+    throw new Error('no encontré Chrome/Edge/Chromium; definí TAMNORA_BROWSER con la ruta al ejecutable');
+  }
+  const { child, wsUrl, profile } = await launchBrowser(bin);
+  try {
+    const page = await openPage(wsUrl, url, options);
+    try {
+      return await run(page);
+    } finally {
+      page.cdp.close();
+    }
+  } finally {
+    killBrowser(child);
+    // Chrome tarda en soltar el profile: darle un respiro y no fallar si queda.
+    await delay(200);
+    try {
+      rmSync(profile, { recursive: true, force: true });
+    } catch {
+      /* profile bloqueado: queda en temp, no es fatal */
+    }
+  }
+}
+
+/**
+ * Captura PNG de una URL. Devuelve `{ buffer, width, height, consoleErrors }`.
+ */
+export async function captureScreenshot(url, { fullPage = false, width = 1280, height = 720, waitMs = 800, timeoutMs } = {}) {
+  return withBrowser(url, { timeoutMs, collectMessages: true }, async ({ cdp, sessionId, messages }) => {
+    await cdp
+      .send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, sessionId)
+      .catch(() => {});
+    if (waitMs > 0) await delay(waitMs);
+    const shot = await cdp.send(
+      'Page.captureScreenshot',
+      { format: 'png', captureBeyondViewport: Boolean(fullPage) },
+      sessionId
+    );
+    const errors = messages.filter((m) => m.level === 'error');
+    return { buffer: Buffer.from(shot.data, 'base64'), width, height, consoleErrors: errors };
+  });
+}
+
+/**
+ * Abre una URL y devuelve los mensajes de consola. `{ messages, errors }`.
+ */
+export async function readConsole(url, { waitMs = 1500, timeoutMs } = {}) {
+  return withBrowser(url, { timeoutMs, collectMessages: true }, async ({ messages }) => {
+    if (waitMs > 0) await delay(waitMs);
+    const errors = messages.filter((m) => m.level === 'error');
+    return { messages, errors };
+  });
+}

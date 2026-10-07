@@ -39,6 +39,11 @@ export function homePath(...parts) {
   return path.join(homeDir(), ...parts);
 }
 
+/** Carpeta de capturas del navegador (la sirve la consola y la usa Telegram). */
+export function screenshotsDir() {
+  return homePath('screenshots');
+}
+
 export function appConfigPath() {
   return homePath('app.json');
 }
