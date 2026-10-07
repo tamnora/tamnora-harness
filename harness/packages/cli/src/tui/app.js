@@ -1,7 +1,8 @@
 // Full-screen terminal console (opencode/codex-like), zero dependencies.
 // Alt-screen + raw input + incremental rendering; reuses the harness engine.
 
-import { createTools } from '../lib/core.js';
+import { readFileSync } from 'node:fs';
+import { createTools, diffRows, resolveInRoot } from '../lib/core.js';
 import { runTurn } from '../lib/runtime.js';
 import { parseKeys } from './keys.js';
 import { render } from './layout.js';
@@ -66,6 +67,15 @@ export function runTui({
     text: `Consola Tamnora · ${providerId}/${model}\nEscribí un mensaje o /salir. Ctrl+C cancela la generación.`,
     tools: [],
   });
+
+  const readWorkspaceFile = (rel) => {
+    if (!rel) return '';
+    try {
+      return readFileSync(resolveInRoot(toolOptions.root, rel), 'utf8');
+    } catch {
+      return '';
+    }
+  };
 
   const onAsk = (name, args) =>
     new Promise((resolve) => {
@@ -186,10 +196,19 @@ export function runTui({
           } else if (event.type === 'stall') {
             if (!sawText) assistant.text = `⚠ ${event.seconds} s sin respuesta del modelo (proveedor caído o muy lento). Sigo esperando...`;
           } else if (event.type === 'tool_call') {
-            assistant.tools.push({ name: event.name, args: JSON.stringify(event.args) });
+            const tool = { name: event.name, args: JSON.stringify(event.args), path: event.args?.path };
+            if (event.name === 'write' || event.name === 'edit') {
+              tool.oldContent = readWorkspaceFile(event.args?.path);
+            }
+            assistant.tools.push(tool);
           } else if (event.type === 'tool_result') {
             const tool = assistant.tools[assistant.tools.length - 1];
-            if (tool) tool.result = String(event.result).slice(0, 2000);
+            if (tool) {
+              tool.result = String(event.result).slice(0, 2000);
+              if (tool.oldContent !== undefined) {
+                tool.diff = diffRows(tool.oldContent, readWorkspaceFile(tool.path), { maxRows: 400 });
+              }
+            }
           }
           draw();
         },

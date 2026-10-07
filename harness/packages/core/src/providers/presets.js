@@ -9,6 +9,10 @@ function preset(id, label, baseUrl) {
 export const OPENAI_COMPATIBLE_PRESETS = [
   preset('deepseek', 'DeepSeek', 'https://api.deepseek.com/v1'),
   preset('openai', 'OpenAI', 'https://api.openai.com/v1'),
+  // Anthropic y Gemini exponen una capa compatible con OpenAI (chat/completions
+  // + tools) que usa el mismo Bearer; sirven con este adaptador sin cambios.
+  preset('anthropic', 'Anthropic (Claude)', 'https://api.anthropic.com/v1'),
+  preset('gemini', 'Google Gemini', 'https://generativelanguage.googleapis.com/v1beta/openai'),
   preset('groq', 'Groq', 'https://api.groq.com/openai/v1'),
   preset('mistral', 'Mistral AI', 'https://api.mistral.ai/v1'),
   preset('xai', 'xAI (Grok)', 'https://api.x.ai/v1'),

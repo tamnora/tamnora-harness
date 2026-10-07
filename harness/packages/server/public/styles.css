@@ -521,7 +521,7 @@ body.resizing * { cursor: col-resize !important; }
 }
 .msg-menu[hidden] { display: none; }
 .msg-menu-sep { height: 1px; margin: 4px 6px; background: var(--border); }
-.msg-actions button.msg-act {
+.msg-menu .msg-act {
   width: 100%;
   display: flex;
   align-items: center;
@@ -537,11 +537,24 @@ body.resizing * { cursor: col-resize !important; }
 }
 .msg-act .mi { flex: 0 0 auto; color: var(--muted); }
 .msg-act .mlabel { min-width: 0; }
-.msg-actions button.msg-act:hover { background: var(--theirs); }
-.msg-actions button.msg-act:hover .mi { color: var(--accent); }
-.msg-actions button.msg-act.danger { color: var(--danger); }
-.msg-actions button.msg-act.danger:hover { background: var(--theirs); }
-.msg-actions button.msg-act.danger:hover .mi { color: var(--danger); }
+.msg-menu .msg-act:hover { background: var(--theirs); }
+.msg-menu .msg-act:hover .mi { color: var(--accent); }
+.msg-menu .msg-act.danger { color: var(--danger); }
+.msg-menu .msg-act.danger:hover { background: var(--theirs); }
+.msg-menu .msg-act.danger:hover .mi { color: var(--danger); }
+
+/* En PC el menú del mensaje va en linea (una fila), con el mismo lenguaje
+   visual de la consola. En pantallas chicas queda como lista desplegable. */
+@media (min-width: 821px) {
+  .msg-menu {
+    flex-direction: row;
+    align-items: center;
+    min-width: 0;
+    gap: 2px;
+  }
+  .msg-menu .msg-act { width: auto; white-space: nowrap; }
+  .msg-menu-sep { width: 1px; height: auto; align-self: stretch; margin: 6px 3px; }
+}
 .bubble .tools { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; font-weight: 700; }
 
 .tools-actions { display: flex; align-items: center; gap: 8px; }
@@ -600,12 +613,73 @@ body.resizing * { cursor: col-resize !important; }
   overflow: auto;
 }
 .tool-card > .tool-out:empty { display: none; }
-.tool-card > .tool-audio {
-  display: block;
-  width: calc(100% - 28px);
-  height: 32px;
+.tool-card > .tool-audio-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   margin: 4px 0 2px 18px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  font: 600 12px var(--sans);
 }
+.tool-card > .tool-audio-btn:hover { background: var(--theirs); }
+
+/* Reproductor único de audio (narración, speak, resumen): visible y detenible. */
+.audio-player {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  margin-bottom: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--solid, var(--panel));
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.12);
+}
+.audio-player[hidden] { display: none; }
+.audio-player .ap-btn {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+}
+.audio-player .ap-btn:hover { background: var(--theirs); }
+.audio-player .ap-stop { color: var(--danger); }
+.audio-player .ap-info { flex: 1 1 auto; min-width: 0; }
+.audio-player .ap-label {
+  display: block;
+  color: var(--muted);
+  font: 600 11px var(--sans);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 4px;
+}
+.audio-player .ap-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+.audio-player .ap-bar {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.15s linear;
+}
+.audio-player .ap-queue { flex: 0 0 auto; color: var(--muted); font: 600 11px var(--sans); }
+.audio-player .ap-queue[hidden] { display: none; }
 .tool-more {
   display: inline-block;
   margin: 2px 0 2px 18px;
@@ -946,7 +1020,7 @@ pre.code code { background: none; border: 0; padding: 0; font-size: 0.92em; }
   left: 14px;
   right: 14px;
   bottom: calc(100% - 6px);
-  max-height: 260px;
+  max-height: min(60vh, 420px);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -954,8 +1028,9 @@ pre.code code { background: none; border: 0; padding: 0; font-size: 0.92em; }
   padding: 6px;
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: var(--panel);
+  background: var(--solid, var(--panel));
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.22);
+  backdrop-filter: blur(18px);
   z-index: 30;
 }
 .slash-menu[hidden] { display: none; }

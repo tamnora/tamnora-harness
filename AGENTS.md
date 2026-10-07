@@ -84,6 +84,7 @@ parser de teclas propio.
 - `layout.js` — renderer **puro** (`render(state, {cols, rows})` → `{ frame, cursor }`).
 - `keys.js` — `parseKeys(input)` → acciones (`char`, `enter`, `backspace`, `up/down`, `interrupt`, `clear`).
 - `app.js` — loop: raw mode, resize, streaming del agente, aprobacion interactiva de permisos `ask` (`y/N`).
+- `write`/`edit` muestran un **diff lado a lado** (viejo en rojo, nuevo en verde, con numeros de linea): el TUI captura el archivo antes/despues (`readFileSync` sobre `resolveInRoot`) y lo arma con `diffRows` (`core/src/tools/diff.js`). `layout.js` lo dibuja en dos columnas; si no entra, cae al diff de una sola columna.
 - `keys.js` parsea tambien `←/→`/`home`/`end`/`delete`, `pgup/pgdn` y **bracketed paste** (`\x1b[200~…\x1b[201~]`), que entra como un solo pegado.
 - Atajos: `enter` enviar · `↑/↓` historial · `←/→` cursor · `home/end` · `pgup/pgdn` scroll · `ctrl+l` limpiar · `ctrl+c` cancelar/salir · `/salir` `/limpiar`.
 - `--mode agent|plan` limita las tools y agrega el prompt del modo. El header muestra `ctx <tokens>`.
@@ -174,6 +175,8 @@ pnpm tamnora doctor            # verifica Node, casa, puerto y base
 | `GET/PUT /api/settings` | provider/model activos y límites (`maxRounds`/`maxTokens`/`maxDurationMs`) |
 | `GET/POST /api/sessions`, `GET/DELETE /api/sessions/:id` | sesiones + mensajes (`POST` acepta `cwd`) |
 | `POST /api/sessions/:id/truncate` | borra desde `fromId` (editar/regenerar/borrar en la consola) |
+| `POST /api/sessions/:id/summary` | resumen en texto **sin** tocar el historial (`/resumen`; `/audioresumen` lo reproduce) |
+| `POST /api/sessions/:id/compact` | resumen + borra el historial y lo guarda como `summary` de la sesion |
 | `GET /api/search?q=` | busca en titulos de sesion y contenido de mensajes (para la command palette) |
 | `GET /api/folders` / `POST /api/folders` | navegador y creacion de carpetas (solo loopback) |
 | `GET /api/files`, `GET /api/files/content` | explorador de archivos del workspace (solo lectura) |
@@ -392,16 +395,20 @@ las frases son cortas y el MP3 ronda los 50-150 KB.
   **como mucho una cada 20 s**, `createFiltroTools`), `done`/`aborted`/`error`.
   `say` viaja en el payload del evento, asi la consola no duplica plantillas.
 - **Consola web**: la pestaña Voz de ajustes (activar, voz, velocidad, que anunciar)
-  persiste en `app.json` -> `tts` y el player (`new Audio('/api/tts?...')`) encola
-  frases secuenciales. Solo habla un turno **vivo** (`turn.live`): el replay de una
-  reconexion no narra el pasado, y una frase encolada hace mas de 45 s se descarta.
+  persiste en `app.json` -> `tts`. **Un único reproductor global** (`#audio-player`)
+  encola TODO el audio (narración, `speak`, `/audioresumen`, prueba de voz) y
+  reproduce **de a uno, en orden**, con controles visibles (pausa/play, barra de
+  progreso, contador de cola y **detener** que vacía la cola). Antes cada audio
+  abría su propio `<audio>` y, si el modelo pedía dos, sonaban encimados y sin
+  forma de pararlos. Solo narra un turno **vivo** (`turn.live`): el replay de una
+  reconexion no habla, y una frase encolada hace mas de 45 s se descarta (`maxAgeMs`).
   El autoplay lo habilita el click en el switch de ajustes.
 - **Tool `speak`** (`core/src/tools/`): cuando el usuario pide audio, el agente
-  llama `speak({ texto })` y el **cliente** sintetiza y entrega (la consola muestra
-  un `<audio>` en la tarjeta del tool y lo reproduce en vivo; Telegram manda una
-  nota de voz). El executor solo valida/acota el texto (`MAX_SPEAK_TEXT`), porque la
-  entrega depende de cada cliente; el endpoint `/api/tts` vuelve a acotar a
-  `MAX_TEXTO` (2000).
+  llama `speak({ texto })` y el **cliente** sintetiza y entrega (la consola encola
+  el audio en el reproductor global y deja un botón *escuchar* en la tarjeta;
+  Telegram manda una nota de voz). El executor solo valida/acota el texto
+  (`MAX_SPEAK_TEXT`), porque la entrega depende de cada cliente; el endpoint
+  `/api/tts` vuelve a acotar a `MAX_TEXTO` (2000).
 - **Telegram**: al terminar el turno (propio o de una sesion vinculada via
   `notify`) manda una **nota de voz** con el resumen de cierre: con `ffmpeg` en el
   PATH sale OGG/Opus (`sendVoice`, `lib/ffmpeg.js`); sin ffmpeg cae a audio MP3

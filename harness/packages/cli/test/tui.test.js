@@ -81,6 +81,36 @@ test('render places the cursor at inputCursor', () => {
   assert.equal(cursor.col, 6);
 });
 
+test('render shows a side-by-side diff for write/edit', () => {
+  const state = {
+    header: { provider: 'p', model: 'm', cwd: '/x' },
+    messages: [
+      {
+        role: 'assistant',
+        text: '',
+        tools: [
+          {
+            name: 'edit',
+            args: '{"path":"a.js"}',
+            path: 'a.js',
+            diff: [
+              { type: 'ctx', left: { no: 1, text: 'const a = 1;' }, right: { no: 1, text: 'const a = 1;' } },
+              { type: 'mod', left: { no: 2, text: 'const b = 2;' }, right: { no: 2, text: 'const b = 3;' } },
+            ],
+          },
+        ],
+      },
+    ],
+    input: '',
+    streaming: false,
+    pendingAsk: null,
+  };
+  const { frame } = render(state, { cols: 80, rows: 20 });
+  assert.match(frame, /Edit a\.js/);
+  assert.match(frame, /const b = 2;/);
+  assert.match(frame, /const b = 3;/);
+});
+
 test('render scrolls the viewport', () => {
   const messages = Array.from({ length: 40 }, (_, i) => ({ role: 'assistant', text: `linea ${i}`, tools: [] }));
   const base = { header: { provider: 'p', model: 'm', cwd: '/x' }, input: '', streaming: false, pendingAsk: null };

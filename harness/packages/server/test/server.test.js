@@ -1719,6 +1719,40 @@ test('compact summarizes the session and clears its messages', async () => {
   }
 });
 
+test('the summary endpoint returns a summary without clearing the messages', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-summary-'));
+  const provider = {
+    id: 'sum',
+    async streamChat(_config, opts) {
+      const system = opts.messages.find((m) => m.role === 'system')?.content ?? '';
+      return { content: system.includes('Resumí la conversación') ? 'RESUMEN FINAL' : 'hola', reasoning: '', toolCalls: [] };
+    },
+  };
+  const { instance, base } = await startServer({ cwd, resolveProvider: () => ({ provider, config: {} }) });
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    const created = await (
+      await fetch(`${base}/api/sessions`, { method: 'POST', headers: json, body: JSON.stringify({ title: 'S' }) })
+    ).json();
+    const id = created.session.id;
+    await (await fetch(`${base}/api/chat`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ input: 'hola', model: 'm', sessionId: id }),
+    })).text();
+
+    const summary = await (
+      await fetch(`${base}/api/sessions/${id}/summary`, { method: 'POST', headers: json })
+    ).json();
+    assert.equal(summary.summary, 'RESUMEN FINAL');
+
+    const detail = await (await fetch(`${base}/api/sessions/${id}`)).json();
+    assert.ok(detail.messages.length > 0, 'no borra el historial');
+  } finally {
+    await instance.close();
+  }
+});
+
 test('exposes modes and persists the active mode', async () => {
   const { instance, base } = await startServer();
   const json = { 'Content-Type': 'application/json' };

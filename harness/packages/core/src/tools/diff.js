@@ -7,7 +7,9 @@ const MAX_CELLS = 1_500_000;
 
 function splitLines(text) {
   if (text === '' || text == null) return [];
-  return String(text).replace(/\r\n/g, '\n').split('\n');
+  const lines = String(text).replace(/\r\n/g, '\n').split('\n');
+  if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop();
+  return lines;
 }
 
 function computeOps(a, b) {
@@ -87,4 +89,71 @@ export function diffLines(oldText, newText, { context = 3, maxLines = 200 } = {}
   }
   if (truncated) out.push('  … (diff truncado)');
   return out.join('\n');
+}
+
+/**
+ * Diff estructurado para una vista lado a lado (dos columnas): devuelve filas
+ * con la linea vieja (izquierda) y la nueva (derecha) ya numeradas. Las
+ * supresiones y adiciones de un mismo bloque se emparejan en la misma fila.
+ *
+ * @returns {Array<{type:'ctx'|'mod'|'del'|'add'|'skip', left:({no:number,text:string}|null), right:({no:number,text:string}|null)}>}
+ *   [] si no hay cambios.
+ */
+export function diffRows(oldText, newText, { context = 3, maxRows = 400 } = {}) {
+  const ops = computeOps(splitLines(oldText), splitLines(newText));
+  const changes = ops.map((o, idx) => (o.t === 'eq' ? -1 : idx)).filter((idx) => idx >= 0);
+  if (!changes.length) return [];
+
+  const keep = new Array(ops.length).fill(false);
+  for (const idx of changes) {
+    for (let j = Math.max(0, idx - context); j <= Math.min(ops.length - 1, idx + context); j++) keep[j] = true;
+  }
+
+  const rows = [];
+  let oldNo = 1;
+  let newNo = 1;
+  let pending = [];
+  let skipped = false;
+
+  const flush = () => {
+    const dels = pending.filter((p) => p.t === 'del');
+    const adds = pending.filter((p) => p.t === 'add');
+    const total = Math.max(dels.length, adds.length);
+    for (let i = 0; i < total; i++) {
+      const d = dels[i] ?? null;
+      const a = adds[i] ?? null;
+      rows.push({
+        type: d && a ? 'mod' : d ? 'del' : 'add',
+        left: d ? { no: d.no, text: d.line } : null,
+        right: a ? { no: a.no, text: a.line } : null,
+      });
+    }
+    pending = [];
+  };
+
+  for (let idx = 0; idx < ops.length; idx++) {
+    const op = ops[idx];
+    if (op.t === 'eq') {
+      flush();
+      if (keep[idx]) {
+        rows.push({ type: 'ctx', left: { no: oldNo, text: op.line }, right: { no: newNo, text: op.line } });
+        skipped = false;
+      } else if (!skipped) {
+        rows.push({ type: 'skip', left: null, right: null });
+        skipped = true;
+      }
+      oldNo++;
+      newNo++;
+    } else if (op.t === 'del') {
+      pending.push({ t: 'del', line: op.line, no: oldNo++ });
+    } else {
+      pending.push({ t: 'add', line: op.line, no: newNo++ });
+    }
+  }
+  flush();
+
+  if (rows.length > maxRows) {
+    return rows.slice(0, maxRows).concat({ type: 'skip', left: null, right: null });
+  }
+  return rows;
 }

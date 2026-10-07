@@ -48,6 +48,53 @@ function clip(text, width) {
   return arr.length <= width ? text : arr.slice(0, width).join('');
 }
 
+function sanitize(text) {
+  return String(text ?? '').replace(/\t/g, '    ');
+}
+
+// Una columna del diff: numero de linea dim y contenido rojo (viejo) / verde
+// (nuevo) / normal (contexto). Devuelve texto con ANSI ya resuelto (raw).
+function diffSide(cell, kind, numW, contentW) {
+  if (!cell) return color.dim(' '.repeat(numW + 3 + contentW));
+  const num = String(cell.no).padStart(numW);
+  const text = clip(sanitize(cell.text), contentW);
+  const pad = ' '.repeat(Math.max(0, contentW - chars(text).length));
+  const sign = kind === 'del' ? '-' : kind === 'add' ? '+' : ' ';
+  const paint = kind === 'del' ? color.red : kind === 'add' ? color.green : (t) => t;
+  return color.dim(`${num} `) + paint(`${sign} ${text}`) + pad;
+}
+
+// Arma las lineas del diff lado a lado. Devuelve null si el ancho es muy chico
+// (en ese caso el que llama cae al diff de una sola columna).
+function buildDiff(diff, width) {
+  const indent = 2;
+  const mid = ' │ ';
+  const maxNo = diff.reduce((m, row) => Math.max(m, row.left?.no ?? 0, row.right?.no ?? 0), 1);
+  const numW = Math.max(3, String(maxNo).length);
+  const colW = Math.floor((width - indent - mid.length) / 2);
+  const contentW = colW - numW - 3;
+  if (contentW < 6) return null;
+
+  const out = [];
+  for (const row of diff) {
+    if (row.type === 'skip') {
+      out.push({ text: `${' '.repeat(indent)}${color.dim('…')}`, raw: true });
+      continue;
+    }
+    const leftKind = row.type === 'add' ? 'blank' : row.type === 'ctx' ? 'ctx' : 'del';
+    const rightKind = row.type === 'del' ? 'blank' : row.type === 'ctx' ? 'ctx' : 'add';
+    const line =
+      ' '.repeat(indent) +
+      diffSide(row.left, leftKind, numW, contentW) +
+      color.dim(mid) +
+      diffSide(row.right, rightKind, numW, contentW);
+    out.push({ text: line, raw: true });
+  }
+  return out;
+}
+
+const TOOL_LABELS = { write: 'Write', edit: 'Edit' };
+
 function buildBody(state, width) {
   const out = [];
   for (const message of state.messages) {
@@ -62,6 +109,12 @@ function buildBody(state, width) {
       for (const line of wrapText(message.text, width - 2)) out.push({ text: `  ${line}`, style: 'assistant' });
     }
     for (const tool of message.tools ?? []) {
+      const diff = tool.diff?.length ? buildDiff(tool.diff, width) : null;
+      if (diff) {
+        out.push({ text: `  ✎ ${TOOL_LABELS[tool.name] ?? tool.name} ${tool.path ?? ''}`.trimEnd(), style: 'tool' });
+        out.push(...diff);
+        continue;
+      }
       out.push({ text: `  ⚙ ${tool.name} ${clip(tool.args ?? '', width - 8)}`, style: 'tool' });
       if (tool.result !== undefined) {
         for (const line of wrapText(tool.result, width - 6)) out.push({ text: `    → ${line}`, style: 'dim' });
@@ -121,8 +174,12 @@ export function render(state, { cols = 80, rows = 24 } = {}) {
   const parts = [];
   for (let i = 0; i < rows; i++) {
     const entry = lines[i] ?? { text: '', style: 'dim' };
-    const style = THEME[entry.style] ?? THEME.assistant;
-    parts.push(moveTo(i + 1, 1), '\x1b[2K', style(clip(entry.text, width)));
+    parts.push(moveTo(i + 1, 1), '\x1b[2K');
+    if (entry.raw) parts.push(entry.text);
+    else {
+      const style = THEME[entry.style] ?? THEME.assistant;
+      parts.push(style(clip(entry.text, width)));
+    }
   }
 
   const cursorCol = state.pendingAsk ? 2 : Math.min(width, chars(`  ❯ ${before}`).length + 1);
