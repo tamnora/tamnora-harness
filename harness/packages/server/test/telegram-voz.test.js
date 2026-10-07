@@ -107,7 +107,7 @@ function preselect(ctx, cwd, chatId = '7') {
   return sessionId;
 }
 
-test('con la voz activada, el turno de Telegram termina con una nota de voz', async () => {
+test('el cierre del turno de Telegram no manda audio aunque la voz esté activada', async () => {
   const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-tgvoz-'));
   const ctx = makeCtx(cwd, { tts: { enabled: true, voice: 'es-AR-ElenaNeural', rate: '+0%', announce: { end: true } } });
   preselect(ctx, cwd);
@@ -117,10 +117,8 @@ test('con la voz activada, el turno de Telegram termina con una nota de voz', as
   const channel = startTelegramChannel(ctx, { token: 'x', allowedChatIds: ['7'], log: () => {} });
   try {
     mock.updates.push({ update_id: 1, message: { chat: { id: 7 }, text: 'hola' } });
-    await waitFor(() => mock.multipart.length > 0);
-    const nota = mock.multipart[0];
-    assert.equal(nota.chatId, '7');
-    assert.match(nota.method, /^send(Voice|Audio)$/);
+    await waitFor(() => mock.sent.some((m) => /✓ terminado/.test(m.text ?? '')));
+    assert.equal(mock.multipart.length, 0);
   } finally {
     global.WebSocket = original;
     channel.stop();

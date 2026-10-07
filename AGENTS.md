@@ -409,10 +409,12 @@ las frases son cortas y el MP3 ronda los 50-150 KB.
   Telegram manda una nota de voz). El executor solo valida/acota el texto
   (`MAX_SPEAK_TEXT`), porque la entrega depende de cada cliente; el endpoint
   `/api/tts` vuelve a acotar a `MAX_TEXTO` (2000).
-- **Telegram**: al terminar el turno (propio o de una sesion vinculada via
-  `notify`) manda una **nota de voz** con el resumen de cierre: con `ffmpeg` en el
-  PATH sale OGG/Opus (`sendVoice`, `lib/ffmpeg.js`); sin ffmpeg cae a audio MP3
-  (`sendAudio`). Un fallo del TTS se loguea y no rompe el run.
+- **Telegram**: manda audio **solo si el usuario lo pide explicitamente**: la tool
+  `speak` (ej. "Responde con audio: ...") o `/audioresumen`. El cierre del turno
+  **no** manda nota de voz, ni siquiera con la voz activada; el texto del resumen de
+  cierre se sigue mandando como mensaje. La nota de voz usa OGG/Opus con `ffmpeg`
+  en el PATH (`sendVoice`, `lib/ffmpeg.js`) y cae a MP3 (`sendAudio`) sin ffmpeg.
+  Un fallo del TTS se loguea y no rompe el run.
 - Servicio no oficial: si todo empieza a dar 403, cambio de protocolo/token de
   Edge (actualizar `EDGE_VERSION`/`TRUSTED_CLIENT_TOKEN`). Tope de texto por
   sintesis: `MAX_TEXTO` (2000).

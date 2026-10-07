@@ -14,7 +14,6 @@ import {
   resolveProviderFor,
   toolCallPayload,
 } from '../agentRun.js';
-import { fraseFin } from '../announcer.js';
 import { mp3AOgg } from '../ffmpeg.js';
 import { resolveTts } from '../ttsSettings.js';
 import { transcribeAudio } from '../transcribe.js';
@@ -193,13 +192,6 @@ export function startTelegramChannel(
     } catch (error) {
       log(`telegram: nota de voz falló: ${error?.message ?? error}`);
     }
-  }
-
-  /** Resumen hablado del cierre del turno, según los ajustes de voz. */
-  async function sendResumenDeVoz(chatId, texto) {
-    const tts = resolveTts(ctx.app);
-    if (!tts.enabled || tts.announce.end === false) return;
-    await enviarNotaDeVoz(chatId, texto);
   }
 
   // --- proyectos ------------------------------------------------------------
@@ -458,7 +450,6 @@ export function startTelegramChannel(
       }
       const footer = completionFooter(result.stopReason, result.rounds, toolCalls, durationMs);
       await edit(chatId, message.message_id, `${body}\n\n— ${footer}`);
-      await sendResumenDeVoz(chatId, fraseFin({ stopReason: result.stopReason, rounds: result.rounds, toolCalls, durationMs }));
       ctx.store.addMessages(sessionId, newMessages);
       ctx.store.touchSession(sessionId, { provider: providerId, model });
     } catch (error) {
@@ -784,18 +775,7 @@ export function startTelegramChannel(
 
       if (event.type === 'done' && notifyConfig.done) {
         const text = `[${project}] ✅ Sesión terminada.\n\n${String(event.data?.content ?? '').slice(0, 3500)}`;
-        const decir =
-          event.data?.say ??
-          fraseFin({
-            stopReason: event.data?.stopReason,
-            rounds: event.data?.rounds,
-            toolCalls: event.data?.toolCalls,
-            durationMs: event.data?.durationMs,
-          });
-        for (const chatId of targets) {
-          send(chatId, text).catch(() => {});
-          sendResumenDeVoz(chatId, `${project}. ${decir}`);
-        }
+        for (const chatId of targets) send(chatId, text).catch(() => {});
       } else if (event.type === 'error' && notifyConfig.error) {
         const text = `[${project}] ✗ Error en la sesión: ${event.data?.message ?? ''}`;
         for (const chatId of targets) send(chatId, text).catch(() => {});
