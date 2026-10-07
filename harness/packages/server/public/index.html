@@ -150,6 +150,14 @@
                   <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
                 </svg>
               </button>
+              <button type="button" id="mic-btn" class="btn icon" title="Dictar por voz (tocá para grabar y parar)" aria-label="dictar por voz">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 19v3" />
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                  <path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Z" />
+                </svg>
+                <span class="mic-count" hidden></span>
+              </button>
               <input id="image-input" type="file" accept="image/*" multiple hidden />
               <textarea id="chat-input" rows="1" placeholder="escribí un mensaje…" title="Enter envía · Shift+Enter salto" spellcheck="false"></textarea>
               <button class="btn primary" type="submit">enviar</button>
@@ -401,11 +409,13 @@
         <div class="ajustes-wrap">
           <nav class="ajustes-tabs" role="tablist" aria-label="secciones de ajustes">
             <button type="button" class="ajustes-tab active" data-panel="agente" role="tab">Agente</button>
+            <button type="button" class="ajustes-tab" data-panel="perfil" role="tab">Perfil</button>
             <button type="button" class="ajustes-tab" data-panel="sesiones" role="tab">Sesiones</button>
             <button type="button" class="ajustes-tab" data-panel="mcp" role="tab">MCP</button>
             <button type="button" class="ajustes-tab" data-panel="skills" role="tab">Skills</button>
             <button type="button" class="ajustes-tab" data-panel="telegram" role="tab">Telegram</button>
             <button type="button" class="ajustes-tab" data-panel="voz" role="tab">Voz</button>
+            <button type="button" class="ajustes-tab" data-panel="transcripcion" role="tab">Transcripción</button>
             <button type="button" class="ajustes-tab" data-panel="limites" role="tab">Límites</button>
           </nav>
 
@@ -432,6 +442,38 @@
           <div class="row">
             <button type="button" id="agent-settings-open" class="btn">abrir en ventana</button>
             <button type="button" id="agent-providers" class="btn">gestionar proveedores</button>
+          </div>
+        </div>
+
+        <div class="panel ajustes-panel" data-panel="perfil">
+          <div class="row between">
+            <h2>Perfil</h2>
+            <span id="perfil-status" class="summary">cargando…</span>
+          </div>
+          <p class="muted verify-line">
+            Datos que el agente conoce de vos. Viven en <code>app.json</code> (la casa) y se
+            inyectan en el prompt de todas las corridas.
+          </p>
+          <label class="field"><span>cómo querés que te llame</span>
+            <input id="perfil-address" spellcheck="false" placeholder="Señor · Amo · Amigo · Compañero · Daniel…" />
+          </label>
+          <label class="field"><span>nombre</span>
+            <input id="perfil-name" spellcheck="false" placeholder="Daniel" />
+          </label>
+          <label class="field"><span>idioma preferido</span>
+            <input id="perfil-language" spellcheck="false" placeholder="es" />
+          </label>
+          <label class="field"><span>notas</span>
+            <textarea id="perfil-notes" rows="3" placeholder="Preferencias, contexto, cómo te gusta trabajar…"></textarea>
+          </label>
+          <div class="row between">
+            <span class="muted">datos extra</span>
+            <button type="button" id="perfil-add-field" class="btn">+ agregar</button>
+          </div>
+          <div id="perfil-fields" class="perfil-fields"></div>
+          <div class="row">
+            <button id="perfil-save" class="btn primary" type="button">guardar</button>
+            <span id="perfil-msg" class="summary"></span>
           </div>
         </div>
 
@@ -512,6 +554,27 @@
           <label class="field"><span>modelo de transcripción (voz)</span>
             <input id="tg-transcribe" spellcheck="false" placeholder="whisper-1" />
           </label>
+          <label class="check" title="avisar y pedir permisos por Telegram de los proyectos abiertos en la consola">
+            <input id="tg-notify" type="checkbox" /> Avisar por Telegram (proyectos abiertos en la consola)
+          </label>
+          <div class="voz-announce">
+            <span class="muted">qué avisa (siempre con el nombre del proyecto):</span>
+            <label class="check" title="resumen al terminar un turno">
+              <input id="tg-notify-done" type="checkbox" /> el fin de turno
+            </label>
+            <label class="check" title="cuando un run falla">
+              <input id="tg-notify-error" type="checkbox" /> los errores
+            </label>
+            <label class="check" title="cuando el agente pide una aprobación">
+              <input id="tg-notify-permission" type="checkbox" /> los permisos
+            </label>
+            <label class="check" title="resultado de subagentes (tool task)">
+              <input id="tg-notify-agent" type="checkbox" /> los subagentes
+            </label>
+          </div>
+          <p class="muted verify-line">
+            Solo avisa de los proyectos que tengas <b>abiertos como pestañas</b> en la consola.
+          </p>
           <details class="tg-help">
             <summary>¿Cómo habilito mi chat?</summary>
             <ol>
@@ -572,6 +635,62 @@
             <button id="voz-test" class="btn" type="button">probar voz</button>
             <span id="voz-msg" class="summary"></span>
           </div>
+        </div>
+
+        <div class="panel ajustes-panel" data-panel="transcripcion">
+          <div class="row between">
+            <h2>Transcripción</h2>
+            <span id="tr-status" class="summary">cargando…</span>
+          </div>
+          <p class="muted verify-line">
+            Audio → texto para el <b>dictado del chat</b> (micrófono del input) y las notas de voz
+            de Telegram.
+          </p>
+          <label class="field"><span>motor</span>
+            <select id="tr-mode" title="cómo se transcribe el dictado del chat">
+              <option value="server">Servidor · proveedor de transcripción</option>
+              <option value="google">Servidor · Google (sin API key)</option>
+              <option value="browser">Navegador · nativo (Web Speech API)</option>
+            </select>
+          </label>
+          <label class="field"><span>idioma del dictado (se le indica al motor para no confundirse)</span>
+            <input id="tr-language" spellcheck="false" placeholder="es-AR" />
+          </label>
+          <div id="tr-server-fields">
+            <label class="field"><span>proveedor de transcripción (vacío = proveedor activo)</span>
+              <input id="tr-provider" spellcheck="false" placeholder="groq · openai" />
+            </label>
+            <label class="field"><span>modelo</span>
+              <input id="tr-model" spellcheck="false" placeholder="whisper-large-v3-turbo" />
+            </label>
+            <p class="muted verify-line">
+              El proveedor activo no siempre sabe transcribir (p. ej. DeepSeek), así que conviene
+              apuntar a uno con <code>/audio/transcriptions</code> (Groq, OpenAI…). Si lo dejás
+              vacío se usa lo configurado en <b>Telegram</b> y, si tampoco hay, el proveedor activo
+              con <code>whisper-1</code>.
+            </p>
+          </div>
+          <p class="muted verify-line" id="tr-google-note" hidden>
+            Usa el servicio de voz de Chromium/Google <b>desde el servidor</b>, sin API key ni
+            depender del navegador (servicio no oficial, como el TTS de Edge). Configurá el idioma.
+          </p>
+          <p class="muted verify-line" id="tr-browser-note" hidden>
+            El navegador transcribe en vivo (Chrome/Edge) sin usar el servidor. Necesita el
+            servicio de voz de Google; en Brave o sin internet suele fallar (error «network»).
+          </p>
+          <div class="row">
+            <button id="tr-save" class="btn primary" type="button">guardar</button>
+            <button id="tr-test" class="btn icon" type="button" title="grabar y ver qué devuelve la transcripción" aria-label="probar transcripción">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 19v3" />
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                <path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Z" />
+              </svg>
+              <span class="mic-count" hidden></span>
+            </button>
+            <span id="tr-msg" class="summary"></span>
+          </div>
+          <p id="tr-test-result" class="summary"></p>
         </div>
 
         <div class="panel ajustes-panel" data-panel="limites">

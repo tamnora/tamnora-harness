@@ -75,6 +75,7 @@ export function registerProviders(route, ctx) {
     maxRounds: ctx.effectiveMaxRounds(),
     maxTokens: ctx.effectiveMaxTokens(),
     maxDurationMs: ctx.effectiveMaxDurationMs(),
+    defaultCwd: ctx.store.getSetting('defaultCwd') || '',
   });
 
   route('GET', '/api/settings', ({ res }) => {
@@ -86,6 +87,7 @@ export function registerProviders(route, ctx) {
     if (body.provider !== undefined) ctx.store.setSetting('activeProvider', String(body.provider) || null);
     if (body.model !== undefined) ctx.store.setSetting('activeModel', String(body.model) || null);
     if (body.mode !== undefined) ctx.store.setSetting('activeMode', resolveMode(String(body.mode)).id);
+    if (body.defaultCwd !== undefined) ctx.store.setSetting('defaultCwd', String(body.defaultCwd ?? '').trim() || null);
     for (const key of ['maxRounds', 'maxTokens', 'maxDurationMs']) {
       if (body[key] === undefined) continue;
       const value = Number(body[key]);

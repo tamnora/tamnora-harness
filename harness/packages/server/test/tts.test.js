@@ -117,6 +117,30 @@ test('la sintesis exige texto y entrega MP3', async () => {
   }
 });
 
+test('el catálogo de voces filtra por idioma (default español)', async () => {
+  const { instance, base } = await startServer();
+  const original = global.fetch;
+  const voces = [
+    { ShortName: 'es-AR-ElenaNeural', Locale: 'es-AR', Gender: 'Female' },
+    { ShortName: 'es-MX-JorgeNeural', Locale: 'es-MX', Gender: 'Male' },
+    { ShortName: 'en-US-AriaNeural', Locale: 'en-US', Gender: 'Female' },
+    { ShortName: 'fr-FR-DeniseNeural', Locale: 'fr-FR', Gender: 'Female' },
+  ];
+  global.fetch = async (url, opts = {}) => {
+    if (String(url).includes('voices/list')) return { ok: true, status: 200, json: async () => voces };
+    return original(url, opts);
+  };
+  try {
+    const todas = await (await fetch(`${base}/api/tts/voices`)).json();
+    assert.deepEqual(todas.voices.map((v) => v.ShortName), ['es-AR-ElenaNeural', 'es-MX-JorgeNeural']);
+    const francesas = await (await fetch(`${base}/api/tts/voices?filter=fr-`)).json();
+    assert.deepEqual(francesas.voices.map((v) => v.ShortName), ['fr-FR-DeniseNeural']);
+  } finally {
+    global.fetch = original;
+    await instance.close();
+  }
+});
+
 test('un fallo del servicio de voz se ve como 502, no como crash', async () => {
   const { instance, base } = await startServer();
   const original = global.WebSocket;

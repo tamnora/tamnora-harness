@@ -191,13 +191,16 @@ pnpm tamnora doctor            # verifica Node, casa, puerto y base
 | `GET /api/tts?texto=&voice=&rate=` | sintesis de voz (MP3, Edge Read Aloud) para el player de la consola |
 | `GET/PUT /api/tts/settings` | ajustes de voz (`app.json` -> `tts`: `enabled`, `voice`, `rate`, `announce`) |
 | `GET /api/tts/voices?filter=es-` | catalogo de voces (cacheado 10 min) |
+| `POST /api/transcribe`, `GET/PUT /api/transcribe/settings` | audio (data URL base64) -> texto (dictado), y ajustes de transcripción |
+| `GET/PUT /api/profile` | perfil del usuario (`app.json` -> `profile`); se inyecta en el prompt |
+| `POST /api/presence` | pestañas abiertas de la consola (habilita los avisos de Telegram) |
 | `POST /api/eval`, `GET /api/runs`, `GET /api/runs/:id` | evaluacion (SSE) e historial |
 | `GET /` | consola web (vanilla JS, sin build) |
 
 - El chat usa `POST` + `fetch` con `ReadableStream` (no `EventSource`). El cliente
   parsea frames `event:`/`data:`/`id:`.
 - **Ajustes y accesos de la consola**: el panel *ajustes* usa **pestañas**
-  (Agente · Sesiones · MCP · Skills · Telegram · Voz · Límites) con ancho acotado; el
+  (Agente · Perfil · Sesiones · MCP · Skills · Telegram · Voz · Transcripción · Límites) con ancho acotado; el
   bloque modo/proveedor/modelo/auto se comparte (se muda de slot) entre la
   pestaña Agente y el modal. El footer `#statusbar` abre ese modal al hacer
   click, y el input del chat muestra un menú de comandos `/` al escribir `/`
@@ -316,16 +319,64 @@ pnpm tamnora doctor            # verifica Node, casa, puerto y base
   responde "continua". `maxRounds`/`maxTokens`/`maxDurationMs` se pueden fijar en
   `tamnora.json` o persistir desde `PUT /api/settings`.
 
+### Perfil del usuario
+
+Datos que el agente conoce de la persona, guardados como JSON en `app.json` ->
+`profile` (`{ address, name, language, notes, fields }`; `lib/profile.js`). `address`
+es como hay que dirigirse ("Señor", "Amo", "Daniel"…); `fields` son pares libres para
+lo que se agregue. Se editan en la pestaña **Perfil** de la consola o con
+`GET/PUT /api/profile`, y `createPromptBuilder` los inyecta como bloque
+`## Sobre el usuario` en el system prompt de **todas** las corridas del server
+(consola, Telegram, subagentes), sin recargar nada.
+
+### Dictado en el input
+
+El micrófono del composer (`#mic-btn`, `MediaRecorder`) graba, manda el audio a
+`POST /api/transcribe` como data URL base64 y **pega el texto en el input** para
+editarlo antes de enviar. El endpoint reusa `lib/transcribe.js` (el mismo helper que
+las notas de voz de Telegram) contra `POST {baseUrl}/audio/transcriptions`.
+
+El proveedor activo no siempre sabe transcribir (p. ej. DeepSeek), así que hay un
+proveedor/modelo propio (`app.json` -> `transcribe`, pestaña **Transcripción**) con
+fallback: ajuste propio -> lo configurado en Telegram -> proveedor activo (`whisper-1`).
+La misma pestaña elige el **motor**: `server` (el proveedor de arriba), `google`
+(servicio de voz de Chromium/Google **desde el servidor**, sin API key ni depender del
+navegador; `core/src/stt/google.js`, análogo no oficial al TTS de Edge) o `browser`
+(Web Speech API del navegador, en vivo, sin pasar por el server; necesita el servicio
+de Google y falla con `network` en Brave/sin internet).
+Tiene un botón **probar** que graba con el micrófono y muestra ahí mismo el texto
+devuelto (misma grabación que el composer vía `createRecording`).
+
+La grabación del servidor usa **Web Audio** y devuelve un **WAV** (16 kHz mono PCM), no
+el WebM de `MediaRecorder`: Groq rechaza (`400`) el contenedor "en vivo" de Chrome. El
+botón del micrófono hace la **cuenta 3-2-1** (verde, titilando) y luego queda grabando
+(verde); espera una **cola** (`REC_TAIL_MS`) antes de cortar, para no perder las
+primeras/últimas palabras. No hay toasts de estado: solo se avisa en errores. El
+`filename`/`mime` se derivan del data URL, el **idioma** configurado se manda como
+ISO-639-1 (Whisper confunde el idioma si autodetecta en clips cortos) y el error del
+proveedor viaja en el `502` (no un genérico).
+
 ### Canales de mensajeria
 
 `server/src/lib/channels/` abstrae los canales (`stop`, `notify`) y hoy implementa
-**Telegram** (`channels/telegram.js`, long polling). Soporta texto, imagenes y notas
-de voz (transcripcion via `POST {baseUrl}/audio/transcriptions`, modelo
-`telegram.transcribeModel`, default `whisper-1`). Las aprobaciones `ask` se piden
-con **botones inline** y se resuelven contra `ctx.approvals`. Cuando un run de la
-consola pertenece a una sesion vinculada a un chat (setting
-`telegram:session:<id>`), el canal recibe `notify` (fin, error, subagente, permiso).
-Sumar otro proveedor es implementar la misma interfaz en `channels/`.
+**Telegram** (`channels/telegram.js`, long polling). Soporta texto, imágenes y notas
+de voz (transcripción vía `lib/transcribe.js` -> `POST {baseUrl}/audio/transcriptions`,
+modelo `telegram.transcribeModel`, default `whisper-1`). Las aprobaciones `ask` se piden
+con **botones inline** y se resuelven contra `ctx.approvals`.
+
+- **Proyecto por chat**: al iniciar (o con `/proyecto`, `/proyectos`, `/new`) el bot
+  pregunta en qué proyecto trabajar y lista las subcarpetas de la **raíz**
+  (la *Carpeta predeterminada para nuevas sesiones*, setting `defaultCwd` del server).
+  El mensaje que originó la pregunta queda pendiente y se corre al elegir.
+- **`/resumen`** devuelve un resumen en texto de la conversación y **`/audioresumen`**
+  lo manda además como nota de voz.
+- **Avisos**: la pestaña Telegram de la consola habilita `notify`
+  (`app.json` -> `telegram.notify`: `enabled` + `done`/`error`/`permission`/`agent`).
+  Un run de otra interfaz (la consola) dispara `notify` con el **nombre del proyecto**
+  adelante cuando su proyecto está **abierto como pestaña** en la consola (la consola
+  reporta sus pestañas con `POST /api/presence`, con latido y TTL en `lib/presence.js`).
+  Un vínculo explícito (`telegram:session:<id>`) sigue avisando siempre, sin depender
+  de la presencia. Sumar otro proveedor es implementar la misma interfaz en `channels/`.
 
 ### Voz (TTS)
 

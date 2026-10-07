@@ -67,9 +67,17 @@ async function waitFor(fn, timeout = 3000) {
   throw new Error('timeout esperando la condición');
 }
 
+/** Deja un proyecto ya elegido (sin pasar por el selector). */
+function preselect(ctx, cwd, chatId = '7') {
+  const sessionId = ctx.store.createSession({ title: 'test', provider: 'fake', model: 'm', cwd });
+  ctx.store.setSetting(`telegram:chat:${chatId}`, sessionId);
+  return sessionId;
+}
+
 test('el canal de Telegram cierra el turno y muestra el panel', async () => {
   const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-tg-'));
   const ctx = makeCtx(cwd);
+  preselect(ctx, cwd);
   const mock = installFetchMock();
   const channel = startTelegramChannel(ctx, { token: 'x', allowedChatIds: ['7'], log: () => {} });
   try {
@@ -80,12 +88,39 @@ test('el canal de Telegram cierra el turno y muestra el panel', async () => {
     assert.match(completion.text, /1 ronda/);
 
     mock.updates.push({ update_id: 2, message: { chat: { id: 7 }, text: '/menu' } });
-    await waitFor(() => mock.sent.some((m) => m.reply_markup?.inline_keyboard));
-    const menu = mock.sent.find((m) => m.reply_markup?.inline_keyboard);
+    await waitFor(() => mock.sent.some((m) => m.text?.startsWith('⚙ Panel')));
+    const menu = mock.sent.find((m) => m.text?.startsWith('⚙ Panel'));
+    assert.match(menu.text, /proyecto:/);
     const datas = menu.reply_markup.inline_keyboard.flat().map((b) => b.callback_data);
     assert.ok(datas.includes('mode:plan'));
     assert.ok(datas.includes('menu:models'));
     assert.ok(datas.includes('menu:stop'));
+  } finally {
+    channel.stop();
+    mock.restore();
+    ctx.store.close();
+  }
+});
+
+test('sin proyecto elegido, el bot pregunta en qué proyecto trabajar', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-tg-'));
+  const ctx = makeCtx(cwd);
+  const mock = installFetchMock();
+  const channel = startTelegramChannel(ctx, { token: 'x', allowedChatIds: ['7'], log: () => {} });
+  try {
+    mock.updates.push({ update_id: 1, message: { chat: { id: 7 }, text: 'hola' } });
+    await waitFor(() => mock.sent.some((m) => /En qué proyecto/.test(m.text ?? '')));
+    const picker = mock.sent.find((m) => /En qué proyecto/.test(m.text ?? ''));
+    const datas = picker.reply_markup.inline_keyboard.flat().map((b) => b.callback_data);
+    assert.ok(datas.includes('proj:root'));
+
+    // Al elegir el proyecto corre el mensaje que había quedado pendiente.
+    mock.updates.push({
+      update_id: 2,
+      callback_query: { id: 'cb1', message: { chat: { id: 7 }, message_id: 1 }, data: 'proj:root' },
+    });
+    await waitFor(() => mock.sent.some((m) => /✓ terminado/.test(m.text ?? '')));
+    assert.ok(ctx.store.getSetting('telegram:chat:7'));
   } finally {
     channel.stop();
     mock.restore();

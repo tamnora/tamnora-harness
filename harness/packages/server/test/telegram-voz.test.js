@@ -100,9 +100,17 @@ async function waitFor(fn, timeout = 3000) {
   throw new Error('timeout esperando la condición');
 }
 
+/** Deja un proyecto ya elegido (sin pasar por el selector). */
+function preselect(ctx, cwd, chatId = '7') {
+  const sessionId = ctx.store.createSession({ title: 'test', provider: 'fake', model: 'm', cwd });
+  ctx.store.setSetting(`telegram:chat:${chatId}`, sessionId);
+  return sessionId;
+}
+
 test('con la voz activada, el turno de Telegram termina con una nota de voz', async () => {
   const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-tgvoz-'));
   const ctx = makeCtx(cwd, { tts: { enabled: true, voice: 'es-AR-ElenaNeural', rate: '+0%', announce: { end: true } } });
+  preselect(ctx, cwd);
   const mock = installVozFetchMock();
   const original = global.WebSocket;
   global.WebSocket = FakeWebSocket;
@@ -123,6 +131,7 @@ test('con la voz activada, el turno de Telegram termina con una nota de voz', as
 test('con la voz apagada, el turno de Telegram termina sin audios', async () => {
   const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-tgvoz-'));
   const ctx = makeCtx(cwd, {});
+  preselect(ctx, cwd);
   const mock = installVozFetchMock();
   const channel = startTelegramChannel(ctx, { token: 'x', allowedChatIds: ['7'], log: () => {} });
   try {

@@ -31,9 +31,10 @@ function workspacePreamble(cwd) {
  * @param {object} opts
  * @param {string} opts.cwd - server default workspace
  * @param {string[]} opts.files - instruction file names (e.g. ['AGENTS.md'])
+ * @param {() => string} [opts.profileText] - user profile block, re-read on every call
  * @param {() => string} [opts.skillsText] - skills block, re-read on every call
  */
-export function createPromptBuilder({ cwd, files, skillsText }) {
+export function createPromptBuilder({ cwd, files, profileText, skillsText }) {
   const cache = new Map();
 
   async function buildFor(workspace) {
@@ -46,7 +47,11 @@ export function createPromptBuilder({ cwd, files, skillsText }) {
     const key = workspace || cwd;
     if (!cache.has(key)) cache.set(key, buildFor(key));
     const base = await cache.get(key);
+    const parts = [base];
+    const profile = typeof profileText === 'function' ? String(profileText() ?? '').trim() : '';
+    if (profile) parts.push(profile);
     const extra = typeof skillsText === 'function' ? String(skillsText() ?? '').trim() : '';
-    return extra ? `${base}\n\n---\n\n${extra}` : base;
+    if (extra) parts.push(extra);
+    return parts.join('\n\n---\n\n');
   };
 }

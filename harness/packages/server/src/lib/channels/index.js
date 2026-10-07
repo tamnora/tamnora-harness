@@ -19,6 +19,16 @@ function parseAllowed(raw) {
     .filter(Boolean);
 }
 
+const NOTIFY_EVENTS = ['done', 'error', 'permission', 'agent'];
+
+/** Avisos por Telegram: interruptor global + que eventos llegan. */
+export function sanitizeNotify(raw) {
+  const value = raw && typeof raw === 'object' ? raw : {};
+  const notify = { enabled: value.enabled === true };
+  for (const key of NOTIFY_EVENTS) notify[key] = value[key] !== false;
+  return notify;
+}
+
 /**
  * Crea el manager de canales. `load()` arranca (o reinicia) los canales segun
  * la config efectiva (app.json + tamnora.json + entorno), `status()` la resume
@@ -37,6 +47,7 @@ export function createChannelsManager(ctx, { log = () => {}, enabled = true } = 
     if (Array.isArray(cfg.allowedChatIds) && cfg.allowedChatIds.length) tg.allowedChatIds = cfg.allowedChatIds;
     if (cfg.transcribeModel) tg.transcribeModel = cfg.transcribeModel;
     if (cfg.transcribeProvider) tg.transcribeProvider = cfg.transcribeProvider;
+    if (cfg.notify) tg.notify = cfg.notify;
     return tg;
   };
 
@@ -49,6 +60,7 @@ export function createChannelsManager(ctx, { log = () => {}, enabled = true } = 
       allowedChatIds,
       transcribeModel: tg.transcribeModel,
       transcribeProvider: tg.transcribeProvider,
+      notify: sanitizeNotify(tg.notify),
     };
   }
 
@@ -62,9 +74,16 @@ export function createChannelsManager(ctx, { log = () => {}, enabled = true } = 
   function load() {
     stop();
     if (!enabled) return { enabled: false, channels: [] };
-    const { token, allowedChatIds, transcribeModel, transcribeProvider } = effective();
+    const { token, allowedChatIds, transcribeModel, transcribeProvider, notify } = effective();
     const channels = [];
-    const telegram = startTelegramChannel(ctx, { token, allowedChatIds, transcribeModel, transcribeProvider, log });
+    const telegram = startTelegramChannel(ctx, {
+      token,
+      allowedChatIds,
+      transcribeModel,
+      transcribeProvider,
+      notify,
+      log,
+    });
     if (telegram) channels.push(telegram);
     const unsubscribe = ctx.runs?.subscribeAll?.((sessionId, event) => {
       for (const channel of channels) {
@@ -81,13 +100,14 @@ export function createChannelsManager(ctx, { log = () => {}, enabled = true } = 
   }
 
   function status() {
-    const { token, allowedChatIds, transcribeModel, transcribeProvider } = effective();
+    const { token, allowedChatIds, transcribeModel, transcribeProvider, notify } = effective();
     return {
       tokenSet: Boolean(token),
       tokenHint: tokenHint(token),
       allowedChatIds,
       transcribeModel: transcribeModel || 'whisper-1',
       transcribeProvider: transcribeProvider || '',
+      notify,
       running: Boolean(active && active.channels.length),
     };
   }

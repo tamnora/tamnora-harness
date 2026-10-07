@@ -762,9 +762,28 @@ details.reasoning .body { color: var(--muted); white-space: pre-wrap; margin-top
   place-items: center;
   flex: 0 0 auto;
   line-height: 1;
+  position: relative;
 }
 .btn.icon svg { width: 18px; height: 18px; display: block; }
 .btn.icon:hover { color: var(--accent); }
+/* Dictado activo: verde titilando (cuenta regresiva y grabación). */
+.btn.icon.recording { color: #2eb872; border-color: currentColor; animation: live-pulse 1s ease-in-out infinite; }
+.btn.icon.busy { opacity: 0.55; }
+.btn.icon.mic-counting > svg { visibility: hidden; }
+.mic-count {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 700 13px var(--mono);
+  color: #2eb872;
+}
+.mic-count[hidden] { display: none; }
+
+.perfil-fields { display: flex; flex-direction: column; gap: 6px; }
+.perfil-field { display: flex; gap: 6px; align-items: center; }
+.perfil-field .pf-key { flex: 0 0 34%; }
+.perfil-field .pf-value { flex: 1; }
 
 .chat-queue { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px dashed var(--border); border-radius: 9px; background: var(--theirs); }
 .chat-queue[hidden] { display: none; }

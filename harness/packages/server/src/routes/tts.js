@@ -52,7 +52,8 @@ export function registerTts(route, ctx) {
   });
 
   route('GET', '/api/tts/voices', async ({ res, query }) => {
-    const filtro = /^[a-zA-Z]{2}-?$/.test(String(query.get('filter') ?? 'es-')) ? query.get('filter') : 'es-';
+    const pedido = String(query.get('filter') ?? 'es-').trim() || 'es-';
+    const filtro = /^[a-zA-Z]{2}-?$/.test(pedido) ? pedido : 'es-';
     try {
       const voces = await catalogoVoces(filtro);
       sendJson(res, 200, { voices: voces });

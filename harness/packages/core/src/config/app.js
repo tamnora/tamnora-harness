@@ -12,6 +12,8 @@ export const DEFAULT_APP = {
   tunnel: { provider: 'tunnelmole', domain: '' },
   authSecret: '',
   user: null,
+  // Datos del usuario para que el agente lo conozca (se inyecta en el prompt).
+  profile: { address: '', name: '', language: '', notes: '', fields: {} },
 };
 
 export function randomToken(bytes = 32) {

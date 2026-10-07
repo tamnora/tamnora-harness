@@ -16,8 +16,10 @@ import {
 } from './lib/core.js';
 import { sendJson, sendError } from './lib/http.js';
 import { createPromptBuilder, DEFAULT_SYSTEM_PROMPT } from './lib/prompt.js';
+import { profilePrompt, resolveProfile } from './lib/profile.js';
 import { skillsPrompt } from './lib/skills.js';
 import { createApprovalBroker } from './lib/approvals.js';
+import { createPresence } from './lib/presence.js';
 import { createRunManager } from './lib/runManager.js';
 import { createProcManager } from './lib/procs.js';
 import { createChannelsManager } from './lib/channels/index.js';
@@ -34,13 +36,16 @@ import { registerProviders } from './routes/providers.js';
 import { registerMcp } from './routes/mcp.js';
 import { registerSkills } from './routes/skills.js';
 import { registerChannels } from './routes/channels.js';
+import { registerProfile } from './routes/profile.js';
 import { registerTts } from './routes/tts.js';
+import { registerTranscribe } from './routes/transcribe.js';
 import { registerProcs } from './routes/procs.js';
 import { registerShell } from './routes/shell.js';
 import { registerPreview } from './routes/preview.js';
 import { registerChat } from './routes/chat.js';
 import { registerEvents } from './routes/events.js';
 import { registerState } from './routes/state.js';
+import { registerPresence } from './routes/presence.js';
 import { registerEval } from './routes/eval.js';
 
 const VERSION = readPackageVersion();
@@ -78,6 +83,7 @@ export async function createTamnoraServer({
   const authEnabled = Boolean(app.user && app.user.password);
   const store = new Store(dbPath ?? databasePath(cwd));
   const approvals = createApprovalBroker({ timeoutMs: config.approvalTimeoutMs });
+  const presence = createPresence();
   const runs = createRunManager({ store });
   const procs = createProcManager({ allow: config.processes?.allow });
   const procsEnabled = config.processes?.enabled !== false;
@@ -160,6 +166,7 @@ export async function createTamnoraServer({
     authEnabled,
     store,
     approvals,
+    presence,
     runs,
     isAutoApprove,
     setAutoApprove,
@@ -184,6 +191,7 @@ export async function createTamnoraServer({
   ctx.systemPromptFor = createPromptBuilder({
     cwd,
     files: config.instructions,
+    profileText: () => profilePrompt(resolveProfile(ctx.app)),
     skillsText: () => skillsPrompt(ctx),
   });
   ctx.systemPrompt = (await ctx.systemPromptFor(cwd)) || DEFAULT_SYSTEM_PROMPT;
@@ -223,13 +231,16 @@ export async function createTamnoraServer({
   registerMcp(route, ctx);
   registerSkills(route, ctx);
   registerChannels(route, ctx);
+  registerProfile(route, ctx);
   registerTts(route, ctx);
+  registerTranscribe(route, ctx);
   registerProcs(route, ctx);
   registerShell(route, ctx);
   const preview = registerPreview(route, ctx);
   registerChat(route, ctx);
   registerEvents(route, ctx);
   registerState(route, ctx);
+  registerPresence(route, ctx);
   registerEval(route, ctx);
 
   function matchRoute(method, pathname) {

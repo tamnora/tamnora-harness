@@ -3,6 +3,7 @@
 
 import { readApp, writeApp } from '../lib/core.js';
 import { getTelegramBotInfo } from '../lib/channels/telegram.js';
+import { sanitizeNotify } from '../lib/channels/index.js';
 import { readJson, sendJson } from '../lib/http.js';
 
 function sanitizeAllowed(value) {
@@ -31,6 +32,7 @@ export function registerChannels(route, ctx) {
     if ('allowedChatIds' in body) next.allowedChatIds = sanitizeAllowed(body.allowedChatIds);
     if ('transcribeModel' in body) next.transcribeModel = String(body.transcribeModel ?? '').trim() || 'whisper-1';
     if ('transcribeProvider' in body) next.transcribeProvider = String(body.transcribeProvider ?? '').trim();
+    if ('notify' in body) next.notify = sanitizeNotify(body.notify);
 
     app.telegram = next;
     writeApp(app);
