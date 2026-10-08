@@ -5,6 +5,30 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [0.9.5] - 2026-10-08
+
+### Agregado
+
+- **Actualizacion desde la consola**: `GET /api/update` consulta el registro npm
+  y un banner ofrece **actualizar con un click**; `POST /api/update` (solo
+  loopback) apaga el server, instala la version nueva con un script detached y lo
+  vuelve a levantar. Un click en la version del topbar fuerza el chequeo.
+  `tamnora update` detiene el server antes de instalar (Windows bloquea los
+  archivos), detecta drift entre instalaciones y lo reinicia; `tamnora doctor`
+  avisa si hay una version nueva.
+- **Asesor**: una capa de comentario sobre el run activo que interpreta lo que
+  hizo el agente y, si aporta algo, alerta un problema real de codigo, explica un
+  proceso o da un consejo. No lee la respuesta del agente. Tarjeta en el chat,
+  evento `advice` y voz opcional. Ajustes en la pestana **Asesor** (`app.json` ->
+  `advisor`).
+- **Voz: leer la respuesta final**: `tts.announce.answer` lee la respuesta del
+  agente limpiando bloques de codigo, tablas y marcas de markdown.
+
+### Corregido
+
+- El asesor y la respuesta final ya no se descartan de la cola de audio cuando
+  quedan detras de una narracion larga (`maxAgeMs: 0`).
+
 ## [0.9.4] - 2026-10-07
 
 ### Cambios

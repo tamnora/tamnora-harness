@@ -34,7 +34,7 @@
   </head>
   <body>
     <header class="topbar">
-      <div class="brand"><span class="logo"><span class="logo-t">T</span><span class="logo-h">H</span></span> <span class="ver">v0.9.4</span></div>
+      <div class="brand"><span class="logo"><span class="logo-t">T</span><span class="logo-h">H</span></span> <span class="ver">v0.9.5</span></div>
       <nav class="tabs">
         <button class="tab active" data-tab="chat">chat</button>
         <button class="tab" data-tab="providers">proveedores</button>
@@ -87,6 +87,15 @@
         </button>
       </div>
     </header>
+
+    <div id="update-banner" class="update-banner" hidden>
+      <span class="update-banner-icon" aria-hidden="true">⬆</span>
+      <span id="update-banner-text" class="update-banner-text"></span>
+      <div class="update-banner-actions">
+        <button id="update-run" type="button" class="btn primary">actualizar</button>
+        <button id="update-later" type="button" class="btn">más tarde</button>
+      </div>
+    </div>
 
     <main>
       <section id="view-chat" class="view active">
@@ -415,8 +424,9 @@
             <button type="button" class="ajustes-tab" data-panel="mcp" role="tab">MCP</button>
             <button type="button" class="ajustes-tab" data-panel="skills" role="tab">Skills</button>
             <button type="button" class="ajustes-tab" data-panel="telegram" role="tab">Telegram</button>
-            <button type="button" class="ajustes-tab" data-panel="voz" role="tab">Voz</button>
-            <button type="button" class="ajustes-tab" data-panel="transcripcion" role="tab">Transcripción</button>
+          <button type="button" class="ajustes-tab" data-panel="voz" role="tab">Voz</button>
+          <button type="button" class="ajustes-tab" data-panel="asesor" role="tab">Asesor</button>
+          <button type="button" class="ajustes-tab" data-panel="transcripcion" role="tab">Transcripción</button>
             <button type="button" class="ajustes-tab" data-panel="limites" role="tab">Límites</button>
           </nav>
 
@@ -626,6 +636,12 @@
             <label class="check" title="avisar al terminar">
               <input id="voz-ann-end" type="checkbox" /> el cierre
             </label>
+            <label class="check" title="leer los consejos del asesor">
+              <input id="voz-ann-advice" type="checkbox" /> los consejos del asesor
+            </label>
+            <label class="check" title="leer la respuesta final del agente, sin bloques de código ni tablas">
+              <input id="voz-ann-answer" type="checkbox" /> la respuesta final (sin código)
+            </label>
           </div>
           <p id="voz-ffmpeg" class="muted" hidden>
             Sin <code>ffmpeg</code> en el PATH, en Telegram llega como audio MP3 en vez de nota
@@ -635,6 +651,44 @@
             <button id="voz-save" class="btn primary" type="button">guardar</button>
             <button id="voz-test" class="btn" type="button">probar voz</button>
             <span id="voz-msg" class="summary"></span>
+          </div>
+        </div>
+
+        <div class="panel ajustes-panel" data-panel="asesor">
+          <div class="row between">
+            <h2>Asesor</h2>
+            <span id="asesor-status" class="summary">cargando…</span>
+          </div>
+          <p class="muted verify-line">
+            Un asesor que observa lo que el agente hace, lo interpreta y solo habla cuando tiene
+            algo que aportar: te alerta de un problema en el código, te explica un proceso o te da
+            un consejo. No lee la respuesta del agente. Usa el proveedor y modelo activos.
+          </p>
+          <label class="check" title="tener un asesor que interprete y comente el turno">
+            <input id="asesor-enabled" type="checkbox" /> Habilitar el asesor
+          </label>
+          <div class="voz-announce">
+            <span class="muted">qué aporta:</span>
+            <label class="check" title="alertar de problemas reales en el código">
+              <input id="asesor-code" type="checkbox" /> problemas en el código
+            </label>
+            <label class="check" title="explicar procesos o decisiones">
+              <input id="asesor-explain" type="checkbox" /> explicar procesos
+            </label>
+            <label class="check" title="dar consejos concretos">
+              <input id="asesor-advice" type="checkbox" /> consejos
+            </label>
+          </div>
+          <label class="field"><span>largo de cada consejo (palabras)</span>
+            <input id="asesor-words" type="number" min="10" max="120" step="5" value="40" />
+          </label>
+          <label class="field"><span>instrucciones para el asesor (opcional)</span>
+            <textarea id="asesor-notes" rows="3" placeholder="Ej: avisame siempre si toco secretos o config de producción."></textarea>
+          </label>
+          <div class="row">
+            <button id="asesor-save" class="btn primary" type="button">guardar</button>
+            <button id="asesor-test" class="btn" type="button">probar asesor</button>
+            <span id="asesor-msg" class="summary"></span>
           </div>
         </div>
 
