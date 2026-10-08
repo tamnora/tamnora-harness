@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Características · Tamnora Harness</title>
   <meta name="description"
-    content="Agente multi-proveedor, tools locales con permisos, MCP, consola web y evaluación: todo lo que hace Tamnora Harness en Node puro.">
+    content="Agente multi-proveedor, tools locales con permisos, MCP, consola web, voz, asesor y evaluación: todo lo que hace Tamnora Harness en Node puro.">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/pages.css">
 </head>
@@ -58,6 +58,8 @@
               <button class="tab-btn" type="button" data-tab="tools">Tools</button>
               <button class="tab-btn" type="button" data-tab="mcp">MCP</button>
               <button class="tab-btn" type="button" data-tab="server">Server</button>
+              <button class="tab-btn" type="button" data-tab="voz">Voz</button>
+              <button class="tab-btn" type="button" data-tab="asesor">Asesor</button>
             </div>
 
             <!-- Agente -->
@@ -72,7 +74,7 @@
                     bucle autónomo.
                   </p>
                   <ul class="checklist">
-                    <li>OpenRouter, OpenAI y proveedores compatibles (DeepSeek, Groq, Mistral, xAI, Together, Fireworks, Cerebras, Perplexity) y Ollama.</li>
+                    <li>OpenRouter, OpenAI, Anthropic (Claude), Google Gemini y proveedores compatibles (DeepSeek, Groq, Mistral, xAI, Together, Fireworks, Cerebras, Perplexity), más cualquier endpoint propio y Ollama.</li>
                     <li><strong>Autónomo</strong>: sigue hasta que el modelo deja de pedir tools. Frena por <em>no-progreso</em> (llamadas repetidas) o por presupuestos (<code class="inline">maxTokens</code> / <code class="inline">maxDurationMs</code>), y cierra con un resumen (botón <strong>Continuar</strong>).</li>
                     <li>Modos <code class="inline">agent</code> y <code class="inline">plan</code>: en plan el agente solo lee.</li>
                     <li><strong>Subagentes</strong> con la tool <code class="inline">task</code>: contexto y toolset propios (solo lectura por defecto) y un resumen de vuelta.</li>
@@ -166,6 +168,7 @@
                     <li><strong>Markdown con tablas</strong> (alineación y celdas saneadas), saltos de scroll al inicio/final y acciones del mensaje en un menú <code class="inline">⋮</code>.</li>
                     <li>Preview de dev servers, sitios estáticos sin dependencias y visor con vista previa de HTML/SVG/Markdown (tamaños y maximizar).</li>
                     <li><code class="inline">tamnora bridge</code> abre un túnel con QR para el celular.</li>
+                    <li><strong>Actualización con un click</strong>: la consola avisa cuando hay una versión nueva y la instala sola (el server se reinicia).</li>
                   </ul>
                 </div>
                 <div class="terminal" aria-hidden="true">
@@ -179,6 +182,64 @@
                 </div>
               </div>
             </div>
+
+            <!-- Voz -->
+            <div class="tab-panel" data-panel="voz">
+              <div class="panel-card">
+                <div>
+                  <h3>Voz: narra, lee y habla</h3>
+                  <p>
+                    El agente narra su progreso con voces neuronales de Edge, sin API key ni
+                    dependencias. Si querés, también lee la respuesta final (limpia de código).
+                  </p>
+                  <ul class="checklist">
+                    <li>Narra el arranque, las herramientas y el cierre con <strong>plantillas</strong> armadas desde los eventos (no llama al modelo).</li>
+                    <li><strong>Lee la respuesta final</strong> sin bloques de código ni tablas, y cae al cierre si era solo código.</li>
+                    <li>Tool <code class="inline">speak</code> para pedir audio y <code class="inline">/audioresumen</code> en Telegram.</li>
+                    <li><strong>Un solo reproductor</strong> encola narración, <code class="inline">speak</code>, respuesta y asesor, con pausa y detener.</li>
+                    <li>Voz y velocidad configurables en Ajustes → Voz.</li>
+                  </ul>
+                </div>
+                <div class="terminal" aria-hidden="true">
+                  <div class="terminal-bar"><i></i><i></i><i></i></div>
+                  <div class="t-line c-muted">$ Ajustes → Voz</div>
+                  <div class="t-line">voz es-CR-JuanNeural · más rápida</div>
+                  <div class="t-line c-ok">✓ narrando el progreso</div>
+                  <div class="t-line">→ leyendo la respuesta final (sin código)</div>
+                  <div class="t-line c-info">speak · /audioresumen</div>
+                  <div class="t-line c-muted">un reproductor · en cola +2</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Asesor -->
+            <div class="tab-panel" data-panel="asesor">
+              <div class="panel-card">
+                <div>
+                  <h3>Un asesor que comenta el turno</h3>
+                  <p>
+                    Una capa que interpreta lo que hizo el agente —pedido, respuesta,
+                    herramientas y diffs— y solo habla cuando tiene algo que aportar.
+                  </p>
+                  <ul class="checklist">
+                    <li>Alerta <strong>problemas reales en el código</strong>, explica un proceso o da un <strong>consejo</strong> (según lo que actives).</li>
+                    <li><strong>No lee la respuesta</strong> del agente: la interpreta y decide si vale decir algo.</li>
+                    <li>El consejo queda como <strong>tarjeta</strong> en el chat y, si querés, se lee en <strong>voz</strong>.</li>
+                    <li>Usa el proveedor y modelo activos; se configura en Ajustes → Asesor.</li>
+                    <li>Si no hay nada relevante, se queda callado.</li>
+                  </ul>
+                </div>
+                <div class="terminal" aria-hidden="true">
+                  <div class="terminal-bar"><i></i><i></i><i></i></div>
+                  <div class="t-line c-muted">$ Ajustes → Asesor</div>
+                  <div class="t-line">qué aporta: código · procesos · consejos</div>
+                  <div class="t-line c-ok">✓ asesor activo</div>
+                  <div class="t-line c-warn">⚠ Ojo: faltó validar el input de login</div>
+                  <div class="t-line c-info">asesor · 1 frase</div>
+                  <div class="t-line c-muted">silencio si no aporta nada</div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -188,7 +249,7 @@
         <div class="container">
           <div class="section-head" data-reveal>
             <span class="kicker">En detalle</span>
-            <h2 class="section-title">Ocho pilares, <span>un solo harness</span></h2>
+            <h2 class="section-title">Diez pilares, <span>un solo harness</span></h2>
             <p class="lead">
               Todo corre en local, con Node puro y sin infraestructura que mantener.
             </p>
@@ -259,6 +320,22 @@
                 aprobaciones con botones inline.</p>
               <div class="tags"><span class="tag">telegram</span><span class="tag">remoto</span></div>
             </article>
+
+            <article class="feature-card" data-reveal data-delay="180">
+              <div class="icon">♪</div>
+              <h3>Voz</h3>
+              <p>Narración del progreso, lectura de la respuesta final y audio bajo pedido,
+                con voces de Edge sin API key.</p>
+              <div class="tags"><span class="tag">voz</span><span class="tag">tts</span></div>
+            </article>
+
+            <article class="feature-card" data-reveal data-delay="0">
+              <div class="icon">✦</div>
+              <h3>Asesor</h3>
+              <p>Una capa que interpreta el turno y te avisa de problemas de código, explica
+                procesos o da consejos, con tarjeta y voz.</p>
+              <div class="tags"><span class="tag">asesor</span><span class="tag">voz</span></div>
+            </article>
           </div>
         </div>
       </section>
@@ -268,11 +345,11 @@
         <div class="container">
           <div class="stats">
             <div class="stat" data-reveal>
-              <b data-count="12">12</b>
+              <b data-count="16">16</b>
               <span>Tools locales</span>
             </div>
             <div class="stat" data-reveal data-delay="90">
-              <b data-count="11">11</b>
+              <b data-count="14">14</b>
               <span>Proveedores integrados</span>
             </div>
             <div class="stat" data-reveal data-delay="180">

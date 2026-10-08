@@ -45,7 +45,7 @@
         <h1>Empezá en tu terminal, <span>no en el navegador</span></h1>
         <p class="lead">
           Instalación, configuración de proveedores, tools y permisos, MCP,
-          evaluación y acceso remoto. Todo lo que necesitás para correr el harness.
+          evaluación, voz, asesor y acceso remoto. Todo lo que necesitás para correr el harness.
         </p>
       </section>
 
@@ -61,6 +61,8 @@
               <a href="#inicio-rapido" class="is-active">Inicio rápido</a>
               <a href="#configuracion">Configuración</a>
               <a href="#agente">Agente autónomo</a>
+              <a href="#voz">Voz</a>
+              <a href="#asesor">Asesor</a>
               <a href="#tools">Tools y permisos</a>
               <a href="#mcp">MCP</a>
               <a href="#evaluacion">Evaluación</a>
@@ -173,6 +175,45 @@ tamnora user --name ana --password ****   # login local</code></pre>
                 </p>
               </section>
 
+              <!-- Voz -->
+              <section class="doc-section" id="voz">
+                <h2>Voz</h2>
+                <p>
+                  El agente narra su progreso con voces neuronales de Edge (sin API key ni
+                  dependencias). Las frases son cortas y se arman por plantillas a partir de los
+                  eventos del run, sin llamar al modelo; si querés, también <strong>lee la
+                  respuesta final</strong>, limpia de bloques de código y tablas.
+                </p>
+                <ul class="checklist">
+                  <li>Anunciá o silenciá el arranque, las herramientas y el cierre, y la lectura de la respuesta final (Ajustes → Voz).</li>
+                  <li>Tool <code class="inline">speak</code> para pedir audio bajo demanda y <code class="inline">/audioresumen</code> en Telegram.</li>
+                  <li><strong>Un único reproductor</strong> encola la narración, el <code class="inline">speak</code>, la respuesta y los consejos del asesor, y reproduce de a uno con pausa y detener.</li>
+                  <li>Voz y velocidad configurables; en Telegram, el cierre del turno no manda audio (solo cuando lo pedís).</li>
+                </ul>
+                <pre class="code"><code data-lang="bash"># Ajustes → Voz
+#   activar / desactivar
+#   voz y velocidad
+#   qué narrar: arranque · herramientas · cierre
+#   leer la respuesta final (sin código)</code></pre>
+              </section>
+
+              <!-- Asesor -->
+              <section class="doc-section" id="asesor">
+                <h2>Asesor</h2>
+                <p>
+                  Una capa de comentario sobre el turno: mira lo que hizo el agente (el pedido,
+                  su respuesta, las herramientas y los diffs de los archivos) y, con una consulta
+                  corta al modelo activo, decide si vale la pena decir algo. <strong>No lee la
+                  respuesta del agente</strong>: la interpreta.
+                </p>
+                <ul class="checklist">
+                  <li>Alerta <strong>problemas reales en el código</strong>, explica un proceso o da un <strong>consejo</strong>, según lo que actives.</li>
+                  <li>El consejo queda como <strong>tarjeta</strong> en el chat y, si querés, se lee en <strong>voz</strong>.</li>
+                  <li>Se configura en Ajustes → Asesor (<code class="inline">app.json</code> → <code class="inline">advisor</code>): qué aporta, largo máximo (<code class="inline">maxWords</code>) e instrucciones propias.</li>
+                  <li>Usa el proveedor y modelo activos; corre al cerrar el turno y, si no hay nada relevante, se queda callado.</li>
+                </ul>
+              </section>
+
               <!-- Tools y permisos -->
               <section class="doc-section" id="tools">
                 <h2>Tools y permisos</h2>
@@ -273,18 +314,19 @@ tamnora run "..." --yes</code></pre>
                 <pre class="code"><code data-lang="bash">tamnora serve            # consola en http://127.0.0.1:4517
 tamnora server --init    # daemon en segundo plano
 tamnora server --status  # · --stop · --reload · --logs --follow
-tamnora doctor           # verifica Node, casa, puerto y base
-tamnora update           # busca e instala una versión nueva
+tamnora doctor           # verifica Node, casa, puerto, base y versión nueva
+tamnora update           # busca e instala una versión nueva (reinicia el server)
 tamnora autostart install # arranque automático del server</code></pre>
                 <p>
-                  <strong>Actualizar:</strong> en <code class="inline">0.4.1+</code> alcanza con
-                  <code class="inline">tamnora update</code>. Si venís de
-                  <code class="inline">0.4.0</code> o anterior (donde
-                  <code class="inline">update</code> fallaba en Windows), hacé una vez
-                  <code class="inline">npm i -g @danieltmn/tamnora@latest</code> —agregá
-                  <code class="inline">--prefer-online</code> si el caché de npm devuelve la
-                  versión vieja— o corré con
-                  <code class="inline">npx @danieltmn/tamnora@latest</code>.
+                  <strong>Actualizar:</strong> la consola avisa cuando hay una versión nueva y la
+                  instala con un click (el server se reinicia solo); también podés tocar la
+                  versión del topbar para forzar el chequeo. Por CLI,
+                  <code class="inline">tamnora update</code> detiene el server antes de instalar
+                  (en Windows libera los archivos) y lo reinicia. Si venís de
+                  <code class="inline">0.8.0</code> o anterior y “dice que actualizó pero sigue
+                  igual”, hacé una vez: <code class="inline">tamnora server --stop</code>,
+                  <code class="inline">npm i -g @danieltmn/tamnora@latest</code> y
+                  <code class="inline">tamnora server --start</code>.
                 </p>
                 <p>
                   Para abrirlo desde el celular, <code class="inline">tamnora bridge --start</code>
@@ -298,7 +340,9 @@ tamnora autostart install # arranque automático del server</code></pre>
                   se colapsan desde cada panel (con un tirador en el borde para reabrirlos), el
                   pie muestra el <strong>uso de contexto</strong> del último turno con una barra
                   de porcentaje, y <code class="inline">/new</code> abre otra sesión en la misma
-                  carpeta (la carpeta predeterminada se elige en Ajustes).
+                  carpeta (la carpeta predeterminada se elige en Ajustes). Ajustes reúne las
+                  pestañas Agente, Perfil, Sesiones, MCP, Skills, Telegram, Voz, Asesor,
+                  Transcripción y Límites.
                 </p>
                 <p>
                   La pestaña <em>preview</em> levanta tu dev server y abre un túnel al puerto, y
@@ -399,8 +443,9 @@ tamnora autostart install # arranque automático del server</code></pre>
                     </button>
                     <div class="acc-panel">
                       <div class="acc-panel-inner">
-                        Sí. Tamnora incluye OpenRouter, nueve proveedores compatibles con
-                        OpenAI y Ollama, y podés apuntar a cualquier endpoint compatible con
+                        Sí. Tamnora incluye OpenRouter, Anthropic (Claude), Google Gemini,
+                        OpenAI, DeepSeek, Groq, Mistral, xAI, Together, Fireworks, Cerebras,
+                        Perplexity y Ollama, y podés apuntar a cualquier endpoint compatible con
                         OpenAI mediante <code class="inline">baseUrl</code>.
                       </div>
                     </div>
