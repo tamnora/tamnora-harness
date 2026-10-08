@@ -5,6 +5,14 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [0.9.6] - 2026-10-08
+
+### Cambios
+
+- fix(consola): borde inferior y padding inferior en la barra de pestañas
+- feat(consola): iconos/logo (favicon, PWA, topbar) y composer estilo codex
+- docs(website): voz, asesor y actualizacion con un click
+
 ## [0.9.5] - 2026-10-08
 
 ### Agregado
