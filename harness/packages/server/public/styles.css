@@ -390,7 +390,8 @@ body.resizing * { cursor: col-resize !important; }
   display: flex;
   align-items: center;
   gap: 5px;
-  padding: 8px 12px 0;
+  padding: 8px 12px 10px;
+  border-bottom: 1px solid var(--border);
   overflow-x: auto;
   flex: 0 0 auto;
 }
@@ -1623,7 +1624,7 @@ dialog.file-modal.preview-maximized {
     gap: 8px 12px;
   }
   .tabbar {
-    padding: 8px 10px 0;
+    padding: 8px 10px 10px;
   }
   .session-tab {
     max-width: 160px;
