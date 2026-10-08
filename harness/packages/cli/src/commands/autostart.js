@@ -1,9 +1,12 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { homeDir } from '../../../core/src/index.js';
 import { parse } from '../lib/util.js';
+
+const ICON_PATH = fileURLToPath(new URL('../../../server/public/icons/tamnora.ico', import.meta.url));
 
 const OPTIONS = { home: { type: 'string' }, help: { type: 'boolean', short: 'h' } };
 
@@ -76,6 +79,7 @@ export async function autostartCommand(argv) {
       `$sc.TargetPath = ${psQuote(wscript)};`,
       `$sc.Arguments = ${psQuote(`"${vbsPath}"`)};`,
       `$sc.WorkingDirectory = ${psQuote(workdir)};`,
+      existsSync(ICON_PATH) ? `$sc.IconLocation = ${psQuote(ICON_PATH)};` : '',
       '$sc.WindowStyle = 1;',
       '$sc.Save();',
     ].join(' ');

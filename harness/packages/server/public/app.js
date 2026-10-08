@@ -39,6 +39,7 @@ function setCwd(value) {
   if (!value) return;
   state.cwd = value;
   $('#rail-cwd').textContent = value;
+  renderCwdPill();
   if (state.explorerOpen) refreshExplorerMode();
 }
 
@@ -478,11 +479,6 @@ async function loadModes() {
   updateStatus();
 }
 
-function modeLabel(id) {
-  const option = [...modeSelect.options].find((o) => o.value === id);
-  return option ? option.textContent : id;
-}
-
 async function setMode(id, { persist = true } = {}) {
   if (![...modeSelect.options].some((o) => o.value === id)) return;
   modeSelect.value = id;
@@ -504,11 +500,82 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
+/* --- pills del composer (carpeta, permisos, modelo) ----------------------- */
+
+const cwdPill = $('#cwd-pill');
+const cwdPillLabel = $('#cwd-pill-label');
+const modePill = $('#mode-pill');
+const modePillLabel = $('#mode-pill-label');
+const modeMenu = $('#mode-menu');
+const modelPill = $('#model-pill');
+const modelPillLabel = $('#model-pill-label');
+
+function renderCwdPill() {
+  if (!cwdPillLabel) return;
+  cwdPillLabel.textContent = state.cwd ? basename(state.cwd) : 'sin carpeta';
+  if (cwdPill) cwdPill.title = state.cwd || 'sin carpeta de trabajo';
+}
+
+// El pill de permisos resume modo + auto-aprobación en uno de tres niveles
+// estilo Codex: Read Only, Workspace Write y Full access.
+function renderModePill() {
+  const plan = modeSelect.value === 'plan';
+  const full = !plan && Boolean(yesInput?.checked);
+  if (modePillLabel) modePillLabel.textContent = plan ? 'Read Only' : full ? 'Full access' : 'Workspace Write';
+  if (!modeMenu) return;
+  for (const item of modeMenu.querySelectorAll('.ctrl-menu-item')) {
+    const kind = item.dataset.kind;
+    const active = kind === 'read' ? plan : kind === 'full' ? full : !plan && !full;
+    item.classList.toggle('active', active);
+    item.setAttribute('aria-checked', active ? 'true' : 'false');
+  }
+}
+
+function renderModelPill() {
+  if (!modelPillLabel) return;
+  modelPillLabel.textContent = state.active.model || 'elegí un modelo';
+  if (modelPill) modelPill.title = `${state.active.provider || '—'} / ${state.active.model || '—'}`;
+}
+
+function closeModeMenu() {
+  if (!modeMenu || modeMenu.hidden) return;
+  modeMenu.hidden = true;
+  modePill?.setAttribute('aria-expanded', 'false');
+}
+
+cwdPill?.addEventListener('click', () => openFolderPicker('session'));
+modePill?.addEventListener('click', (event) => {
+  event.stopPropagation();
+  if (!modeMenu) return;
+  modeMenu.hidden = !modeMenu.hidden;
+  modePill.setAttribute('aria-expanded', modeMenu.hidden ? 'false' : 'true');
+});
+modeMenu?.addEventListener('click', async (event) => {
+  const item = event.target.closest('.ctrl-menu-item');
+  if (!item) return;
+  const kind = item.dataset.kind;
+  closeModeMenu();
+  if (kind === 'full') {
+    await setMode('agent');
+    if (yesInput) yesInput.checked = true;
+  } else {
+    if (yesInput) yesInput.checked = false;
+    await setMode(kind === 'read' ? 'plan' : 'agent');
+  }
+  renderModePill();
+});
+document.addEventListener('click', (event) => {
+  if (modeMenu && !modeMenu.hidden && !event.target.closest('.ctrl-wrap')) closeModeMenu();
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') closeModeMenu();
+});
+modelPill?.addEventListener('click', () => openSettingsModal());
+yesInput?.addEventListener('change', renderModePill);
+
 function updateStatus(extra = {}) {
-  const p = state.providers.find((x) => x.id === state.active.provider);
-  $('#sb-mode').textContent = modeLabel(modeSelect.value) || 'Build';
-  $('#sb-provider').textContent = p ? `${p.id}` : state.active.provider || '—';
-  $('#sb-model').textContent = state.active.model || '—';
+  renderModePill();
+  renderModelPill();
   if (extra.rounds !== undefined) $('#sb-rounds').textContent = `${extra.rounds} rondas`;
   if (extra.stopReason) $('#sb-rounds').textContent = extra.stopReason;
   if (extra.running) $('#sb-rounds').textContent = 'pensando…';
@@ -1814,8 +1881,9 @@ function activateSession(id) {
 
 function updateSubmitLabel(working) {
   if (!submitBtn) return;
-  submitBtn.textContent = working ? 'encolar' : 'enviar';
-  submitBtn.title = working ? 'El agente está trabajando: se envía al terminar' : '';
+  submitBtn.dataset.working = working ? '1' : '0';
+  submitBtn.setAttribute('aria-label', working ? 'encolar' : 'enviar');
+  submitBtn.title = working ? 'El agente está trabajando: se envía al terminar' : 'enviar';
 }
 
 function auditStatus(record) {
@@ -5419,10 +5487,45 @@ function applyState(diff) {
 
 /* --- señales de alerta: que se note aun mirando otra cosa ----------------- */
 
-const FAVICON_IDLE =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23231a17'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='18' font-weight='700' fill='%23e8dfd6' text-anchor='middle'%3ET%3C/text%3E%3C/svg%3E";
-const FAVICON_ALERT =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23231a17'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='18' font-weight='700' fill='%23e8dfd6' text-anchor='middle'%3ET%3C/text%3E%3Ccircle cx='24' cy='9' r='5' fill='%23d9704a'/%3E%3C/svg%3E";
+const FAVICON_IDLE = '/favicon.ico';
+const FAVICON_SOURCE = '/icons/icon-192x192.png';
+let faviconAlert = '';
+let faviconAlertPending = null;
+
+/**
+ * El favicon de alerta se dibuja sobre una copia del logo (mismo origen), para
+ * que el punto rojo combine con el icono real y no con un SVG desincronizado.
+ */
+function alertFavicon() {
+  if (faviconAlert) return Promise.resolve(faviconAlert);
+  if (faviconAlertPending) return faviconAlertPending;
+  faviconAlertPending = new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 64;
+        canvas.height = 64;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, 64, 64);
+        ctx.beginPath();
+        ctx.arc(64 - 16, 16, 13, 0, Math.PI * 2);
+        ctx.fillStyle = '#d9704a';
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(35,26,23,0.9)';
+        ctx.stroke();
+        faviconAlert = canvas.toDataURL('image/png');
+        resolve(faviconAlert);
+      } catch {
+        resolve(FAVICON_IDLE);
+      }
+    };
+    img.onerror = () => resolve(FAVICON_IDLE);
+    img.src = FAVICON_SOURCE;
+  });
+  return faviconAlertPending;
+}
 
 let baseTitle = '';
 
@@ -5437,7 +5540,10 @@ function renderAlertSignals() {
   const clean = baseTitle.replace(/^\(⚠ \d+\) /, '');
   document.title = pending > 0 ? `(⚠ ${pending}) ${clean}` : clean;
   const link = document.querySelector('link[rel="icon"]');
-  if (link) link.href = pending > 0 ? FAVICON_ALERT : FAVICON_IDLE;
+  if (link) {
+    if (pending > 0) alertFavicon().then((href) => { link.href = href; });
+    else link.href = FAVICON_IDLE;
+  }
 }
 
 /* --- canal global: solo latencia ------------------------------------------ */

@@ -4,6 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Tamnora Harness</title>
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="/icons/icon-192x192.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#231a17" />
     <script>
       (function () {
         var theme = null;
@@ -129,12 +133,12 @@
         border-radius: 11px;
         display: grid;
         place-items: center;
+        overflow: hidden;
         background: var(--surface);
         backdrop-filter: blur(10px);
-        font-family: Georgia, serif;
-        font-weight: 700;
-        font-size: 19px;
       }
+
+      .logo-mark img { width: 100%; height: 100%; display: block; object-fit: cover; }
 
       .logo-text strong {
         display: block;
@@ -420,7 +424,7 @@
     <div class="page">
       <header>
         <a href="/landing" class="logo">
-          <div class="logo-mark">T</div>
+          <div class="logo-mark"><img src="/icons/logo.png" alt="Tamnora" /></div>
           <div class="logo-text">
             <strong>Tamnora Harness</strong>
             <small>Harness de agentes IA</small>
