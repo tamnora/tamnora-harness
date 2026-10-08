@@ -165,7 +165,7 @@ engine del core. `createTamnoraServer({ cwd, dbPath, ... })` no escucha hasta ll
 pnpm serve                     # consola en http://127.0.0.1:4517 (bin tamnora-server, primer plano)
 pnpm tamnora server --init     # daemon: crea la casa y arranca en segundo plano
 pnpm tamnora server --status   # estado   ·   --stop   ·   --reload   ·   --logs --follow
-pnpm tamnora doctor            # verifica Node, casa, puerto y base
+pnpm tamnora doctor            # verifica Node, casa, puerto, base y version nueva
 ```
 
 - **Abre el navegador**: al quedar escuchando, `tamnora server` abre la consola en
@@ -205,7 +205,7 @@ pnpm tamnora doctor            # verifica Node, casa, puerto y base
 | `GET /api/git/status`, `GET /api/git/diff?path=&staged=` | estado del arbol git y diff por archivo (solo loopback, solo lectura) |
 | `POST /api/shell` | comando de shell directo en el workspace (comando `!` de la consola; solo loopback) |
 | `POST /api/procs/kill` | mata el proceso que escucha en un puerto (`/kill <puerto>`; solo loopback) |
-| `POST /api/chat` | **SSE**: `start`, `text`, `reasoning`, `usage`, `stall`, `retry`, `trim`, `tool_call`, `tool_result`, `agent_*`, `done`, `warning`, `error` (los de progreso llevan `say`: la frase hablada) |
+| `POST /api/chat` | **SSE**: `start`, `text`, `reasoning`, `usage`, `stall`, `retry`, `trim`, `tool_call`, `tool_result`, `agent_*`, `done`, `advice`, `warning`, `error` (los de progreso llevan `say`: la frase hablada) |
 | `POST /api/sessions/:id/stop` | cancela el run en curso de la sesion |
 | `GET /api/sessions/:id/stream?from=` | **SSE** de reconexion: reproduce el run log y sigue en vivo (`resumed`, `idle`) |
 | `GET /api/state` | **la verdad**: snapshot chico con `running`/`awaiting` de cada sesion + permisos pendientes (sin mensajes) |
@@ -218,14 +218,16 @@ pnpm tamnora doctor            # verifica Node, casa, puerto y base
 | `GET /api/tts/voices?filter=es-` | catalogo de voces (cacheado 10 min) |
 | `POST /api/transcribe`, `GET/PUT /api/transcribe/settings` | audio (data URL base64) -> texto (dictado), y ajustes de transcripción |
 | `GET/PUT /api/profile` | perfil del usuario (`app.json` -> `profile`); se inyecta en el prompt |
+| `GET/PUT /api/advisor/settings`, `POST /api/advisor/test` | ajustes del asesor (Jarvis) y una prueba real |
 | `POST /api/presence` | pestañas abiertas de la consola (habilita los avisos de Telegram) |
 | `POST /api/eval`, `GET /api/runs`, `GET /api/runs/:id` | evaluacion (SSE) e historial |
+| `GET /api/update` / `POST /api/update` | version nueva (cache) y actualizar con un click (`POST` solo loopback, reinicia el server) |
 | `GET /` | consola web (vanilla JS, sin build) |
 
 - El chat usa `POST` + `fetch` con `ReadableStream` (no `EventSource`). El cliente
   parsea frames `event:`/`data:`/`id:`.
 - **Ajustes y accesos de la consola**: el panel *ajustes* usa **pestañas**
-  (Agente · Perfil · Sesiones · MCP · Skills · Telegram · Voz · Transcripción · Límites) con ancho acotado; el
+  (Agente · Perfil · Sesiones · MCP · Skills · Telegram · Voz · Asesor · Transcripción · Límites) con ancho acotado; el
   bloque modo/proveedor/modelo/auto se comparte (se muda de slot) entre la
   pestaña Agente y el modal. El footer `#statusbar` abre ese modal al hacer
   click, y el input del chat muestra un menú de comandos `/` al escribir `/`
@@ -412,9 +414,9 @@ con **botones inline** y se resuelven contra `ctx.approvals`.
 
 ### Voz (TTS)
 
-El agente **narra su progreso**, no lee la respuesta: frases cortas armadas con
-**plantillas** a partir de los eventos del run (`lib/announcer.js`), sin llamar al
-modelo. El cliente de sintesis (`core/src/tts/edge.js`, port del cliente de
+El agente **narra su progreso** (y, si se activa, **lee la respuesta final**): las
+frases de progreso son cortas y armadas con **plantillas** a partir de los eventos
+del run (`lib/announcer.js`), sin llamar al modelo. El cliente de sintesis (`core/src/tts/edge.js`, port del cliente de
 voice-tts) usa el **WebSocket global de Node 22+** (undici acepta `origin`/`headers`
 como bag no estandar) contra el servicio Edge Read Aloud: voces neuronales gratis,
 sin API key ni dependencias. Salida **buffered** (`sintetizar(texto) -> Buffer`):
@@ -423,6 +425,11 @@ las frases son cortas y el MP3 ronda los 50-150 KB.
 - Los eventos del turno llevan `say` (la frase): `start`, `tool_call` (deduplicada y
   **como mucho una cada 20 s**, `createFiltroTools`), `done`/`aborted`/`error`.
   `say` viaja en el payload del evento, asi la consola no duplica plantillas.
+- **Leer la respuesta**: `tts.announce.answer` (default off) hace que al cerrar el
+  turno la consola lea la **respuesta final limpia** (`speechText` en
+  `public/markdown.js`: saca bloques de codigo, tablas y marcas de markdown, y
+  recorta a ~1500 chars) en vez de la plantilla de cierre. Si la respuesta era solo
+  codigo, cae al cierre.
 - **Consola web**: la pestaña Voz de ajustes (activar, voz, velocidad, que anunciar)
   persiste en `app.json` -> `tts`. **Un único reproductor global** (`#audio-player`)
   encola TODO el audio (narración, `speak`, `/audioresumen`, prueba de voz) y
@@ -431,7 +438,9 @@ las frases son cortas y el MP3 ronda los 50-150 KB.
   abría su propio `<audio>` y, si el modelo pedía dos, sonaban encimados y sin
   forma de pararlos. Solo narra un turno **vivo** (`turn.live`): el replay de una
   reconexion no habla, y una frase encolada hace mas de 45 s se descarta (`maxAgeMs`).
-  El autoplay lo habilita el click en el switch de ajustes.
+  La **respuesta final** y el **asesor** no vencen: pueden quedar en cola detras de
+  un audio largo y hay que leerlos igual. El autoplay lo habilita el click en el
+  switch de ajustes.
 - **Tool `speak`** (`core/src/tools/`): cuando el usuario pide audio, el agente
   llama `speak({ texto })` y el **cliente** sintetiza y entrega (la consola encola
   el audio en el reproductor global y deja un botón *escuchar* en la tarjeta;
@@ -449,6 +458,30 @@ las frases son cortas y el MP3 ronda los 50-150 KB.
   sintesis: `MAX_TEXTO` (2000).
 - Voz default `es-AR-ElenaNeural` (`VOZ_POR_DEFECTO`), configurable desde la
   pestaña Voz o `PUT /api/tts/settings`.
+
+### Asesor (Jarvis)
+
+Una capa de comentario sobre el run activo (`lib/advisor.js`): mira lo que hizo el
+agente (pedido, respuesta, herramientas y diffs de `write`/`edit`) y, **una sola
+consulta al modelo activo** (patron del juez de eval, via `provider.streamChat`),
+decide si vale la pena decir algo. **No lee la respuesta del agente**: alerta un
+problema real en el codigo, explica un proceso o da un consejo. Habla en segunda
+persona y breve (`maxWords`, default 40).
+
+- Corre **despues del evento `done` y antes del `finally`** del run (`routes/chat.js`):
+  el run sigue vivo para que el evento `advice` llegue y se persista con cursor.
+  Gate barato: solo con `toolCalls > 0` o respuesta > 200 chars (`advisorShouldRun`).
+  Si el modelo devuelve `{"speak":false}` no dice nada; si tira error, no rompe el run.
+- Respuesta JSON estricta `{"speak","kind":"code|explain|advice","text"}` (via
+  `extractJson`). El texto se persiste como **mensaje** (`role:'assistant'`,
+  `name:'advisor'`, `mode:kind`) para que sobreviva al reload, y se emite el evento
+  `advice` (`text`, `kind`, `say`) para el cliente vivo. `composeAgentMessages`
+  filtra los mensajes `name:'advisor'` para que **no contaminen** el contexto del modelo.
+- Ajustes en `app.json` -> `advisor` (`enabled`, `code`, `explain`, `advice`,
+  `notes`, `maxWords`); pestaña **Asesor** de la consola o `GET/PUT
+  /api/advisor/settings`; `POST /api/advisor/test` corre un ejemplo real.
+- La consola pinta una **tarjeta** (`addAdvisorCard`, distinta segun `kind`) y la
+  voz la narra si `tts.announce.advice` esta activo.
 
 ## MCP
 
@@ -521,7 +554,23 @@ HTTP y stdio. `connectMcpServer` elige el transporte (`mcpTransport`): `{ "url":
 
 ## Release y mantenimiento
 
-- `tamnora update [--check|--yes]`: compara con npm e instala la ultima version.
+- **Version nueva en la consola**: `GET /api/update` (cacheado 10 min, lee el
+  registro npm con `fetch`, sin depender de `npm` en el PATH) y un banner
+  `#update-banner` con boton **actualizar** y "mas tarde" (descartable por
+  version; solo aparece si npm tiene una version **mas nueva**). Un click en la
+  version del topbar fuerza el chequeo (`?force=1`) y avisa por toast si estas al
+  dia. `POST /api/update` es privilegiado: **solo loopback y sin tunel**
+  (`requireLocal`); lanza `harness/scripts/self-update.mjs` detached, responde y
+  se apaga (`ctx.shutdown`). El script espera la muerte del server (en Windows
+  libera los archivos), corre `npm i -g`, y lo relanza con el codigo nuevo; la
+  consola hace poll de `/api/health` hasta que vuelve y recarga. Es la causa
+  tipica de "actualizo pero sigue igual": el server no se reiniciaba.
+- `core/src/version.js` expone `compareVersions`/`fetchLatestVersion`/
+  `packageRoot`; los usan el server y el CLI (que ya no depende de `npm view`).
+- `tamnora update [--check|--yes] [--no-restart]`: compara con npm e instala la
+  ultima version. **Detiene el server gestionado antes de instalar** (Windows
+  bloquea los archivos) y lo reinicia; avisa si `npm root -g` no coincide con la
+  copia en uso (drift entre instalaciones).
 - `tamnora autostart install|remove`: arranque automatico del server (Acceso
   directo+VBS en Windows, LaunchAgent en macOS, systemd user en Linux).
 - Release (solo el dueno): `npm run release -- <patch|minor|major|prerelease|X.Y.Z>`

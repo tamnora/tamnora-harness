@@ -10,8 +10,14 @@ con TUI, consola web, tools locales, MCP y evaluacion de modelos.
   Cerebras, Perplexity) y Ollama.
 - **Navegador headless**: tools `screenshot` y `console_errors` (renderiza JS y
   saca una captura PNG o lista los errores de consola) y `preview_url`.
-- **Voz**: el agente narra su progreso y puede mandar audio bajo pedido
-  (`speak`, `/audioresumen`).
+- **Voz**: el agente narra su progreso, puede **leer la respuesta final** (sin
+  bloques de codigo ni tablas) y mandar audio bajo pedido (`speak`,
+  `/audioresumen`).
+- **Asesor**: una capa de comentario sobre el run que interpreta lo que hizo el
+  agente y, si aporta algo, avisa de un problema en el codigo, explica un proceso
+  o da un consejo (con tarjeta en el chat y voz opcional). No lee la respuesta.
+- **Actualizar desde la consola**: la consola avisa cuando hay una version nueva
+  y la instala con un click (el server se reinicia solo).
 
 ## Instalacion
 
@@ -56,8 +62,8 @@ tamnora server --reload       # reinicia aplicando config/codigo
 tamnora server --stop
 tamnora server --status
 tamnora server --logs --follow
-tamnora doctor                # verifica Node, casa, puerto y base
-tamnora update                # busca/instala una version nueva
+tamnora doctor                # verifica Node, casa, puerto, base y version nueva
+tamnora update                # busca/instala una version nueva (reinicia el server)
 tamnora autostart install     # arranque automatico del server
 ```
 
@@ -69,10 +75,14 @@ Tamnora (override con `--home` o `TAMNORA_HOME`):
 - macOS: `~/Library/Application Support/tamnora`
 - Linux: `~/.config/tamnora`
 
-> **Actualizar**: en `0.4.1+` alcanza con `tamnora update` (o `--yes`). Si venis de
-> **`0.4.0` o anterior**, `tamnora update` fallaba en Windows, asi que hace una vez
-> `npm i -g @danieltmn/tamnora@latest` (agrega `--prefer-online` si el cache de npm
-> devuelve la version vieja) o corre con `npx @danieltmn/tamnora@latest`.
+> **Actualizar**: en `0.9.5+` la consola avisa cuando hay una version nueva y la
+> instala con un click (el server se reinicia solo); un click en la version del
+> topbar fuerza el chequeo. Por CLI, `tamnora update --yes` ahora **detiene el
+> server antes de instalar** (en Windows libera los archivos) y lo reinicia. Si
+> venis de **`0.8.0` o anterior** y "dice que actualizo pero sigue igual", hace una
+> vez: `tamnora server --stop`, `npm i -g @danieltmn/tamnora@latest` y
+> `tamnora server --start`. Verifica que `where tamnora` coincida con
+> `npm root -g` (si no, hay dos instalaciones y el update toca la otra).
 
 ### Consola web
 
@@ -97,8 +107,13 @@ menu "mas" (los tres puntitos). En el chat:
 - **Runs durables**: cerrar el celular o cortar la red **no cancela** el turno; al
   volver, la consola **reconecta** y reconstruye el progreso. Para cortarlo se usa
   el boton de detener (o `POST /api/sessions/:id/stop`).
-- **Audio**: un unico reproductor encola la narracion, el tool `speak` y
-  `/audioresumen`, y reproduce de a uno con pausa y detener.
+- **Audio**: un unico reproductor encola la narracion, el tool `speak`, la
+  respuesta final y los consejos del asesor, y reproduce de a uno con pausa y
+  detener (Ajustes -> Voz).
+- **Asesor**: en Ajustes -> Asesor se activa una capa que comenta el turno
+  (problemas de codigo / explicaciones / consejos) con proveedor y modelo activos.
+- **Actualizar**: cuando npm tiene una version nueva aparece un banner para
+  actualizar con un click; el server se reinicia solo.
 - **Comandos**: el input muestra un menu al escribir `/` (`/new`, `/init`, `/goal`,
   `/resumen`, `/audioresumen`, `/compact`, `/clear`, `/cwd`, `/kill`, `/help`).
 - **Capturas**: el tool `screenshot` muestra la imagen inline en su tarjeta.

@@ -111,4 +111,10 @@ export { pidAlive, killPidTree } from './pid.js';
 export { openBrowser, openerFor } from './open.js';
 export { detectProcs, packageManager, DEFAULT_PROCESS_ALLOW, staticServerChip } from './procs/detect.js';
 export { killPort } from './procs/kill.js';
-export { readPackageVersion } from './version.js';
+export {
+  ROOT_PACKAGE_NAME,
+  readPackageVersion,
+  packageRoot,
+  compareVersions,
+  fetchLatestVersion,
+} from './version.js';

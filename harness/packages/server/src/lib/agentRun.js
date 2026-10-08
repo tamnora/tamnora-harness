@@ -71,7 +71,8 @@ export async function composeAgentMessages({ ctx, cwd, mode, history = [], userM
     { role: 'system', content: mode.systemPrompt ? `${basePrompt}\n\n${mode.systemPrompt}` : basePrompt },
     ...(goal ? [{ role: 'system', content: `Objetivo de la sesión: ${goal}` }] : []),
     ...(summary ? [{ role: 'system', content: `Resumen de la conversación anterior:\n${summary}` }] : []),
-    ...history,
+    // El asesor no contamina el contexto del modelo: es una capa de comentario.
+    ...history.filter((message) => message.name !== 'advisor'),
     userMessage,
   ];
 }

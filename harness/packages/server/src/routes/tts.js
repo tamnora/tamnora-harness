@@ -39,7 +39,7 @@ export function registerTts(route, ctx) {
     if ('rate' in body) next.rate = sanearRate(body.rate, actual.rate);
     if (body.announce && typeof body.announce === 'object') {
       const announce = { ...actual.announce };
-      for (const key of ['start', 'tools', 'end']) {
+      for (const key of ['start', 'tools', 'end', 'advice', 'answer']) {
         if (key in body.announce) announce[key] = body.announce[key] === true;
       }
       next.announce = announce;

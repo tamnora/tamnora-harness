@@ -1631,3 +1631,40 @@ dialog.modal::backdrop { background: rgba(24, 22, 16, 0.55); backdrop-filter: bl
 .modal-card { display: flex; flex-direction: column; gap: 12px; padding: 20px; }
 .modal-card h3 { margin: 0; font: 700 17px var(--serif); letter-spacing: -0.02em; }
 .row .spacer { flex: 1; }
+
+/* update banner ----------------------------------------------------------- */
+.update-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  background: var(--accent-soft);
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  font: 500 13px var(--sans, inherit);
+}
+.update-banner[hidden] { display: none; }
+.update-banner-icon { color: var(--accent); flex: 0 0 auto; }
+.update-banner-text { flex: 1; min-width: 0; }
+.update-banner-actions { display: flex; gap: 8px; flex: 0 0 auto; }
+.update-banner .btn { padding: 4px 12px; font-size: 12px; }
+.brand .ver.has-update { color: var(--accent); cursor: help; }
+.brand .ver.has-update::after { content: " ⬆"; }
+
+/* advisor card ------------------------------------------------------------ */
+.advisor-card {
+  margin: 10px 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent-soft);
+}
+.advisor-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.advisor-glyph { color: var(--accent); font-size: 13px; line-height: 1; }
+.advisor-title { font: 600 10px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.advisor-text { color: var(--text); line-height: 1.5; }
+.advisor-code { border-left-color: var(--warn); }
+.advisor-code .advisor-glyph { color: var(--warn); }
+
+.brand .ver.ver-action { cursor: pointer; }
+.brand .ver.ver-action:hover { color: var(--accent); }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { renderMarkdown, highlight } from '../public/markdown.js';
+import { renderMarkdown, highlight, speechText } from '../public/markdown.js';
 
 test('escapes raw HTML from model output', () => {
   const html = renderMarkdown('<script>alert(1)</script>');
@@ -66,4 +66,46 @@ test('a lone pipe line without a delimiter row stays a paragraph', () => {
 
 test('highlight escapes code content', () => {
   assert.equal(highlight('a < b', 'bash'), 'a &lt; b');
+});
+
+test('speechText saca bloques de codigo y tablas', () => {
+  const md = [
+    'Te dejo el resumen.',
+    '',
+    '```js',
+    'const x = 1;',
+    '```',
+    '',
+    'Y una tabla:',
+    '',
+    '| a | b |',
+    '| - | - |',
+    '| 1 | 2 |',
+    '',
+    'Fin.',
+  ].join('\n');
+  const spoken = speechText(md);
+  assert.doesNotMatch(spoken, /const x/);
+  assert.doesNotMatch(spoken, /1 \| 2/);
+  assert.match(spoken, /Te dejo el resumen\./);
+  assert.match(spoken, /Fin\./);
+});
+
+test('speechText limpia marcas de markdown y aplasta espacios', () => {
+  const spoken = speechText('# Título\n\n**Nombre:** Daniel\n\n- uno\n- dos');
+  assert.equal(spoken, 'Título Nombre: Daniel uno dos');
+});
+
+test('speechText mantiene el texto de inline code', () => {
+  assert.equal(speechText('Corré `npm test` y listo.'), 'Corré npm test y listo.');
+});
+
+test('speechText recorta en un limite con maxChars', () => {
+  const spoken = speechText(`${'hola '.repeat(40)}`, { maxChars: 50 });
+  assert.ok(spoken.length <= 51);
+  assert.match(spoken, /…$/);
+});
+
+test('speechText devuelve vacio si solo hay codigo', () => {
+  assert.equal(speechText('```\nsolo codigo\n```'), '');
 });

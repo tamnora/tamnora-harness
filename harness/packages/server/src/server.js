@@ -39,6 +39,8 @@ import { registerChannels } from './routes/channels.js';
 import { registerProfile } from './routes/profile.js';
 import { registerTts } from './routes/tts.js';
 import { registerTranscribe } from './routes/transcribe.js';
+import { registerUpdate } from './routes/update.js';
+import { registerAdvisor } from './routes/advisor.js';
 import { registerProcs } from './routes/procs.js';
 import { registerShell } from './routes/shell.js';
 import { registerPreview } from './routes/preview.js';
@@ -186,6 +188,13 @@ export async function createTamnoraServer({
     mergedMcpServers,
     procs,
     procsEnabled,
+    // Se completa en `listen()` con el puerto/host reales (util para reiniciar
+    // el server tras una actualizacion).
+    serverInfo: {
+      port: port ?? config.server?.port ?? 4517,
+      host: host ?? config.server?.host ?? '127.0.0.1',
+      url: '',
+    },
   };
 
   ctx.systemPromptFor = createPromptBuilder({
@@ -234,6 +243,8 @@ export async function createTamnoraServer({
   registerProfile(route, ctx);
   registerTts(route, ctx);
   registerTranscribe(route, ctx);
+  registerAdvisor(route, ctx);
+  registerUpdate(route, ctx);
   registerProcs(route, ctx);
   registerShell(route, ctx);
   const preview = registerPreview(route, ctx);
@@ -320,11 +331,13 @@ export async function createTamnoraServer({
         options.host ?? host ?? config.server?.host ?? '127.0.0.1',
         () => {
           const address = server.address();
-          resolve({
+          const info = {
             host: address.address,
             port: address.port,
             url: `http://${address.address === '::' ? '127.0.0.1' : address.address}:${address.port}`,
-          });
+          };
+          ctx.serverInfo = info;
+          resolve(info);
         }
       );
     });
@@ -352,6 +365,17 @@ export async function createTamnoraServer({
     } catch {
       // already closed
     }
+  };
+
+  // Apagado ordenado pedido desde una ruta (actualizacion con un click): cierra
+  // el server y termina el proceso para que npm pueda reemplazar los archivos.
+  ctx.shutdown = async () => {
+    try {
+      await close();
+    } catch {
+      /* ya cerrado */
+    }
+    process.exit(0);
   };
 
   return { server, config, store, ctx, listen, close, staticDir: staticDir ?? DEFAULT_PUBLIC_DIR };

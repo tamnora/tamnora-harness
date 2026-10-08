@@ -7,6 +7,9 @@ import {
   databasePath,
   serverLogPath,
   Store,
+  readPackageVersion,
+  compareVersions,
+  fetchLatestVersion,
 } from '../../../core/src/index.js';
 import { parse } from '../lib/util.js';
 import { pidAlive, readRuntime } from '../lib/daemon.js';
@@ -51,6 +54,17 @@ export async function doctorCommand(argv) {
   }
   checks.push(['base de datos', dbOk, dbOk ? '' : 'se creara al primer uso']);
   checks.push(['proveedor activo', Boolean(provider), provider || 'elegi uno en la consola (npm: tamnora serve)']);
+
+  const current = readPackageVersion();
+  let versionHint = '';
+  try {
+    const latest = await fetchLatestVersion();
+    versionHint =
+      compareVersions(latest, current) > 0 ? `hay v${latest}: corre tamnora update --yes` : 'al dia';
+  } catch (error) {
+    versionHint = `no pude verificar (${error?.message ?? error})`;
+  }
+  checks.push([`version (v${current})`, true, versionHint]);
 
   if (serverLive) checks.push([`server (pid ${rt.pid})`, true, rt.url || '']);
   checks.push([`logs`, true, serverLogPath()]);

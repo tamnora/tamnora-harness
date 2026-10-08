@@ -215,3 +215,57 @@ export function renderMarkdown(text) {
   flush();
   return out.join('\n');
 }
+
+function cleanSpeechLine(line) {
+  return line
+    .replace(/^\s*#{1,6}\s+/, '')
+    .replace(/^\s*>\s?/, '')
+    .replace(/^\s*([-*+]|\d+[.)])\s+/, '')
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/__([^_]+)__/g, '$1')
+    .replace(/(^|[^*\w])\*([^*\n]+)\*/g, '$1$2')
+    .replace(/(^|[^_\w])_([^_\n]+)_/g, '$1$2');
+}
+
+/**
+ * Version hablada de una respuesta: deja el texto corrido y saca lo que no se
+ * lee bien (bloques de codigo, tablas, marcas de markdown). Recorta a `maxChars`
+ * cortando en un limite de oracion, para no mandar una sintesis gigante al TTS.
+ */
+export function speechText(text, { maxChars = 1500 } = {}) {
+  const stripped = String(text ?? '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/~~~[\s\S]*?~~~/g, ' ');
+  const lines = stripped.replace(/\r\n?/g, '\n').split('\n');
+  const kept = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (line.includes('|') && i + 1 < lines.length && isDelimiterRow(lines[i + 1])) {
+      i += 2;
+      while (i < lines.length && lines[i].trim() && lines[i].includes('|')) i += 1;
+      continue;
+    }
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) {
+      i += 1;
+      continue;
+    }
+    kept.push(cleanSpeechLine(line));
+    i += 1;
+  }
+  let out = kept.join('\n').replace(/\s+/g, ' ').trim();
+  if (out.length > maxChars) {
+    const slice = out.slice(0, maxChars);
+    const cut = Math.max(
+      slice.lastIndexOf('. '),
+      slice.lastIndexOf('! '),
+      slice.lastIndexOf('? '),
+      slice.lastIndexOf('; ')
+    );
+    out = `${(cut > maxChars * 0.5 ? slice.slice(0, cut + 1) : slice).trim()}…`;
+  }
+  return out;
+}
