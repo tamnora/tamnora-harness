@@ -9,7 +9,7 @@ import { appConfigPath, ensureHome } from './home.js';
 export const DEFAULT_APP = {
   port: 4517,
   host: '127.0.0.1',
-  tunnel: { provider: 'tunnelmole', domain: '' },
+  tunnel: { provider: 'tailscale', domain: '' },
   authSecret: '',
   user: null,
   // Datos del usuario para que el agente lo conozca (se inyecta en el prompt).
@@ -29,6 +29,12 @@ export function readApp() {
   }
   const app = { ...DEFAULT_APP, ...(data && typeof data === 'object' ? data : {}) };
   app.tunnel = { ...DEFAULT_APP.tunnel, ...(app.tunnel || {}) };
+  // tunnelmole fue el default viejo y quedo persistido en instalaciones previas:
+  // ahora es legacy, asi que se migra a tailscale (seguis pudiendo forzar
+  // `--tunnel tunnelmole` en cada corrida).
+  if (app.tunnel.provider === 'tunnelmole' || app.tunnel.provider === 'tmole') {
+    app.tunnel.provider = 'tailscale';
+  }
   return app;
 }
 

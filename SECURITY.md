@@ -14,13 +14,18 @@ asi que se lo debe tratar como codigo con acceso a tu usuario.
 
 - **Local (loopback)**: quien ya tiene tu sesion de usuario ya puede correr
   comandos; el server no agrega una barrera adicional mas alla del login.
-- **Acceso remoto por tunel (tunnelmole)**: la URL publica es accesible desde
-  Internet. Configura un **usuario** (asi toda `/api/*` pide sesion) con una
+- **Acceso remoto por Tailscale (recomendado)**: `tailscale serve` publica el
+  server **solo dentro de tu tailnet** y reenvia por loopback. No hay exposicion
+  publica; quien accede es uno de tus dispositivos. Aun asi configura un
+  **usuario** con contrasena fuerte (defensa en profundidad). Como entra por
+  loopback, una vez autenticado se alcanza toda la consola y las tools
+  (explorador de archivos, shell, git): tratalo como acceso completo a tu PC.
+- **Tuneles publicos (legacy: tunnelmole / relay, se retiran en la proxima
+  version)**: la URL es accesible desde Internet. Configura un **usuario** con
   **contrasena fuerte**; nunca expongas un server sin login. El tunnel reenvia
-  por loopback, de modo que una vez autenticado se alcanza toda la consola
-  (incluidos el explorador de archivos y el selector de carpetas): tratalo como
-  acceso completo a tu maquina. Cierra el tunnel (`tamnora bridge --stop`) cuando
-  no lo uses.
+  por loopback, de modo que una vez autenticado se alcanza toda la consola:
+  tratalo como acceso completo a tu maquina. Cierra el tunnel (`tamnora bridge
+  --stop`) cuando no lo uses.
 - **Credenciales**: las API keys de proveedores se guardan en la base SQLite de
   la casa local (fuera del repo) **en texto plano**; protege el archivo con los
   permisos del sistema. Para no persistirlas, usa `"apiKey": "env:VAR"` y

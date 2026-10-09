@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseTunnelmoleUrls } from '../src/lib/tunnel.js';
+import { parseTunnelmoleUrls, parseTailscaleStatus } from '../src/lib/tunnel.js';
 import { qrTerminal } from '../src/lib/qr.js';
 
 test('parseTunnelmoleUrls extracts the https URL', () => {
@@ -11,6 +11,21 @@ test('parseTunnelmoleUrls extracts the https URL', () => {
 
 test('parseTunnelmoleUrls ignores unrelated output', () => {
   assert.deepEqual(parseTunnelmoleUrls('starting tunnelmole...'), { https: '', http: '' });
+});
+
+test('parseTailscaleStatus lee el DNSName del nodo y su IPv4', () => {
+  const out = parseTailscaleStatus(
+    JSON.stringify({ Self: { DNSName: 'pc.tailnet.ts.net.', TailscaleIPs: ['100.64.0.5', 'fd7a:115c:a1e0::5'] } })
+  );
+  assert.equal(out.dnsName, 'pc.tailnet.ts.net');
+  assert.equal(out.ipv4, '100.64.0.5');
+  assert.ok(out.connected);
+});
+
+test('parseTailscaleStatus marca desconectado sin DNSName', () => {
+  const out = parseTailscaleStatus(JSON.stringify({ Self: { TailscaleIPs: [] } }));
+  assert.equal(out.connected, false);
+  assert.equal(out.dnsName, '');
 });
 
 test('qrTerminal renders a block matrix for a URL', () => {

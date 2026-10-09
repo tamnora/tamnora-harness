@@ -4,8 +4,13 @@ import { bridgeStatePath } from './config/home.js';
 import { pidAlive, killPidTree } from './pid.js';
 
 /**
- * Tuneles publicos. v1 soporta tunnelmole (gratis, sin cuenta; URL aleatoria)
- * via `npx --yes tunnelmole <puerto>`.
+ * Acceso remoto. Proveedores:
+ *  - tailscale: VPN mesh privada + `tailscale serve` (recomendado; sin exposicion).
+ *  - tunnelmole: tunel publico gratis (URL aleatoria) — LEGACY.
+ *  - relay: mailbox HTTP propio (harness.tamnora.com) — LEGACY.
+ *
+ * Los tuneles publicos se retiran en la proxima version. `tunnelmole` se
+ * conserva solo para el feature de `preview`; `startRelay` esta condenado.
  */
 
 function killTree(child) {
@@ -32,7 +37,9 @@ export function tunnelState() {
   let state = null;
   try {
     const parsed = JSON.parse(readFileSync(statePath, 'utf8'));
-    if (parsed?.pid && pidAlive(parsed.pid)) state = parsed;
+    // Tailscale es una red privada que entra por loopback: no es un tunel
+    // publico, asi que no debe degradar los guards locales (`localOk`).
+    if (parsed?.provider !== 'tailscale' && parsed?.pid && pidAlive(parsed.pid)) state = parsed;
   } catch {
     /* sin bridge */
   }
@@ -109,6 +116,7 @@ function spawnTunnel(bin, args, opts = {}) {
   });
 }
 
+// LEGACY: proveedor legacy de `bridge`; se conserva para el feature `preview`.
 export function startTunnelmole(port, opts = {}) {
   return spawnTunnel('npx', ['--yes', 'tunnelmole', String(port)], {
     ...opts,
@@ -123,7 +131,120 @@ export function startTunnelmole(port, opts = {}) {
  * Relay propio (harness.tamnora.com): mailbox HTTP sobre cPanel (solo PHP).
  * El daemon no recibe conexiones: llama hacia afuera (a=poll), ejecuta cada
  * request contra el server local y empuja las respuestas (a=push).
+ *
+ * LEGACY / condenado: se retira en la proxima version (usar tailscale).
  */
+/**
+ * Tailscale: VPN mesh (WireGuard). `tailscale serve` publica HTTPS dentro del
+ * tailnet reenviando a loopback, asi que no hay exposicion publica y las
+ * peticiones siguen siendo "locales" para el server. Proveedor recomendado.
+ */
+function runTailscale(args, opts = {}) {
+  const timeoutMs = opts.timeoutMs || 15000;
+  return new Promise((resolve, reject) => {
+    let child;
+    try {
+      child = spawn('tailscale', args, {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        windowsHide: true,
+        shell: process.platform === 'win32',
+      });
+    } catch (err) {
+      reject(err);
+      return;
+    }
+    let out = '';
+    let err = '';
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      killTree(child);
+      reject(new Error(`tailscale ${args.join(' ')} no respondio (${Math.round(timeoutMs / 1000)} s).`));
+    }, timeoutMs);
+    child.stdout.on('data', (data) => {
+      out += String(data);
+    });
+    child.stderr.on('data', (data) => {
+      err += String(data);
+    });
+    child.on('error', (error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(new Error(`no se pudo ejecutar tailscale (${error.message}). Instalalo: https://tailscale.com/download`));
+    });
+    child.on('exit', (code) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (code === 0) resolve({ stdout: out, stderr: err });
+      else {
+        const detail = err.trim() ? `: ${err.trim().slice(0, 200)}` : '';
+        reject(new Error(`tailscale ${args.join(' ')} fallo (codigo ${code})${detail}`));
+      }
+    });
+  });
+}
+
+/** Interpreta `tailscale status --json`: nombre DNS del nodo e IPv4 del tailnet. */
+export function parseTailscaleStatus(json) {
+  const data = typeof json === 'string' ? JSON.parse(json) : json ?? {};
+  const dnsName = String(data?.Self?.DNSName ?? '').replace(/\.$/, '');
+  const ipv4 = String((data?.Self?.TailscaleIPs ?? []).find((ip) => !String(ip).includes(':')) ?? '');
+  return { dnsName, ipv4, connected: Boolean(dnsName) };
+}
+
+export async function startTailscaleServe(port, opts = {}) {
+  const log = opts.log ?? (() => {});
+  let status;
+  try {
+    status = await runTailscale(['status', '--json']);
+  } catch (error) {
+    throw new Error(`tailscale no esta disponible: ${error.message}`);
+  }
+  let parsed;
+  try {
+    parsed = parseTailscaleStatus(status.stdout);
+  } catch {
+    throw new Error('no pude interpretar `tailscale status --json`.');
+  }
+  if (!parsed.connected) {
+    throw new Error('Tailscale no esta conectado. Inicia sesion con `tailscale up`.');
+  }
+  const backend = `http://127.0.0.1:${port}`;
+  try {
+    await runTailscale(['serve', '--bg', backend], { timeoutMs: 30000 });
+  } catch (first) {
+    try {
+      await runTailscale(['serve', '--bg', String(port)], { timeoutMs: 30000 });
+    } catch {
+      throw new Error(`no pude publicar con \`tailscale serve\`: ${first.message}`);
+    }
+  }
+  const url = `https://${parsed.dnsName}`;
+  log(`tailscale: ${url} -> ${backend}`);
+  return {
+    url,
+    provider: 'tailscale',
+    pid: 0,
+    child: null,
+    probeUrl: `${url}/api/health`,
+    stop: () => runTailscale(['serve', 'reset']).catch(() => {}),
+  };
+}
+
+/** Estado de Tailscale (lanza si no esta instalado o no responde). */
+export async function probeTailscale() {
+  const { stdout } = await runTailscale(['status', '--json']);
+  return parseTailscaleStatus(stdout);
+}
+
+/** Quita toda la configuracion de `tailscale serve` de este nodo. */
+export function resetTailscaleServe() {
+  return runTailscale(['serve', 'reset'], { timeoutMs: 30000 });
+}
+
 export function startRelay(port, opts = {}) {
   const relayUrl = String(opts.relayUrl ?? '').replace(/\/+$/, '');
   const token = String(opts.token ?? '');
@@ -268,6 +389,7 @@ export function startRelay(port, opts = {}) {
 export async function startTunnel(port, provider = 'tunnelmole', opts = {}) {
   const p = String(provider || 'tunnelmole').toLowerCase();
   if (p === 'none' || p === 'off' || p === '') return { url: '', provider: 'none', pid: 0, stop: () => {} };
+  if (p === 'tailscale' || p === 'ts') return startTailscaleServe(port, opts);
   if (p === 'tunnelmole' || p === 'tmole') return startTunnelmole(port, opts);
   if (p === 'relay') return startRelay(port, opts);
   throw new Error(`proveedor de tunel no soportado: ${provider}`);

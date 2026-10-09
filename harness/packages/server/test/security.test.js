@@ -74,6 +74,21 @@ test('localOk exige loopback en remoteAddress y sin tunel activo', async () => {
   }
 });
 
+test('un bridge de tailscale no degrada localOk (red privada por loopback)', async () => {
+  const { instance } = await startServer();
+  try {
+    await writeFile(
+      bridgeStatePath(),
+      `${JSON.stringify({ pid: process.pid, url: 'https://pc.tailnet.ts.net', provider: 'tailscale', port: 4517 })}\n`
+    );
+    await new Promise((r) => setTimeout(r, 1100));
+    assert.ok(localOk({ socket: { remoteAddress: '127.0.0.1' } }), 'loopback sigue siendo local con tailscale');
+  } finally {
+    await clearTunnel();
+    await instance.close();
+  }
+});
+
 test('POST /api/shell responde 403 mientras el tunel esta activo', async () => {
   const { instance, base } = await startServer();
   try {

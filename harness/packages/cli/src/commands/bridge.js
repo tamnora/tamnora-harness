@@ -18,8 +18,19 @@ import {
   tailLines,
   bridgeLogPath,
 } from '../lib/daemon.js';
-import { startTunnel } from '../lib/tunnel.js';
+import { startTunnel, probeTailscale, resetTailscaleServe } from '../lib/tunnel.js';
 import { qrTerminal } from '../lib/qr.js';
+
+// Tuneles publicos legacy: se retiran en la proxima version. `tunnelmole` se
+// conserva solo para el feature de `preview` (no como proveedor de `bridge`).
+const LEGACY_PROVIDERS = new Set(['tunnelmole', 'tmole', 'relay']);
+
+function warnLegacy(provider) {
+  const p = String(provider).toLowerCase();
+  if (!LEGACY_PROVIDERS.has(p)) return;
+  console.log(`Aviso: "${p}" es legacy (tunel publico) y se retirara en la proxima version.`);
+  console.log('El camino recomendado es --tunnel tailscale (VPN privada).');
+}
 
 const OPTIONS = {
   start: { type: 'boolean' },
@@ -64,7 +75,7 @@ function resolve(values) {
   const app = ensureApp();
   return {
     port: num(values.port, app.port || 4517),
-    provider: String(values.tunnel || app.tunnel?.provider || 'tunnelmole').toLowerCase(),
+    provider: String(values.tunnel || app.tunnel?.provider || 'tailscale').toLowerCase(),
     app,
   };
 }
@@ -87,7 +98,7 @@ function ensureRelayConfig(app) {
 async function cmdStart(values) {
   const { port, provider } = resolve(values);
   if (provider === 'none') {
-    console.error('El tunel esta desactivado (provider "none"). Usa --tunnel tunnelmole.');
+    console.error('El tunel esta desactivado (provider "none"). Usa --tunnel tailscale (recomendado) o --tunnel tunnelmole.');
     return 1;
   }
 
@@ -100,6 +111,20 @@ async function cmdStart(values) {
     console.error('Si igual queres abrirlo sin proteccion: tamnora bridge --insecure');
     return 1;
   }
+
+  if (provider === 'tailscale' || provider === 'ts') {
+    try {
+      const status = await probeTailscale();
+      if (!status.connected) throw new Error('Tailscale no esta conectado. Inicia sesion con `tailscale up`.');
+    } catch (error) {
+      console.error(error.message);
+      console.error('Instala Tailscale (https://tailscale.com/download) o usa --tunnel tunnelmole (legacy).');
+      return 1;
+    }
+  } else {
+    warnLegacy(provider);
+  }
+
   if (provider === 'tunnelmole' || provider === 'tmole') {
     console.log('Aviso: tunnelmole gratuito admite una sola conexion; si abriste el');
     console.log('preview de la consola, cerralo (o el bridge) antes de usar el otro.');
@@ -117,7 +142,7 @@ async function cmdStart(values) {
   if (process.env.TAMNORA_HOME) args.push('--home', process.env.TAMNORA_HOME);
   if (values.verbose) args.push('--verbose');
   const { child, isDead } = spawnDetached(args, { envFlag: 'TAMNORA_BRIDGE_CHILD' });
-  console.log(`Abriendo tunel (${provider}) en el puerto ${port}...`);
+  console.log(`Abriendo acceso remoto (${provider}) en el puerto ${port}...`);
 
   const state = await waitForState(() => readBridgeState(), {
     childPid: child.pid,
@@ -128,7 +153,7 @@ async function cmdStart(values) {
   if (!state) {
     const tail = tailLines(bridgeLogPath(), 8);
     if (tail) console.log(tail);
-    console.log('No pude abrir el tunel. Revisa: tamnora bridge --status');
+    console.log('No pude abrir el acceso remoto. Revisa: tamnora bridge --status');
     return 1;
   }
   printStatus(state, true);
@@ -141,8 +166,53 @@ function relayConsoleUrl(extra) {
   return `${base}/console/?t=${extra.token}`;
 }
 
+/**
+ * Tailscale es configuracion persistente (`tailscale serve`), no un proceso:
+ * no hay health-check ni bucle de reconexion, solo esperar la senal de apagado.
+ */
+async function runTailscaleForeground(values, port) {
+  const log = createFileLogger(bridgeLogPath());
+  let tun;
+  try {
+    tun = await startTunnel(port, 'tailscale', { log, verbose: values.verbose });
+  } catch (error) {
+    log(`ERROR: ${error.message}`);
+    console.error(error.message);
+    return 1;
+  }
+  writeBridgeState({
+    pid: process.pid,
+    url: tun.url,
+    provider: 'tailscale',
+    port,
+    childPid: 0,
+    startedAt: new Date().toISOString(),
+  });
+  printStatus(readBridgeState(), true);
+  log(`Tailscale: ${tun.url}`);
+  // Sin proceso hijo ni timers, el event loop quedaria vacio y node saldria:
+  // un timer referenced mantiene vivo al supervisor hasta la senal de apagado.
+  await new Promise((resolve) => {
+    const keepAlive = setInterval(() => {}, 1 << 30);
+    const stop = () => {
+      clearInterval(keepAlive);
+      resolve();
+    };
+    process.once('SIGINT', stop);
+    process.once('SIGTERM', stop);
+  });
+  try {
+    await tun.stop?.();
+  } catch {
+    /* nada */
+  }
+  clearBridgeState();
+  return 0;
+}
+
 async function runForeground(values) {
   const { port, provider, app } = resolve(values);
+  if (provider === 'tailscale' || provider === 'ts') return runTailscaleForeground(values, port);
   const log = createFileLogger(bridgeLogPath());
   const extra = { provider };
   if (provider === 'relay') {
@@ -266,6 +336,14 @@ async function cmdReload(values) {
 async function cmdStop() {
   const state = readBridgeState();
   const stopped = [];
+  if (state?.provider === 'tailscale') {
+    try {
+      await resetTailscaleServe();
+      stopped.push('tailscale serve');
+    } catch (error) {
+      console.log(`No pude ejecutar tailscale serve reset: ${error.message}`);
+    }
+  }
   // Mata el supervisor y tambien el proceso del tunel (aunque el supervisor
   // haya muerto y haya quedado huerfano).
   if (state?.pid && pidAlive(state.pid)) {
@@ -300,6 +378,7 @@ function printStatus(state, withQr = false) {
   console.log(`Bridge corriendo (pid ${state.pid})`);
   console.log(`  url     : ${shown}`);
   console.log(`  proveedor: ${state.provider}   puerto local: ${state.port}`);
+  if (state.provider === 'tailscale') console.log('  red     : privada (tailnet; solo tus dispositivos)');
   console.log(`  casa    : ${homeDir()}`);
   if (withQr && state.url) {
     const art = qrTerminal(shown, 2);
@@ -314,22 +393,23 @@ function printStatus(state, withQr = false) {
 function printHelp() {
   console.log(`Uso: tamnora bridge [accion] [opciones]
 
-Abre un tunel publico (tunnelmole) hacia el server local para trabajar remoto.
+Da acceso remoto al server local y muestra la URL + QR.
 
 Acciones:
-  --start           Abre el tunel en segundo plano + QR (default)
-  --reload          Reinicia el tunel
-  --stop            Cierra el tunel
-  --status          Estado y URL publica
+  --start           Abre el acceso en segundo plano + QR (default)
+  --reload          Reinicia
+  --stop            Cierra
+  --status          Estado y URL
   --foreground      Corre en primer plano (debug)
 
 Opciones:
-  --tunnel <prov>   Proveedor (default: el de app.json; hoy: tunnelmole o relay)
-  --port <n>        Puerto local a exponer (default: el del server)
-  --home <path>     Casa de Tamnora (default: TAMNORA_HOME o datos del sistema)
-  --insecure        Permitir el tunel sin usuario configurado (peligroso)
+  --tunnel <prov>   Proveedor (default: el de app.json; hoy: tailscale)
+                    tailscale  VPN privada via \`tailscale serve\` (recomendado)
+                    tunnelmole tunel publico gratis, URL aleatoria (legacy*)
+                    relay      mailbox propio en harness.tamnora.com (legacy*)
 
-Relay propio (app.json -> tunnel: { provider: "relay", relayUrl, token }): URLs
-estables via https://harness.tamnora.com; el QR abre la consola agregada con el
-token ya puesto.`);
+Tailscale requiere instalarlo y estar logueado (https://tailscale.com/download).
+
+* Los tuneles publicos (tunnelmole/relay) se retiran en la proxima version.
+  tunnelmole se conserva solo para el feature de "preview".`);
 }

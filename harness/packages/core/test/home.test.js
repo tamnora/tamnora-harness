@@ -48,6 +48,15 @@ test('ensureApp creates app.json with a secret and roundtrips', async () => {
   assert.equal(readApp().port, 4599);
 });
 
+test('readApp migra un tunnelmole guardado a tailscale (legacy)', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'tamnora-home-'));
+  setHome(dir);
+  const app = ensureApp();
+  app.tunnel = { ...app.tunnel, provider: 'tunnelmole' };
+  writeApp(app);
+  assert.equal(readApp().tunnel.provider, 'tailscale');
+});
+
 test('migrateLegacyDb copies the legacy project database to the global home', async () => {
   const home = await mkdtemp(path.join(tmpdir(), 'tamnora-home-'));
   const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-cwd-'));

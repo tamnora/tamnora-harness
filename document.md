@@ -104,7 +104,7 @@ Override con `TAMNORA_HOME` o `--home`. Contenido:
   tamnora.db        # base SQLite global (WAL)
   runtime.json      # server en ejecución (pid, url, cwd, ...)
   .tamnora.pid      # pid del server
-  bridge.json       # estado del túnel público
+  bridge.json       # estado del acceso remoto (tailscale/legacy)
   logs/
     server.log
     bridge.log
@@ -167,7 +167,7 @@ Códigos de salida: `0` OK, `1` error, `130` cancelado por el usuario (SIGINT).
 | `tamnora serve` | Consola web en primer plano |
 | `tamnora server [...]` | Server como servicio (daemon) |
 | `tamnora user [...]` | Usuario local (login del server) |
-| `tamnora bridge [...]` | Túnel público (tunnelmole) + QR |
+| `tamnora bridge [...]` | Acceso remoto (tailscale por default) + QR |
 | `tamnora autostart install\|remove` | Arranque automático del server |
 | `tamnora doctor` | Verifica Node, casa, puerto y base |
 | `tamnora update` | Busca/instala una versión nueva |
@@ -379,7 +379,7 @@ Al cambiar el usuario se **detiene** el server; hay que arrancarlo de nuevo.
 
 ### 4.12 `bridge`
 
-Túnel público (tunnelmole) hacia el server local, con QR en terminal.
+Acceso remoto al server local, con QR en terminal.
 
 ```
 tamnora bridge [accion] [opciones]
@@ -387,20 +387,27 @@ tamnora bridge [accion] [opciones]
 
 | Acción | Descripción |
 |---|---|
-| `--start` | Abre el túnel en segundo plano + QR (default) |
-| `--reload` | Reinicia el túnel |
-| `--stop` | Cierra el túnel (incluida la instancia huérfana) |
-| `--status` | Estado y URL pública |
+| `--start` | Abre el acceso en segundo plano + QR (default) |
+| `--reload` | Reinicia |
+| `--stop` | Cierra (incluida la instancia huérfana) |
+| `--status` | Estado y URL |
 | `--foreground` / `--stream` | Primer plano (debug) |
 
 | Opción | Descripción |
 |---|---|
-| `--tunnel <prov>` | Proveedor (default: `app.json`; hoy `tunnelmole`) |
+| `--tunnel <prov>` | Proveedor (default: `app.json`; hoy `tailscale`) |
 | `--port <n>` | Puerto local a exponer (default: el del server) |
 | `--home <path>` | Casa de Tamnora |
+| `--insecure` | Permitir el acceso sin usuario configurado (peligroso) |
 | `--verbose` | Reenvía la salida del túnel |
 
-Es **independiente** del server: `server --stop` no baja el túnel.
+Proveedores: `tailscale` (VPN privada via `tailscale serve`; default y
+recomendado), `tunnelmole` y `relay` (**legacy**, túneles públicos; **se retiran
+en la próxima versión**; `tunnelmole` se conserva solo para `preview`). Tailscale
+entra por loopback, así que `tunnelState()` lo ignora y los guards locales
+siguen confiando.
+
+Es **independiente** del server: `server --stop` no baja el acceso remoto.
 
 ---
 
@@ -649,7 +656,7 @@ migrateLegacyDb(cwd = process.cwd()): string
 
 ```js
 // config/app.js
-DEFAULT_APP     // { port: 4517, host: '127.0.0.1', tunnel: { provider: 'tunnelmole', domain: '' }, authSecret: '', user: null }
+DEFAULT_APP     // { port: 4517, host: '127.0.0.1', tunnel: { provider: 'tailscale', domain: '' }, authSecret: '', user: null }
 randomToken(bytes = 32): string
 readApp(), writeApp(app), ensureApp()
 ```
@@ -1263,7 +1270,7 @@ Ver `harness/tamnora.example.json`.
 {
   "port": 4517,
   "host": "127.0.0.1",
-  "tunnel": { "provider": "tunnelmole", "domain": "" },
+  "tunnel": { "provider": "tailscale", "domain": "" },
   "authSecret": "<random>",
   "user": { "name": "…", "password": { "algo": "scrypt", "salt": "…", "hash": "…", "keylen": 64 }, "pv": 1, "created": "…", "updated": "…" }
 }
@@ -1361,14 +1368,18 @@ tamnora mcp
 tamnora run "eco hola"
 ```
 
-### 15.3 Server + túnel + celular
+### 15.3 Server + acceso remoto + celular
 
 ```bash
+# Requisito (recomendado): Tailscale instalado y logueado en la PC y el celu
 tamnora user --name yo --password unaClaveLarga
 tamnora server --init
-tamnora bridge --start
-# escanear el QR (o abrir la URL pública) → login
+tamnora bridge --start          # proveedor tailscale (default)
+# escanear el QR (o abrir https://<pc>.<tailnet>.ts.net) → login
 ```
+
+Sin Tailscale, un túnel público **legacy** (se retira en la próxima versión):
+`tamnora bridge --start --tunnel tunnelmole`.
 
 ### 15.4 Evaluación
 

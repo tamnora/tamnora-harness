@@ -5,6 +5,24 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [Unreleased]
+
+### Agregado
+
+- **Acceso remoto con Tailscale**: nuevo proveedor `tailscale` para `tamnora
+  bridge` (default). Levanta `tailscale serve` y publica HTTPS dentro del tailnet
+  reenviando a loopback, asi que la velocidad es casi local, no hay exposicion
+  publica y la consola + tools funcionan como en local (una sola base, sin sync).
+  `tunnelState()` ignora este proveedor para que los guards locales sigan
+  confiando; `bridge --start/--stop/--status` y el QR lo soportan.
+
+### Obsoleto
+
+- Los tuneles publicos `tunnelmole` y `relay` quedan como **legacy** (`bridge`
+  avisa al usarlos) y **se retiran en la proxima version**. Hasta entonces siguen
+  funcionales; el relay (`harness.tamnora.com`) continua online. `tunnelmole` se
+  conserva solo para el feature de `preview`.
+
 ## [0.9.6] - 2026-10-08
 
 ### Cambios

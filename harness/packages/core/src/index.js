@@ -94,7 +94,18 @@ export {
   registryServerToConfig,
   normalizeMcpConfig,
 } from './mcp/registry.js';
-export { parseTunnelmoleUrls, startTunnelmole, startRelay, startTunnel, tunnelState, tunnelActive } from './tunnel.js';
+export {
+  parseTunnelmoleUrls,
+  parseTailscaleStatus,
+  probeTailscale,
+  resetTailscaleServe,
+  startTailscaleServe,
+  startTunnelmole,
+  startRelay,
+  startTunnel,
+  tunnelState,
+  tunnelActive,
+} from './tunnel.js';
 export {
   TRUSTED_CLIENT_TOKEN,
   EDGE_VERSION,
