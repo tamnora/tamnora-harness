@@ -25,6 +25,9 @@ function normalizeLang(lang) {
   if (value === 'javascript' || value === 'mjs' || value === 'cjs') return 'js';
   if (value === 'shell' || value === 'zsh' || value === 'console') return 'bash';
   if (value === 'yml' || value === 'yaml') return 'yaml';
+  if (value === 'htm') return 'html';
+  if (value === 'svg') return 'xml';
+  if (value === 'scss' || value === 'less') return 'css';
   return value;
 }
 
@@ -32,9 +35,8 @@ function wrap(cls, text) {
   return `<span class="${cls}">${escapeHtml(text)}</span>`;
 }
 
-/** Minimal tokenizer: comments, strings, numbers and keywords. Best effort. */
-export function highlight(code, lang) {
-  const language = normalizeLang(lang);
+/** Tokenizer generico: comentarios, strings, numeros y keywords. Best effort. */
+function highlightCode(code, language) {
   const keywords = new Set((KEYWORDS[language] ?? '').split(/\s+/).filter(Boolean));
   const pattern =
     /(\/\/[^\n]*|#[^\n]*|\/\*[\s\S]*?\*\/)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)|(\b\d[\d._]*\b)|([A-Za-z_$][\w$]*)/g;
@@ -53,6 +55,58 @@ export function highlight(code, lang) {
     last = match.index + full.length;
   }
   return out + escapeHtml(code.slice(last));
+}
+
+/** Resaltado de HTML/XML: comentarios, tags, atributos y strings. */
+function highlightMarkup(code) {
+  const pattern =
+    /(<!--[\s\S]*?-->)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(<\/?)([A-Za-z][\w:.-]*)|([A-Za-z_:][-A-Za-z0-9_:.]*)(?=\s*=)|(\/?>)/g;
+  let out = '';
+  let last = 0;
+  let match;
+  while ((match = pattern.exec(code))) {
+    out += escapeHtml(code.slice(last, match.index));
+    const [full, comment, str, bracket, tag, attr, close] = match;
+    if (comment) out += wrap('tok-comment', comment);
+    else if (str) out += wrap('tok-string', str);
+    else if (bracket) out += wrap('tok-punct', bracket) + (tag ? wrap('tok-tag', tag) : '');
+    else if (attr) out += wrap('tok-attr', attr);
+    else if (close) out += wrap('tok-punct', close);
+    else out += escapeHtml(full);
+    last = match.index + full.length;
+  }
+  return out + escapeHtml(code.slice(last));
+}
+
+/** Resaltado de CSS: comentarios, selectores, propiedades, at-rules y valores. */
+function highlightCss(code) {
+  const pattern =
+    /(\/\*[\s\S]*?\*\/)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(@[A-Za-z-]+)|(#[0-9a-fA-F]{3,8}\b)|(\b-?\d[\d.]*(?:px|em|rem|%|vh|vw|vmin|vmax|s|ms|fr|deg|ch|pt|ex)?\b)|([.#][A-Za-z_][\w-]*)|([-\w]+)(?=\s*:)/g;
+  let out = '';
+  let last = 0;
+  let match;
+  while ((match = pattern.exec(code))) {
+    out += escapeHtml(code.slice(last, match.index));
+    const [full, comment, str, at, color, num, selector, prop] = match;
+    if (comment) out += wrap('tok-comment', full);
+    else if (str) out += wrap('tok-string', full);
+    else if (at) out += wrap('tok-tag', full);
+    else if (color) out += wrap('tok-number', full);
+    else if (num) out += wrap('tok-number', full);
+    else if (selector) out += wrap('tok-selector', full);
+    else if (prop) out += wrap('tok-attr', full);
+    else out += escapeHtml(full);
+    last = match.index + full.length;
+  }
+  return out + escapeHtml(code.slice(last));
+}
+
+/** Minimal highlighter: best effort, always HTML-escaped. */
+export function highlight(code, lang) {
+  const language = normalizeLang(lang);
+  if (language === 'html' || language === 'xml') return highlightMarkup(code);
+  if (language === 'css') return highlightCss(code);
+  return highlightCode(code, language);
 }
 
 function inline(text) {

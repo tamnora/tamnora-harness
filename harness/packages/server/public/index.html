@@ -37,7 +37,7 @@
   </head>
   <body>
     <header class="topbar">
-      <div class="brand"><span class="logo"><img src="/icons/logo.png" alt="Tamnora" /></span> <span class="ver">v0.11.2</span></div>
+      <div class="brand"><span class="logo"><img src="/icons/logo.png" alt="Tamnora" /></span> <span id="topbar-section" class="topbar-section">chat</span> <span class="ver">v0.11.2</span></div>
       <nav class="tabs">
         <button class="tab active" data-tab="chat">chat</button>
         <button class="tab" data-tab="providers">proveedores</button>
@@ -350,7 +350,10 @@
                 </button>
               </div>
             </div>
-            <pre id="file-content" class="file-preview"></pre>
+            <div id="file-code" class="code-view">
+              <pre id="file-gutter" class="code-gutter" aria-hidden="true"></pre>
+              <pre id="file-content" class="file-preview"></pre>
+            </div>
             <div id="file-render" class="file-render text" hidden></div>
             <div id="file-stage" class="preview-stage" data-device="auto" hidden>
               <iframe id="file-frame" class="file-frame" title="vista previa del archivo"></iframe>

@@ -1,6 +1,6 @@
 // Tamnora console — dependency-free client for the harness server (terminal theme).
 
-import { renderMarkdown, speechText } from './markdown.js';
+import { renderMarkdown, speechText, highlight } from './markdown.js';
 import { streamSse, followRun } from './runStream.js';
 import { diffState, pollDelayMs, localState, summarizeArgs } from './reconcile.js';
 
@@ -21,8 +21,10 @@ const state = {
   panes: new Map(),
   tabOrder: [],
   activeTab: null,
-  collapsedGroups: new Set(),
   queues: new Map(),
+  // Grupos de sesiones abiertos a mano. Arranca vacio y NO se persiste: el
+  // sidebar siempre empieza con todas las carpetas sin expandir.
+  expandedGroups: new Set(),
   // Sesiones con un run vivo segun el canal global de eventos. El sidebar lo
   // usa para el punto de actividad antes de abrir la sesion.
   remoteActive: new Set(),
@@ -173,6 +175,7 @@ const storage = {
 const moreTab = $('#more-tab');
 const moreMenu = $('#more-menu');
 const moreTabLabel = $('#more-tab-label');
+const topbarSection = $('#topbar-section');
 
 const TAB_LABELS = { chat: 'chat', providers: 'proveedores', ajustes: 'ajustes', eval: 'eval', runs: 'runs' };
 
@@ -186,6 +189,7 @@ function activateTab(name) {
     .querySelectorAll('.tab[data-tab], #more-menu button[data-tab]')
     .forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
   if (moreTabLabel) moreTabLabel.textContent = TAB_LABELS[name] || name;
+  if (topbarSection) topbarSection.textContent = TAB_LABELS[name] || name;
   moreTab.classList.toggle('active', name === 'eval' || name === 'runs');
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
   hideMoreMenu();
@@ -663,7 +667,6 @@ function initLayout() {
   const widths = storage.getJson('tamnora-panel-widths', {}) || {};
   if (Number(widths.sidebar)) panels.sidebar.width = Math.min(panels.sidebar.max, Math.max(panels.sidebar.min, widths.sidebar));
   if (Number(widths.explorer)) panels.explorer.width = Math.min(panels.explorer.max, Math.max(panels.explorer.min, widths.explorer));
-  state.collapsedGroups = new Set(storage.getJson('tamnora-collapsed-groups', []) || []);
   // En movil el panel arranca cerrado (drawer); en desktop, la preferencia guardada.
   applyPanelWidths();
   attachResizer(panels.sidebar);
@@ -1573,10 +1576,6 @@ function basename(p) {
   return text.split(/[\\/]/).pop() || text;
 }
 
-function persistCollapsedGroups() {
-  storage.setJson('tamnora-collapsed-groups', [...state.collapsedGroups]);
-}
-
 // Pestañas cerradas desde el último reporte: para que el server las olvide ya,
 // sin esperar el TTL de presencia.
 const presenceClosed = new Set();
@@ -1611,9 +1610,10 @@ function renderSessions(sessions) {
   for (const [key, items] of groups) {
     const groupLi = el('li', 'session-group');
     const head = el('div', 'group-head');
-    const collapsed = state.collapsedGroups.has(key);
+    const open = state.expandedGroups.has(key);
+    head.classList.toggle('open', open);
     const twisty = el('span', 'tw');
-    twisty.appendChild(icon(collapsed ? 'chevron-right' : 'chevron-down', 14));
+    twisty.appendChild(icon(open ? 'chevron-down' : 'chevron-right', 14));
     head.append(twisty, icon('folder', 15, 'fi'), el('span', 'gname', key ? basename(key) : 'sin carpeta'), el('span', 'gcount', String(items.length)));
     head.title = key || 'sesiones sin carpeta';
     const delGroup = el('button', 'group-del');
@@ -1627,19 +1627,23 @@ function renderSessions(sessions) {
     });
     head.appendChild(delGroup);
     const list = el('ul', 'group-sessions');
-    list.hidden = collapsed;
+    list.hidden = !open;
     head.addEventListener('click', () => {
-      const nowCollapsed = !state.collapsedGroups.has(key);
-      if (nowCollapsed) state.collapsedGroups.add(key);
-      else state.collapsedGroups.delete(key);
-      persistCollapsedGroups();
-      list.hidden = nowCollapsed;
+      const nowOpen = !state.expandedGroups.has(key);
+      if (nowOpen) state.expandedGroups.add(key);
+      else state.expandedGroups.delete(key);
+      head.classList.toggle('open', nowOpen);
+      list.hidden = !nowOpen;
       clear(twisty);
-      twisty.appendChild(icon(nowCollapsed ? 'chevron-right' : 'chevron-down', 14));
+      twisty.appendChild(icon(nowOpen ? 'chevron-down' : 'chevron-right', 14));
     });
     for (const session of items) {
       const li = el('li', `session-item${session.id === state.sessionId ? ' active' : ''}`);
-      li.appendChild(el('span', 'session-title', session.title || '(sin título)'));
+      const main = el('div', 'session-main');
+      main.appendChild(el('span', 'session-title', session.title || '(sin título)'));
+      const meta = [session.provider, session.model].filter(Boolean).join(' / ');
+      if (meta) main.appendChild(el('span', 'session-sub', meta));
+      li.appendChild(main);
       // Punto de actividad: el server lo dice en el listado, y el reconciliador
       // lo mantiene al dia si el run arranca despues de este render. El estado
       // "esperandote a vos" tiene su propio color: un run trabajando en otra
@@ -4931,7 +4935,7 @@ function refreshTwisty(li, open) {
   twisty.appendChild(icon(open ? 'chevron-down' : 'chevron-right', 14));
 }
 
-const filePreviewState = { current: null, kind: null, loaded: false, open: false, content: '' };
+const filePreviewState = { current: null, kind: null, lang: null, loaded: false, open: false, content: '' };
 
 const filePreviewTools = setupPreviewTools({
   container: $('#file-modal'),
@@ -4947,6 +4951,36 @@ function filePreviewKind(name) {
   return null;
 }
 
+const CODE_LANGS = {
+  js: 'js', mjs: 'js', cjs: 'js', jsx: 'js',
+  ts: 'ts', tsx: 'ts',
+  json: 'json',
+  css: 'css',
+  html: 'html', htm: 'html',
+  xml: 'xml', svg: 'xml',
+  yml: 'yaml', yaml: 'yaml',
+  sh: 'bash', bash: 'bash',
+  py: 'python',
+};
+
+function filePreviewLang(name) {
+  const ext = String(name ?? '').split('.').pop().toLowerCase();
+  return CODE_LANGS[ext] || null;
+}
+
+function renderCodeView(content, lang) {
+  const gutter = $('#file-gutter');
+  const node = $('#file-content');
+  if (!lang) {
+    node.textContent = content;
+    if (gutter) gutter.textContent = '';
+    return;
+  }
+  const lines = content.replace(/\r\n?/g, '\n').split('\n');
+  if (gutter) gutter.textContent = lines.map((_, i) => i + 1).join('\n');
+  node.innerHTML = highlight(content, lang);
+}
+
 async function openFilePreview(relPath, name) {
   const params = new URLSearchParams({ root: state.cwd, path: relPath });
   const data = await api(`/api/files/content?${params}`).catch((error) => {
@@ -4954,31 +4988,36 @@ async function openFilePreview(relPath, name) {
     return null;
   });
   if (!data) return;
+  const code = $('#file-code');
+  const lang = filePreviewLang(name);
+  filePreviewState.current = { relPath, name };
+  filePreviewState.kind = filePreviewKind(name);
+  filePreviewState.lang = lang;
+  filePreviewState.loaded = false;
+  filePreviewState.open = false;
+  filePreviewState.content = data.content;
+
   $('#file-title').textContent = name;
-  $('#file-meta').textContent = `${data.size} bytes`;
-  $('#file-content').textContent = data.content;
+  $('#file-meta').textContent = lang ? `${data.size} bytes · ${lang}` : `${data.size} bytes`;
+  renderCodeView(data.content, lang);
+  code.classList.toggle('has-lang', Boolean(lang));
 
   const toggle = $('#file-preview-toggle');
   const device = $('#file-device');
   const maxButton = $('#file-max');
   const modal = $('#file-modal');
-  filePreviewState.current = { relPath, name };
-  filePreviewState.kind = filePreviewKind(name);
-  filePreviewState.loaded = false;
-  filePreviewState.open = false;
-  filePreviewState.content = data.content;
 
   toggle.hidden = !filePreviewState.kind;
   toggle.textContent = 'vista previa';
   device.hidden = true;
   device.value = 'auto';
-  maxButton.hidden = true;
+  maxButton.hidden = false;
   $('#file-frame').src = 'about:blank';
   $('#file-stage').hidden = true;
   $('#file-render').hidden = true;
   $('#file-render').innerHTML = '';
-  $('#file-content').hidden = false;
-  modal.classList.remove('preview-maximized');
+  code.hidden = false;
+  filePreviewTools.setMax(false);
   filePreviewTools.applyDevice();
 
   modal.showModal();
@@ -4986,7 +5025,7 @@ async function openFilePreview(relPath, name) {
 
 $('#file-preview-toggle')?.addEventListener('click', async () => {
   const toggle = $('#file-preview-toggle');
-  const content = $('#file-content');
+  const code = $('#file-code');
   const stage = $('#file-stage');
   const frame = $('#file-frame');
   const render = $('#file-render');
@@ -4998,22 +5037,22 @@ $('#file-preview-toggle')?.addEventListener('click', async () => {
   filePreviewState.open = !filePreviewState.open;
   const off = () => {
     toggle.textContent = 'vista previa';
-    content.hidden = false;
+    code.hidden = false;
     stage.hidden = true;
     render.hidden = true;
     device.hidden = true;
-    maxButton.hidden = true;
+    maxButton.hidden = false;
     $('#file-modal').classList.remove('preview-maximized');
   };
   if (!filePreviewState.open) return off();
 
   if (filePreviewState.kind === 'markdown') {
     render.innerHTML = renderMarkdown(filePreviewState.content);
-    content.hidden = true;
+    code.hidden = true;
     stage.hidden = true;
     render.hidden = false;
     device.hidden = true;
-    maxButton.hidden = true;
+    maxButton.hidden = false;
     toggle.textContent = 'ver código';
     return;
   }
@@ -5035,7 +5074,7 @@ $('#file-preview-toggle')?.addEventListener('click', async () => {
     filePreviewTools.applyDevice();
   }
   toggle.textContent = 'ver código';
-  content.hidden = true;
+  code.hidden = true;
   render.hidden = true;
   stage.hidden = false;
 });

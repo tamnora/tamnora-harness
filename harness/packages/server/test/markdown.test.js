@@ -68,6 +68,23 @@ test('highlight escapes code content', () => {
   assert.equal(highlight('a < b', 'bash'), 'a &lt; b');
 });
 
+test('highlight resalta html: tags, atributos, strings y comentarios', () => {
+  const html = highlight('<a href="/x">hola</a><!-- nota -->', 'html');
+  assert.match(html, /tok-tag">a</);
+  assert.match(html, /tok-attr">href</);
+  assert.match(html, /tok-string">&quot;\/x&quot;</);
+  assert.match(html, /tok-comment">&lt;!-- nota --&gt;</);
+  assert.ok(!html.includes('<a '));
+});
+
+test('highlight resalta css: selectores, propiedades, colores y medidas', () => {
+  const css = highlight('.btn { color: #fff; width: 10px; }', 'css');
+  assert.match(css, /tok-selector">\.btn</);
+  assert.match(css, /tok-attr">color</);
+  assert.match(css, /tok-number">#fff</);
+  assert.match(css, /tok-number">10px</);
+});
+
 test('speechText saca bloques de codigo y tablas', () => {
   const md = [
     'Te dejo el resumen.',
