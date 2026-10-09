@@ -101,7 +101,6 @@ export {
   resetTailscaleServe,
   startTailscaleServe,
   startTunnelmole,
-  startRelay,
   startTunnel,
   tunnelState,
   tunnelActive,

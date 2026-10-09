@@ -20,12 +20,10 @@ asi que se lo debe tratar como codigo con acceso a tu usuario.
   **usuario** con contrasena fuerte (defensa en profundidad). Como entra por
   loopback, una vez autenticado se alcanza toda la consola y las tools
   (explorador de archivos, shell, git): tratalo como acceso completo a tu PC.
-- **Tuneles publicos (legacy: tunnelmole / relay, se retiran en la proxima
-  version)**: la URL es accesible desde Internet. Configura un **usuario** con
-  **contrasena fuerte**; nunca expongas un server sin login. El tunnel reenvia
-  por loopback, de modo que una vez autenticado se alcanza toda la consola:
-  tratalo como acceso completo a tu maquina. Cierra el tunnel (`tamnora bridge
-  --stop`) cuando no lo uses.
+- **Tuneles publicos (retirados)**: las versiones anteriores usaban tunnelmole y
+  un relay propio para exponer la consola desde Internet. Se retiraron; el acceso
+  remoto hoy es solo por Tailscale. `tunnelmole` sobrevive unicamente para el
+  feature de *preview* de dev servers, que no expone la consola.
 - **Credenciales**: las API keys de proveedores se guardan en la base SQLite de
   la casa local (fuera del repo) **en texto plano**; protege el archivo con los
   permisos del sistema. Para no persistirlas, usa `"apiKey": "env:VAR"` y

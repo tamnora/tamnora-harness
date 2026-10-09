@@ -144,11 +144,10 @@ corre en modo local sin login. Al cambiar el usuario se detiene el server
 
 ### Acceso remoto
 
-La via recomendada es **Tailscale** (VPN mesh privada, rapida y sin exponer nada
-a Internet). El server sigue escuchando en `127.0.0.1`; `tailscale serve`
-publica HTTPS dentro del tailnet y reenvia por loopback, asi que la consola y
-todas las tools funcionan igual que en local, sin sincronizar datos (una sola
-base SQLite).
+El acceso remoto usa **Tailscale** (VPN mesh privada, rapida y sin exponer nada a
+Internet). El server sigue escuchando en `127.0.0.1`; `tailscale serve` publica
+HTTPS dentro del tailnet y reenvia por loopback, asi que la consola y todas las
+tools funcionan igual que en local, sin sincronizar datos (una sola base SQLite).
 
 ```bash
 # 1. Instalar Tailscale en esta PC y en el dispositivo remoto (misma cuenta)
@@ -156,7 +155,7 @@ base SQLite).
 tamnora user --name yo --password unaClaveLarga
 
 # 2. Server + acceso remoto
-tamnora bridge --start          # proveedor default: tailscale (URL + QR)
+tamnora bridge --start          # tailscale serve (URL + QR)
 tamnora bridge --status         # https://<pc>.<tailnet>.ts.net
 tamnora bridge --stop           # tailscale serve reset
 ```
@@ -165,14 +164,8 @@ tamnora bridge --stop           # tailscale serve reset
 Sigue protegido por el login del server: configura un usuario antes de exponerlo
 (ver [`SECURITY.md`](SECURITY.md)).
 
-Proveedores **legacy** (tuneles publicos; utiles solo si en el dispositivo remoto
-no podes instalar Tailscale). **Se retiran en la proxima version**; `tunnelmole`
-se conservara unicamente para el feature de *preview*:
-
-```bash
-tamnora bridge --start --tunnel tunnelmole   # tunel publico gratis, URL aleatoria
-tamnora bridge --start --tunnel relay        # mailbox propio (harness.tamnora.com)
-```
+Los tuneles publicos (tunnelmole, relay) fueron **retirados**; `tunnelmole` se
+conserva solo para el feature de *preview*.
 
 ### Telegram (canales de mensajeria)
 

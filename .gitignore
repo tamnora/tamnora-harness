@@ -31,7 +31,6 @@ Thumbs.db
 
 # Tamnora: estado local (SQLite, runs) y casa global
 .tamnora/
-.tamnora-relay/
 *.db
 *.db-wal
 *.db-shm
@@ -53,3 +52,4 @@ tamnora.json
 *.zip
 coverage/
 backups/
+website/images/

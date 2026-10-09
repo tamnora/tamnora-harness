@@ -9,12 +9,11 @@
 - `core/` — engine Node: agente, providers, tools, MCP, config, storage (SQLite), eval.
 - `cli/` — bin `tamnora` (run | eval | mcp | serve | init | REPL | TUI).
 - `server/` — HTTP + SSE sin dependencias + consola web (`public/`).
-- Acceso remoto: `tamnora bridge` levanta un proveedor de `lib/tunnel.js` y
-  muestra un QR (`lib/qr.js`). Default **tailscale** (VPN privada via
-  `tailscale serve`; entra por loopback y `tunnelState()` lo ignora, asi que los
-  guards locales siguen confiando). `tunnelmole` y `relay` quedan como
-  **legacy** (tuneles publicos) y **se retiran en la proxima version**;
-  `tunnelmole` se conserva solo para `preview`.
+- Acceso remoto: `tamnora bridge` usa **tailscale** (`tailscale serve`; entra por
+  loopback y `tunnelState()` lo ignora, asi que los guards locales siguen
+  confiando) y muestra un QR (`lib/qr.js`). Los tuneles publicos (tunnelmole,
+  relay) fueron **retirados**; `tunnelmole` se conserva solo para el feature
+  `preview`.
 
 El chat SPA (Tamnora Chat) es **otro repositorio** (`tamnora-chat`); no hay codigo
 compartido con este.
@@ -537,14 +536,6 @@ HTTP y stdio. `connectMcpServer` elige el transporte (`mcpTransport`): `{ "url":
 
 - Variables de entorno del harness se acceden con `envValue`/`getEnv` (`core/src/env.js`).
 - Las API keys nunca se hardcodean ni se commitean; van en `.tamnora/` o via `env:VAR`.
-- **Deploy del relay** (`harness.tamnora.com`) — **LEGACY, se retira en la
-  proxima version** (reemplazado por `tailscale`): credenciales FTPS de cPanel en
-  `.deploy.env` (gitignored), con `.deploy.env.example` como plantilla commiteable.
-  Mismo formato que el deploy de openbridge: `DEPLOY_PROTOCOL=ftps`,
-  `DEPLOY_HOST=ftp.tamnora.com`, `DEPLOY_PORT=21`, `DEPLOY_USER`, `DEPLOY_PASS`,
-  `DEPLOY_REMOTE`, `DEPLOY_INSECURE=1`. Nunca commitear el `.env` real.
-  cPanel no acepta conexiones entrantes: el relay solo sube archivos, el
-  tunel de datos va aparte.
 
 ## Estado y persistencia
 

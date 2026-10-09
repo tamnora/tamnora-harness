@@ -3,7 +3,6 @@
 import { renderMarkdown, speechText } from './markdown.js';
 import { streamSse, followRun } from './runStream.js';
 import { diffState, pollDelayMs, localState, summarizeArgs } from './reconcile.js';
-import { installRelayTransport, showRelayTokenGate } from './relayClient.js';
 
 const $ = (sel) => document.querySelector(sel);
 let csrfToken = '';
@@ -97,30 +96,7 @@ function icon(name, size = 16, className = '') {
 
 /* --- HTTP / SSE ---------------------------------------------------------- */
 
-// Tamnora Relay: cuando la consola se sirve desde harness.tamnora.com/console,
-// el page define `window.TAMNORA_RELAY = { base }` y todo el trafico /api pasa
-// por el mailbox del relay (relaClient). Sin esa variable es el harness local.
-const RELAY_CONFIG = window.TAMNORA_RELAY ?? null;
-const relayToken = RELAY_CONFIG
-  ? new URLSearchParams(location.search).get('t') || localStorage.getItem('tamnora-relay-token') || ''
-  : '';
-const relayTransport = RELAY_CONFIG
-  ? installRelayTransport({ base: RELAY_CONFIG.base, token: relayToken })
-  : null;
-
-if (RELAY_CONFIG && !relayTransport.enabled) {
-  showRelayTokenGate();
-  throw new Error('[relay] falta el token de acceso');
-}
-
 async function api(path, { method = 'GET', body, headers = {} } = {}) {
-  if (relayTransport?.enabled) {
-    return relayTransport.request(path, {
-      method,
-      body,
-      headers: method !== 'GET' && csrfToken ? { 'x-csrf': csrfToken, ...headers } : headers,
-    });
-  }
   const init = {};
   if (body) init['Content-Type'] = 'application/json';
   if (method !== 'GET' && csrfToken) init['x-csrf'] = csrfToken;
@@ -145,13 +121,10 @@ async function api(path, { method = 'GET', body, headers = {} } = {}) {
 }
 
 const streamPost = (url, body, onEvent, signal) =>
-  relayTransport?.enabled
-    ? relayTransport.stream(url, { method: 'POST', body, signal, headers: csrfToken ? { 'x-csrf': csrfToken } : {} }, onEvent)
-    : streamSse(url, { method: 'POST', body, csrf: csrfToken, signal }, onEvent);
+  streamSse(url, { method: 'POST', body, csrf: csrfToken, signal }, onEvent);
 
 /** SSE GET de la consola (/api/sessions/:id/stream, /api/events). */
-const openStream = (url, opts, onEvent) =>
-  relayTransport?.enabled ? relayTransport.stream(url, opts, onEvent) : streamSse(url, opts, onEvent);
+const openStream = (url, opts, onEvent) => streamSse(url, opts, onEvent);
 
 /* --- localStorage (todas las lecturas/escrituras pasan por aca) ------------ */
 
@@ -601,7 +574,7 @@ if (logout) {
     } catch {
       // igual salimos
     }
-    location.href = relayTransport?.enabled ? location.pathname : '/landing';
+    location.href = '/landing';
   });
 }
 

@@ -395,17 +395,15 @@ tamnora bridge [accion] [opciones]
 
 | Opción | Descripción |
 |---|---|
-| `--tunnel <prov>` | Proveedor (default: `app.json`; hoy `tailscale`) |
 | `--port <n>` | Puerto local a exponer (default: el del server) |
 | `--home <path>` | Casa de Tamnora |
 | `--insecure` | Permitir el acceso sin usuario configurado (peligroso) |
 | `--verbose` | Reenvía la salida del túnel |
 
-Proveedores: `tailscale` (VPN privada via `tailscale serve`; default y
-recomendado), `tunnelmole` y `relay` (**legacy**, túneles públicos; **se retiran
-en la próxima versión**; `tunnelmole` se conserva solo para `preview`). Tailscale
-entra por loopback, así que `tunnelState()` lo ignora y los guards locales
-siguen confiando.
+Usa **Tailscale** (VPN privada via `tailscale serve`): entra por loopback, así que
+`tunnelState()` lo ignora y los guards locales siguen confiando. Los túneles
+públicos (tunnelmole, relay) fueron **retirados**; `tunnelmole` se conserva solo
+para `preview`.
 
 Es **independiente** del server: `server --stop` no baja el acceso remoto.
 
@@ -1378,8 +1376,8 @@ tamnora bridge --start          # proveedor tailscale (default)
 # escanear el QR (o abrir https://<pc>.<tailnet>.ts.net) → login
 ```
 
-Sin Tailscale, un túnel público **legacy** (se retira en la próxima versión):
-`tamnora bridge --start --tunnel tunnelmole`.
+Los túneles públicos (tunnelmole, relay) fueron **retirados**; el acceso remoto
+requiere Tailscale.
 
 ### 15.4 Evaluación
 
