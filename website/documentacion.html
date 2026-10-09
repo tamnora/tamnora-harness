@@ -329,9 +329,16 @@ tamnora autostart install # arranque automático del server</code></pre>
                   <code class="inline">tamnora server --start</code>.
                 </p>
                 <p>
-                  Para abrirlo desde el celular, <code class="inline">tamnora bridge --start</code>
-                  abre un túnel (tunnelmole) y muestra la URL pública con un QR. Configurá un
-                  usuario antes de exponerlo.
+                  Para usarlo <strong>remoto</strong>, el camino recomendado es
+                  <strong>Tailscale</strong>: instalalo en esta PC y en el celular (con la misma
+                  cuenta) y corré <code class="inline">tamnora bridge --start</code>. Levanta
+                  <code class="inline">tailscale serve</code> y muestra una URL privada
+                  <code class="inline">https://&lt;pc&gt;.&lt;tailnet&gt;.ts.net</code> con QR.
+                  No expone nada a Internet y va tan rápido como en local. Configurá un usuario
+                  (<code class="inline">tamnora user</code>) como defensa en profundidad. Los
+                  túneles públicos legacy (<code class="inline">tunnelmole</code> y
+                  <code class="inline">relay</code>) quedan como respaldo y se retiran en la
+                  próxima versión.
                 </p>
                 <p>
                   Desde la consola, las pestañas <em>chat</em>, <em>proveedores</em> y
@@ -471,9 +478,10 @@ tamnora autostart install # arranque automático del server</code></pre>
                     </button>
                     <div class="acc-panel">
                       <div class="acc-panel-inner">
-                        Con <code class="inline">tamnora bridge --start</code>: abre un túnel
-                        hacia tu server local y muestra una URL pública con QR. Va protegido
-                        por el login local.
+                        Con <strong>Tailscale</strong> (instalado en la PC y el celular) y
+                        <code class="inline">tamnora bridge --start</code>: crea una red privada
+                        entre ambos y muestra una URL con QR, sin exponer nada a Internet. Va
+                        protegido por el login local.
                       </div>
                     </div>
                   </div>
