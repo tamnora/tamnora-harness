@@ -26,8 +26,10 @@ export function isRetryableError(err) {
 
 function sleep(ms, signal) {
   return new Promise((resolve, reject) => {
+    // Sin `unref`: en Node 22 un timer sin referencias deja que el event loop se
+    // vacíe y `node:test` cancela los tests ("Promise resolution is still
+    // pending..."). Si abortan, el listener de abajo lo limpia.
     const timer = setTimeout(resolve, ms);
-    timer.unref?.();
     if (!signal) return;
     if (signal.aborted) {
       clearTimeout(timer);

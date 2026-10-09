@@ -5,6 +5,15 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [Unreleased]
+
+### Arreglado
+
+- **CI en Node 22**: el backoff de `withRetry` usaba un timer `unref`, que dejaba
+  que el event loop se vaciara y `node:test` cancelara los tests de
+  `resilience.test.js` ("Promise resolution is still pending..."). Se quito el
+  `unref`: ahora el reintento mantiene el loop vivo y la suite pasa en Node 22.
+
 ## [0.11.1] - 2026-10-09
 
 ### Arreglado
