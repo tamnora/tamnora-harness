@@ -5,6 +5,15 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [Unreleased]
+
+### Arreglado
+
+- **Consola en movil**: el input del chat ahora es un campo visible en su propia
+  linea (antes flotaba sin fondo y casi no se notaba); las cards de MCP/Skills
+  (y tambien proveedores y procesos) llevan las acciones a su propia fila y la
+  descripcion se recorta a dos lineas en vez de apretarse contra los botones.
+
 ## [0.11.0] - 2026-10-09
 
 ### Quitado

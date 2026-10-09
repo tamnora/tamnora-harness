@@ -3577,9 +3577,11 @@ function renderProviderList() {
       )
     );
     li.appendChild(main);
-    li.appendChild(button('usar', (event) => { event.stopPropagation(); useProvider(p.id); }));
-    li.appendChild(button('editar', (event) => { event.stopPropagation(); openProviderForm(p); }));
-    if (p.stored) li.appendChild(button('borrar', (event) => { event.stopPropagation(); removeProvider(p.id); }, 'btn danger'));
+    const actions = el('div', 'pactions');
+    actions.appendChild(button('usar', (event) => { event.stopPropagation(); useProvider(p.id); }));
+    actions.appendChild(button('editar', (event) => { event.stopPropagation(); openProviderForm(p); }));
+    if (p.stored) actions.appendChild(button('borrar', (event) => { event.stopPropagation(); removeProvider(p.id); }, 'btn danger'));
+    li.appendChild(actions);
     li.addEventListener('click', () => openProviderForm(p));
     providerListEl.appendChild(li);
   }
@@ -3779,9 +3781,11 @@ async function refreshMcp({ connect = false } = {}) {
     }
     main.append(title, el('div', 'pmeta', parts.join(' · ')));
     li.appendChild(main);
-    li.appendChild(button(s.enabled ? 'deshabilitar' : 'habilitar', (event) => { event.stopPropagation(); toggleMcp(s); }));
-    li.appendChild(button('editar', (event) => { event.stopPropagation(); openMcpForm(s); }));
-    if (s.source !== 'config') li.appendChild(button('borrar', (event) => { event.stopPropagation(); removeMcp(s.id); }, 'btn danger'));
+    const actions = el('div', 'pactions');
+    actions.appendChild(button(s.enabled ? 'deshabilitar' : 'habilitar', (event) => { event.stopPropagation(); toggleMcp(s); }));
+    actions.appendChild(button('editar', (event) => { event.stopPropagation(); openMcpForm(s); }));
+    if (s.source !== 'config') actions.appendChild(button('borrar', (event) => { event.stopPropagation(); removeMcp(s.id); }, 'btn danger'));
+    li.appendChild(actions);
     li.addEventListener('click', () => openMcpForm(s));
     mcpListEl.appendChild(li);
   }
@@ -3895,9 +3899,11 @@ async function refreshSkills() {
       el('div', 'pmeta', s.description || s.when || '(sin descripción)')
     );
     li.appendChild(main);
-    li.appendChild(button(s.enabled ? 'deshabilitar' : 'habilitar', (event) => { event.stopPropagation(); toggleSkill(s.id); }));
-    li.appendChild(button('editar', (event) => { event.stopPropagation(); openSkillForm(s.id); }));
-    if (s.removable) li.appendChild(button('borrar', (event) => { event.stopPropagation(); removeSkill(s.id); }, 'btn danger'));
+    const actions = el('div', 'pactions');
+    actions.appendChild(button(s.enabled ? 'deshabilitar' : 'habilitar', (event) => { event.stopPropagation(); toggleSkill(s.id); }));
+    actions.appendChild(button('editar', (event) => { event.stopPropagation(); openSkillForm(s.id); }));
+    if (s.removable) actions.appendChild(button('borrar', (event) => { event.stopPropagation(); removeSkill(s.id); }, 'btn danger'));
+    li.appendChild(actions);
     li.addEventListener('click', () => openSkillForm(s.id));
     skillListEl.appendChild(li);
   }
@@ -5173,9 +5179,11 @@ async function refreshProcs() {
       el('div', 'pmeta', `${proc.status}${proc.port ? ` · puerto ${proc.port}` : ''}`)
     );
     li.appendChild(main);
-    li.appendChild(button('logs', () => { selectedProc = proc.id; refreshProcLog(); }));
-    if (proc.port) li.appendChild(button('preview', () => { setExplorerMode('preview'); loadPreview(`http://127.0.0.1:${proc.port}`); }));
-    if (proc.running) li.appendChild(button('detener', () => stopProc(proc.id), 'btn danger'));
+    const actions = el('div', 'pactions');
+    actions.appendChild(button('logs', () => { selectedProc = proc.id; refreshProcLog(); }));
+    if (proc.port) actions.appendChild(button('preview', () => { setExplorerMode('preview'); loadPreview(`http://127.0.0.1:${proc.port}`); }));
+    if (proc.running) actions.appendChild(button('detener', () => stopProc(proc.id), 'btn danger'));
+    li.appendChild(actions);
     procsListEl.appendChild(li);
   }
 }
