@@ -2092,7 +2092,7 @@ function renderCompletion(message, data) {
 
 /** Retoma un turno cortado por límite/bucle sin tener que escribir "continúa". */
 function addContinueButton(turn, data) {
-  const btn = el('button', 'chip', data.wrappedUp ? '↻ Continuar el trabajo' : '↻ Continuar');
+  const btn = el('button', 'continue-btn', data.wrappedUp ? '↻ Continuar el trabajo' : '↻ Continuar');
   btn.type = 'button';
   btn.addEventListener('click', () => {
     if (state.panes.get(turn.sessionKey)?.working) return;
