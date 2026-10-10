@@ -18,6 +18,7 @@ import {
 } from '../lib/agentRun.js';
 import { fraseInicio, fraseFin, fraseError, createFiltroTools } from '../lib/announcer.js';
 import { resolveAdvisor, advisorShouldRun, consultAdvisor } from '../lib/advisor.js';
+import { maybeAutoCompact } from '../lib/compact.js';
 
 /**
  * Emit streaming partials at most once per `ms` window, keeping only the
@@ -229,7 +230,19 @@ export function registerChat(route, ctx) {
 
     const userMessage = buildUserMessage(input, images);
 
-    const sessionRecord = ctx.store.getSession(sessionId);
+    let sessionRecord = ctx.store.getSession(sessionId);
+    const contextTokens = Number(body.contextTokens) || ctx.config.contextTokens || 0;
+    // Auto-compactación: si el historial vigente ya no entra en el contexto,
+    // resumimos lo viejo y seguimos con el resumen + lo reciente. No borra nada.
+    try {
+      const compacted = await maybeAutoCompact(ctx, sessionRecord, history, { contextTokens });
+      if (compacted) {
+        ctx.runs.emit(sessionId, 'compacted', { summarized: compacted.summarized, contextTokens });
+        sessionRecord = ctx.store.getSession(sessionId);
+      }
+    } catch (error) {
+      ctx.runs.emit(sessionId, 'warning', { message: `auto-compact: ${error?.message ?? error}` });
+    }
     const messages = await composeAgentMessages({
       ctx,
       cwd: sessionCwd,
@@ -259,8 +272,10 @@ export function registerChat(route, ctx) {
           maxRounds: Number(body.maxRounds) || ctx.effectiveMaxRounds?.() || MAX_TOOL_ROUNDS,
           maxTokens: Number(body.maxTokens) || ctx.effectiveMaxTokens?.() || 0,
           maxDurationMs: Number(body.maxDurationMs) || ctx.effectiveMaxDurationMs?.() || 0,
+          maxOutputTokens: Number(body.maxOutputTokens) || ctx.effectiveMaxOutputTokens?.() || 0,
+          promptCaching: ctx.config.promptCaching === true,
           stallWarnMs: body.stallWarnMs ?? ctx.config.stallWarnMs,
-          contextTokens: Number(body.contextTokens) || ctx.config.contextTokens || 0,
+          contextTokens,
           onEvent(event) {
             if (event.type === 'text') partials.push('text', { delta: event.delta, full: event.full });
             else if (event.type === 'reasoning') partials.push('reasoning', { delta: event.delta, full: event.full });

@@ -12,6 +12,7 @@ export { resolveApiKey, resolveEnvMap } from './config/secrets.js';
 export { ensureUtf8Console } from './console.js';
 export { MAX_TOOL_ROUNDS, runAgent, parseToolArguments, normalizeToolOutput } from './agent/runAgent.js';
 export { estimateTokens, trimContext } from './agent/context.js';
+export { liveHistory, planCompaction, COMPACT_INSTRUCTION, SUMMARY_INSTRUCTION } from './agent/compact.js';
 export { diffLines, diffRows } from './tools/diff.js';
 export { isGitRepo, gitStatus, gitDiff } from './git/index.js';
 export { summarizeToolCall, previewToolResult } from './tools/labels.js';
@@ -87,7 +88,14 @@ export { summarize } from './eval/report.js';
 export { runScorers, validateSchema, extractJson, SCORERS } from './eval/scorers.js';
 export { createJudge } from './eval/judge.js';
 export { createTaskWorkspace, normalizeExpect } from './eval/task.js';
-export { parseSkillMarkdown, loadSkills, mergeSkills, writeSkillFiles, buildSkillsPrompt } from './skills/index.js';
+export {
+  parseSkillMarkdown,
+  loadSkills,
+  mergeSkills,
+  writeSkillFiles,
+  buildSkillsPrompt,
+  buildSkillsIndex,
+} from './skills/index.js';
 export { parseSkillRef, fetchSkillFromGithub } from './skills/remote.js';
 export {
   searchMcpRegistry,

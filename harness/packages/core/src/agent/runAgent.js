@@ -57,14 +57,19 @@ export async function runAgent({
   maxRounds = MAX_TOOL_ROUNDS,
   maxTokens = 0,
   maxDurationMs = 0,
+  maxOutputTokens = 0,
+  promptCaching = false,
   repeatLimit = 3,
   wrapUp = true,
   stallWarnMs = 90000,
   retries = 2,
   retryDelayMs = 500,
   contextTokens = 0,
+  onLifecycle,
 }) {
   const working = [...messages];
+  const emitLifecycle = (type, payload) => onLifecycle?.({ type, ...payload });
+  emitLifecycle('run.start', { model });
   let usageTotal = null;
   const startedAt = Date.now();
   const fingerprints = new Map();
@@ -129,6 +134,8 @@ export async function runAgent({
             messages: contextMessages,
             tools,
             signal,
+            maxOutputTokens,
+            promptCaching,
             onEvent: (event) => {
               if (event && (event.type === 'reasoning' || event.type === 'tool_calls')) emitted = true;
               if (event?.type === 'text' && event.delta) emitted = true;
@@ -182,6 +189,7 @@ export async function runAgent({
             content: 'Cancelado por el usuario.',
           });
         }
+        emitLifecycle('run.end', { stopReason: 'aborted', usage: usageTotal });
         return {
           content: result.content ?? '',
           reasoning: result.reasoning ?? '',
@@ -208,11 +216,13 @@ export async function runAgent({
         output = NO_PROGRESS_MESSAGE;
       } else {
         newCalls++;
+        emitLifecycle('tool.before', { id: call.id, name, args });
         try {
           output = await execute(name, args, toolContext);
         } catch (err) {
           output = `Error ejecutando ${name}: ${err?.message ?? err}`;
         }
+        emitLifecycle('tool.after', { id: call.id, name, args, result: output });
       }
 
       const normalized = normalizeToolOutput(output);
@@ -244,7 +254,7 @@ export async function runAgent({
 
   let wrappedUp = false;
   if (wrapUp && (stopReason === 'max_rounds' || stopReason === 'no_progress' || stopReason === 'budget')) {
-    const wrap = await runFinalAnswer({ provider, config, model, working, signal, onEvent, maxRetries: retries, retryDelayMs });
+    const wrap = await runFinalAnswer({ provider, config, model, working, signal, onEvent, maxRetries: retries, retryDelayMs, maxOutputTokens, promptCaching });
     if (wrap.usage) accumulateUsage(wrap.usage);
     if (wrap.content) {
       working.push({ role: 'assistant', content: wrap.content, tokens_in: wrap.usage?.prompt_tokens, tokens_out: wrap.usage?.completion_tokens });
@@ -253,6 +263,7 @@ export async function runAgent({
     }
   }
 
+  emitLifecycle('run.end', { stopReason, usage: usageTotal });
   return {
     content,
     reasoning: '',
@@ -266,7 +277,7 @@ export async function runAgent({
 }
 
 /** Ronda final con tools deshabilitadas para forzar un cierre con texto. */
-async function runFinalAnswer({ provider, config, model, working, signal, onEvent, maxRetries, retryDelayMs }) {
+async function runFinalAnswer({ provider, config, model, working, signal, onEvent, maxRetries, retryDelayMs, maxOutputTokens, promptCaching }) {
   try {
     const result = await withRetry(
       () =>
@@ -275,6 +286,8 @@ async function runFinalAnswer({ provider, config, model, working, signal, onEven
           messages: [...working, { role: 'system', content: WRAP_UP_PROMPT }],
           tools: [],
           signal,
+          maxOutputTokens,
+          promptCaching,
           onEvent,
         }),
       { retries: maxRetries, baseDelayMs: retryDelayMs, signal }

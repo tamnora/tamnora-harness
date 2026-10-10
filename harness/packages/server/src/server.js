@@ -18,7 +18,7 @@ import {
 import { sendJson, sendError } from './lib/http.js';
 import { createPromptBuilder, DEFAULT_SYSTEM_PROMPT } from './lib/prompt.js';
 import { profilePrompt, resolveProfile } from './lib/profile.js';
-import { skillsPrompt } from './lib/skills.js';
+import { skillsBlock } from './lib/skills.js';
 import { createApprovalBroker } from './lib/approvals.js';
 import { createPresence } from './lib/presence.js';
 import { createRunManager } from './lib/runManager.js';
@@ -161,6 +161,7 @@ export async function createTamnoraServer({
   const effectiveMaxRounds = () => settingNumber('maxRounds', config.maxRounds);
   const effectiveMaxTokens = () => settingNumber('maxTokens', config.maxTokens);
   const effectiveMaxDurationMs = () => settingNumber('maxDurationMs', config.maxDurationMs);
+  const effectiveMaxOutputTokens = () => settingNumber('maxOutputTokens', config.maxOutputTokens);
   const effectiveStrictScope = () => store.getSetting('strictScope') === true;
 
   const ctx = {
@@ -181,6 +182,7 @@ export async function createTamnoraServer({
     effectiveMaxRounds,
     effectiveMaxTokens,
     effectiveMaxDurationMs,
+    effectiveMaxOutputTokens,
     effectiveStrictScope,
     providerSettings,
     customProviderDefs,
@@ -204,7 +206,7 @@ export async function createTamnoraServer({
     cwd,
     files: config.instructions,
     profileText: () => profilePrompt(resolveProfile(ctx.app)),
-    skillsText: () => skillsPrompt(ctx),
+    skillsText: () => skillsBlock(ctx),
     scopeText: () => scopeDirective(ctx.effectiveStrictScope()),
   });
   ctx.systemPrompt = (await ctx.systemPromptFor(cwd)) || DEFAULT_SYSTEM_PROMPT;

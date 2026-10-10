@@ -1,0 +1,38 @@
+// Compactación de contexto (auto-compact). La lógica de decisión es pura y
+// testeable; la llamada al modelo para resumir vive en el server.
+
+import { estimateTokens } from './context.js';
+
+export const COMPACT_INSTRUCTION =
+  'Resumí la conversación en un texto conciso que preserve decisiones tomadas, archivos tocados, hallazgos y el estado actual, para poder continuar el trabajo sin el historial completo.';
+
+export const SUMMARY_INSTRUCTION =
+  'Resumí la conversación para la persona: qué se pidió, qué se hizo, decisiones tomadas, archivos o comandos relevantes y el estado actual. Sé claro y conciso, en español, sin markdown pesado.';
+
+/**
+ * Historial vigente: sin los mensajes del asesor ni lo ya resumido (anterior al
+ * cursor de compactación). Si el cursor no está (historial truncado), devuelve
+ * todo para no perder contexto.
+ */
+export function liveHistory(history = [], cursor = null) {
+  const filtered = history.filter((message) => message.name !== 'advisor');
+  if (!cursor) return filtered;
+  const idx = filtered.findIndex((message) => message.id === cursor);
+  return idx === -1 ? filtered : filtered.slice(idx + 1);
+}
+
+/**
+ * Decide si conviene compactar, sobre el historial vigente. Puro (no llama al
+ * modelo). Devuelve qué resumir, qué conservar y el cursor (id del último
+ * mensaje resumido), o `null` si no hace falta.
+ */
+export function planCompaction(live, { contextTokens = 0, threshold = 0.75, keepLast = 8 } = {}) {
+  if (!(contextTokens > 0)) return null;
+  const keep = Math.max(0, Number(keepLast) || 0);
+  if (!Array.isArray(live) || live.length <= keep + 2) return null;
+  if (estimateTokens(live) < contextTokens * threshold) return null;
+  const toSummarize = live.slice(0, live.length - keep);
+  const cursor = toSummarize.at(-1)?.id;
+  if (!cursor) return null;
+  return { toSummarize, keep: live.slice(live.length - keep), cursor };
+}

@@ -13,7 +13,7 @@ import {
   normalizeMcpConfig,
   homeDir,
 } from './core.js';
-import { SKILL_ID_PATTERN, skillsView, writeSkill, setSkillEnabled } from './skills.js';
+import { SKILL_ID_PATTERN, skillsView, writeSkill, setSkillEnabled, findSkill } from './skills.js';
 
 function sanitizeId(value) {
   return String(value ?? '')
@@ -52,6 +52,12 @@ const DEFINITIONS = [
   definition('remove_mcp', 'Elimina un servidor MCP guardado desde la consola.', { id: { type: 'string' } }, ['id']),
   definition('list_skills', 'Lista las skills instaladas y si están habilitadas.', {}),
   definition(
+    'skill',
+    'Carga el contenido completo de una skill por su id. Usala cuando una skill del índice aplique a la tarea.',
+    { name: { type: 'string', description: 'id de la skill (ver el índice de skills)' } },
+    ['name']
+  ),
+  definition(
     'install_skill',
     'Crea o actualiza una skill en la casa. Pasá "content" (markdown, opcionalmente con frontmatter) o "url" para descargarla.',
     {
@@ -88,7 +94,7 @@ function decisionFor(ctx, name) {
   const perms = ctx.config.permissions ?? {};
   const value = perms[name];
   if (value === 'allow' || value === 'ask' || value === 'deny') return value;
-  return name.startsWith('list_') ? 'allow' : 'ask';
+  return name.startsWith('list_') || name === 'skill' ? 'allow' : 'ask';
 }
 
 /**
@@ -197,6 +203,13 @@ export function createAgentTools(ctx) {
       case 'list_skills':
         return JSON.stringify(skillsView(ctx).map(({ id, name, enabled, description }) => ({ id, name, enabled, description })), null, 2);
 
+      case 'skill': {
+        const id = String(args.name ?? args.id ?? '').trim();
+        const skill = findSkill(ctx, id);
+        if (!skill) return `No existe la skill "${id}".`;
+        return `# ${skill.name || skill.id}\n\n${skill.body}`;
+      }
+
       case 'install_skill': {
         const ref = parseSkillRef(args.ref ?? args.url ?? '');
         if (ref && (args.ref || (args.url && !/\.md(\?|$)/i.test(String(args.url))))) {
@@ -240,5 +253,7 @@ export function createAgentTools(ctx) {
     }
   }
 
-  return { definitions: DEFINITIONS, handles, execute };
+  // Tools de admin que no modifican nada (lístar/leer): disponibles en todo modo.
+  const readOnly = new Set(['list_mcp', 'list_skills', 'skill']);
+  return { definitions: DEFINITIONS, handles, execute, readOnly };
 }

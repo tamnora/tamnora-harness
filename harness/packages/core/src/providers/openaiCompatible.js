@@ -1,4 +1,5 @@
 import { readOpenAISSE } from './stream.js';
+import { applyPromptCache } from './cache.js';
 import { joinUrl, authHeaders, providerError, providerFetch, normalizeModel, sortModels } from './utils.js';
 
 /**
@@ -21,9 +22,15 @@ export const openaiCompatibleProvider = {
     return sortModels(list.map(normalizeModel).filter((m) => m.id));
   },
 
-  async streamChat({ baseUrl, apiKey, headers }, { model, messages, tools, signal, onEvent }) {
+  async streamChat({ baseUrl, apiKey, headers }, { model, messages, tools, signal, onEvent, maxOutputTokens, promptCaching }) {
     const body = { model, messages, stream: true };
     if (tools?.length) body.tools = tools;
+    if (maxOutputTokens > 0) {
+      // OpenAI o-series exige `max_completion_tokens`; el resto usa `max_tokens`.
+      const field = this?.maxTokensField ?? 'max_tokens';
+      body[field] = maxOutputTokens;
+    }
+    if (promptCaching) applyPromptCache(body, { mode: this?.caching ?? 'none' });
 
     return requestStream({
       url: joinUrl(baseUrl, '/chat/completions'),

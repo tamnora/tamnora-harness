@@ -4,6 +4,8 @@ import { Store } from '../src/storage/sqlite.js';
 import { composeProviderSettings } from '../src/config/providers.js';
 import { toOllamaMessages } from '../src/providers/ollama.js';
 import { providerFetch, normalizeModel } from '../src/providers/utils.js';
+import { openaiCompatibleProvider } from '../src/providers/openaiCompatible.js';
+import { applyPromptCache } from '../src/providers/cache.js';
 import { isRetryableError } from '../src/providers/resilience.js';
 
 test('normalizeModel reads the context window across provider shapes', () => {
@@ -104,4 +106,68 @@ test('providerFetch turns network failures into a readable, retryable error', as
   } finally {
     globalThis.fetch = original;
   }
+});
+
+test('openaiCompatible manda max_tokens y respeta maxTokensField', async () => {
+  const bodies = [];
+  const original = globalThis.fetch;
+  const sse = 'data: {"choices":[{"delta":{"content":"hi"}}]}\n\ndata: [DONE]\n\n';
+  globalThis.fetch = async (_url, init) => {
+    bodies.push(JSON.parse(init.body));
+    return new Response(sse, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+  };
+  const cfg = { baseUrl: 'https://x/v1', apiKey: 'k' };
+  const user = [{ role: 'user', content: 'u' }];
+  try {
+    await openaiCompatibleProvider.streamChat(cfg, { model: 'm', messages: user, maxOutputTokens: 100 });
+    const openai = { ...openaiCompatibleProvider, maxTokensField: 'max_completion_tokens' };
+    await openai.streamChat(cfg, { model: 'm', messages: user, maxOutputTokens: 200 });
+    await openaiCompatibleProvider.streamChat(cfg, { model: 'm', messages: user });
+  } finally {
+    globalThis.fetch = original;
+  }
+  assert.equal(bodies[0].max_tokens, 100);
+  assert.equal(bodies[0].max_completion_tokens, undefined);
+  assert.equal(bodies[1].max_completion_tokens, 200);
+  assert.equal(bodies[2].max_tokens, undefined);
+});
+
+test('applyPromptCache: anthropic marca el system, openai agrega la clave', () => {
+  const anthropic = { messages: [{ role: 'system', content: 'sys' }, { role: 'user', content: 'u' }] };
+  applyPromptCache(anthropic, { mode: 'anthropic' });
+  assert.deepEqual(anthropic.messages[0].content, [
+    { type: 'text', text: 'sys', cache_control: { type: 'ephemeral' } },
+  ]);
+  assert.equal(anthropic.messages[1].content, 'u');
+
+  const openai = { messages: [{ role: 'system', content: 'sys' }], tools: [] };
+  applyPromptCache(openai, { mode: 'openai' });
+  assert.equal(typeof openai.prompt_cache_key, 'string');
+  assert.equal(openai.prompt_cache_key.length, 32);
+
+  const none = { messages: [{ role: 'system', content: 'sys' }] };
+  applyPromptCache(none, { mode: 'none' });
+  assert.equal(none.messages[0].content, 'sys');
+  assert.equal(none.prompt_cache_key, undefined);
+});
+
+test('openaiCompatible aplica prompt caching solo si está activado', async () => {
+  const bodies = [];
+  const original = globalThis.fetch;
+  const sse = 'data: {"choices":[{"delta":{"content":"hi"}}]}\n\ndata: [DONE]\n\n';
+  globalThis.fetch = async (_url, init) => {
+    bodies.push(JSON.parse(init.body));
+    return new Response(sse, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+  };
+  const cfg = { baseUrl: 'https://x/v1', apiKey: 'k' };
+  const user = [{ role: 'user', content: 'u' }];
+  const openai = { ...openaiCompatibleProvider, caching: 'openai' };
+  try {
+    await openai.streamChat(cfg, { model: 'm', messages: user, promptCaching: true });
+    await openai.streamChat(cfg, { model: 'm', messages: user, promptCaching: false });
+  } finally {
+    globalThis.fetch = original;
+  }
+  assert.equal(typeof bodies[0].prompt_cache_key, 'string');
+  assert.equal(bodies[1].prompt_cache_key, undefined);
 });

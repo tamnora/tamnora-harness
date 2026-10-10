@@ -77,6 +77,27 @@ export async function writeSkillFiles(dir, files = []) {
   }
 }
 
+const INDEX_WHEN_CHARS = 220;
+
+/**
+ * Índice compacto (name + when/description, sin body) para *progressive
+ * disclosure*: el modelo ve qué skills hay y carga el body on-demand con la
+ * herramienta `skill`. Mucho más barato en tokens que inyectar todos los bodies.
+ */
+export function buildSkillsIndex(skills = []) {
+  if (!skills.length) return '';
+  const lines = [
+    'Tenés skills disponibles (instrucciones especializadas). Cuando una aplique a la tarea, cargá su contenido con la herramienta `skill({ name })`:',
+  ];
+  for (const skill of skills) {
+    const title = skill.name || skill.id;
+    const when = String(skill.when || skill.description || '').replace(/\s+/g, ' ').trim();
+    const hint = when.length > INDEX_WHEN_CHARS ? `${when.slice(0, INDEX_WHEN_CHARS)}…` : when;
+    lines.push(`- ${skill.id}: ${title}${hint ? ` — ${hint}` : ''}`);
+  }
+  return lines.join('\n');
+}
+
 /** Text block appended to the system prompt with the enabled skills. */
 export function buildSkillsPrompt(skills = []) {
   if (!skills.length) return '';

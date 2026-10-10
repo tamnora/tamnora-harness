@@ -1,4 +1,5 @@
 import { requestStream } from './openaiCompatible.js';
+import { applyPromptCache } from './cache.js';
 import { joinUrl, providerFetch, normalizeModel, sortModels } from './utils.js';
 
 const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
@@ -21,6 +22,8 @@ export const openrouterProvider = {
   label: 'OpenRouter',
   defaultBaseUrl: OPENROUTER_BASE_URL,
   requiresKey: true,
+  // OpenRouter pasa cache_control a Anthropic; en otros modelos queda sin efecto.
+  caching: 'anthropic',
 
   async listModels({ apiKey, siteUrl, siteName }) {
     const res = await providerFetch(joinUrl(OPENROUTER_BASE_URL, '/models'), {
@@ -40,9 +43,11 @@ export const openrouterProvider = {
     );
   },
 
-  async streamChat(ctx, { model, messages, tools, signal, onEvent }) {
+  async streamChat(ctx, { model, messages, tools, signal, onEvent, maxOutputTokens, promptCaching }) {
     const body = { model, messages, stream: true };
     if (tools?.length) body.tools = tools;
+    if (maxOutputTokens > 0) body.max_tokens = maxOutputTokens;
+    if (promptCaching) applyPromptCache(body, { mode: this?.caching ?? 'none' });
 
     return requestStream({
       url: joinUrl(OPENROUTER_BASE_URL, '/chat/completions'),

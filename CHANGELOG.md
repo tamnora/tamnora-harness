@@ -5,6 +5,30 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [Unreleased]
+
+### Agregado
+
+- **Fase 1 del roadmap del server (contexto y costo)**:
+  - **Skills on-demand**: se inyecta un índice (`name` + `when`) y el modelo carga
+    el cuerpo con la tool `skill({ name })`. Config `skills.mode: lazy|eager`
+    (lazy por defecto). Ahorra tokens en cada turno.
+  - **`max_tokens` por ronda** (`maxOutputTokens`; 0 = default del proveedor), en
+    providers, `/api/settings` y CLI.
+  - **Prompt caching opt-in** (`promptCaching`): `cache_control` para Anthropic
+    (OpenRouter/Anthropic) y `prompt_cache_key` para OpenAI.
+  - **Auto-compactación** (`compact: { enabled, threshold: 0.75, keepLast: 8 }`):
+    resume lo viejo y lo reemplaza por `meta.summary` + `meta.summaryCursor` sin
+    borrar el historial. Evento `compacted`.
+  - **Seam de ciclo de vida** en `runAgent` (`run.start/end`, `tool.before/after`),
+    base para checkpoints y hooks.
+
+### Arreglado
+
+- `trimContext` ya no descarta el objetivo/resumen de la sesión al recortar
+  (protege los mensajes system iniciales).
+- `effectiveStrictScope` no se exponía en `ctx`, lo que rompía `GET /api/settings`.
+
 ## [0.11.3] - 2026-10-09
 
 ### Cambios

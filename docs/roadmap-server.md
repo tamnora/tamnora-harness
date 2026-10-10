@@ -54,6 +54,28 @@ pura en `core` para poder reusarla luego en CLI/TUI.
 | **3. Automatización y seguridad** | tareas programadas, checkpoints/rewind | trabajos recurrentes + deshacer |
 | **4. Plataforma** | hooks formales + plugins + (opcional) estado server-side | extensibilidad; el asesor pasa a plugin con modelo propio |
 
+## Estado
+
+- **Fase 1 — completada**:
+  - Seam de ciclo de vida en `runAgent` (`onLifecycle`: `run.start/end`,
+    `tool.before/after`), base de checkpoints y hooks.
+  - `max_tokens` por ronda (`maxOutputTokens`; 0 = default del proveedor) en
+    providers, settings (`PUT /api/settings`), config y CLI.
+  - Skills on-demand: índice (`buildSkillsIndex`) + tool `skill({name})`;
+    `skills.mode: lazy|eager` (lazy por defecto).
+  - Prompt caching opt-in (`promptCaching`, por defecto `false`): `cache_control`
+    para Anthropic (OpenRouter/Anthropic) y `prompt_cache_key` para OpenAI.
+  - Auto-compactación: `compact: { enabled, threshold: 0.75, keepLast: 8 }`;
+    `meta.summary` + `meta.summaryCursor`; el historial no se borra.
+  - `trimContext` ahora protege los system iniciales (objetivo/resumen).
+  - Nota (1.C): el disparador de compactación usa el contexto real del modelo
+    (`contextTokens`, que ya manda la consola), así que la calibración fina de
+    `chars/token` queda como mejora opcional.
+- **Fase 2+ — pendientes.**
+
+Pendiente menor de Fase 1: exponer `maxOutputTokens` y `promptCaching` en la
+pestaña *Límites* de la consola (hoy se setean por `tamnora.json`).
+
 ---
 
 ## Fase 1 — Contexto y costo

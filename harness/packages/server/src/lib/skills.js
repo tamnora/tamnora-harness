@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
-import { homeDir, loadSkills, mergeSkills, buildSkillsPrompt } from './core.js';
+import { homeDir, loadSkills, mergeSkills, buildSkillsPrompt, buildSkillsIndex } from './core.js';
 
 export const SKILL_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,39}$/i;
 
@@ -44,6 +44,17 @@ export function enabledSkills(ctx) {
 
 export function skillsPrompt(ctx) {
   return buildSkillsPrompt(enabledSkills(ctx));
+}
+
+/** Índice compacto de skills (para carga on-demand con la tool `skill`). */
+export function skillsIndexPrompt(ctx) {
+  return buildSkillsIndex(enabledSkills(ctx));
+}
+
+/** Bloque de skills según `config.skills.mode`: `lazy` (default) o `eager`. */
+export function skillsBlock(ctx) {
+  const eager = ctx.config?.skills?.mode === 'eager';
+  return eager ? skillsPrompt(ctx) : skillsIndexPrompt(ctx);
 }
 
 export async function writeSkill(id, { name, description, when, body }) {

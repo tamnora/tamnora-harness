@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { parseSkillMarkdown, loadSkills, mergeSkills, buildSkillsPrompt } from '../src/skills/index.js';
+import { parseSkillMarkdown, loadSkills, mergeSkills, buildSkillsPrompt, buildSkillsIndex } from '../src/skills/index.js';
 import { parseSkillRef } from '../src/skills/remote.js';
 
 test('parseSkillMarkdown reads frontmatter and body', () => {
@@ -66,4 +66,13 @@ test('buildSkillsPrompt lists enabled skills and is empty without skills', () =>
   const text = buildSkillsPrompt([{ id: 'demo', name: 'Demo', description: 'desc', body: 'Hacé X.' }]);
   assert.match(text, /Demo/);
   assert.match(text, /Hacé X\./);
+});
+
+test('buildSkillsIndex lists id + when without the body (progressive disclosure)', () => {
+  assert.equal(buildSkillsIndex([]), '');
+  const text = buildSkillsIndex([{ id: 'demo', name: 'Demo', when: 'usar en PRs', body: 'SECRETO_BODY' }]);
+  assert.match(text, /demo/);
+  assert.match(text, /usar en PRs/);
+  assert.match(text, /skill\(\{ name \}\)/);
+  assert.doesNotMatch(text, /SECRETO_BODY/);
 });

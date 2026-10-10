@@ -2,7 +2,7 @@
 // subagentes). La creacion de tools y el onEvent de cada canal siguen siendo
 // propios (los canales de salida son distintos); lo combinable vive aca.
 
-import { summarizeToolCall, previewToolResult } from './core.js';
+import { summarizeToolCall, previewToolResult, liveHistory } from './core.js';
 
 const FAILED_RE = /^Error|^Permiso denegado/i;
 
@@ -21,16 +21,15 @@ export function toolCallPayload(event) {
  * `approve` es el callback de aprobacion de las tools de administraación.
  */
 export function combineToolset({ local, admin = null, tasks = null, exposeAdmin = false, approve = null }) {
+  const adminAllowed = (name) => Boolean(admin?.handles(name)) && (exposeAdmin || admin.readOnly?.has(name));
   const definitions = [
     ...local.definitions,
-    ...(exposeAdmin && admin ? admin.definitions : []),
+    ...(admin ? admin.definitions.filter((d) => adminAllowed(d.function.name)) : []),
     ...(tasks ? tasks.definitions : []),
   ];
   const execute = (name, args, context) => {
     if (tasks?.handles(name)) return tasks.execute(name, args);
-    if (exposeAdmin && admin?.handles(name)) {
-      return admin.execute(name, args, approve ? { approve } : undefined);
-    }
+    if (adminAllowed(name)) return admin.execute(name, args, approve ? { approve } : undefined);
     return local.execute(name, args, context);
   };
   return { definitions, execute };
@@ -67,12 +66,13 @@ export async function composeAgentMessages({ ctx, cwd, mode, history = [], userM
   const basePrompt = await ctx.systemPromptFor(cwd);
   const goal = sessionRecord?.meta?.goal;
   const summary = sessionRecord?.meta?.summary;
+  // Historial vigente: sin el asesor y sin lo ya resumido (si hay cursor).
+  const live = liveHistory(history, sessionRecord?.meta?.summaryCursor ?? null);
   return [
     { role: 'system', content: mode.systemPrompt ? `${basePrompt}\n\n${mode.systemPrompt}` : basePrompt },
     ...(goal ? [{ role: 'system', content: `Objetivo de la sesión: ${goal}` }] : []),
     ...(summary ? [{ role: 'system', content: `Resumen de la conversación anterior:\n${summary}` }] : []),
-    // El asesor no contamina el contexto del modelo: es una capa de comentario.
-    ...history.filter((message) => message.name !== 'advisor'),
+    ...live,
     userMessage,
   ];
 }

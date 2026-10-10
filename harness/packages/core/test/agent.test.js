@@ -357,3 +357,41 @@ test('tool_result propaga el meta del executor sin ensuciar el contenido', async
   assert.equal(result.result, 'captura');
   assert.deepEqual(result.meta, { screenshot: { name: 'a.png' } });
 });
+
+test('runAgent propaga maxOutputTokens al proveedor', async () => {
+  const seen = [];
+  const provider = {
+    async streamChat(_config, params) {
+      seen.push(params.maxOutputTokens);
+      return { content: 'ok', reasoning: '', toolCalls: [] };
+    },
+  };
+  await runAgent({
+    provider,
+    config: {},
+    model: 'm',
+    messages: [{ role: 'user', content: 'x' }],
+    maxOutputTokens: 1234,
+  });
+  assert.deepEqual(seen, [1234]);
+});
+
+test('runAgent emite el ciclo de vida (run.start/end, tool.before/after)', async () => {
+  const life = [];
+  const provider = {
+    async streamChat(_config, { messages }) {
+      if (messages.some((m) => m.role === 'tool')) return { content: 'listo', reasoning: '', toolCalls: [] };
+      return { content: '', reasoning: '', toolCalls: [{ id: 'c1', function: { name: 'step', arguments: '{}' } }] };
+    },
+  };
+  await runAgent({
+    provider,
+    config: {},
+    model: 'm',
+    messages: [{ role: 'user', content: 'x' }],
+    tools: [{ type: 'function', function: { name: 'step', parameters: {} } }],
+    execute: async () => 'ok',
+    onLifecycle: (event) => life.push(event.type),
+  });
+  assert.deepEqual(life, ['run.start', 'tool.before', 'tool.after', 'run.end']);
+});

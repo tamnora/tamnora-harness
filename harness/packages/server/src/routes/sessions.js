@@ -1,53 +1,7 @@
-import { runAgent } from '../lib/core.js';
 import { readJson, sendJson, sendError } from '../lib/http.js';
 import { workspaceForRequest } from '../lib/workspace.js';
 import { sessionView, sessionState, awaitingBySession } from '../lib/sessionView.js';
-
-const COMPACT_INSTRUCTION =
-  'Resumí la conversación en un texto conciso que preserve decisiones tomadas, archivos tocados, hallazgos y el estado actual, para poder continuar el trabajo sin el historial completo.';
-
-const SUMMARY_INSTRUCTION =
-  'Resumí la conversación para la persona: qué se pidió, qué se hizo, decisiones tomadas, archivos o comandos relevantes y el estado actual. Sé claro y conciso, en español, sin markdown pesado.';
-
-function sessionTranscript(messages) {
-  return messages
-    .map((m) => `${m.role}: ${typeof m.content === 'string' ? m.content : JSON.stringify(m.content)}`)
-    .join('\n');
-}
-
-/**
- * Corre un resumen no destructivo de la sesión (no toca el historial).
- * Devuelve `{ summary }` o `{ error, status }`.
- */
-async function summarizeSession(ctx, session, instruction) {
-  const messages = ctx.store.getMessages(session.id);
-  if (!messages.length) return { error: 'La sesión no tiene mensajes para resumir.', status: 400 };
-  const providerId = session.provider || ctx.effectiveProviderId();
-  const model = session.model || ctx.effectiveModel();
-  if (!model) return { error: 'Falta el modelo para resumir.', status: 400 };
-
-  try {
-    const { provider, config } = ctx.resolveProvider({
-      ...ctx.providerSettings(providerId),
-      apiKey: ctx.apiKeyFor(providerId),
-    });
-    const result = await runAgent({
-      provider,
-      config,
-      model,
-      messages: [
-        { role: 'system', content: instruction },
-        { role: 'user', content: sessionTranscript(messages).slice(0, 60000) },
-      ],
-      tools: [],
-    });
-    const summary = result.content?.trim();
-    if (!summary) return { error: 'El modelo no devolvió un resumen.', status: 502 };
-    return { summary };
-  } catch (error) {
-    return { error: `No se pudo resumir: ${error?.message ?? error}`, status: 502 };
-  }
-}
+import { summarizeSession, COMPACT_INSTRUCTION, SUMMARY_INSTRUCTION } from '../lib/compact.js';
 
 export function registerSessions(route, ctx) {
   route('GET', '/api/sessions', ({ res }) => {
@@ -147,7 +101,7 @@ export function registerSessions(route, ctx) {
     const session = ctx.store.getSession(params.id);
     if (!session) return sendError(res, 404, 'Sesión no encontrada.');
     ctx.store.clearMessages(params.id);
-    ctx.store.touchSession(params.id, { meta: { summary: undefined } });
+    ctx.store.touchSession(params.id, { meta: { summary: undefined, summaryCursor: undefined } });
     sendJson(res, 200, { ok: true });
   });
 
@@ -159,7 +113,7 @@ export function registerSessions(route, ctx) {
     if (!fromId) return sendError(res, 400, 'Falta "fromId".');
     const removed = ctx.store.deleteMessagesFrom(params.id, fromId);
     if (!removed) return sendError(res, 404, 'Mensaje no encontrado.');
-    ctx.store.touchSession(params.id, {});
+    ctx.store.touchSession(params.id, { meta: { summary: undefined, summaryCursor: undefined } });
     sendJson(res, 200, { ok: true, removed });
   });
 
@@ -169,7 +123,7 @@ export function registerSessions(route, ctx) {
     const out = await summarizeSession(ctx, session, COMPACT_INSTRUCTION);
     if (out.error) return sendError(res, out.status, out.error);
     ctx.store.clearMessages(params.id);
-    ctx.store.touchSession(params.id, { meta: { summary: out.summary } });
+    ctx.store.touchSession(params.id, { meta: { summary: out.summary, summaryCursor: null } });
     sendJson(res, 200, { summary: out.summary, messages: 0 });
   });
 

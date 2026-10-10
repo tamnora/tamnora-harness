@@ -40,9 +40,14 @@ export function trimContext(messages, { maxTokens, keepLast = 8 } = {}) {
   if (estimateTokens(messages) <= maxTokens) return { messages, trimmed: 0, dropped: 0 };
 
   const out = messages.map((message) => ({ ...message }));
+  // Prefijo protegido: los system iniciales (base + objetivo + resumen de
+  // compactación). Nunca se recortan ni se descartan: son contexto esencial.
+  let head = 1;
+  while (head < out.length && out[head].role === 'system') head += 1;
+
   let trimmed = 0;
-  const cutoff = Math.max(1, out.length - keepLast);
-  for (let i = 1; i < cutoff; i++) {
+  const cutoff = Math.max(head, out.length - keepLast);
+  for (let i = head; i < cutoff; i++) {
     const message = out[i];
     if (message.role === 'tool' && typeof message.content === 'string' && message.content.length > TOOL_KEEP_CHARS) {
       out[i] = { ...message, content: `${message.content.slice(0, TOOL_KEEP_CHARS)}\n…[recortado por contexto]` };
@@ -52,15 +57,15 @@ export function trimContext(messages, { maxTokens, keepLast = 8 } = {}) {
   if (estimateTokens(out) <= maxTokens) return { messages: out, trimmed, dropped: 0 };
 
   let dropped = 0;
-  while (estimateTokens(out) > maxTokens && out.length > keepLast + 1) {
-    const first = out[1];
-    let end = 2;
+  while (estimateTokens(out) > maxTokens && out.length - head > keepLast) {
+    const first = out[head];
+    let end = head + 1;
     if (first.role === 'assistant' && Array.isArray(first.tool_calls)) {
       while (end < out.length && out[end].role === 'tool') end += 1;
     }
-    if (out.length - (end - 1) < keepLast) break;
-    out.splice(1, end - 1);
-    dropped += end - 1;
+    if (out.length - (end - head) < keepLast) break;
+    out.splice(head, end - head);
+    dropped += end - head;
   }
   return { messages: out, trimmed, dropped };
 }

@@ -509,6 +509,7 @@ export function startTelegramChannel(
         maxRounds: ctx.effectiveMaxRounds?.() ?? ctx.config.maxRounds,
         maxTokens: ctx.effectiveMaxTokens?.() ?? 0,
         maxDurationMs: ctx.effectiveMaxDurationMs?.() ?? 0,
+        maxOutputTokens: ctx.effectiveMaxOutputTokens?.() ?? ctx.config.maxOutputTokens ?? 0,
         onEvent(event) {
           if (event.type === 'text') {
             full = event.full;

@@ -160,6 +160,7 @@ export async function replCommand(argv) {
         maxRounds,
         maxTokens: config.maxTokens,
         maxDurationMs: config.maxDurationMs,
+        maxOutputTokens: config.maxOutputTokens,
         tools: toolDefs,
         execute,
         onEvent: printer.onEvent,

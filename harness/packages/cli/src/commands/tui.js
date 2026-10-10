@@ -95,6 +95,7 @@ export async function tuiCommand(argv) {
     maxRounds: num(values['max-steps'], config.maxRounds),
     maxTokens: config.maxTokens,
     maxDurationMs: config.maxDurationMs,
+    maxOutputTokens: config.maxOutputTokens,
     toolOptions: {
       root: cwd,
       enabled: enabledFor(mode),
