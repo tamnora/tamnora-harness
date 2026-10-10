@@ -10,6 +10,7 @@ import { workspaceForRequest, resolveExistingDir } from '../lib/workspace.js';
 import { createSubagentTool } from '../lib/tasks.js';
 import {
   combineToolset,
+  combineLifecycle,
   composeAgentMessages,
   buildUserMessage,
   resolveProviderFor,
@@ -20,6 +21,7 @@ import { fraseInicio, fraseFin, fraseError, createFiltroTools } from '../lib/ann
 import { resolveAdvisor, advisorShouldRun, consultAdvisor } from '../lib/advisor.js';
 import { maybeAutoCompact } from '../lib/compact.js';
 import { createRulesInjector } from '../lib/rules.js';
+import { createCheckpointer } from '../lib/checkpoints.js';
 
 /**
  * Emit streaming partials at most once per `ms` window, keeping only the
@@ -254,8 +256,12 @@ export function registerChat(route, ctx) {
     });
     // Persistimos el mensaje del usuario ya: asi sobrevive a un corte y la
     // reconexion puede reconstruir el turno desde el historial.
-    ctx.store.addMessage(sessionId, userMessage);
+    const userMessageId = ctx.store.addMessage(sessionId, userMessage);
     const prefixLength = messages.length;
+    const onLifecycle = combineLifecycle([
+      createRulesInjector({ cwd: sessionCwd, patterns: ctx.config.rules ?? [] }),
+      createCheckpointer(ctx, { sessionId, cwd: sessionCwd, turnId: userMessageId }),
+    ]);
 
     (async () => {
       const startedAt = Date.now();
@@ -270,7 +276,7 @@ export function registerChat(route, ctx) {
           tools: definitions,
           execute,
           toolContext: { cwd: sessionCwd, sessionId },
-          onLifecycle: createRulesInjector({ cwd: sessionCwd, patterns: ctx.config.rules ?? [] }) ?? undefined,
+          onLifecycle: onLifecycle ?? undefined,
           signal: ctx.runs.signal(sessionId),
           maxRounds: Number(body.maxRounds) || ctx.effectiveMaxRounds?.() || MAX_TOOL_ROUNDS,
           maxTokens: Number(body.maxTokens) || ctx.effectiveMaxTokens?.() || 0,

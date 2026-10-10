@@ -7,6 +7,18 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Agregado
+
+- **Fase 3 del roadmap del server (automatización y seguridad)**:
+  - **Tareas programadas**: `every N m|h`, `hourly`, `daily HH:MM` y un subconjunto
+    de cron. El scheduler corre un tick cada 30 s y dispara tareas `agent` (turno
+    headless que reusa el historial y avisa por los canales) o `shell` (con la
+    allowlist de procesos). CRUD en `/api/schedules` y pestaña **Tareas**.
+  - **Deshacer (checkpoints/rewind)**: se guarda la versión previa de los archivos
+    que `write`/`edit` tocan y `POST /api/sessions/:id/rewind` restaura los
+    archivos y borra el turno del historial. Acción **deshacer cambios** en el menú
+    de cada mensaje del asistente.
+
 ### Cambios
 
 - Consola: el botón de tema muestra el icono del tema al que se va a cambiar

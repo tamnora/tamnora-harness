@@ -1293,6 +1293,69 @@ test('runs a scheduled task on demand (shell and agent)', async () => {
   }
 });
 
+test('rewind restores files and truncates the turn', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-rewind-'));
+  await writeFile(path.join(cwd, 'tamnora.json'), JSON.stringify({ permissions: { write: 'allow' } }));
+  await writeFile(path.join(cwd, 'nota.txt'), 'original');
+  const provider = {
+    id: 'rw',
+    async streamChat(_config, { messages }) {
+      if (messages.some((m) => m.role === 'tool' && m.name === 'write')) {
+        return { content: 'listo', reasoning: '', toolCalls: [] };
+      }
+      return {
+        content: '',
+        reasoning: '',
+        toolCalls: [
+          {
+            id: 'w1',
+            type: 'function',
+            function: { name: 'write', arguments: JSON.stringify({ path: 'nota.txt', content: 'cambiado' }) },
+          },
+        ],
+      };
+    },
+  };
+  const { instance, base } = await startServer({ cwd, resolveProvider: () => ({ provider, config: {} }) });
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    const created = await (
+      await fetch(`${base}/api/sessions`, { method: 'POST', headers: json, body: JSON.stringify({ title: 't', model: 'm', cwd }) })
+    ).json();
+    const sid = created.session.id;
+    await (
+      await fetch(`${base}/api/chat`, {
+        method: 'POST',
+        headers: json,
+        body: JSON.stringify({ sessionId: sid, model: 'm', input: 'cambiá la nota' }),
+      })
+    ).text();
+    assert.equal(await readFile(path.join(cwd, 'nota.txt'), 'utf8'), 'cambiado');
+
+    const detail = await (await fetch(`${base}/api/sessions/${sid}`)).json();
+    const userMsg = detail.messages.find((m) => m.role === 'user');
+    assert.ok(userMsg, 'no se persistió el mensaje del usuario');
+
+    const cps = await (await fetch(`${base}/api/sessions/${sid}/checkpoints`)).json();
+    assert.ok(cps.turns.includes(userMsg.id), 'no se registró el checkpoint del turno');
+
+    const res = await fetch(`${base}/api/sessions/${sid}/rewind`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ turn: userMsg.id }),
+    });
+    assert.equal(res.status, 200);
+    const out = await res.json();
+    assert.equal(out.restored, 1);
+    assert.equal(await readFile(path.join(cwd, 'nota.txt'), 'utf8'), 'original');
+
+    const after = await (await fetch(`${base}/api/sessions/${sid}`)).json();
+    assert.equal(after.messages.length, 0);
+  } finally {
+    await instance.close();
+  }
+});
+
 test('skills: modo eager inyecta el body en el system prompt', async () => {
   let captured = '';
   const captureProvider = {

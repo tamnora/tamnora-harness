@@ -87,7 +87,20 @@ pura en `core` para poder reusarla luego en CLI/TUI.
     inyectados son **efímeros**: van al contexto de las rondas siguientes pero no
     se persisten (`runAgent.transient`). Config `rules: ['.tamnora/rules/*.md']`.
   - `/api/memory` (árbol, leer, editar, borrar, guardar índice) + pestaña **Memoria**.
-- **Fase 3+ — pendientes.**
+- **Fase 3 — completada**:
+  - **Tareas programadas** (`core/src/schedule/cron.js` puro): `every N m|h`,
+    `hourly`, `daily HH:MM` y un subconjunto de cron (`*`, listas, rangos, pasos).
+    Tabla `schedules`; `lib/scheduler.js` corre un tick cada 30 s y dispara:
+    `agent` (turno headless en una sesión, reusa `runManager` → los canales avisan
+    solos, con auto-approve) y `shell` (allowlist de `procs`). Rutas
+    `/api/schedules` (CRUD + `run`); pestaña **Tareas**.
+  - **Checkpoints/rewind**: `lib/checkpoints.js` guarda la pre-imagen de cada
+    `write`/`edit` vía el seam `tool.before`, en la casa
+    (`checkpoints/<sessionId>.json`), indexada por `sessionId` + id del mensaje del
+    usuario. `POST /api/sessions/:id/rewind { turn }` restaura los archivos y trunca
+    el historial; `GET /api/sessions/:id/checkpoints` lista los turnos. Acción
+    **deshacer cambios** en el menú de cada mensaje del asistente.
+- **Fase 4+ — pendientes.**
 
 Pendiente menor de Fase 1: exponer `maxOutputTokens` y `promptCaching` en la
 pestaña *Límites* de la consola (hoy se setean por `tamnora.json`).

@@ -35,6 +35,27 @@ export function combineToolset({ local, admin = null, tasks = null, exposeAdmin 
   return { definitions, execute };
 }
 
+/**
+ * Combina varios handlers de `onLifecycle` en uno: los corre a todos y concatena
+ * los `inject` que devuelvan (reglas por path, más tarde hooks).
+ */
+export function combineLifecycle(handlers = []) {
+  const active = handlers.filter(Boolean);
+  if (!active.length) return null;
+  return async function onLifecycle(event) {
+    const injects = [];
+    for (const handler of active) {
+      const out = await Promise.resolve()
+        .then(() => handler(event))
+        .catch(() => undefined);
+      if (out && typeof out === 'object' && typeof out.inject === 'string' && out.inject.trim()) {
+        injects.push(out.inject);
+      }
+    }
+    return injects.length ? { inject: injects.join('\n\n') } : undefined;
+  };
+}
+
 /** Resuelve proveedor + config con la API key almacenada. */
 export function resolveProviderFor(ctx, providerId, extra = {}) {
   return ctx.resolveProvider({

@@ -2,6 +2,7 @@ import { readJson, sendJson, sendError } from '../lib/http.js';
 import { workspaceForRequest } from '../lib/workspace.js';
 import { sessionView, sessionState, awaitingBySession } from '../lib/sessionView.js';
 import { summarizeSession, COMPACT_INSTRUCTION, SUMMARY_INSTRUCTION } from '../lib/compact.js';
+import { rewindSession, checkpointTurns } from '../lib/checkpoints.js';
 
 export function registerSessions(route, ctx) {
   route('GET', '/api/sessions', ({ res }) => {
@@ -117,8 +118,23 @@ export function registerSessions(route, ctx) {
     sendJson(res, 200, { ok: true, removed });
   });
 
-  route('POST', '/api/sessions/:id/compact', async ({ res, params }) => {
-    const session = ctx.store.getSession(params.id);
+  route('GET', '/api/sessions/:id/checkpoints', async ({ res, params }) => {
+    if (!ctx.store.getSession(params.id)) return sendError(res, 404, 'Sesión no encontrada.');
+    sendJson(res, 200, { turns: await checkpointTurns(params.id) });
+  });
+
+  route('POST', '/api/sessions/:id/rewind', async ({ req, res, params }) => {
+    if (!ctx.store.getSession(params.id)) return sendError(res, 404, 'Sesión no encontrada.');
+    if (ctx.runs?.isActive(params.id)) return sendError(res, 409, 'Hay un run en curso en esta sesión.');
+    const body = await readJson(req);
+    const turn = String(body.turn || '');
+    if (!turn) return sendError(res, 400, 'Falta "turn" (id del mensaje del turno).');
+    const result = await rewindSession(ctx, params.id, turn);
+    ctx.store.touchSession(params.id, { meta: { summary: undefined, summaryCursor: undefined } });
+    sendJson(res, 200, { ok: true, ...result });
+  });
+
+  route('POST', '/api/sessions/:id/compact', async ({ res, params }) => {    const session = ctx.store.getSession(params.id);
     if (!session) return sendError(res, 404, 'Sesión no encontrada.');
     const out = await summarizeSession(ctx, session, COMPACT_INSTRUCTION);
     if (out.error) return sendError(res, out.status, out.error);

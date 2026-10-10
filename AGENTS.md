@@ -210,6 +210,8 @@ pnpm tamnora doctor            # verifica Node, casa, puerto, base y version nue
 | `POST /api/sessions/:id/truncate` | borra desde `fromId` (editar/regenerar/borrar en la consola) |
 | `POST /api/sessions/:id/summary` | resumen en texto **sin** tocar el historial (`/resumen`; `/audioresumen` lo reproduce) |
 | `POST /api/sessions/:id/compact` | resumen + borra el historial y lo guarda como `summary` de la sesion |
+| `GET /api/sessions/:id/checkpoints`, `POST /api/sessions/:id/rewind` | turnos con checkpoint y deshacer (restaura archivos + trunca) |
+| `GET/POST /api/schedules`, `PUT/DELETE`, `POST .../:id/toggle`, `.../run` | tareas programadas (CRUD + correr ahora) |
 | `GET /api/search?q=` | busca en titulos de sesion y contenido de mensajes (para la command palette) |
 | `GET /api/folders` / `POST /api/folders` | navegador y creacion de carpetas (solo loopback) |
 | `GET /api/files`, `GET /api/files/content` | explorador de archivos del workspace (solo lectura) |
@@ -378,6 +380,22 @@ pnpm tamnora doctor            # verifica Node, casa, puerto, base y version nue
   toca un archivo que matchea (`server/src/lib/rules.js`, dedup por run): son
   efímeras, entran al contexto de las rondas siguientes pero **no** se persisten
   (`runAgent.transient`).
+
+### Tareas programadas y deshacer
+
+- **Tareas programadas** (`core/src/schedule/cron.js` puro + `server/src/lib/scheduler.js`):
+  specs `every N m|h`, `hourly`, `daily HH:MM` o cron (5 campos con `*`, listas,
+  rangos, pasos). La tabla `schedules` guarda `type` (`agent` | `shell`), `spec`,
+  `payload`, `cwd` y `next_run`. El scheduler (`ctx.scheduler`) hace un tick cada
+  30 s: `shell` usa la allowlist de `procs`; `agent` corre un turno headless en una
+  sesión con auto-approve (reusa `runManager`, así los canales notifican solos). Se
+  manejan con `/api/schedules` (CRUD + `run`) y la pestaña **Tareas**.
+- **Checkpoints/deshacer** (`server/src/lib/checkpoints.js`): por el seam
+  `tool.before`, antes de cada `write`/`edit` se guarda la pre-imagen del archivo en
+  la casa (`checkpoints/<sessionId>.json`), indexada por el id del mensaje del
+  usuario. `POST /api/sessions/:id/rewind { turn }` restaura los archivos y trunca
+  el historial; `GET /api/sessions/:id/checkpoints` lista los turnos. La consola
+  ofrece **deshacer cambios** en el menú de cada mensaje del asistente.
 
 ### Perfil del usuario
 

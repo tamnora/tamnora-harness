@@ -72,6 +72,7 @@ const ICON_PATHS = {
   'folder-open': ['m6 14 1.45-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.55 6a2 2 0 0 1-1.94 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2'],
   file: ['M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z', 'M14 2v4a2 2 0 0 0 2 2h4'],
   'refresh-cw': ['M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8', 'M21 3v5h-5', 'M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16', 'M8 16H3v5'],
+  undo: ['M3 7v6h6', 'M3 13a9 9 0 1 1 2.64 6.36'],
   trash: ['M3 6h18', 'M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6', 'M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2', 'M10 11v6', 'M14 11v6'],
   'dots-vertical': ['M12 5h.01', 'M12 12h.01', 'M12 19h.01'],
   'dots-horizontal': ['M5 12h.01', 'M12 12h.01', 'M19 12h.01'],
@@ -980,6 +981,7 @@ function addMessageActions(message) {
   };
   addItem('copiar', () => copyMessage(message), 'copy');
   if (message.role === 'assistant') addItem('regenerar', () => regenerate(message), 'refresh-cw');
+  if (message.role === 'assistant') addItem('deshacer cambios', () => undoTurn(message), 'undo');
   if (message.role === 'user') addItem('editar', () => editMessage(message), 'pencil');
   menu.appendChild(el('div', 'msg-menu-sep'));
   addItem('borrar desde acá', () => deleteFrom(message), 'trash', 'msg-act danger');
@@ -1042,8 +1044,27 @@ async function regenerate(message) {
   await sendMessage();
 }
 
-function editMessage(message) {
-  const id = messageId(message);
+async function undoTurn(message) {
+  const id = message?.wrap?.closest('.messages')?.dataset.session || state.sessionId;
+  if (!id || state.panes.get(id)?.working) return;
+  const detail = await api(`/api/sessions/${id}`).catch(() => null);
+  if (!detail) return;
+  const messages = detail.messages || [];
+  const at = messages.findIndex((m) => m.id === messageId(message));
+  let turn = null;
+  for (let i = at >= 0 ? at : messages.length - 1; i >= 0; i--) {
+    if (messages[i].role === 'user') {
+      turn = messages[i];
+      break;
+    }
+  }
+  if (!turn) return;
+  if (!window.confirm('¿Deshacer este turno? Se restauran los archivos a como estaban y se borra el turno del historial.')) return;
+  await api(`/api/sessions/${id}/rewind`, { method: 'POST', body: { turn: turn.id } }).catch(() => {});
+  await reloadPane(id);
+}
+
+function editMessage(message) {  const id = messageId(message);
   chatInput.value = message.textEl.textContent;
   chatInput.focus();
   state.pendingEdit = id ? { fromId: id } : null;
