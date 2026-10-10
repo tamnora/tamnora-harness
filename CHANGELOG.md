@@ -5,6 +5,12 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [0.16.1] - 2026-10-10
+
+### Cambios
+
+- fix(consola): boton continuar con estilo propio en vez de chip
+
 ## [0.16.0] - 2026-10-10
 
 ### Cambios
