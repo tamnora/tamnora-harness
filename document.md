@@ -735,6 +735,67 @@ summarize(results): { total, passed, errors, durationMs, models, scorers }
 
 Ver [11. Evaluación](#11-evaluación).
 
+### 5.11 Memoria — `core/src/memory/index.js`
+
+Memoria durable por proyecto en `<cwd>/.tamnora/memory/` (`MEMORY.md` índice +
+un archivo por tema).
+
+```js
+memoryRoot(cwd): string
+memoryIndexPath(cwd): string
+memorySlug(value): string
+isMemoryTopic(name): boolean
+readMemoryIndex(cwd): string                    // acotado (200 líneas / 25 KB)
+listMemoryTopics(cwd): { name, title, summary, bytes, mtime }[]
+readMemoryTopic(cwd, name): { name, title, body, truncated } | null
+writeMemory(cwd, { topic, title, content }): Promise<{ name, title }>
+writeMemoryIndex(cwd, content): Promise<void>   // reemplaza MEMORY.md
+deleteMemory(cwd, name): Promise<boolean>
+searchMemory(cwd, query): { name, title, snippet }[]
+memoryPrompt(cwd): string                       // bloque para el system prompt
+```
+
+### 5.12 Reglas por path — `core/src/rules/index.js`
+
+```js
+parseRuleMarkdown(text, fallbackId): { name, paths, body }
+loadRules(root, patterns): Promise<Rule[]>      // globs (default .tamnora/rules/*.md)
+staticRules(rules): Rule[]                      // sin paths (van siempre al prompt)
+pathRules(rules): Rule[]                        // con paths (contextuales)
+ruleMatchesPath(rule, relPath): boolean
+rulesForPath(rules, relPath): Rule[]
+buildStaticRulesBlock(rules): string
+buildPathRulesBlock(rules, relPath): string
+```
+
+### 5.13 Programación — `core/src/schedule/cron.js`
+
+```js
+parseScheduleSpec(spec): { type, ... } | null   // every N m|h, hourly, daily HH:MM, cron (5 campos)
+parseCronFields(parts): object | null
+nextRun(parsed, from): number | null
+nextRunFor(spec, from): number | null
+```
+
+### 5.14 Hooks y plugins — `core/src/hooks/`, `core/src/plugins/`
+
+```js
+loadHooks(cwd, patterns): Promise<{ id, events, path }[]>
+normalizeHookModule(mod, id): { id, events } | null
+loadPlugins(cwd, patterns): Promise<{ id, tools, path }[]>
+normalizePlugin(mod, id): { id, tools } | null
+```
+
+### 5.15 Compactación y caché — `core/src/agent/compact.js`, `core/src/providers/cache.js`
+
+```js
+liveHistory(history, summaryCursor): Message[]
+planCompaction(live, { contextTokens, threshold, keepLast }): { toSummarize, cursor } | null
+COMPACT_INSTRUCTION, SUMMARY_INSTRUCTION
+applyPromptCache(messages, tools, capability): { messages, tools }
+promptCacheKey(messages): string
+```
+
 ---
 
 ## 6. Tools locales
@@ -758,6 +819,12 @@ externas y cambios de unidad).
 | `git_diff` | `path?`, `staged?`, `ref?` | `allow` | Diff (unstaged/staged/ref) |
 | `git_log` | `limit?` | `allow` | Últimos commits (`--oneline`), máx. 200 |
 | `git_commit` | `message`, `files?` | `ask` | `git add` opcional + `commit`; **no** hace push |
+
+Además, el server expone **tools de administración** (no confinadas al workspace):
+`memory` (memoria del proyecto: `read`/`write`/`search`/`list`; `write` = `ask`),
+`skill` (cargar el cuerpo de una skill), `list_mcp`/`install_mcp`/`remove_mcp` y
+`list_skills`/`install_skill`. Los **plugins** locales agregan tools propias como
+`plugin__<plugin>__<tool>` (default `ask`).
 
 Funciones exportadas por `executors.js`:
 
@@ -939,6 +1006,7 @@ reales (`node`, `deno`, `bun`, `python`, `php`) y las rutas absolutas, sin shell
 | `runs` | `id, dataset, config, status, created_at, finished_at, summary` |
 | `run_results` | `id, run_id, task_id, model, trial, output, score, passed, trace, duration_ms, tokens_in, tokens_out, cost, artifacts_dir, created_at` |
 | `mcp_servers` | `id, name, transport, command, url, enabled, config` |
+| `schedules` | `id, name, type, spec, payload, cwd, enabled, last_run, last_status, next_run, created_at, updated_at` |
 | `providers` | `id, label, base_url, api_key, models, requires_key, custom, enabled, updated_at` |
 | `settings` | `key, value` (JSON) |
 
@@ -979,6 +1047,11 @@ listMcpServers(), saveMcpServer(server), deleteMcpServer(id)
 // Providers
 listProviders(), getProvider(id), saveProvider(provider), deleteProvider(id)
 
+// Schedules (tareas programadas)
+listSchedules(), getSchedule(id), saveSchedule(schedule), deleteSchedule(id)
+setScheduleEnabled(id, enabled), markScheduleRun(id, { status, nextRun })
+dueSchedules(at = Date.now()): Schedule[]
+
 // Settings (key/value JSON)
 getSetting(key, fallback = null)
 setSetting(key, value): value
@@ -986,7 +1059,8 @@ allSettings(): object
 ```
 
 Claves de `settings` usadas: `activeProvider`, `activeModel`, `activeMode`,
-`strictScope`, `maxRounds`, `maxTokens`, `maxDurationMs`, `defaultCwd`.
+`strictScope`, `maxRounds`, `maxTokens`, `maxDurationMs`, `defaultCwd`,
+`maxOutputTokens`, `disabledSkills` y `scheduleSession:<id>` (sesión de una tarea).
 
 ---
 
@@ -1142,6 +1216,9 @@ Helpers exportados por `server/src/auth.js`: `parseCookies`, `readSession`,
 | DELETE | `/api/sessions/:id/messages` | — | `{ ok }` |
 | POST | `/api/sessions/:id/truncate` | `{ fromId }` | `{ ok, removed }` |
 | POST | `/api/sessions/:id/compact` | — | `{ summary, messages }` |
+| POST | `/api/sessions/:id/summary` | — | `{ summary }` (no toca el historial) |
+| GET | `/api/sessions/:id/checkpoints` | — | `{ turns }` (turnos con checkpoint, para deshacer) |
+| POST | `/api/sessions/:id/rewind` | `{ turn }` | `{ ok, restored, removed, files }` (restaura archivos + trunca) |
 | DELETE | `/api/sessions/:id` | — | `{ ok }` |
 | GET | `/api/search` | `?q=&limit=` | `{ sessions, messages }` |
 | GET | `/api/providers` | — | `{ providers, active }` |
@@ -1151,7 +1228,15 @@ Helpers exportados por `server/src/auth.js`: `parseCookies`, `readSession`,
 | GET | `/api/models` | `?provider=&baseUrl=` | `{ provider, models, cached, stale? }` |
 | GET | `/api/modes` | — | `{ modes }` |
 | GET | `/api/settings` | — | `{ settings }` |
-| PUT | `/api/settings` | `{ provider?, model?, mode?, strictScope?, maxRounds?, maxTokens?, maxDurationMs? }` | `{ settings }` |
+| PUT | `/api/settings` | `{ provider?, model?, mode?, strictScope?, maxRounds?, maxTokens?, maxDurationMs?, maxOutputTokens? }` | `{ settings }` |
+| GET | `/api/memory` | — | `{ root, index, topics }` (memoria del proyecto) |
+| PUT | `/api/memory` | `{ index }` | `{ root, index, topics }` (reemplaza el índice) |
+| GET/PUT/DELETE | `/api/memory/:name` | `{ title?, body? }` | `{ topic }` / `{ root, index, topics }` |
+| GET | `/api/schedules` | — | `{ schedules }` |
+| POST | `/api/schedules` | `{ id?, name?, type, spec, prompt?/command?, args?, cwd?, enabled? }` | `{ schedule }` |
+| PUT/DELETE | `/api/schedules/:id` | igual que POST / — | `{ schedule }` / `{ schedules }` |
+| POST | `/api/schedules/:id/toggle`, `/api/schedules/:id/run` | — | `{ enabled, schedule }` / `{ ok, result, schedule }` |
+| GET | `/api/hooks`, `/api/plugins` | — | `{ hooks }` / `{ plugins }` (locales, solo lectura) |
 | GET | `/api/mcp` | `?connect=1` | `{ servers }` |
 | GET | `/api/folders` | `?path=` (solo loopback) | `{ path, parent, dirs }` |
 | POST | `/api/folders` | `{ parent, name }` (solo loopback) | `{ path }` |
@@ -1190,7 +1275,10 @@ Helpers exportados por `server/src/auth.js`: `parseCookies`, `readSession`,
 | `permission` | `{ askId, sessionId, name, args }` |
 | `permission_resolved` | `{ askId, allow }` |
 | `warning` | `{ message }` |
-| `done` | `{ sessionId, content, rounds, stopReason, tokens }` |
+| `repeat` | `{ name, count }` (llamada repetida: no se re-ejecuta) |
+| `compacted` | `{ summarized, contextTokens }` (auto-compactación) |
+| `advice` | `{ text, kind, say }` (asesor) |
+| `done` | `{ sessionId, content, rounds, stopReason, tokens, continuable? }` |
 | `aborted` | `{}` |
 | `error` | `{ message }` |
 
@@ -1273,6 +1361,14 @@ Claves de `localStorage`: `tamnora-console-theme`, `tamnora-open-tabs`,
   "maxRounds": 0,                    // 0 = sin límite (frena por no-progreso/budget)
   "maxTokens": 0,                    // presupuesto opcional de tokens
   "maxDurationMs": 0,                // presupuesto opcional de tiempo
+  "maxOutputTokens": 0,              // max_tokens por ronda (0 = default del proveedor)
+  "promptCaching": false,            // cache_control (Anthropic) / prompt_cache_key (OpenAI)
+  "skills": { "mode": "lazy" },      // lazy (índice + tool skill) | eager (body en el prompt)
+  "compact": { "enabled": true, "threshold": 0.75, "keepLast": 8 },
+  "rules": [".tamnora/rules/*.md"],  // reglas por path (frontmatter paths:)
+  "memory": { "enabled": true },     // inyecta la memoria del proyecto en el prompt
+  "hooks": [],                       // .mjs (además de .tamnora/hooks/*.mjs)
+  "plugins": [],                     // .mjs (además de .tamnora/plugins/*.mjs)
   "tools": [],                       // [] = todas
   "permissions": {},                 // allow|ask|deny o mapa de patrones
   "mcp": [],
@@ -1293,6 +1389,10 @@ Ver `harness/tamnora.example.json`.
   "user": { "name": "…", "password": { "algo": "scrypt", "salt": "…", "hash": "…", "keylen": 64 }, "pv": 1, "created": "…", "updated": "…" }
 }
 ```
+
+Además guarda los ajustes de la consola: `profile` (perfil del usuario), `advisor`
+(con `provider`/`model` propios opcionales), `tts`, `transcribe`, `telegram`
+(token, chats, notify) y `defaultCwd` (carpeta predeterminada de nuevas sesiones).
 
 ### Variables de entorno
 

@@ -61,6 +61,9 @@
               <button class="tab-btn" type="button" data-tab="server">Server</button>
               <button class="tab-btn" type="button" data-tab="voz">Voz</button>
               <button class="tab-btn" type="button" data-tab="asesor">Asesor</button>
+              <button class="tab-btn" type="button" data-tab="memoria">Memoria</button>
+              <button class="tab-btn" type="button" data-tab="tareas">Automatización</button>
+              <button class="tab-btn" type="button" data-tab="extensible">Extensible</button>
             </div>
 
             <!-- Agente -->
@@ -241,6 +244,84 @@
                 </div>
               </div>
             </div>
+
+            <!-- Memoria -->
+            <div class="tab-panel" data-panel="memoria">
+              <div class="panel-card">
+                <div>
+                  <h3>Memoria y reglas por path</h3>
+                  <p>
+                    El agente recuerda el proyecto entre sesiones y aplica reglas solo
+                    cuando toca el archivo correcto, sin inflar cada prompt.
+                  </p>
+                  <ul class="checklist">
+                    <li><strong>Memoria durable</strong> por proyecto (<code class="inline">.tamnora/memory/</code>): el agente la mantiene con la tool <code class="inline">memory</code> y se edita en Ajustes → Memoria.</li>
+                    <li><strong>Reglas por path</strong> (<code class="inline">.tamnora/rules/*.md</code>, frontmatter <code class="inline">paths:</code>): las estáticas van siempre al prompt; las contextuales se inyectan al tocar el archivo que matchea, de forma efímera.</li>
+                    <li><strong>Skills on-demand</strong>: el prompt lleva un índice y el modelo carga el cuerpo con <code class="inline">skill({ name })</code> cuando la necesita.</li>
+                  </ul>
+                </div>
+                <div class="terminal" aria-hidden="true">
+                  <div class="terminal-bar"><i></i><i></i><i></i></div>
+                  <div class="t-line c-muted">$ Ajustes → Memoria</div>
+                  <div class="t-line c-ok">✓ arquitectura.md · deploy.md</div>
+                  <div class="t-line">→ memory write: "usamos SQLite global"</div>
+                  <div class="t-line c-info">regla inyectada: src/**</div>
+                  <div class="t-line c-muted">skill cargada solo cuando aplica</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Automatización -->
+            <div class="tab-panel" data-panel="tareas">
+              <div class="panel-card">
+                <div>
+                  <h3>Tareas programadas y deshacer</h3>
+                  <p>
+                    Trabajos recurrentes que corren solos mientras el server está vivo, y
+                    la posibilidad de volver atrás un turno entero.
+                  </p>
+                  <ul class="checklist">
+                    <li>Specs <code class="inline">every 30 m</code>, <code class="inline">hourly</code>, <code class="inline">daily 09:00</code> o cron (<code class="inline">0 6 * * 1</code>).</li>
+                    <li>Tareas <code class="inline">agent</code> (un turno headless que reusa el historial) o <code class="inline">shell</code> (un comando permitido).</li>
+                    <li><strong>Deshacer</strong>: antes de cada <code class="inline">write</code>/<code class="inline">edit</code> se guarda la versión previa; "deshacer cambios" restaura los archivos y borra el turno del historial.</li>
+                  </ul>
+                </div>
+                <div class="terminal" aria-hidden="true">
+                  <div class="terminal-bar"><i></i><i></i><i></i></div>
+                  <div class="t-line c-muted">$ Ajustes → Tareas</div>
+                  <div class="t-line">resumen-diario · agent · daily 09:00</div>
+                  <div class="t-line">backup · shell · every 6 h</div>
+                  <div class="t-line c-ok">✓ próxima 2026-10-11 09:00</div>
+                  <div class="t-line c-info">↩ deshacer cambios: restaura +1 archivo</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Extensible -->
+            <div class="tab-panel" data-panel="extensible">
+              <div class="panel-card">
+                <div>
+                  <h3>Hooks, plugins y MCP</h3>
+                  <p>
+                    Sumá comportamiento o herramientas propias sin tocar el core: hooks
+                    que observan el ciclo de vida, plugins con tools nuevas y MCP.
+                  </p>
+                  <ul class="checklist">
+                    <li><strong>Hooks</strong> (<code class="inline">.tamnora/hooks/*.mjs</code>): observan <code class="inline">run.start/end</code>, <code class="inline">tool.before/after</code>, la compactación y el asesor. Aislados y con datos redactados; son opt-in.</li>
+                    <li><strong>Plugins</strong> (<code class="inline">.tamnora/plugins/*.mjs</code>): agregan <strong>tools propias</strong> (<code class="inline">plugin__&lt;plugin&gt;__&lt;tool&gt;</code>), sujetas a permisos.</li>
+                    <li><strong>MCP</strong>: servidores HTTP o stdio cuyas tools, recursos y prompts se integran en la misma conversación.</li>
+                  </ul>
+                </div>
+                <div class="terminal" aria-hidden="true">
+                  <div class="terminal-bar"><i></i><i></i><i></i></div>
+                  <div class="t-line c-muted">$ .tamnora/plugins/deploy.mjs</div>
+                  <div class="t-line c-ok">✓ plugin__deploy__status</div>
+                  <div class="t-line">.tamnora/hooks/audit.mjs → tool.after</div>
+                  <div class="t-line c-info">permiso plugin__* → ask</div>
+                  <div class="t-line c-muted">opt-in: solo si hay archivos</div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -250,7 +331,7 @@
         <div class="container">
           <div class="section-head" data-reveal>
             <span class="kicker">En detalle</span>
-            <h2 class="section-title">Diez pilares, <span>un solo harness</span></h2>
+            <h2 class="section-title">Todos los pilares, <span>un solo harness</span></h2>
             <p class="lead">
               Todo corre en local, con Node puro y sin infraestructura que mantener.
             </p>
@@ -336,6 +417,46 @@
               <p>Una capa que interpreta el turno y te avisa de problemas de código, explica
                 procesos o da consejos, con tarjeta y voz.</p>
               <div class="tags"><span class="tag">asesor</span><span class="tag">voz</span></div>
+            </article>
+
+            <article class="feature-card" data-reveal data-delay="90">
+              <div class="icon">❖</div>
+              <h3>Memoria</h3>
+              <p>Memoria durable por proyecto y reglas por path: el agente recuerda y aplica
+                contexto sin inflar cada prompt.</p>
+              <div class="tags"><span class="tag">memory</span><span class="tag">rules</span></div>
+            </article>
+
+            <article class="feature-card" data-reveal data-delay="180">
+              <div class="icon">◷</div>
+              <h3>Tareas programadas</h3>
+              <p>Trabajos recurrentes (<code>every</code>, <code>daily</code>, cron) que corren
+                solos: turnos de agente o comandos de shell permitidos.</p>
+              <div class="tags"><span class="tag">scheduler</span><span class="tag">cron</span></div>
+            </article>
+
+            <article class="feature-card" data-reveal data-delay="0">
+              <div class="icon">↩</div>
+              <h3>Deshacer</h3>
+              <p>Checkpoints por turno: restaurá los archivos a como estaban y borrá el turno
+                del historial con un click.</p>
+              <div class="tags"><span class="tag">rewind</span><span class="tag">checkpoints</span></div>
+            </article>
+
+            <article class="feature-card" data-reveal data-delay="90">
+              <div class="icon">⚙</div>
+              <h3>Hooks y plugins</h3>
+              <p>Observá el ciclo de vida con hooks y sumá tools propias con plugins
+                (<code>.tamnora/hooks</code>, <code>.tamnora/plugins</code>).</p>
+              <div class="tags"><span class="tag">hooks</span><span class="tag">plugins</span></div>
+            </article>
+
+            <article class="feature-card" data-reveal data-delay="180">
+              <div class="icon">↯</div>
+              <h3>Contexto y costo</h3>
+              <p>Skills on-demand, auto-compactación, <code>max_tokens</code> por ronda y prompt
+                caching para sesiones largas y baratas.</p>
+              <div class="tags"><span class="tag">compact</span><span class="tag">caching</span></div>
             </article>
           </div>
         </div>

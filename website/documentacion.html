@@ -64,6 +64,10 @@
               <a href="#agente">Agente autónomo</a>
               <a href="#voz">Voz</a>
               <a href="#asesor">Asesor</a>
+              <a href="#memoria">Memoria y reglas</a>
+              <a href="#automatizacion">Tareas y deshacer</a>
+              <a href="#contexto">Contexto y costo</a>
+              <a href="#extensible">Hooks y plugins</a>
               <a href="#tools">Tools y permisos</a>
               <a href="#mcp">MCP</a>
               <a href="#evaluacion">Evaluación</a>
@@ -215,6 +219,128 @@ tamnora user --name ana --password ****   # login local</code></pre>
                 </ul>
               </section>
 
+              <!-- Memoria y reglas -->
+              <section class="doc-section" id="memoria">
+                <h2>Memoria y reglas</h2>
+                <p>
+                  El agente puede recordar el proyecto entre sesiones y aplicar reglas
+                  contextuales sin inflar cada prompt.
+                </p>
+                <h3>Memoria durable</h3>
+                <p>
+                  Por proyecto en <code class="inline">.tamnora/memory/</code>
+                  (<code class="inline">MEMORY.md</code> + un archivo por tema). La mantiene el
+                  agente con la tool <code class="inline">memory</code>
+                  (<code class="inline">read</code>/<code class="inline">write</code>/<code class="inline">search</code>/<code class="inline">list</code>;
+                  <code class="inline">write</code> pide permiso) y se inyecta un resumen en el
+                  system prompt de cada corrida. Se edita en Ajustes → Memoria o con
+                  <code class="inline">GET/PUT/DELETE /api/memory</code>.
+                </p>
+                <h3>Reglas por path</h3>
+                <p>
+                  Archivos <code class="inline">.md</code> en
+                  <code class="inline">.tamnora/rules/</code> con frontmatter
+                  <code class="inline">paths:</code> (globs). Las que no tienen
+                  <code class="inline">paths</code> van siempre al prompt; las demás se inyectan
+                  en runtime cuando una tool toca un archivo que matchea, de forma efímera (no se
+                  persisten). Se ajustan con la clave <code class="inline">rules</code>.
+                </p>
+                <h3>Skills on-demand</h3>
+                <p>
+                  En vez de inyectar todas las skills, el prompt lleva un índice y el modelo carga
+                  el cuerpo con la tool <code class="inline">skill({ name })</code>.
+                  <code class="inline">skills.mode: lazy</code> (default) o
+                  <code class="inline">eager</code>.
+                </p>
+              </section>
+
+              <!-- Tareas y deshacer -->
+              <section class="doc-section" id="automatizacion">
+                <h2>Tareas programadas y deshacer</h2>
+                <h3>Tareas programadas</h3>
+                <p>
+                  El server corre un planificador (tick cada 30 s) que dispara trabajos
+                  recurrentes. Se administran en Ajustes → Tareas o con
+                  <code class="inline">/api/schedules</code>.
+                </p>
+                <pre class="code"><code data-lang="bash">every 30 m        # cada 30 minutos
+hourly            # cada hora
+daily 09:00       # todos los días a las 9
+0 6 * * 1         # cron: lunes a las 6:00</code></pre>
+                <ul class="checklist">
+                  <li>Tarea <code class="inline">agent</code>: un turno headless que reusa el historial de una sesión y avisa por los canales (Telegram/consola).</li>
+                  <li>Tarea <code class="inline">shell</code>: ejecuta un comando permitido (allowlist de <code class="inline">processes.allow</code>).</li>
+                  <li>Las specs soportan <code class="inline">*</code>, listas, rangos y pasos (subconjunto de cron).</li>
+                </ul>
+                <h3>Deshacer</h3>
+                <p>
+                  Antes de cada <code class="inline">write</code>/<code class="inline">edit</code>
+                  se guarda la versión previa del archivo. Desde el menú
+                  <code class="inline">⋮</code> de una respuesta, <strong>deshacer cambios</strong>
+                  restaura los archivos y borra el turno del historial
+                  (<code class="inline">POST /api/sessions/:id/rewind</code>).
+                </p>
+              </section>
+
+              <!-- Contexto y costo -->
+              <section class="doc-section" id="contexto">
+                <h2>Contexto y costo</h2>
+                <p>
+                  Pensado para sesiones largas sin que se rompan ni se vuelvan caras.
+                </p>
+                <ul class="checklist">
+                  <li><strong>Skills on-demand</strong>: menos tokens por turno (índice + carga del cuerpo solo cuando aplica).</li>
+                  <li><strong>Auto-compactación</strong>: si el historial no entra en el contexto del modelo, se resume lo viejo y se sigue con el resumen + lo reciente, sin borrar nada.</li>
+                  <li><strong><code class="inline">max_tokens</code> por ronda</strong> (<code class="inline">maxOutputTokens</code>): limitá la salida de cada respuesta.</li>
+                  <li><strong>Prompt caching</strong> opt-in (<code class="inline">promptCaching</code>): <code class="inline">cache_control</code> en Anthropic y <code class="inline">prompt_cache_key</code> en OpenAI.</li>
+                </ul>
+                <pre class="code"><code data-lang="json">{
+  "skills": { "mode": "lazy" },
+  "compact": { "enabled": true, "threshold": 0.75, "keepLast": 8 },
+  "maxOutputTokens": 0,
+  "promptCaching": false
+}</code></pre>
+              </section>
+
+              <!-- Hooks y plugins -->
+              <section class="doc-section" id="extensible">
+                <h2>Hooks y plugins</h2>
+                <p>
+                  Extendé el harness sin tocar el core. Ambos son <strong>opt-in</strong>: solo se
+                  carga código si hay archivos.
+                </p>
+                <h3>Hooks</h3>
+                <p>
+                  Módulos <code class="inline">.mjs</code> en
+                  <code class="inline">.tamnora/hooks/*.mjs</code> (o
+                  <code class="inline">hooks[]</code>) que exportan
+                  <code class="inline">{ events: { '&lt;tipo&gt;': fn } }</code> o una función
+                  (wildcard). Eventos: <code class="inline">run.start/end</code>,
+                  <code class="inline">tool.before/after</code>,
+                  <code class="inline">session.compacting/compacted</code> y
+                  <code class="inline">advice</code>. Corren aislados (uno que tira no rompe el
+                  run) y con los datos redactados.
+                </p>
+                <pre class="code"><code data-lang="js">export default {
+  name: "audit",
+  events: {
+    "tool.after": (event, ctx) => { /* ... */ }
+  }
+};</code></pre>
+                <h3>Plugins</h3>
+                <p>
+                  Módulos <code class="inline">.mjs</code> en
+                  <code class="inline">.tamnora/plugins/*.mjs</code> (o
+                  <code class="inline">plugins[]</code>) que agregan <strong>tools propias</strong>,
+                  expuestas como <code class="inline">plugin__&lt;plugin&gt;__&lt;tool&gt;</code> y
+                  sujetas a permisos (default <code class="inline">ask</code>).
+                </p>
+                <pre class="code"><code data-lang="js">export default {
+  name: "deploy",
+  tools: [{ name: "status", description: "estado del deploy", handler: () => "ok" }]
+};</code></pre>
+              </section>
+
               <!-- Tools y permisos -->
               <section class="doc-section" id="tools">
                 <h2>Tools y permisos</h2>
@@ -229,9 +355,10 @@ tamnora user --name ana --password ****   # login local</code></pre>
                   <code class="inline">list</code>, <code class="inline">glob</code>,
                   <code class="inline">grep</code>, <code class="inline">write</code>,
                   <code class="inline">edit</code>, <code class="inline">bash</code>,
-                  <code class="inline">fetch_url</code> y las de Git
+                  <code class="inline">fetch_url</code>, las de Git
                   (<code class="inline">git_status</code>, <code class="inline">git_diff</code>,
-                  <code class="inline">git_log</code>, <code class="inline">git_commit</code>).
+                  <code class="inline">git_log</code>, <code class="inline">git_commit</code>) y las
+                  de conocimiento (<code class="inline">memory</code>, <code class="inline">skill</code>).
                   <code class="inline">fetch_url</code> convierte HTML a texto y avisa cuando un
                   sitio exige JavaScript o está detrás de Cloudflare.
                 </p>
@@ -347,8 +474,8 @@ tamnora autostart install # arranque automático del server</code></pre>
                   pie muestra el <strong>uso de contexto</strong> del último turno con una barra
                   de porcentaje, y <code class="inline">/new</code> abre otra sesión en la misma
                   carpeta (la carpeta predeterminada se elige en Ajustes). Ajustes reúne las
-                  pestañas Agente, Perfil, Sesiones, MCP, Skills, Telegram, Voz, Asesor,
-                  Transcripción y Límites.
+                  pestañas Agente, Perfil, Sesiones, MCP, Skills, Memoria, Tareas, Telegram, Voz,
+                  Asesor, Transcripción y Límites.
                 </p>
                 <p>
                   La pestaña <em>preview</em> levanta tu dev server y abre un túnel al puerto, y

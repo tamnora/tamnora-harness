@@ -18,6 +18,13 @@ con TUI, consola web, tools locales, MCP y evaluacion de modelos.
   o da un consejo (con tarjeta en el chat y voz opcional). No lee la respuesta.
 - **Actualizar desde la consola**: la consola avisa cuando hay una version nueva
   y la instala con un click (el server se reinicia solo).
+- **Memoria y reglas**: memoria durable por proyecto (`memory`) y reglas por path
+  que se inyectan solo cuando el agente toca el archivo.
+- **Automatizacion**: tareas programadas (`every`, `daily`, cron) que corren solas
+  y **deshacer** un turno (restaura los archivos a como estaban).
+- **Contexto y costo**: skills on-demand, auto-compactacion, `max_tokens` por ronda
+  y prompt caching.
+- **Plataforma**: hooks y plugins locales (`.tamnora/hooks`, `.tamnora/plugins`).
 
 ## Instalacion
 
@@ -124,6 +131,42 @@ menu "mas" (los tres puntitos). En el chat:
   `/resumen`, `/audioresumen`, `/compact`, `/clear`, `/cwd`, `/kill`, `/help`).
 - **Capturas**: el tool `screenshot` muestra la imagen inline en su tarjeta.
 
+### Memoria, reglas y automatizacion
+
+- **Memoria durable** (`memory`): por proyecto en `<cwd>/.tamnora/memory/`
+  (`MEMORY.md` índice + un archivo por tema). El agente la mantiene con la tool
+  `memory` (`read`/`write`/`search`/`list`; `write` pide permiso) y se inyecta un
+  resumen en el system prompt de cada corrida. Se edita en Ajustes → **Memoria**.
+- **Reglas por path** (`.tamnora/rules/*.md`): archivos con frontmatter `paths:`
+  (globs). Las que no tienen `paths` son estáticas (van siempre al prompt); las
+  demás se inyectan en runtime cuando una tool toca un archivo que matchea, sin
+  ensuciar el historial.
+- **Tareas programadas** (Ajustes → **Tareas**): `every 30 m`, `hourly`,
+  `daily 09:00` o cron (`0 6 * * 1`). Cada tarea es `agent` (un turno headless que
+  reusa el historial y avisa por los canales) o `shell` (un comando permitido). El
+  planificador corre en el server.
+- **Deshacer**: antes de cada `write`/`edit` se guarda la versión previa del
+  archivo; con **deshacer cambios** (menú `⋮` de cada respuesta) se restauran los
+  archivos y se borra el turno del historial.
+
+### Contexto y costo
+
+- **Skills on-demand**: en vez de inyectar todas las skills, el prompt lleva un
+  índice y el modelo carga el cuerpo con la tool `skill({ name })` (menos tokens
+  por turno). `skills.mode: lazy` (default) o `eager`.
+- **Auto-compactación**: si el historial no entra en el contexto del modelo, el
+  server resume lo viejo y sigue con el resumen + lo reciente, sin borrar nada.
+- **`max_tokens` por ronda** (`maxOutputTokens`) y **prompt caching** opt-in
+  (`promptCaching`, `cache_control` en Anthropic y `prompt_cache_key` en OpenAI).
+
+### Hooks y plugins
+
+- **Hooks** (`.tamnora/hooks/*.mjs` o `hooks[]`): observan el ciclo de vida
+  (`run.start/end`, `tool.before/after`, `session.compacting/compacted`, `advice`).
+  Corren aislados y con los datos redactados; son opt-in.
+- **Plugins** (`.tamnora/plugins/*.mjs` o `plugins[]`): agregan **tools propias**
+  al agente (expuestas como `plugin__<plugin>__<tool>`, con permisos).
+
 ### Preview
 
 La consola puede levantar un dev server (deteccion de scripts `dev`/`start`,
@@ -210,8 +253,9 @@ entorno completo, `"inheritEnv": true`.
 
 Tools locales confinadas al workspace (`read`, `list`, `glob`, `grep`, `write`,
 `edit`, `bash`, `fetch_url`), de navegador (`screenshot`, `console_errors`,
-`preview_url`), de voz (`speak`) y de Git (`git_status`, `git_diff`, `git_log`,
-`git_commit`), con permisos `allow`/`ask`/`deny` por tool o por patron.
+`preview_url`), de voz (`speak`), de Git (`git_status`, `git_diff`, `git_log`,
+`git_commit`) y de conocimiento (`memory`, `skill`), con permisos
+`allow`/`ask`/`deny` por tool o por patron.
 
 `fetch_url` lee URLs (HTML a texto) y avisa cuando un sitio exige JavaScript o
 esta detras de Cloudflare; para esos casos las tools `screenshot` / `console_errors`
