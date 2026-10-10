@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { loadConfig, loadInstructions, Store, createTools, buildMcpRegistry } from '../lib/core.js';
+import { loadConfig, loadInstructions, Store, createTools, buildMcpRegistry, scopeDirective } from '../lib/core.js';
 import { parse, databasePath, num } from '../lib/util.js';
 import { buildSystemPrompt, runTurn, createPrinter, resolveCliProvider } from '../lib/runtime.js';
 import { color } from '../ui/color.js';
@@ -15,6 +15,8 @@ const OPTIONS = {
   system: { type: 'string' },
   tools: { type: 'string' },
   'no-tools': { type: 'boolean' },
+  strict: { type: 'boolean' },
+  'no-strict': { type: 'boolean' },
   yes: { type: 'boolean', short: 'y' },
   help: { type: 'boolean', short: 'h' },
 };
@@ -95,6 +97,8 @@ export async function runCommand(argv) {
   const onSigint = () => controller.abort();
   process.once('SIGINT', onSigint);
 
+  const strict = values.strict ? true : values['no-strict'] ? false : store.getSetting('strictScope') === true;
+
   try {
     const { result, newMessages } = await runTurn({
       providerId,
@@ -102,7 +106,10 @@ export async function runCommand(argv) {
       baseUrl,
       apiKey,
       customProviders,
-      systemPrompt: buildSystemPrompt(instructions, values.system),
+      systemPrompt: buildSystemPrompt(
+        instructions,
+        [values.system, scopeDirective(strict)].filter(Boolean).join('\n\n')
+      ),
       history,
       input: prompt,
       maxRounds: num(values['max-steps'], config.maxRounds),
@@ -163,6 +170,7 @@ Opciones:
   --max-steps <n>    Techo de rondas de herramientas (0 = sin límite, default)
   --tools <lista>    Tools habilitadas (coma), ej. read,list,grep
   --no-tools         Deshabilitar todas las tools
+  --strict           Hacer solo lo pedido (estricto)   --no-strict
   -y, --yes          Aprobar automáticamente los permisos "ask"
   --json             Salida JSON (sin streaming)`);
 }

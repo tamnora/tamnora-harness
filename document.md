@@ -6,7 +6,7 @@ servidor HTTP.
 
 - **Paquete**: `@danieltmn/tamnora` (raíz del repo).
 - **Runtime**: Node.js puro (sin dependencias en tiempo de ejecución).
-- **Versión documentada**: `0.7.1` (ver [`CHANGELOG.md`](CHANGELOG.md)).
+- **Versión documentada**: `0.11.3` (ver [`CHANGELOG.md`](CHANGELOG.md)).
 
 ---
 
@@ -134,6 +134,13 @@ Unidad de conversación persistida (`sessions` + `messages`) con su `provider`,
 `agent` (por defecto, puede escribir/ejecutar) y `plan` (solo lectura). Ver
 `MODES` en la sección 5.4.
 
+Independiente del modo, el ajuste **`strictScope`** (global, en `settings`)
+agrega una directiva al system prompt para hacer **solo lo pedido** (sin
+refactors, mejoras ni cambios extra; preguntar antes de ir más allá). Se combina
+con `agent` o `plan` y aplica a consola, Telegram, subagentes, `run`, `repl` y
+TUI. Se prende con `--strict` (run/TUI/repl), `/estricto` (TUI, repl, Telegram),
+el toggle de la pestaña Agente de la consola o `PUT /api/settings`.
+
 ### Permisos de tools
 
 `allow` | `ask` | `deny`, por tool o por mapa de patrones (para `bash`).
@@ -209,6 +216,7 @@ tamnora run "<prompt>" [opciones]
 | `--max-steps <n>` | Techo de rondas de tools (opcional; `0` = sin límite, default) |
 | `--tools <lista>` | Tools habilitadas (coma), ej. `read,list,grep` |
 | `--no-tools` | Desactiva todas las tools |
+| `--strict` / `--no-strict` | Hacer solo lo pedido (alcance estricto) |
 | `-y, --yes` | Aprueba automáticamente los `ask` |
 | `--json` | Salida JSON (sin streaming) |
 | `-h, --help` | Ayuda |
@@ -224,7 +232,8 @@ REPL de línea con comandos `/`.
 
 ```
 tamnora repl [--provider <id>] [--model <id>] [--dir <path>]
-             [--max-steps <n>] [--tools <lista>] [--no-tools] [-y]
+             [--max-steps <n>] [--tools <lista>] [--no-tools]
+             [--strict | --no-strict] [-y]
 ```
 
 Comandos internos:
@@ -234,6 +243,7 @@ Comandos internos:
 | `/model <id>` | Cambia el modelo |
 | `/provider <id>` | Cambia el proveedor |
 | `/system <texto>` | Reemplaza el system prompt |
+| `/strict` / `/estricto [on\|off]` | Activa/desactiva el alcance estricto |
 | `/clear` | Limpia el historial en memoria |
 | `/session` | Muestra el id de sesión |
 | `/help` | Ayuda |
@@ -250,7 +260,8 @@ Consola full-screen (alt-screen + raw mode + render incremental, sin dependencia
 ```
 tamnora tui [--provider <id>] [--model <id>] [--dir <path>]
             [--mode agent|plan] [--max-steps <n>]
-            [--system <texto>] [--tools <lista>] [--no-tools] [-y]
+            [--system <texto>] [--tools <lista>] [--no-tools]
+            [--strict | --no-strict] [-y]
 ```
 
 Atajos:
@@ -268,6 +279,7 @@ Atajos:
 | `ctrl+u` | Borrar la línea (kill-line) |
 | `ctrl+c` | Cancelar generación / salir |
 | `/salir` `/limpiar` | Salir / limpiar |
+| `/modo` `/estricto` | Alternar Plan/Build / alcance estricto |
 
 Detalles:
 
@@ -549,6 +561,13 @@ resolveMode(id): Mode   // fallback: MODES.agent
 ```
 
 `plan` limita las tools a solo lectura y agrega guía al system prompt.
+
+El **alcance estricto** vive aparte, en `core/src/agent/scope.js`:
+
+```js
+STRICT_SCOPE_PROMPT // directiva "solo lo pedido"
+scopeDirective(enabled): string // STRICT_SCOPE_PROMPT o ''
+```
 
 ### 5.5 Resiliencia — `core/src/providers/resilience.js`
 
@@ -966,7 +985,8 @@ setSetting(key, value): value
 allSettings(): object
 ```
 
-Claves de `settings` usadas: `activeProvider`, `activeModel`, `activeMode`.
+Claves de `settings` usadas: `activeProvider`, `activeModel`, `activeMode`,
+`strictScope`, `maxRounds`, `maxTokens`, `maxDurationMs`, `defaultCwd`.
 
 ---
 
@@ -1131,7 +1151,7 @@ Helpers exportados por `server/src/auth.js`: `parseCookies`, `readSession`,
 | GET | `/api/models` | `?provider=&baseUrl=` | `{ provider, models, cached, stale? }` |
 | GET | `/api/modes` | — | `{ modes }` |
 | GET | `/api/settings` | — | `{ settings }` |
-| PUT | `/api/settings` | `{ provider?, model?, mode?, maxRounds?, maxTokens?, maxDurationMs? }` | `{ settings }` |
+| PUT | `/api/settings` | `{ provider?, model?, mode?, strictScope?, maxRounds?, maxTokens?, maxDurationMs? }` | `{ settings }` |
 | GET | `/api/mcp` | `?connect=1` | `{ servers }` |
 | GET | `/api/folders` | `?path=` (solo loopback) | `{ path, parent, dirs }` |
 | POST | `/api/folders` | `{ parent, name }` (solo loopback) | `{ path }` |
@@ -1139,7 +1159,7 @@ Helpers exportados por `server/src/auth.js`: `parseCookies`, `readSession`,
 | GET | `/api/files/content` | `?root=&path=` (solo loopback) | `{ path, size, content }` |
 | POST | `/api/permissions/:askId` | `{ allow, scope? }` | `{ ok, allow, scope }` |
 | POST | `/api/chat` | `{ input, images?, sessionId?, provider?, model?, mode?, cwd?, tools?, maxRounds?, maxTokens?, maxDurationMs?, contextTokens?, yes? }` | **SSE** |
-| POST | `/api/sessions/:id/stop` | — | `{ ok, stopped }` (cancela el run en curso) |
+| POST | `/api/sessions/:id/stop` | — | `{ ok, stopped }` (aborta el run: corta el stream del modelo, mata las tools en curso y deniega los permisos pendientes) |
 | GET | `/api/sessions/:id/stream` | `?from=<cursor>` o `Last-Event-ID` | **SSE** de reconexión (`resumed`, `idle`) |
 | GET | `/api/sessions/:id/agents` | — | `{ agents }` (subagentes y su resumen) |
 | GET | `/api/sessions/:id/tool-result` | `?callId=` | `{ callId, name, content }` (resultado completo) |

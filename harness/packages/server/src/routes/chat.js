@@ -75,6 +75,9 @@ export function registerChat(route, ctx) {
   route('POST', '/api/sessions/:id/stop', ({ res, params }) => {
     if (!ctx.runs.isActive(params.id)) return sendJson(res, 200, { ok: true, stopped: false });
     ctx.runs.cancel(params.id);
+    // Un run esperando una aprobacion quedaria colgado: la denegamos para que
+    // el bucle del agente pueda desenrollarse y termine.
+    ctx.approvals.cancelForSession(params.id);
     sendJson(res, 200, { ok: true, stopped: true });
   });
 
@@ -200,6 +203,7 @@ export function registerChat(route, ctx) {
       yes: autoApprove,
       onAsk,
       mcp,
+      signal: ctx.runs.signal(sessionId),
     });
     // En modo plan (solo lectura) no exponemos las tools de administración.
     const exposeAdmin = !mode.tools;

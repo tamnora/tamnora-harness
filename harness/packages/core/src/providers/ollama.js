@@ -71,6 +71,6 @@ export const ollamaProvider = {
       });
     }
 
-    return readNDJSON(res, { onEvent });
+    return readNDJSON(res, { onEvent, signal });
   },
 };

@@ -52,6 +52,8 @@ Atajos: `enter` enviar · `↑/↓` historial · `←/→` cursor · `home/end` 
 `/limpiar`. El pegado de bloques multilinea entra como un solo texto y el header
 muestra el contexto usado (`ctx <tokens>`). Las tools `write`/`edit` muestran un
 **diff lado a lado** (viejo en rojo, nuevo en verde, con numeros de linea).
+`/estricto` (o `--strict`) prende el modo **solo lo pedido**: el agente hace
+exactamente lo que pedis, sin refactors ni cambios fuera del pedido.
 
 ### Server como servicio
 
@@ -106,7 +108,11 @@ menu "mas" (los tres puntitos). En el chat:
   menu `⋮`; el indicador de "pensando/trabajando" vive en el pie (`#sb-activity`).
 - **Runs durables**: cerrar el celular o cortar la red **no cancela** el turno; al
   volver, la consola **reconecta** y reconstruye el progreso. Para cortarlo se usa
-  el boton de detener (o `POST /api/sessions/:id/stop`).
+  el boton de detener (o `POST /api/sessions/:id/stop`), que ademas corta el stream
+  del modelo y mata las tools de larga duracion (p. ej. `bash`) en curso.
+- **Solo lo pedido (estricto)**: el toggle de la pestaña Agente (o `PUT
+  /api/settings` con `strictScope`) hace que el agente se limite a lo solicitado,
+  sin mejoras ni cambios extra; se combina con Plan o Build.
 - **Audio**: un unico reproductor encola la narracion, el tool `speak`, la
   respuesta final y los consejos del asesor, y reproduce de a uno con pausa y
   detener (Ajustes -> Voz).

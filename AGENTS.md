@@ -105,6 +105,14 @@ Los proveedores y la seleccion activa viven en **SQLite** (tablas `providers` y
   fallback a `config.provider`/`config.model`.
 - API keys: se guardan por proveedor (`apiKey: "env:VAR"` soportado) y se devuelven
   **enmascaradas** al cliente (`apiKeyHint`).
+- **Alcance estricto** (`strictScope` en `settings`): un toggle **global y combinable**
+  con cualquier modo. Cuando esta activo, `scopeDirective(true)` (`core/src/agent/scope.js`)
+  agrega al system prompt una directiva para hacer **solo lo pedido** (sin refactors,
+  mejoras ni cambios fuera del pedido; preguntar antes de ir mas alla). Se inyecta por
+  `scopeText` en `createPromptBuilder` (server) y en `buildSystemPrompt` (CLI), asi que
+  aplica a consola, Telegram, subagentes, `run`, `repl` y TUI. Se prende desde la pestaña
+  Agente de la consola, `--strict`/`--no-strict` (run/TUI/repl), `/estricto` (TUI, repl y
+  Telegram; `/strict` tambien) y `PUT /api/settings`.
 
 ### Tools locales
 
@@ -256,9 +264,13 @@ pnpm tamnora doctor            # verifica Node, casa, puerto, base y version nue
   sobreviva a un reload.
 - **Runs durables** (`server/src/lib/runManager.js` + tabla `session_events`):
   desconectar el cliente **no cancela** el run (solo se cancela con `.../stop` o
-  abortando entre tools). Cada evento se persiste con un cursor (`id`) y
-  `GET /api/sessions/:id/stream?from=` lo reproduce. La consola reconecta sola y
-  reconstruye el turno en curso (`attachRun`).
+  abortando entre tools). `POST /api/sessions/:id/stop` aborta el `AbortController`
+  del run y **deniega los permisos pendientes de esa sesion** (`approvals.cancelForSession`)
+  para que el bucle se desenrolle. El abort llega hasta el provider (`readOpenAISSE`/`readNDJSON`
+  son abortables) y hasta las `tools` de larga duracion (`bash` se mata al abortar): el boton
+  **detener** de la consola corta el stream local y pide el stop al server. Cada evento se
+  persiste con un cursor (`id`) y `GET /api/sessions/:id/stream?from=` lo reproduce. La consola
+  reconecta sola y reconstruye el turno en curso (`attachRun`).
 - **SSE resumible** (`server/public/runStream.js`, testeado en `test/runStream.test.js`):
   por el tunel una conexion puede quedar colgada **sin cerrar el socket**, y
   `reader.read()` espera para siempre. `streamSse` tiene un **watchdog de

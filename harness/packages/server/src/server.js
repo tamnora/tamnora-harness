@@ -13,6 +13,7 @@ import {
   composeProviderSettings,
   buildMcpRegistry,
   readPackageVersion,
+  scopeDirective,
 } from './lib/core.js';
 import { sendJson, sendError } from './lib/http.js';
 import { createPromptBuilder, DEFAULT_SYSTEM_PROMPT } from './lib/prompt.js';
@@ -160,6 +161,7 @@ export async function createTamnoraServer({
   const effectiveMaxRounds = () => settingNumber('maxRounds', config.maxRounds);
   const effectiveMaxTokens = () => settingNumber('maxTokens', config.maxTokens);
   const effectiveMaxDurationMs = () => settingNumber('maxDurationMs', config.maxDurationMs);
+  const effectiveStrictScope = () => store.getSetting('strictScope') === true;
 
   const ctx = {
     cwd,
@@ -179,6 +181,7 @@ export async function createTamnoraServer({
     effectiveMaxRounds,
     effectiveMaxTokens,
     effectiveMaxDurationMs,
+    effectiveStrictScope,
     providerSettings,
     customProviderDefs,
     apiKeyFor: (id) => resolveApiKey(providerSettings(id).apiKey, process.env),
@@ -202,6 +205,7 @@ export async function createTamnoraServer({
     files: config.instructions,
     profileText: () => profilePrompt(resolveProfile(ctx.app)),
     skillsText: () => skillsPrompt(ctx),
+    scopeText: () => scopeDirective(ctx.effectiveStrictScope()),
   });
   ctx.systemPrompt = (await ctx.systemPromptFor(cwd)) || DEFAULT_SYSTEM_PROMPT;
   ctx.agentTools = createAgentTools(ctx);

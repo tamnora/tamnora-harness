@@ -9,6 +9,47 @@
  * string or as an object (`message`, `data.message`, serialized `data`).
  * (openbridge-style tolerance: errors come in many shapes per provider.)
  */
+function abortError() {
+  return new DOMException('Aborted', 'AbortError');
+}
+
+/**
+ * `reader.read()` abortable. Aunque `fetch` deberia cancelar el body al abortar,
+ * no todos los runtimes lo hacen de forma inmediata; esto garantiza que el
+ * stream se corte apenas el usuario detiene el run.
+ */
+function readChunk(reader, signal) {
+  if (!signal) return reader.read();
+  if (signal.aborted) {
+    reader.cancel().catch(() => {});
+    return Promise.reject(abortError());
+  }
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      reader.cancel().catch(() => {});
+      reject(abortError());
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    reader.read().then(
+      (result) => {
+        if (settled) return;
+        settled = true;
+        signal.removeEventListener('abort', onAbort);
+        resolve(result);
+      },
+      (error) => {
+        if (settled) return;
+        settled = true;
+        signal.removeEventListener('abort', onAbort);
+        reject(error);
+      }
+    );
+  });
+}
+
 export function providerErrorMessage(payload) {
   const err = typeof payload === 'string' ? payload : (payload?.error ?? payload);
   if (typeof err === 'string' && err) return err;
@@ -39,7 +80,7 @@ export function providerErrorMessage(payload) {
  * Parse an OpenAI-compatible SSE stream.
  * @returns {Promise<{content:string, reasoning:string, toolCalls:object[], usage:object|null}>}
  */
-export async function readOpenAISSE(response, { onEvent } = {}) {
+export async function readOpenAISSE(response, { onEvent, signal } = {}) {
   const reader = response.body.getReader();
   const decoder = new TextDecoder('utf-8');
   let partial = '';
@@ -50,7 +91,7 @@ export async function readOpenAISSE(response, { onEvent } = {}) {
   let usage = null;
 
   while (true) {
-    const { done, value } = await reader.read();
+    const { done, value } = await readChunk(reader, signal);
     if (done) break;
     partial += decoder.decode(value, { stream: true });
     const lines = partial.split('\n');
@@ -108,7 +149,7 @@ export async function readOpenAISSE(response, { onEvent } = {}) {
  * Parse Ollama's native NDJSON stream (`/api/chat`).
  * @returns {Promise<{content:string, reasoning:string, toolCalls:object[], usage:object|null}>}
  */
-export async function readNDJSON(response, { onEvent } = {}) {
+export async function readNDJSON(response, { onEvent, signal } = {}) {
   const reader = response.body.getReader();
   const decoder = new TextDecoder('utf-8');
   let partial = '';
@@ -155,7 +196,7 @@ export async function readNDJSON(response, { onEvent } = {}) {
   };
 
   while (true) {
-    const { done, value } = await reader.read();
+    const { done, value } = await readChunk(reader, signal);
     if (done) break;
     partial += decoder.decode(value, { stream: true });
     const lines = partial.split('\n');

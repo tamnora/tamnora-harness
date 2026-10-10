@@ -89,3 +89,23 @@ test('usage is null when the provider does not report it', async () => {
   const res = await readOpenAISSE(new Response(sse));
   assert.equal(res.usage, null);
 });
+
+test('readOpenAISSE corta el stream cuando la señal aborta', async () => {
+  const encoder = new TextEncoder();
+  // Un body que emite un frame y nunca cierra: el unico corte posible es abort.
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(encoder.encode('data: {"choices":[{"delta":{"content":"hola"}}]}\n\n'));
+    },
+  });
+  const ac = new AbortController();
+  const promise = readOpenAISSE(new Response(stream), { signal: ac.signal });
+  setTimeout(() => ac.abort(), 10);
+  await assert.rejects(promise, (error) => error.name === 'AbortError');
+});
+
+test('readOpenAISSE con la señal ya abortada no lee nada', async () => {
+  const ac = new AbortController();
+  ac.abort();
+  await assert.rejects(readOpenAISSE(new Response('data: [DONE]\n'), { signal: ac.signal }), (error) => error.name === 'AbortError');
+});

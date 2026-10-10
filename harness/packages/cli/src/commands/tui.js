@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { loadConfig, loadInstructions, Store, buildMcpRegistry, resolveMode } from '../lib/core.js';
+import { loadConfig, loadInstructions, Store, buildMcpRegistry, resolveMode, scopeDirective } from '../lib/core.js';
 import { parse, databasePath, num } from '../lib/util.js';
 import { buildSystemPrompt, resolveCliProvider } from '../lib/runtime.js';
 import { runTui } from '../tui/app.js';
@@ -14,6 +14,8 @@ const OPTIONS = {
   system: { type: 'string' },
   tools: { type: 'string' },
   'no-tools': { type: 'boolean' },
+  strict: { type: 'boolean' },
+  'no-strict': { type: 'boolean' },
   yes: { type: 'boolean', short: 'y' },
   help: { type: 'boolean', short: 'h' },
 };
@@ -63,10 +65,11 @@ export async function tuiCommand(argv) {
         : undefined;
 
   const mode = resolveMode(values.mode || store.getSetting('activeMode') || 'agent');
+  let strict = values.strict ? true : values['no-strict'] ? false : store.getSetting('strictScope') === true;
   const enabledFor = (m) =>
     m.tools ? (baseEnabled ? baseEnabled.filter((tool) => m.tools.includes(tool)) : m.tools) : baseEnabled;
   const promptFor = (m) =>
-    buildSystemPrompt(instructions, [values.system, m.systemPrompt].filter(Boolean).join('\n\n'));
+    buildSystemPrompt(instructions, [values.system, m.systemPrompt, scopeDirective(strict)].filter(Boolean).join('\n\n'));
   const modeContext = (id) => {
     const m = resolveMode(id);
     return { label: m.label, enabled: enabledFor(m), systemPrompt: promptFor(m) };
@@ -83,6 +86,11 @@ export async function tuiCommand(argv) {
     modeId: mode.id,
     modeContext,
     onModeChange: (id) => store.setSetting('activeMode', id),
+    strict,
+    onStrictChange: (value) => {
+      strict = value;
+      store.setSetting('strictScope', value);
+    },
     systemPrompt: promptFor(mode),
     maxRounds: num(values['max-steps'], config.maxRounds),
     maxTokens: config.maxTokens,
@@ -106,7 +114,7 @@ Consola full-screen (estilo opencode/codex). Atajos:
   enter      enviar        ↑ / ↓     historial
    ← → mover cursor  home/end  inicio / fin
    pgup/pgdn  scroll        ctrl+l    limpiar
-   ctrl+.     alternar Plan / Build   /modo  /salir  /limpiar
+   ctrl+.     alternar Plan / Build   /modo  /estricto  /salir  /limpiar
 
 Opciones:
   --provider <id>   Proveedor (por defecto: el activo)
@@ -115,5 +123,6 @@ Opciones:
   --dir <path>      Directorio del proyecto
   --max-steps <n>   Techo de rondas de herramientas (0 = sin límite, default)
   --tools <lista>   Tools habilitadas (coma)   --no-tools
+  --strict          Hacer solo lo pedido (estricto)   --no-strict
   -y, --yes         Auto-aprobar tools con permiso "ask"`);
 }

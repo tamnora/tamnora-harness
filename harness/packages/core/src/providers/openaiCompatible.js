@@ -53,5 +53,5 @@ export async function requestStream({ url, headers, providerLabel, model, body, 
     });
   }
 
-  return readOpenAISSE(res, { onEvent });
+  return readOpenAISSE(res, { onEvent, signal });
 }

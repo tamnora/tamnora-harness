@@ -18,8 +18,8 @@ export function createTools({ mcp, ...registryOptions } = {}) {
   const registry = createToolRegistry(registryOptions);
   const definitions = [...registry.definitions, ...(mcp?.definitions ?? [])];
 
-  async function execute(name, args) {
-    if (registry.handles(name)) return registry.execute(name, args);
+  async function execute(name, args, context) {
+    if (registry.handles(name)) return registry.execute(name, args, context);
     if (mcp?.handles?.(name)) return mcp.call(name, args);
     return `Error: herramienta desconocida "${name}".`;
   }

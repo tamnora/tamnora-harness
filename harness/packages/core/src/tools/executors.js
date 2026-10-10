@@ -301,10 +301,14 @@ export async function grepTool(root, { pattern, include, path: p } = {}) {
   return results.length ? results.join('\n') : 'Sin coincidencias';
 }
 
-export function bashTool(root, { command, timeout } = {}) {
+export function bashTool(root, { command, timeout } = {}, { signal } = {}) {
   return new Promise((resolve) => {
     if (!command || typeof command !== 'string') {
       resolve('Error: falta "command".');
+      return;
+    }
+    if (signal?.aborted) {
+      resolve('Comando cancelado por el usuario.');
       return;
     }
     const seconds = Math.min(Math.max(Number(timeout) || 30, 1), 300);
@@ -318,31 +322,35 @@ export function bashTool(root, { command, timeout } = {}) {
 
     let output = '';
     let settled = false;
+    let timer = null;
     const append = (chunk) => {
       if (output.length < MAX_BASH_OUTPUT) output += chunk.toString();
     };
 
-    const timer = setTimeout(() => {
+    const finish = (text) => {
       if (settled) return;
       settled = true;
+      if (timer) clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+      resolve(text);
+    };
+    const onAbort = () => {
       child.kill('SIGKILL');
-      resolve(`${output}\n[timeout tras ${seconds}s]\n[exit -1]`);
+      finish(`${output}\n[comando cancelado por el usuario]\n[exit -1]`);
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+
+    timer = setTimeout(() => {
+      child.kill('SIGKILL');
+      finish(`${output}\n[timeout tras ${seconds}s]\n[exit -1]`);
     }, seconds * 1000);
 
     child.stdout?.on('data', append);
     child.stderr?.on('data', append);
-    child.on('error', (err) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      resolve(`Error ejecutando el comando: ${err.message}`);
-    });
+    child.on('error', (err) => finish(`Error ejecutando el comando: ${err.message}`));
     child.on('close', (code) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
       const truncated = output.length >= MAX_BASH_OUTPUT ? '\n[output truncado]' : '';
-      resolve(`${output}${truncated}\n[exit ${code}]`);
+      finish(`${output}${truncated}\n[exit ${code}]`);
     });
   });
 }

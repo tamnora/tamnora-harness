@@ -46,6 +46,7 @@ const HELP = [
   '/model [id] — cambia el modelo (sin id: lista con botones)',
   '/provider [id] — cambia el proveedor (sin id: lista)',
   '/mode [plan|build] — cambia el modo (sin arg: panel)',
+  '/estricto [on|off] — el agente hace solo lo pedido (sin arg: alterna)',
   '/stop — cancela la respuesta en curso',
   '/help — esta ayuda',
   '',
@@ -659,7 +660,7 @@ export function startTelegramChannel(
       const session = sessionId ? ctx.store.getSession(sessionId) : null;
       return send(
         chatId,
-        `proyecto: ${session ? projectLabel(session) : '—'}\nproveedor: ${session?.provider || ctx.effectiveProviderId()}\nmodelo: ${session?.model || ctx.effectiveModel() || '—'}\nmodo: ${ctx.effectiveMode()}\nsesión: ${session?.title || '—'}`
+        `proyecto: ${session ? projectLabel(session) : '—'}\nproveedor: ${session?.provider || ctx.effectiveProviderId()}\nmodelo: ${session?.model || ctx.effectiveModel() || '—'}\nmodo: ${ctx.effectiveMode()}\nsolo lo pedido: ${ctx.store.getSetting('strictScope') === true ? 'sí' : 'no'}\nsesión: ${session?.title || '—'}`
       );
     }
     if (cmd === 'resumen' || cmd === 'resume') {
@@ -697,6 +698,12 @@ export function startTelegramChannel(
     if (cmd === 'stop' || cmd === 'parar') {
       controllers.get(String(chatId))?.abort();
       return send(chatId, 'Cancelando…');
+    }
+    if (cmd === 'estricto' || cmd === 'strict') {
+      const current = ctx.store.getSetting('strictScope') === true;
+      const value = arg ? /^(on|si|sí|1|true)$/i.test(arg) : !current;
+      ctx.store.setSetting('strictScope', value);
+      return send(chatId, `solo lo pedido: ${value ? 'activado' : 'desactivado'}`);
     }
     return send(chatId, `Comando desconocido: /${cmd}.\n\n${HELP}`);
   }

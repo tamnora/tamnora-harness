@@ -17,6 +17,8 @@ export function runTui({
   modeId = 'agent',
   modeContext,
   onModeChange,
+  strict = false,
+  onStrictChange,
   systemPrompt,
   maxRounds,
   maxTokens,
@@ -101,6 +103,18 @@ export function runTui({
     draw();
   }
 
+  function setStrict(value) {
+    strict = value;
+    onStrictChange?.(value);
+    setMode(mode);
+  }
+
+  function toggleStrict(value) {
+    setStrict(value == null ? !strict : value);
+    addMessage('assistant', `Solo lo pedido: ${strict ? 'activado' : 'desactivado'}.`);
+    draw();
+  }
+
   function draw() {
     if (closed) return;
     const { frame, cursor } = render(state, {
@@ -151,6 +165,12 @@ export function runTui({
       setMode(id);
       addMessage('assistant', `Modo ${activeMode.label ?? id}.`);
       draw();
+      return;
+    }
+    if (text === '/estricto' || text === '/strict') return toggleStrict();
+    const strictArg = text.match(/^\/(?:estricto|strict)\s+(on|off|si|sí|no)$/i);
+    if (strictArg) {
+      toggleStrict(/^(on|si|sí)$/i.test(strictArg[1]));
       return;
     }
     if (text === '/limpiar' || text === '/clear') {

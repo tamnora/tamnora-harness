@@ -431,6 +431,7 @@ const providerSelect = $('#provider');
 const modelSelect = $('#model');
 const modeSelect = $('#mode');
 const yesInput = $('#yes');
+const strictInput = $('#strict-scope');
 
 async function loadModes() {
   const data = await api('/api/modes').catch(() => ({ modes: [] }));
@@ -445,6 +446,7 @@ async function loadModes() {
   const settings = await api('/api/settings').catch(() => null);
   const active = settings?.settings?.mode || 'agent';
   if ([...modeSelect.options].some((o) => o.value === active)) modeSelect.value = active;
+  if (strictInput) strictInput.checked = settings?.settings?.strictScope === true;
   defaultCwdCache = settings?.settings?.defaultCwd || '';
   if (!defaultCwdCache) {
     // Migración: la carpeta predeterminada vivía en localStorage; la subimos al
@@ -549,6 +551,9 @@ document.addEventListener('keydown', (event) => {
 });
 modelPill?.addEventListener('click', () => openSettingsModal());
 yesInput?.addEventListener('change', renderModePill);
+strictInput?.addEventListener('change', () =>
+  api('/api/settings', { method: 'PUT', body: { strictScope: strictInput.checked } }).catch(() => null)
+);
 
 function updateStatus(extra = {}) {
   renderModePill();
@@ -1056,6 +1061,7 @@ const ACTIVITY = {
   thinking: { cls: 'loader-thinking', label: 'pensando…' },
   working: { cls: 'loader-working', label: 'trabajando…' },
   reconnecting: { cls: 'loader-working', label: 'reconectando…' },
+  stopping: { cls: 'loader-working', label: 'deteniendo…' },
 };
 
 const footerActivityEl = $('#sb-activity');
@@ -2526,11 +2532,21 @@ async function sendMessage() {
 }
 
 if (stopBtn) {
-  stopBtn.addEventListener('click', () => {
+  stopBtn.addEventListener('click', async () => {
     const id = state.sessionId;
-    if (id) api(`/api/sessions/${id}/stop`, { method: 'POST' }).catch(() => {});
-    const controller = controllers.get(id);
-    if (controller) controller.abort();
+    if (!id || stopBtn.disabled) return;
+    stopBtn.disabled = true;
+    renderFooterActivity('stopping');
+    // Abortamos el stream local (corta el seguimiento ya) y pedimos al server que
+    // aborte el run: sin esto el run es durable y seguiria generando.
+    controllers.get(id)?.abort();
+    try {
+      await api(`/api/sessions/${id}/stop`, { method: 'POST' });
+    } catch (error) {
+      toast(`No se pudo detener el run: ${error.message}`);
+    } finally {
+      stopBtn.disabled = false;
+    }
   });
 }
 

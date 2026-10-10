@@ -158,6 +158,24 @@ test('bash runs inside the workspace root', async () => {
   assert.match(out, /\[exit 0\]/);
 });
 
+test('bash se cancela cuando aborta la señal del run', async () => {
+  const root = await makeWorkspace();
+  const ac = new AbortController();
+  const reg = createToolRegistry({ root, permissions: { bash: 'allow' }, signal: ac.signal });
+  const promise = reg.execute('bash', { command: 'node -e "setTimeout(() => {}, 5000)"', timeout: 30 });
+  setTimeout(() => ac.abort(), 150);
+  const out = await promise;
+  assert.match(out, /cancelado/);
+});
+
+test('bash con la señal ya abortada no arranca el proceso', async () => {
+  const root = await makeWorkspace();
+  const ac = new AbortController();
+  ac.abort();
+  const reg = createToolRegistry({ root, permissions: { bash: 'allow' }, signal: ac.signal });
+  assert.match(await reg.execute('bash', { command: 'echo hola' }), /cancelado/);
+});
+
 test('la tool speak valida el texto y la recorta', async () => {
   const root = await makeWorkspace();
   const reg = createToolRegistry({ root });

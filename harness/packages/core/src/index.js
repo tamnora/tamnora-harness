@@ -16,6 +16,7 @@ export { diffLines, diffRows } from './tools/diff.js';
 export { isGitRepo, gitStatus, gitDiff } from './git/index.js';
 export { summarizeToolCall, previewToolResult } from './tools/labels.js';
 export { MODES, MODE_IDS, resolveMode } from './agent/modes.js';
+export { STRICT_SCOPE_PROMPT, scopeDirective } from './agent/scope.js';
 export { withRetry, isRetryableError, isAbortError } from './providers/resilience.js';
 export {
   PROVIDERS,

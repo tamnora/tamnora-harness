@@ -6,6 +6,7 @@ import {
   Store,
   createTools,
   buildMcpRegistry,
+  scopeDirective,
 } from '../lib/core.js';
 import { parse, databasePath, num } from '../lib/util.js';
 import { buildSystemPrompt, runTurn, createPrinter, resolveCliProvider } from '../lib/runtime.js';
@@ -18,6 +19,8 @@ const OPTIONS = {
   'max-steps': { type: 'string' },
   tools: { type: 'string' },
   'no-tools': { type: 'boolean' },
+  strict: { type: 'boolean' },
+  'no-strict': { type: 'boolean' },
   yes: { type: 'boolean', short: 'y' },
 };
 
@@ -26,9 +29,13 @@ export async function replCommand(argv) {
   const cwd = values.dir ? path.resolve(values.dir) : process.cwd();
   const config = await loadConfig(cwd);
 
-  let systemPrompt = buildSystemPrompt(await loadInstructions(cwd, config.instructions));
+  const instructions = await loadInstructions(cwd, config.instructions);
+  let systemExtra = '';
   const maxRounds = num(values['max-steps'], config.maxRounds);
   const store = new Store(databasePath(cwd));
+  let strict = values.strict ? true : values['no-strict'] ? false : store.getSetting('strictScope') === true;
+  const buildPrompt = () =>
+    buildSystemPrompt(instructions, [systemExtra, scopeDirective(strict)].filter(Boolean).join('\n\n'));
   const resolved = resolveCliProvider(store, config, { provider: values.provider, model: values.model });
   let providerId = resolved.providerId;
   let model = resolved.model;
@@ -108,7 +115,7 @@ export async function replCommand(argv) {
       } else if (cmd === 'help') {
         process.stdout.write(
           `${color.dim(
-            '/model <id>  /provider <id>  /system <texto>  /clear  /session  /exit'
+            '/model <id>  /provider <id>  /system <texto>  /strict  /clear  /session  /exit'
           )}\n`
         );
       } else if (cmd === 'model') {
@@ -118,8 +125,13 @@ export async function replCommand(argv) {
         if (arg) providerId = arg;
         process.stdout.write(color.dim(`proveedor: ${providerId}\n`));
       } else if (cmd === 'system') {
-        if (arg) systemPrompt = arg;
-        process.stdout.write(color.dim(`system prompt (${systemPrompt.length} chars)\n`));
+        if (arg) systemExtra = arg;
+        process.stdout.write(color.dim(`system prompt (${buildPrompt().length} chars)\n`));
+      } else if (cmd === 'strict' || cmd === 'estricto') {
+        if (arg) strict = /^(on|si|sí|1|true)$/i.test(arg);
+        else strict = !strict;
+        store.setSetting('strictScope', strict);
+        process.stdout.write(color.dim(`solo lo pedido: ${strict ? 'activado' : 'desactivado'}\n`));
       } else if (cmd === 'clear') {
         history = [];
         process.stdout.write(color.dim('historial limpiado\n'));
@@ -142,7 +154,7 @@ export async function replCommand(argv) {
         baseUrl,
         apiKey,
         customProviders,
-        systemPrompt,
+        systemPrompt: buildPrompt(),
         history,
         input: text,
         maxRounds,

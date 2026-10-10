@@ -48,6 +48,13 @@ export function createApprovalBroker({ timeoutMs = 300000 } = {}) {
       for (const id of ids) settle(id, false);
     },
 
+    /** Deny every pending request of a session (used when the user stops the run). */
+    cancelForSession(sessionId) {
+      for (const [id, entry] of pending) {
+        if (entry.sessionId === sessionId) settle(id, false);
+      }
+    },
+
     /** Deny everything still pending (used on shutdown). */
     cancelAll() {
       for (const id of [...pending.keys()]) settle(id, false);
