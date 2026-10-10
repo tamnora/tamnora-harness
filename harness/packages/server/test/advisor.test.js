@@ -27,9 +27,11 @@ const editMessages = () => [
 
 test('resolveAdvisor mezcla defaults y sanitiza', () => {
   assert.equal(resolveAdvisor({}).enabled, false);
-  const saved = resolveAdvisor({ advisor: { enabled: true, notes: 'x', maxWords: 999 } });
+  assert.equal(resolveAdvisor({}).summary, false);
+  const saved = resolveAdvisor({ advisor: { enabled: true, notes: 'x', maxWords: 999, summary: true } });
   assert.equal(saved.enabled, true);
   assert.equal(saved.code, true);
+  assert.equal(saved.summary, true);
   assert.equal(saved.maxWords, 120);
   const off = resolveAdvisor({ advisor: { code: false, explain: false, advice: false, maxWords: 5 } });
   assert.equal(off.maxWords, 10);
@@ -70,6 +72,17 @@ test('buildAdvisorPrompt respeta los toggles y las notas', () => {
   assert.match(user, /src\/a\.js/);
 });
 
+test('buildAdvisorPrompt pide el resumen cuando options.summary', () => {
+  const { system } = buildAdvisorPrompt({
+    userInput: 'hola',
+    answer: 'listo',
+    options: { summary: true, code: false, explain: false, advice: false, maxWords: 20 },
+  });
+  assert.match(system, /resumen breve/);
+  assert.match(system, /"summary"/);
+  assert.doesNotMatch(system, /Tu trabajo NO es resumir/);
+});
+
 const fakeProvider = (content) => ({ streamChat: async () => ({ content }) });
 
 test('consultAdvisor interpreta speak:true', async () => {
@@ -83,6 +96,26 @@ test('consultAdvisor interpreta speak:true', async () => {
   assert.equal(advice.speak, true);
   assert.equal(advice.kind, 'code');
   assert.match(advice.text, /token/);
+});
+
+test('consultAdvisor devuelve el resumen aunque no hable', async () => {
+  const advice = await consultAdvisor({
+    provider: fakeProvider('{"speak":false,"text":"","summary":"Revisaste el token y lo pasaste a env."}'),
+    config: {},
+    model: 'x',
+    messages: editMessages(),
+    options: { summary: true, code: false, explain: false, advice: false, maxWords: 40 },
+  });
+  assert.equal(advice.speak, false);
+  assert.match(advice.summary, /Revisaste el token/);
+  const ignored = await consultAdvisor({
+    provider: fakeProvider('{"speak":false,"text":"","summary":"algo"}'),
+    config: {},
+    model: 'x',
+    messages: [],
+    options: { summary: false, code: true, explain: true, advice: true },
+  });
+  assert.equal(ignored.summary, '');
 });
 
 test('consultAdvisor respeta speak:false, JSON invalido y errores', async () => {
@@ -141,11 +174,12 @@ test('GET/PUT /api/advisor/settings y POST /api/advisor/test con proveedor inyec
     const put = await fetch(`${base}/api/advisor/settings`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ enabled: true, code: false, maxWords: 500 }),
+      body: JSON.stringify({ enabled: true, code: false, summary: true, maxWords: 500 }),
     });
     const saved = await put.json();
     assert.equal(saved.enabled, true);
     assert.equal(saved.code, false);
+    assert.equal(saved.summary, true);
     assert.equal(saved.maxWords, 120);
 
     const on = await (await fetch(`${base}/api/advisor/test`, { method: 'POST' })).json();
@@ -173,7 +207,11 @@ test('el asesor emite el evento advice al cerrar el turno', async () => {
         onEvent?.({ type: 'text', delta: text, full: text });
         return { content: text, reasoning: '', toolCalls: [] };
       }
-      return { content: '{"speak":true,"kind":"code","text":"Cuidado con el token."}', reasoning: '', toolCalls: [] };
+      return {
+        content: '{"speak":true,"kind":"code","text":"Cuidado con el token.","summary":"Revisaste la sesión."}',
+        reasoning: '',
+        toolCalls: [],
+      };
     },
   };
   const instance = await createTamnoraServer({
@@ -184,7 +222,7 @@ test('el asesor emite el evento advice al cerrar el turno', async () => {
   });
   instance.ctx.app = {
     ...instance.ctx.app,
-    advisor: { enabled: true, code: true, explain: true, advice: true, notes: '', maxWords: 40 },
+    advisor: { enabled: true, code: true, explain: true, advice: true, summary: true, notes: '', maxWords: 40 },
   };
   instance.ctx.store.setSetting('activeProvider', 'fake');
   instance.ctx.store.setSetting('activeModel', 'test-model');
@@ -199,6 +237,8 @@ test('el asesor emite el evento advice al cerrar el turno', async () => {
     assert.equal(calls, 2);
     assert.match(body, /event: advice/);
     assert.match(body, /Cuidado con el token/);
+    assert.match(body, /"kind":"summary"/);
+    assert.match(body, /Revisaste la sesión/);
   } finally {
     await instance.close();
   }

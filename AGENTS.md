@@ -499,6 +499,8 @@ las frases son cortas y el MP3 ronda los 50-150 KB.
   `public/markdown.js`: saca bloques de codigo, tablas y marcas de markdown, y
   recorta a ~1500 chars) en vez de la plantilla de cierre. Si la respuesta era solo
   codigo, cae al cierre.
+- **Resumen de lo hecho**: `tts.announce.summary` (default off) narra el resumen
+  que produce el asesor (`kind:'summary'`); es independiente de `tts.announce.advice`.
 - **Consola web**: la pestaña Voz de ajustes (activar, voz, velocidad, que anunciar)
   persiste en `app.json` -> `tts`. **Un único reproductor global** (`#audio-player`)
   encola TODO el audio (narración, `speak`, `/audioresumen`, prueba de voz) y
@@ -541,16 +543,20 @@ persona y breve (`maxWords`, default 40).
   el run sigue vivo para que el evento `advice` llegue y se persista con cursor.
   Gate barato: solo con `toolCalls > 0` o respuesta > 200 chars (`advisorShouldRun`).
   Si el modelo devuelve `{"speak":false}` no dice nada; si tira error, no rompe el run.
-- Respuesta JSON estricta `{"speak","kind":"code|explain|advice","text"}` (via
+- Respuesta JSON estricta `{"speak","kind":"code|explain|advice","text","summary?"}` (via
   `extractJson`). El texto se persiste como **mensaje** (`role:'assistant'`,
   `name:'advisor'`, `mode:kind`) para que sobreviva al reload, y se emite el evento
   `advice` (`text`, `kind`, `say`) para el cliente vivo. `composeAgentMessages`
   filtra los mensajes `name:'advisor'` para que **no contaminen** el contexto del modelo.
-- Ajustes en `app.json` -> `advisor` (`enabled`, `code`, `explain`, `advice`,
+- Con `summary` activo, la misma consulta devuelve ademas un **resumen breve de lo que
+  hizo** (campo `summary`, sin repetir la respuesta) que va como tarjeta/evento aparte
+  (`kind:'summary'`), asi no compite con el consejo y la voz lo puede leer siempre.
+- Ajustes en `app.json` -> `advisor` (`enabled`, `code`, `explain`, `advice`, `summary`,
   `notes`, `maxWords`); pestaña **Asesor** de la consola o `GET/PUT
   /api/advisor/settings`; `POST /api/advisor/test` corre un ejemplo real.
 - La consola pinta una **tarjeta** (`addAdvisorCard`, distinta segun `kind`) y la
-  voz la narra si `tts.announce.advice` esta activo.
+  voz la narra si `tts.announce.advice` (o `tts.announce.summary` para el resumen)
+  esta activo.
 
 ## MCP
 

@@ -1537,6 +1537,7 @@ function userImages(content) {
 function advisorGlyph(kind) {
   if (kind === 'code') return '⚠';
   if (kind === 'explain') return 'ℹ';
+  if (kind === 'summary') return '✎';
   return '✦';
 }
 
@@ -3746,12 +3747,14 @@ const vozAnnStartEl = $('#voz-ann-start');
 const vozAnnToolsEl = $('#voz-ann-tools');
 const vozAnnEndEl = $('#voz-ann-end');
 const vozAnnAdviceEl = $('#voz-ann-advice');
+const vozAnnSummaryEl = $('#voz-ann-summary');
 const vozAnnAnswerEl = $('#voz-ann-answer');
 const vozFfmpegEl = $('#voz-ffmpeg');
 const asesorEnabledEl = $('#asesor-enabled');
 const asesorCodeEl = $('#asesor-code');
 const asesorExplainEl = $('#asesor-explain');
 const asesorAdviceEl = $('#asesor-advice');
+const asesorSummaryEl = $('#asesor-summary');
 const asesorWordsEl = $('#asesor-words');
 const asesorNotesEl = $('#asesor-notes');
 const asesorProviderEl = $('#asesor-provider');
@@ -4325,7 +4328,7 @@ const voz = {
     enabled: false,
     voice: 'es-AR-ElenaNeural',
     rate: '+0%',
-    announce: { start: true, tools: true, end: true, advice: true, answer: false },
+    announce: { start: true, tools: true, end: true, advice: true, answer: false, summary: false },
   },
 };
 
@@ -4471,8 +4474,13 @@ function narrar(event, data, turn) {
   else if (event === 'tool_call' && announce.tools) hablar(data?.say);
   // El asesor y la respuesta final son el cierre del turno: si quedan en cola
   // detras de un audio largo, igual hay que leerlos (sin vencimiento).
-  else if (event === 'advice' && announce.advice) hablar(data?.say, { label: 'asesor', maxAgeMs: 0 });
-  else if (event === 'done' && announce.answer) {
+  else if (event === 'advice') {
+    if (data?.kind === 'summary') {
+      if (announce.summary) hablar(data?.say, { label: 'resumen', maxAgeMs: 0 });
+    } else if (announce.advice) {
+      hablar(data?.say, { label: 'asesor', maxAgeMs: 0 });
+    }
+  } else if (event === 'done' && announce.answer) {
     // Lee la respuesta final limpia; si era solo codigo, cae al cierre.
     const spoken = speechText(data?.content);
     if (spoken) hablar(spoken, { label: 'respuesta', maxAgeMs: 0 });
@@ -4505,6 +4513,7 @@ async function aplicarVoz(data) {
       end: data.announce?.end !== false,
       advice: data.announce?.advice !== false,
       answer: data.announce?.answer === true,
+      summary: data.announce?.summary === true,
     },
   };
   if (vozEnabledEl) vozEnabledEl.checked = voz.settings.enabled;
@@ -4523,6 +4532,7 @@ async function aplicarVoz(data) {
   if (vozAnnToolsEl) vozAnnToolsEl.checked = voz.settings.announce.tools;
   if (vozAnnEndEl) vozAnnEndEl.checked = voz.settings.announce.end;
   if (vozAnnAdviceEl) vozAnnAdviceEl.checked = voz.settings.announce.advice;
+  if (vozAnnSummaryEl) vozAnnSummaryEl.checked = voz.settings.announce.summary;
   if (vozAnnAnswerEl) vozAnnAnswerEl.checked = voz.settings.announce.answer;
   const estado = $('#voz-status');
   if (estado) {
@@ -4549,6 +4559,7 @@ async function submitVoz() {
       end: vozAnnEndEl?.checked !== false,
       advice: vozAnnAdviceEl?.checked !== false,
       answer: vozAnnAnswerEl?.checked === true,
+      summary: vozAnnSummaryEl?.checked === true,
     },
   };
   const data = await api('/api/tts/settings', { method: 'PUT', body }).catch((e) => ({ error: e.message }));
@@ -4716,7 +4727,7 @@ trTestBtn?.addEventListener('click', toggleTrTest);
 async function testVoz() {
   setStatus('#voz-msg', 'sintetizando…');
   try {
-    await reproducirVoz('Hola, soy tamnora y así es la voz con la que cuento lo que estoy haciendo. ¿Qué te parece?', {
+    await reproducirVoz('Hola!, soy tu agente de IA,  y así es la voz con la que cuento lo que estoy haciendo. ¿Qué te parece?', {
       voice: vozVoiceEl?.value,
       rate: vozRateEl?.value,
     });
@@ -4734,6 +4745,7 @@ function aplicarAsesor(data) {
   if (asesorCodeEl) asesorCodeEl.checked = data.code !== false;
   if (asesorExplainEl) asesorExplainEl.checked = data.explain !== false;
   if (asesorAdviceEl) asesorAdviceEl.checked = data.advice !== false;
+  if (asesorSummaryEl) asesorSummaryEl.checked = data.summary === true;
   if (asesorWordsEl) asesorWordsEl.value = data.maxWords ?? 40;
   if (asesorNotesEl) asesorNotesEl.value = data.notes ?? '';
   if (asesorProviderEl) asesorProviderEl.value = data.provider ?? '';
@@ -4757,6 +4769,7 @@ function asesorBody() {
     code: asesorCodeEl?.checked !== false,
     explain: asesorExplainEl?.checked !== false,
     advice: asesorAdviceEl?.checked !== false,
+    summary: asesorSummaryEl?.checked === true,
     maxWords: Number(asesorWordsEl?.value) || 40,
     notes: asesorNotesEl?.value ?? '',
     provider: asesorProviderEl?.value ?? '',
@@ -4778,7 +4791,8 @@ async function testAsesor() {
   setStatus('#asesor-msg', 'consultando…');
   const data = await api('/api/advisor/test', { method: 'POST' }).catch((e) => ({ error: e.message }));
   if (data?.error) return setStatus('#asesor-msg', data.error, 'err');
-  setStatus('#asesor-msg', data.speak ? data.text : '(no diría nada en este caso)', 'ok');
+  const partes = [data.speak ? data.text : '', data.summary ? `resumen: ${data.summary}` : ''].filter(Boolean);
+  setStatus('#asesor-msg', partes.length ? partes.join(' · ') : '(no diría nada en este caso)', 'ok');
 }
 
 /* --- ajustes: perfil del usuario ------------------------------------------ */

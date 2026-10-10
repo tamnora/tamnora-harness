@@ -394,6 +394,22 @@ export function registerChat(route, ctx) {
             ctx.runs.emit(sessionId, 'advice', { text: advice.text, kind: advice.kind, say: advice.text });
             ctx.hooks?.dispatch({ type: 'advice', sessionId, text: advice.text, kind: advice.kind });
           }
+          // El resumen de "que hizo" va como una tarjeta/aviso aparte, para que
+          // la voz pueda leerlo siempre (independiente del consejo).
+          if (advice?.summary) {
+            ctx.store.addMessage(sessionId, {
+              role: 'assistant',
+              name: 'advisor',
+              content: advice.summary,
+              mode: 'summary',
+            });
+            ctx.runs.emit(sessionId, 'advice', {
+              text: advice.summary,
+              kind: 'summary',
+              say: advice.summary,
+            });
+            ctx.hooks?.dispatch({ type: 'advice', sessionId, text: advice.summary, kind: 'summary' });
+          }
         }
       } catch (error) {
         partials.flush();

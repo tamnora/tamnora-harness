@@ -19,6 +19,7 @@ export function registerAdvisor(route, ctx) {
     if ('code' in body) next.code = body.code !== false;
     if ('explain' in body) next.explain = body.explain !== false;
     if ('advice' in body) next.advice = body.advice !== false;
+    if ('summary' in body) next.summary = body.summary === true;
     if ('notes' in body) next.notes = String(body.notes ?? '').slice(0, 2000);
     if ('provider' in body) next.provider = String(body.provider ?? '').trim().slice(0, 60);
     if ('model' in body) next.model = String(body.model ?? '').trim().slice(0, 120);

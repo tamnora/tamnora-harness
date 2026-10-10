@@ -78,20 +78,23 @@ test('los ajustes de voz exponen defaults y sanitizan lo guardado', async () => 
     assert.equal(initial.announce.start, true);
     assert.equal(initial.announce.tools, true);
     assert.equal(initial.announce.end, true);
+    assert.equal(initial.announce.summary, false);
 
     const put = await fetch(`${base}/api/tts/settings`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ enabled: true, voice: '<script>', rate: '150%' }),
+      body: JSON.stringify({ enabled: true, voice: '<script>', rate: '150%', announce: { summary: true } }),
     });
     const saved = await put.json();
     assert.equal(saved.enabled, true);
     assert.equal(saved.voice, 'es-AR-ElenaNeural');
     assert.equal(saved.rate, '+100%');
+    assert.equal(saved.announce.summary, true);
 
     const reread = await (await fetch(`${base}/api/tts/settings`)).json();
     assert.equal(reread.enabled, true);
     assert.equal(reread.rate, '+100%');
+    assert.equal(reread.announce.summary, true);
   } finally {
     global.WebSocket = original;
     await instance.close();
