@@ -27,9 +27,9 @@ export function combineToolset({ local, admin = null, tasks = null, exposeAdmin 
     ...(admin ? admin.definitions.filter((d) => adminAllowed(d.function.name)) : []),
     ...(tasks ? tasks.definitions : []),
   ];
-  const execute = (name, args, context) => {
+  const execute = (name, args, context = {}) => {
     if (tasks?.handles(name)) return tasks.execute(name, args);
-    if (adminAllowed(name)) return admin.execute(name, args, approve ? { approve } : undefined);
+    if (adminAllowed(name)) return admin.execute(name, args, { approve, ...context });
     return local.execute(name, args, context);
   };
   return { definitions, execute };

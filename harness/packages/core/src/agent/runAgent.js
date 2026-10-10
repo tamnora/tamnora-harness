@@ -68,7 +68,17 @@ export async function runAgent({
   onLifecycle,
 }) {
   const working = [...messages];
-  const emitLifecycle = (type, payload) => onLifecycle?.({ type, ...payload });
+  // Mensajes efimeros (p. ej. reglas por path inyectadas en runtime): entran al
+  // contexto de las proximas rondas pero NO se persisten en el historial.
+  const transient = [];
+  const emitLifecycle = (type, payload) => {
+    if (!onLifecycle) return undefined;
+    try {
+      return onLifecycle({ type, ...payload });
+    } catch {
+      return undefined;
+    }
+  };
   emitLifecycle('run.start', { model });
   let usageTotal = null;
   const startedAt = Date.now();
@@ -110,9 +120,9 @@ export async function runAgent({
 
     // Presupuesto de contexto: el recorte va sobre una copia; `working` sigue
     // completo para persistir el historial con indices estables.
-    let contextMessages = working;
+    let contextMessages = transient.length ? [...working, ...transient] : working;
     if (contextTokens > 0) {
-      const trimmedResult = trimContext(working, { maxTokens: contextTokens });
+      const trimmedResult = trimContext(contextMessages, { maxTokens: contextTokens });
       contextMessages = trimmedResult.messages;
       if (trimmedResult.trimmed || trimmedResult.dropped) {
         onEvent?.({
@@ -216,13 +226,12 @@ export async function runAgent({
         output = NO_PROGRESS_MESSAGE;
       } else {
         newCalls++;
-        emitLifecycle('tool.before', { id: call.id, name, args });
+        await emitLifecycle('tool.before', { id: call.id, name, args });
         try {
           output = await execute(name, args, toolContext);
         } catch (err) {
           output = `Error ejecutando ${name}: ${err?.message ?? err}`;
         }
-        emitLifecycle('tool.after', { id: call.id, name, args, result: output });
       }
 
       const normalized = normalizeToolOutput(output);
@@ -239,6 +248,15 @@ export async function runAgent({
         name,
         content: normalized.content,
       });
+
+      if (!(repeatLimit > 0 && seen > repeatLimit)) {
+        const after = await emitLifecycle('tool.after', { id: call.id, name, args, result: output });
+        const inject = after && typeof after === 'object' ? after.inject : undefined;
+        if (typeof inject === 'string' && inject.trim()) {
+          transient.push({ role: 'system', content: inject });
+          if (transient.length > 6) transient.shift();
+        }
+      }
     }
 
     noProgressStreak = newCalls === 0 ? noProgressStreak + 1 : 0;

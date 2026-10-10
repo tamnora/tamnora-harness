@@ -12,6 +12,12 @@ import {
   registryServerToConfig,
   normalizeMcpConfig,
   homeDir,
+  memorySlug,
+  listMemoryTopics,
+  readMemoryIndex,
+  readMemoryTopic,
+  writeMemory,
+  searchMemory,
 } from './core.js';
 import { SKILL_ID_PATTERN, skillsView, writeSkill, setSkillEnabled, findSkill } from './skills.js';
 
@@ -71,6 +77,18 @@ const DEFINITIONS = [
     },
     []
   ),
+  definition(
+    'memory',
+    'Memoria durable del proyecto, persiste entre sesiones. Acciones: list (temas), read (índice o un tema), search (busca) y write (crea/actualiza un tema). Guardá ahí lo que valga la pena recordar del proyecto.',
+    {
+      action: { type: 'string', enum: ['list', 'read', 'search', 'write'], description: 'Acción a ejecutar' },
+      topic: { type: 'string', description: 'Tema (slug) para read/write' },
+      query: { type: 'string', description: 'Texto a buscar (action=search)' },
+      title: { type: 'string', description: 'Título del tema (action=write)' },
+      content: { type: 'string', description: 'Contenido markdown (action=write)' },
+    },
+    ['action']
+  ),
 ];
 
 async function fetchText(url) {
@@ -90,24 +108,26 @@ async function fetchText(url) {
   }
 }
 
-function decisionFor(ctx, name) {
+function decisionFor(ctx, name, args) {
   const perms = ctx.config.permissions ?? {};
   const value = perms[name];
   if (value === 'allow' || value === 'ask' || value === 'deny') return value;
+  if (name === 'memory') return String(args?.action ?? 'read').toLowerCase() === 'write' ? 'ask' : 'allow';
   return name.startsWith('list_') || name === 'skill' ? 'allow' : 'ask';
 }
 
 /**
- * Crea las tools de administracion. `execute(name, args, { approve })`, donde
- * `approve(name, args)` resuelve true/false para los permisos "ask".
+ * Crea las tools de administracion. `execute(name, args, { approve, cwd })`,
+ * donde `approve(name, args)` resuelve true/false para los permisos "ask" y
+ * `cwd` es la carpeta de la sesion (para la memoria del proyecto).
  */
 export function createAgentTools(ctx) {
   function handles(name) {
     return DEFINITIONS.some((d) => d.function.name === name);
   }
 
-  async function execute(name, args = {}, { approve } = {}) {
-    const decision = decisionFor(ctx, name);
+  async function execute(name, args = {}, { approve, cwd } = {}) {
+    const decision = decisionFor(ctx, name, args);
     if (decision === 'deny') return `Permiso denegado para "${name}".`;
     if (decision === 'ask') {
       const ok = approve ? await approve(name, args) : false;
@@ -246,6 +266,41 @@ export function createAgentTools(ctx) {
         });
         if (args.enabled === false) setSkillEnabled(ctx.store, id, false);
         return `Skill "${id}" instalada.`;
+      }
+
+      case 'memory': {
+        const root = cwd ?? ctx.cwd;
+        const action = String(args.action ?? 'read').toLowerCase();
+        if (action === 'list') {
+          const topics = listMemoryTopics(root);
+          if (!topics.length) return 'No hay memoria guardada todavía para este proyecto.';
+          return JSON.stringify(topics.map(({ name, title, bytes }) => ({ name, title, bytes })), null, 2);
+        }
+        if (action === 'search') {
+          const query = String(args.query ?? '').trim();
+          if (!query) return 'Pasá "query" para buscar en la memoria.';
+          const hits = searchMemory(root, query);
+          if (!hits.length) return `Sin resultados para "${query}".`;
+          return hits.map((h) => `### ${h.title} (${h.name})\n${h.snippet}`).join('\n\n');
+        }
+        if (action === 'write') {
+          const content = String(args.content ?? '').trim();
+          if (!content) return 'Pasá "content" para guardar en memoria.';
+          try {
+            const saved = await writeMemory(root, { topic: args.topic ?? args.title, title: args.title, content });
+            return `Guardado en memoria: ${saved.name} (${saved.title}).`;
+          } catch (error) {
+            return `No se pudo guardar la memoria: ${error.message}`;
+          }
+        }
+        const topic = String(args.topic ?? '').trim();
+        if (topic) {
+          const name = topic.endsWith('.md') ? topic : `${memorySlug(topic)}.md`;
+          const read = readMemoryTopic(root, name);
+          if (!read) return `No hay memoria del tema "${topic}".`;
+          return read.body;
+        }
+        return readMemoryIndex(root).trim() || 'No hay índice de memoria todavía.';
       }
 
       default:

@@ -5,6 +5,21 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [Unreleased]
+
+### Agregado
+
+- **Fase 2 del roadmap del server (memoria y reglas)**:
+  - **Memoria durable por proyecto** (`.tamnora/memory/`): `MEMORY.md` como índice
+    y un archivo por tema. La maneja el agente con la tool `memory`
+    (`read | write | search | list`; `write` = `ask`) y se inyecta un resumen en el
+    system prompt de cada corrida. Nueva pestaña **Memoria** en la consola y
+    `GET/PUT/DELETE /api/memory`.
+  - **Reglas por path** (`rules: ['.tamnora/rules/*.md']`): archivos `.md` con
+    frontmatter `paths:` (globs). Las estáticas entran al system prompt; las
+    contextuales se inyectan en runtime cuando una tool toca un archivo que
+    matchea, de forma efímera (no ensucian el historial).
+
 ## [0.12.0] - 2026-10-10
 
 ### Agregado

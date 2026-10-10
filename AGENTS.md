@@ -131,6 +131,7 @@ de rutas (`resolveInRoot`) y permisos:
 | `preview_url` | pedir abrir una URL en el panel de vista previa de la consola (entrega por cliente, como `speak`; `allow`) |
 | `git_status` / `git_diff` / `git_log` | estado, diff y log (solo lectura, `allow`) |
 | `git_commit` | `add` opcional + `commit`; **no** hace push (`ask`) |
+| `memory` | memoria durable del proyecto (`.tamnora/memory/`): `read` / `write` / `search` / `list`; `write` = `ask` |
 
 - Permisos en `tamnora.json` → `permissions`: `allow` \| `ask` \| `deny` (por tool o
   mapa de patrones para `bash`). Default: lectura `allow`, escritura/bash `ask`.
@@ -360,6 +361,23 @@ pnpm tamnora doctor            # verifica Node, casa, puerto, base y version nue
   el boton **Continuar** (`continuable` en el evento `done`); en TUI/Telegram se
   responde "continua". `maxRounds`/`maxTokens`/`maxDurationMs` se pueden fijar en
   `tamnora.json` o persistir desde `PUT /api/settings`.
+
+### Memoria y reglas por path
+
+- **Memoria durable** (`core/src/memory/index.js`): por **proyecto** en
+  `<cwd>/.tamnora/memory/` (`MEMORY.md` índice acotado a 200 líneas / 25 KB + un
+  `.md` por tema). La escribe el agente con la tool `memory`
+  (`read`/`write`/`search`/`list`; `write` = `ask`) y `createPromptBuilder` inyecta
+  un bloque `## Memoria del proyecto` (head del índice) por workspace. Se edita en la
+  pestaña **Memoria** o con `GET/PUT/DELETE /api/memory` (y `PUT /api/memory` para el
+  índice). Config `memory.enabled` (default on).
+- **Reglas por path** (`core/src/rules/index.js`): archivos `.md` (config `rules`,
+  default `['.tamnora/rules/*.md']`) con frontmatter `paths:` (globs). Las que no
+  tienen `paths` son estáticas y van al system prompt (como las instrucciones). Las
+  contextuales se **inyectan en runtime** por el seam (`tool.after`) cuando una tool
+  toca un archivo que matchea (`server/src/lib/rules.js`, dedup por run): son
+  efímeras, entran al contexto de las rondas siguientes pero **no** se persisten
+  (`runAgent.transient`).
 
 ### Perfil del usuario
 

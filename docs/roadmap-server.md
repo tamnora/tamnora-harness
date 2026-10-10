@@ -71,7 +71,23 @@ pura en `core` para poder reusarla luego en CLI/TUI.
   - Nota (1.C): el disparador de compactación usa el contexto real del modelo
     (`contextTokens`, que ya manda la consola), así que la calibración fina de
     `chars/token` queda como mejora opcional.
-- **Fase 2+ — pendientes.**
+- **Fase 2 — completada**:
+  - **Memoria durable** (`core/src/memory/index.js`, puro): `<cwd>/.tamnora/memory/`
+    con `MEMORY.md` (índice, acotado a 200 líneas / 25 KB) y un archivo por tema.
+    `writeMemory` escribe el tema y su línea en el índice; `searchMemory`, `list`,
+    `read`, `delete` y `memoryPrompt` (head del índice al system prompt).
+  - Tool `memory` (`read | write | search | list`); `write` = `ask`, via
+    `permissions.memory`. La `cwd` de la sesión llega al admin-tool por
+    `combineToolset` (`toolContext.cwd`).
+  - `memoryPrompt` inyectada por workspace en `createPromptBuilder` (`memory.enabled`).
+  - **Rules por path** (`core/src/rules/index.js`, puro): `.md` con frontmatter
+    `paths:` (globs). Las estáticas van al system prompt; las contextuales se
+    **inyectan en runtime** vía el seam (`tool.after`) cuando una tool toca un
+    archivo que matchea (`server/src/lib/rules.js`, dedup por run). Los mensajes
+    inyectados son **efímeros**: van al contexto de las rondas siguientes pero no
+    se persisten (`runAgent.transient`). Config `rules: ['.tamnora/rules/*.md']`.
+  - `/api/memory` (árbol, leer, editar, borrar, guardar índice) + pestaña **Memoria**.
+- **Fase 3+ — pendientes.**
 
 Pendiente menor de Fase 1: exponer `maxOutputTokens` y `promptCaching` en la
 pestaña *Límites* de la consola (hoy se setean por `tamnora.json`).

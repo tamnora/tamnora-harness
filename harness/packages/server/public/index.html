@@ -461,6 +461,7 @@
             <button type="button" class="ajustes-tab" data-panel="sesiones" role="tab">Sesiones</button>
             <button type="button" class="ajustes-tab" data-panel="mcp" role="tab">MCP</button>
             <button type="button" class="ajustes-tab" data-panel="skills" role="tab">Skills</button>
+            <button type="button" class="ajustes-tab" data-panel="memoria" role="tab">Memoria</button>
             <button type="button" class="ajustes-tab" data-panel="telegram" role="tab">Telegram</button>
           <button type="button" class="ajustes-tab" data-panel="voz" role="tab">Voz</button>
           <button type="button" class="ajustes-tab" data-panel="asesor" role="tab">Asesor</button>
@@ -581,6 +582,25 @@
           </div>
           <div id="skill-import-status" class="summary"></div>
           <ul id="skill-list" class="providers"></ul>
+        </div>
+
+        <div class="panel ajustes-panel" data-panel="memoria">
+          <div class="row between">
+            <h2>Memoria</h2>
+            <button id="memory-new" class="btn">+ tema</button>
+          </div>
+          <p class="muted verify-line">
+            Lo que el proyecto recuerda entre sesiones (<code>.tamnora/memory/</code>). El agente la mantiene con la
+            herramienta <code>memory</code>; acá la podés revisar y editar.
+          </p>
+          <label class="field"><span>índice (MEMORY.md)</span>
+            <textarea id="memory-index" rows="6" spellcheck="false" placeholder="# Memoria del proyecto"></textarea>
+          </label>
+          <div class="row between settings-actions">
+            <span id="memory-status" class="summary"></span>
+            <button id="memory-save-index" class="btn" type="button">guardar índice</button>
+          </div>
+          <ul id="memory-list" class="providers"></ul>
         </div>
 
         <div class="panel ajustes-panel" data-panel="telegram">
@@ -953,6 +973,31 @@
           <button type="submit" class="btn primary">guardar</button>
         </div>
         <div id="sf-status" class="summary"></div>
+      </form>
+    </dialog>
+
+    <dialog id="memory-modal" class="modal">
+      <form id="memory-form" class="modal-card">
+        <div class="row between">
+          <h3 id="memory-title">nuevo tema</h3>
+          <button type="button" id="memory-close" class="btn icon" title="cerrar" aria-label="cerrar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <div class="row">
+          <label class="field"><span>tema (slug)</span><input id="mem-name" spellcheck="false" placeholder="arquitectura" /></label>
+          <label class="field grow"><span>título</span><input id="mem-title" spellcheck="false" placeholder="Arquitectura" /></label>
+        </div>
+        <label class="field"><span>contenido (markdown)</span>
+          <textarea id="mem-body" rows="10" spellcheck="false" placeholder="Qué recordar del proyecto…"></textarea>
+        </label>
+        <div class="row between settings-actions">
+          <button type="button" id="mem-cancel" class="btn">cancelar</button>
+          <button type="submit" class="btn primary">guardar</button>
+        </div>
+        <div id="mem-status" class="summary"></div>
       </form>
     </dialog>
 

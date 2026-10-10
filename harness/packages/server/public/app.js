@@ -195,7 +195,7 @@ function activateTab(name) {
   hideMoreMenu();
   if (name === 'runs') refreshRuns();
   if (name === 'providers') refreshProviders();
-  if (name === 'ajustes') { refreshMcp(); refreshSkills(); refreshChannels(); refreshLimits(); refreshVoz(); refreshAsesor(); refreshTranscribe(); refreshProfile(); }
+  if (name === 'ajustes') { refreshMcp(); refreshSkills(); refreshMemory(); refreshChannels(); refreshLimits(); refreshVoz(); refreshAsesor(); refreshTranscribe(); refreshProfile(); }
 }
 
 document.querySelectorAll('.tab[data-tab]').forEach((t) =>
@@ -3701,6 +3701,10 @@ const mcpForm = $('#mcp-form');
 const skillListEl = $('#skill-list');
 const skillModal = $('#skill-modal');
 const skillForm = $('#skill-form');
+const memoryListEl = $('#memory-list');
+const memoryIndexEl = $('#memory-index');
+const memoryModal = $('#memory-modal');
+const memoryForm = $('#memory-form');
 const tgTokenEl = $('#tg-token');
 const tgChatsEl = $('#tg-chats');
 const tgTranscribeEl = $('#tg-transcribe');
@@ -3987,6 +3991,88 @@ async function submitSkill(event) {
   }
   closeSkillForm();
   refreshSkills();
+}
+
+/* --- ajustes: Memoria ---------------------------------------------------- */
+
+async function refreshMemory() {
+  if (!memoryListEl) return;
+  const data = await api('/api/memory').catch(() => null);
+  if (!data) return;
+  if (memoryIndexEl && document.activeElement !== memoryIndexEl) memoryIndexEl.value = data.index ?? '';
+  clear(memoryListEl);
+  if (!data.topics?.length) {
+    memoryListEl.appendChild(el('li', 'muted', 'sin memoria todavía'));
+    return;
+  }
+  for (const t of data.topics) {
+    const li = el('li', 'active');
+    const main = el('div', 'grow');
+    main.append(
+      el('div', '', t.title || t.name),
+      el('div', 'pmeta', `${t.name}${t.bytes ? ` · ${Math.max(1, Math.round(t.bytes / 1024))} KB` : ''}`)
+    );
+    li.appendChild(main);
+    const actions = el('div', 'pactions');
+    actions.appendChild(button('editar', (event) => { event.stopPropagation(); openMemoryForm(t.name); }));
+    actions.appendChild(button('borrar', (event) => { event.stopPropagation(); removeMemory(t.name); }, 'btn danger'));
+    li.appendChild(actions);
+    li.addEventListener('click', () => openMemoryForm(t.name));
+    memoryListEl.appendChild(li);
+  }
+}
+
+async function openMemoryForm(name = null) {
+  $('#memory-title').textContent = name ? `editar ${name}` : 'nuevo tema';
+  $('#mem-name').value = name ? name.replace(/\.md$/i, '') : '';
+  $('#mem-name').readOnly = Boolean(name);
+  $('#mem-title').value = '';
+  $('#mem-body').value = '';
+  setStatus('#mem-status', '');
+  if (name) {
+    const data = await api(`/api/memory/${encodeURIComponent(name)}`).catch(() => null);
+    if (data?.topic) {
+      $('#mem-title').value = data.topic.title ?? '';
+      $('#mem-body').value = data.topic.body ?? '';
+    }
+  }
+  memoryModal.showModal();
+  if (!name) $('#mem-name').focus();
+}
+
+function closeMemoryForm() {
+  if (memoryModal.open) memoryModal.close();
+}
+
+async function removeMemory(name) {
+  await deleteEntity(`/api/memory/${encodeURIComponent(name)}`, {
+    confirmText: `¿Borrar la memoria "${name}"?`,
+    refresh: refreshMemory,
+  });
+}
+
+async function submitMemory(event) {
+  event.preventDefault();
+  const name = $('#mem-name').value.trim();
+  if (!name) return setStatus('#mem-status', 'Falta el tema.', 'err');
+  const body = { title: $('#mem-title').value.trim(), body: $('#mem-body').value };
+  try {
+    await api(`/api/memory/${encodeURIComponent(name)}`, { method: 'PUT', body });
+  } catch (error) {
+    return setStatus('#mem-status', error.message, 'err');
+  }
+  closeMemoryForm();
+  refreshMemory();
+}
+
+async function saveMemoryIndex() {
+  try {
+    await api('/api/memory', { method: 'PUT', body: { index: memoryIndexEl.value } });
+  } catch (error) {
+    return setStatus('#memory-status', error.message, 'err');
+  }
+  setStatus('#memory-status', 'guardado', 'ok');
+  refreshMemory();
 }
 
 async function refreshChannels() {
@@ -4664,6 +4750,15 @@ $('#asesor-test')?.addEventListener('click', testAsesor);
   skillForm.addEventListener('submit', submitSkill);
   skillModal.addEventListener('click', (event) => {
     if (event.target === skillModal) closeSkillForm();
+  });
+
+  $('#memory-new')?.addEventListener('click', () => openMemoryForm());
+  $('#memory-close')?.addEventListener('click', closeMemoryForm);
+  $('#mem-cancel')?.addEventListener('click', closeMemoryForm);
+  memoryForm?.addEventListener('submit', submitMemory);
+  $('#memory-save-index')?.addEventListener('click', saveMemoryIndex);
+  memoryModal?.addEventListener('click', (event) => {
+    if (event.target === memoryModal) closeMemoryForm();
   });
 }
 

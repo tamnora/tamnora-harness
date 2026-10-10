@@ -36,6 +36,7 @@ import { registerModels } from './routes/models.js';
 import { registerProviders } from './routes/providers.js';
 import { registerMcp } from './routes/mcp.js';
 import { registerSkills } from './routes/skills.js';
+import { registerMemory } from './routes/memory.js';
 import { registerChannels } from './routes/channels.js';
 import { registerProfile } from './routes/profile.js';
 import { registerTts } from './routes/tts.js';
@@ -208,6 +209,8 @@ export async function createTamnoraServer({
     profileText: () => profilePrompt(resolveProfile(ctx.app)),
     skillsText: () => skillsBlock(ctx),
     scopeText: () => scopeDirective(ctx.effectiveStrictScope()),
+    ruleFiles: config.rules ?? [],
+    memory: config.memory?.enabled !== false,
   });
   ctx.systemPrompt = (await ctx.systemPromptFor(cwd)) || DEFAULT_SYSTEM_PROMPT;
   ctx.agentTools = createAgentTools(ctx);
@@ -245,6 +248,7 @@ export async function createTamnoraServer({
   registerProviders(route, ctx);
   registerMcp(route, ctx);
   registerSkills(route, ctx);
+  registerMemory(route, ctx);
   registerChannels(route, ctx);
   registerProfile(route, ctx);
   registerTts(route, ctx);

@@ -14,6 +14,8 @@ export const DEFAULT_CONFIG = {
   promptCaching: false,
   skills: { mode: 'lazy' },
   compact: { enabled: true, threshold: 0.75, keepLast: 8 },
+  rules: ['.tamnora/rules/*.md'],
+  memory: { enabled: true },
   tools: [],
   permissions: {},
   mcp: [],

@@ -19,6 +19,7 @@ import {
 import { fraseInicio, fraseFin, fraseError, createFiltroTools } from '../lib/announcer.js';
 import { resolveAdvisor, advisorShouldRun, consultAdvisor } from '../lib/advisor.js';
 import { maybeAutoCompact } from '../lib/compact.js';
+import { createRulesInjector } from '../lib/rules.js';
 
 /**
  * Emit streaming partials at most once per `ms` window, keeping only the
@@ -268,6 +269,8 @@ export function registerChat(route, ctx) {
           messages,
           tools: definitions,
           execute,
+          toolContext: { cwd: sessionCwd, sessionId },
+          onLifecycle: createRulesInjector({ cwd: sessionCwd, patterns: ctx.config.rules ?? [] }) ?? undefined,
           signal: ctx.runs.signal(sessionId),
           maxRounds: Number(body.maxRounds) || ctx.effectiveMaxRounds?.() || MAX_TOOL_ROUNDS,
           maxTokens: Number(body.maxTokens) || ctx.effectiveMaxTokens?.() || 0,

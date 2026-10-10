@@ -98,6 +98,32 @@ export {
 } from './skills/index.js';
 export { parseSkillRef, fetchSkillFromGithub } from './skills/remote.js';
 export {
+  MEMORY_DIR,
+  MEMORY_INDEX_NAME,
+  memoryRoot,
+  memoryIndexPath,
+  memorySlug,
+  isMemoryTopic,
+  readMemoryIndex,
+  listMemoryTopics,
+  readMemoryTopic,
+  writeMemory,
+  writeIndex as writeMemoryIndex,
+  deleteMemory,
+  searchMemory,
+  memoryPrompt,
+} from './memory/index.js';
+export {
+  parseRuleMarkdown,
+  loadRules,
+  staticRules,
+  pathRules,
+  ruleMatchesPath,
+  rulesForPath,
+  buildStaticRulesBlock,
+  buildPathRulesBlock,
+} from './rules/index.js';
+export {
   searchMcpRegistry,
   getMcpRegistryServer,
   registryServerToConfig,

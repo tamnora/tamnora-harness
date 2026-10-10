@@ -25,6 +25,7 @@ import {
   toolCallPayload,
 } from '../agentRun.js';
 import { mp3AOgg } from '../ffmpeg.js';
+import { createRulesInjector } from '../rules.js';
 import { resolveTts } from '../ttsSettings.js';
 import { transcribeAudio } from '../transcribe.js';
 
@@ -505,6 +506,8 @@ export function startTelegramChannel(
         messages,
         tools: definitions,
         execute,
+        toolContext: { cwd, sessionId },
+        onLifecycle: createRulesInjector({ cwd, patterns: ctx.config.rules ?? [] }) ?? undefined,
         signal: controller.signal,
         maxRounds: ctx.effectiveMaxRounds?.() ?? ctx.config.maxRounds,
         maxTokens: ctx.effectiveMaxTokens?.() ?? 0,
