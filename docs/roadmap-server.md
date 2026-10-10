@@ -1,0 +1,204 @@
+# Roadmap: hacer de `tamnora server` el punto más fuerte
+
+Plan de mejoras alineadas con un uso server-first. Reúne siete capacidades que hoy
+tienen los agentes de referencia (opencode, Codex, Claude Code) y que acá faltan o
+están a medias: **skills on-demand + rules por path, auto-compactación, tareas
+programadas, prompt caching / estado server-side, memoria durable, hooks/plugins y
+checkpoints/rewind**.
+
+## Objetivo
+
+Que la consola web (`tamnora server`) sea la superficie más potente del harness:
+sesiones largas que no se rompen, costo controlado, memoria que persiste entre
+sesiones, automatización y capacidad de deshacer. Todo server-first, con la lógica
+pura en `core` para poder reusarla luego en CLI/TUI.
+
+## Principios
+
+- **Aditivo**: lo nuevo entra como tools, tablas, rutas y pestañas; casi nada se tira.
+- **Sin dependencias de runtime**: solo módulos de Node (SQLite via `node:sqlite`,
+  timers propios, `import()` dinámico para hooks/plugins).
+- **Server-first**: `core` puro y testeable; el server orquesta (tiene proveedor,
+  store, runManager, canales).
+- **Un solo seam**: un observador de ciclo de vida en `runAgent` (tool before/after,
+  run start/end) que usan auto-compact, checkpoints y, al final, los hooks.
+
+## Decisiones tomadas
+
+1. **Skills**: *progressive disclosure*. Se inyecta solo `name + description + when`
+   y una tool `skill({name})` carga el body. Sin auto-carga por `when` (decide el
+   modelo, patrón opencode).
+2. **Memoria**: por **proyecto** en `.tamnora/memory/` (`MEMORY.md` índice + archivos
+   por tema). La escribe el agente (tool `memory`); el usuario la edita desde la
+   consola. Lo personal/global lo cubre `profile` (sin solapamiento).
+3. **Scheduler**: soporta `agent` (run headless que reusa historial, asesor, Telegram,
+   presence) y `shell` (con la allowlist de `procs`). Persistido en tabla `schedules`.
+4. **Caching**: sí a `max_tokens` por ronda + flags de capability +
+   `cache_control`/`prompt_cache_key`. No (por ahora) a estado server-side tipo
+   Responses API (`previous_response_id`): grande y poco portable.
+5. **Hooks/plugins**: arrancar con **hooks locales declarados en config** (JS,
+   `import()` dinámico), eventos `tool.before/after`, `run.start/end`,
+   `session.compacting`. Plugins npm v2 después.
+6. **Rewind**: git-based si el workspace es repo, fallback a blobs en disco.
+   `POST /api/sessions/:id/rewind` restaura archivos **y** trunca el historial
+   (flag para solo archivos).
+7. **Alcance**: server-first; la lógica pura (cron, memory, rules, compact, cache)
+   vive en `core` para reusar en CLI/TUI.
+
+## Fases
+
+| Fase | Contenido | Motivo |
+|---|---|---|
+| **1. Contexto y costo** | token accounting, `max_tokens`, prompt caching, skills lazy, auto-compactación | mayor ROI, bajo riesgo, mejora cada corrida |
+| **2. Memoria** | tool `memory` + `.tamnora/memory/`, rules por path | conocimiento entre sesiones, reglas contextuales |
+| **3. Automatización y seguridad** | tareas programadas, checkpoints/rewind | trabajos recurrentes + deshacer |
+| **4. Plataforma** | hooks formales + plugins + (opcional) estado server-side | extensibilidad; el asesor pasa a plugin con modelo propio |
+
+---
+
+## Fase 1 — Contexto y costo
+
+Orden interno: `max_tokens` → skills lazy → token accounting → prompt caching →
+auto-compactación.
+
+### 1.0 Seam de ciclo de vida (base de todo)
+
+Observador interno en el loop del agente que expone `tool.before`, `tool.after`,
+`run.start` y `run.end`. Lo consumen auto-compact, checkpoints y (Fase 4) los hooks.
+
+- `harness/packages/core/src/agent/runAgent.js`: opción `onLifecycle(event, payload)`
+  alrededor de `execute(...)` y en el arranque/cierre del run.
+- `harness/packages/server/src/routes/chat.js`: pasa el handler que emite/reacciona.
+
+### 1.A `max_tokens` por ronda
+
+- `runAgent`: nuevo `maxOutputTokens` (0 = default del proveedor).
+- `harness/packages/core/src/providers/openaiCompatible.js`: `max_tokens` en el body
+  (capability `maxCompletionTokens` para o-series).
+- `harness/packages/core/src/providers/ollama.js`: `options.num_predict`.
+- `harness/packages/core/src/providers/presets.js`: capacidades por preset.
+- Config `maxOutputTokens` (default 4096) en `tamnora.json`, `PUT /api/settings`,
+  flag CLI `--max-output-tokens`.
+
+### 1.B Skills on-demand
+
+- `harness/packages/core/src/skills/index.js`: `buildSkillsIndex(skills)` (sin
+  `body`); se conserva `buildSkillsPrompt` para modo `eager`.
+- Tool `skill({name})` server-side (patrón `agentTools`): usa `findSkill` y devuelve
+  el `body`. Permiso `skill: allow`.
+- Config `skills: { mode: 'lazy' | 'eager' }` (default `lazy`).
+
+### 1.C Token accounting
+
+- Mantener `estimateTokens` (`core/src/agent/context.js`) y **calibrar** con el
+  `usage.prompt_tokens` real (EMA guardada en `settings`).
+- Persistir el `context` del modelo por sesión. El disparador de auto-compact usa el
+  `context` del modelo (el cliente ya manda `contextTokens`), así que no depende de un
+  tokenizador exacto.
+
+### 1.D Prompt caching
+
+- `harness/packages/core/src/providers/cache.js` (nuevo):
+  `applyCacheHints(messages, tools, capability)`.
+  - Anthropic (vía OpenRouter): `cache_control: { type: 'ephemeral' }` en system,
+    tools y el último tramo estable del historial.
+  - OpenAI-compatible: `prompt_cache_key` estable + orden `system → tools → historial`.
+- Capability `caching: 'anthropic' | 'openai' | 'none'` en cada provider.
+
+### 1.E Auto-compactación (sin borrar historial)
+
+- `harness/packages/core/src/agent/compact.js` (puro): `needsCompaction()` y
+  `planCompaction()`.
+- `harness/packages/server/src/lib/compact.js`: extrae `summarizeSession` de
+  `routes/sessions.js`; `maybeAutoCompact()` resume la mitad vieja y guarda
+  `meta.summary` + `meta.summaryCursor` (id del último mensaje resumido).
+- `harness/packages/server/src/lib/agentRun.js` (`composeAgentMessages`): arma
+  `system + summary + historial posterior al cursor + mensaje del usuario`. Los
+  mensajes **no se borran** (no rompe cursores de `session_events`).
+- Eventos `compacting` / `compacted` (badge en la consola).
+- Config `compact: { enabled: true, threshold: 0.75, keepLast: 8 }`.
+
+### Tests Fase 1
+
+- `core`: `compact`, `cache`, `skills` (puros).
+- `server`: rutas con DB temporal (`port: 0`), igual que los tests existentes.
+
+---
+
+## Fase 2 — Memoria
+
+### 2.A Memoria durable
+
+- `harness/packages/core/src/memory/index.js` (puro):
+  `memoryRoot(cwd) = <cwd>/.tamnora/memory`, `readIndex` (cap 200 líneas / 25KB),
+  `writeMemory` (topic file + una línea en `MEMORY.md`), `searchMemory`.
+- Tool `memory` (`read | write | search | list`); permiso `write: ask`, resto `allow`.
+- `harness/packages/server/src/lib/prompt.js`: `memoryText` (mismo seam que
+  `profileText`); se inyecta el head del índice.
+- `harness/packages/server/src/routes/memory.js`: `/api/memory` (árbol, leer, editar,
+  borrar) + pestaña **Memoria** en la consola.
+
+### 2.B Rules por path
+
+- `harness/packages/core/src/rules/index.js`: parseo de `.md` con frontmatter
+  `paths:`; `staticRules()` (sin `paths`) y `rulesForPath(p)`.
+- Estáticas: al armar el prompt. Con `paths`: se inyectan en runtime cuando una tool
+  toca un archivo que matchea (usa el seam de Fase 1, dedup por turno).
+- Config `rules: ['AGENTS.md', '.tamnora/rules/*.md']`.
+
+---
+
+## Fase 3 — Automatización y seguridad
+
+### 3.A Tareas programadas
+
+- Tabla `schedules(id, name, type, spec, payload, cwd, enabled, last_run, next_run,
+  created_at)`.
+- `harness/packages/core/src/schedule/cron.js` (puro): `every N m`, `daily HH:MM`,
+  subset de cron.
+- `harness/packages/server/src/lib/scheduler.js`: tick por minuto; `agent` → run con
+  `runManager`; `shell` → allowlist de `procs`; avisa por Telegram/presence.
+- `harness/packages/server/src/routes/schedules.js`: CRUD + "correr ahora"; pestaña
+  **Tareas**.
+
+### 3.B Checkpoints / rewind
+
+- Seam `tool.before` de `write/edit`: capturar la pre-imagen (git si hay repo;
+  fallback a blobs en la casa), indexada por `sessionId` + turno.
+- `POST /api/sessions/:id/rewind` con `{ turn }`: restaura y trunca el historial
+  desde ese turno (reusa `deleteMessagesFrom`).
+- UI: botón "deshacer" por turno del asistente; `/undo` en TUI.
+
+---
+
+## Fase 4 — Plataforma
+
+- **Hooks**: `harness/packages/server/src/lib/hooks.js` — carga local desde config
+  (`hooks: ['./hooks/x.mjs']` y `.tamnora/hooks/*.mjs`), `dispatch(event, payload)`
+  con aislamiento de errores y `redactSecrets`; **opt-in** (ejecutan código).
+  Eventos del seam + `advice`.
+- **Plugins v2**: `.tamnora/plugins/*.mjs` + paquetes npm, con contexto estable y
+  custom tools (modelo de eventos de opencode).
+- **Asesor**: pasa a consumir hooks y a tener **modelo propio**.
+
+---
+
+## Contratos nuevos (resumen)
+
+- **Config**: `maxOutputTokens`, `skills.mode`, `compact{enabled,threshold,keepLast}`,
+  `rules[]`, `hooks[]`, `schedules` (tabla).
+- **Eventos SSE**: `compacting`, `compacted`.
+- **Rutas**: `/api/memory`, `/api/schedules`, `POST /api/sessions/:id/rewind`.
+
+## Riesgos y mitigación
+
+- Token accounting aproximado → calibrar con `usage.prompt_tokens`.
+- Auto-compact puede perder detalle → conservar últimos N + summary + memoria.
+- Hooks/plugins ejecutan código → opt-in + `redactSecrets`.
+- Checkpoints crecen → caps + retención.
+- El scheduler necesita el server vivo → documentar + `tamnora autostart`.
+
+## Orden de arranque
+
+Fase 1 completa, empezando por `max_tokens` + skills lazy (ganancia inmediata), luego
+prompt caching y auto-compactación.
