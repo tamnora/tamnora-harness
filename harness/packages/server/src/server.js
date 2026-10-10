@@ -51,6 +51,8 @@ import { registerEvents } from './routes/events.js';
 import { registerState } from './routes/state.js';
 import { registerPresence } from './routes/presence.js';
 import { registerEval } from './routes/eval.js';
+import { registerSchedules } from './routes/schedules.js';
+import { createScheduler } from './lib/scheduler.js';
 
 const VERSION = readPackageVersion();
 
@@ -223,6 +225,9 @@ export async function createTamnoraServer({
   channels.load();
   ctx.channels = channels;
 
+  // Planificador de tareas (tick cada 30 s). Arranca cuando el server escucha.
+  ctx.scheduler = createScheduler(ctx, { log: (message) => process.stderr.write(`${message}\n`) });
+
   const routes = [];
   const route = (method, pattern, handler) =>
     routes.push({ method, segments: pattern.split('/').filter(Boolean), handler });
@@ -263,6 +268,7 @@ export async function createTamnoraServer({
   registerState(route, ctx);
   registerPresence(route, ctx);
   registerEval(route, ctx);
+  registerSchedules(route, ctx);
 
   function matchRoute(method, pathname) {
     const parts = pathname.split('/').filter(Boolean);
@@ -347,6 +353,7 @@ export async function createTamnoraServer({
             url: `http://${address.address === '::' ? '127.0.0.1' : address.address}:${address.port}`,
           };
           ctx.serverInfo = info;
+          ctx.scheduler?.start();
           resolve(info);
         }
       );
@@ -355,6 +362,7 @@ export async function createTamnoraServer({
   const close = async () => {
     approvals.cancelAll();
     runs.cancelAll();
+    ctx.scheduler?.stop();
     channels.stop();
     preview.close();
     procs.close();

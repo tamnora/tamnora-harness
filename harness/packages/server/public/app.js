@@ -195,7 +195,7 @@ function activateTab(name) {
   hideMoreMenu();
   if (name === 'runs') refreshRuns();
   if (name === 'providers') refreshProviders();
-  if (name === 'ajustes') { refreshMcp(); refreshSkills(); refreshMemory(); refreshChannels(); refreshLimits(); refreshVoz(); refreshAsesor(); refreshTranscribe(); refreshProfile(); }
+  if (name === 'ajustes') { refreshMcp(); refreshSkills(); refreshMemory(); refreshSchedules(); refreshChannels(); refreshLimits(); refreshVoz(); refreshAsesor(); refreshTranscribe(); refreshProfile(); }
 }
 
 document.querySelectorAll('.tab[data-tab]').forEach((t) =>
@@ -3705,6 +3705,9 @@ const memoryListEl = $('#memory-list');
 const memoryIndexEl = $('#memory-index');
 const memoryModal = $('#memory-modal');
 const memoryForm = $('#memory-form');
+const scheduleListEl = $('#schedule-list');
+const scheduleModal = $('#schedule-modal');
+const scheduleForm = $('#schedule-form');
 const tgTokenEl = $('#tg-token');
 const tgChatsEl = $('#tg-chats');
 const tgTranscribeEl = $('#tg-transcribe');
@@ -4073,6 +4076,157 @@ async function saveMemoryIndex() {
   }
   setStatus('#memory-status', 'guardado', 'ok');
   refreshMemory();
+}
+
+/* --- ajustes: Tareas programadas ----------------------------------------- */
+
+function fmtWhen(ms) {
+  try {
+    return new Date(ms).toLocaleString();
+  } catch {
+    return '';
+  }
+}
+
+function scheduleTypeFields() {
+  const type = $('#sc-type').value;
+  const agent = type === 'agent';
+  $('#sc-agent-prompt-row').hidden = !agent;
+  $('#sc-agent-mode-row').hidden = !agent;
+  $('#sc-shell-cmd-row').hidden = agent;
+  $('#sc-shell-args-row').hidden = agent;
+}
+
+async function refreshSchedules() {
+  if (!scheduleListEl) return;
+  const data = await api('/api/schedules').catch(() => null);
+  if (!data) return;
+  clear(scheduleListEl);
+  if (!data.schedules.length) {
+    scheduleListEl.appendChild(el('li', 'muted', 'sin tareas todavía'));
+    return;
+  }
+  for (const s of data.schedules) {
+    const li = el('li', s.enabled ? 'active' : '');
+    li.appendChild(el('span', `pdot${s.enabled ? ' on' : ''}`));
+    const main = el('div', 'grow');
+    const meta = [s.type, s.spec];
+    if (s.nextRun) meta.push(`próxima ${fmtWhen(s.nextRun)}`);
+    if (s.lastStatus) meta.push(s.lastStatus);
+    main.append(el('div', '', s.name || s.id), el('div', 'pmeta', meta.join(' · ')));
+    li.appendChild(main);
+    const actions = el('div', 'pactions');
+    actions.appendChild(button('correr', (event) => { event.stopPropagation(); runSchedule(s.id); }));
+    actions.appendChild(button(s.enabled ? 'pausar' : 'activar', (event) => { event.stopPropagation(); toggleSchedule(s.id); }));
+    actions.appendChild(button('editar', (event) => { event.stopPropagation(); openScheduleForm(s.id); }));
+    actions.appendChild(button('borrar', (event) => { event.stopPropagation(); removeSchedule(s.id); }, 'btn danger'));
+    li.appendChild(actions);
+    li.addEventListener('click', () => openScheduleForm(s.id));
+    scheduleListEl.appendChild(li);
+  }
+}
+
+async function openScheduleForm(id = null) {
+  $('#schedule-title').textContent = id ? `editar ${id}` : 'nueva tarea';
+  $('#sc-id').value = id ?? '';
+  $('#sc-id').readOnly = Boolean(id);
+  $('#sc-name').value = '';
+  $('#sc-type').value = 'agent';
+  $('#sc-spec').value = '';
+  $('#sc-prompt').value = '';
+  $('#sc-mode').value = 'agent';
+  $('#sc-command').value = '';
+  $('#sc-args').value = '';
+  $('#sc-cwd').value = '';
+  $('#sc-enabled').checked = true;
+  setStatus('#sc-status', '');
+  if (id) {
+    const data = await api('/api/schedules').catch(() => null);
+    const s = data?.schedules?.find((item) => item.id === id);
+    if (s) {
+      $('#sc-name').value = s.name ?? '';
+      $('#sc-type').value = s.type ?? 'agent';
+      $('#sc-spec').value = s.spec ?? '';
+      $('#sc-cwd').value = s.cwd ?? '';
+      $('#sc-enabled').checked = s.enabled !== false;
+      const payload = s.payload ?? {};
+      if (s.type === 'shell') {
+        $('#sc-command').value = payload.command ?? '';
+        $('#sc-args').value = Array.isArray(payload.args) ? payload.args.join(' ') : payload.args ?? '';
+      } else {
+        $('#sc-prompt').value = payload.prompt ?? '';
+        $('#sc-mode').value = payload.mode ?? 'agent';
+      }
+    }
+  }
+  scheduleTypeFields();
+  scheduleModal.showModal();
+  if (!id) $('#sc-id').focus();
+}
+
+function closeScheduleForm() {
+  if (scheduleModal.open) scheduleModal.close();
+}
+
+async function submitSchedule(event) {
+  event.preventDefault();
+  const id = $('#sc-id').value.trim();
+  if (!id) return setStatus('#sc-status', 'Falta el id.', 'err');
+  const type = $('#sc-type').value;
+  const body = {
+    id,
+    name: $('#sc-name').value.trim() || id,
+    type,
+    spec: $('#sc-spec').value.trim(),
+    cwd: $('#sc-cwd').value.trim() || undefined,
+    enabled: $('#sc-enabled').checked,
+  };
+  if (type === 'shell') {
+    body.command = $('#sc-command').value.trim();
+    body.args = $('#sc-args').value.trim();
+  } else {
+    body.prompt = $('#sc-prompt').value.trim();
+    body.mode = $('#sc-mode').value;
+  }
+  try {
+    const exists = $('#sc-id').readOnly;
+    await api(exists ? `/api/schedules/${encodeURIComponent(id)}` : '/api/schedules', {
+      method: exists ? 'PUT' : 'POST',
+      body,
+    });
+  } catch (error) {
+    return setStatus('#sc-status', error.message, 'err');
+  }
+  closeScheduleForm();
+  refreshSchedules();
+}
+
+async function toggleSchedule(id) {
+  await toggleEntity(`/api/schedules/${encodeURIComponent(id)}/toggle`, {
+    method: 'POST',
+    errorLabel: 'cambiar la tarea',
+    refresh: refreshSchedules,
+  });
+}
+
+async function removeSchedule(id) {
+  await deleteEntity(`/api/schedules/${encodeURIComponent(id)}`, {
+    confirmText: `¿Eliminar la tarea "${id}"?`,
+    refresh: refreshSchedules,
+  });
+}
+
+async function runSchedule(id) {
+  setStatus('#schedule-status', `corriendo ${id}…`);
+  try {
+    await api(`/api/schedules/${encodeURIComponent(id)}/run`, { method: 'POST' });
+  } catch (error) {
+    setStatus('#schedule-status', error.message, 'err');
+    refreshSchedules();
+    return;
+  }
+  setStatus('#schedule-status', `${id}: listo`, 'ok');
+  refreshSchedules();
 }
 
 async function refreshChannels() {
@@ -4759,6 +4913,15 @@ $('#asesor-test')?.addEventListener('click', testAsesor);
   $('#memory-save-index')?.addEventListener('click', saveMemoryIndex);
   memoryModal?.addEventListener('click', (event) => {
     if (event.target === memoryModal) closeMemoryForm();
+  });
+
+  $('#sc-type')?.addEventListener('change', scheduleTypeFields);
+  $('#schedule-new')?.addEventListener('click', () => openScheduleForm());
+  $('#schedule-close')?.addEventListener('click', closeScheduleForm);
+  $('#sc-cancel')?.addEventListener('click', closeScheduleForm);
+  scheduleForm?.addEventListener('submit', submitSchedule);
+  scheduleModal?.addEventListener('click', (event) => {
+    if (event.target === scheduleModal) closeScheduleForm();
   });
 }
 

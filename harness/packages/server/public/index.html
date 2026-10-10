@@ -462,6 +462,7 @@
             <button type="button" class="ajustes-tab" data-panel="mcp" role="tab">MCP</button>
             <button type="button" class="ajustes-tab" data-panel="skills" role="tab">Skills</button>
             <button type="button" class="ajustes-tab" data-panel="memoria" role="tab">Memoria</button>
+            <button type="button" class="ajustes-tab" data-panel="tareas" role="tab">Tareas</button>
             <button type="button" class="ajustes-tab" data-panel="telegram" role="tab">Telegram</button>
           <button type="button" class="ajustes-tab" data-panel="voz" role="tab">Voz</button>
           <button type="button" class="ajustes-tab" data-panel="asesor" role="tab">Asesor</button>
@@ -601,6 +602,19 @@
             <button id="memory-save-index" class="btn" type="button">guardar índice</button>
           </div>
           <ul id="memory-list" class="providers"></ul>
+        </div>
+
+        <div class="panel ajustes-panel" data-panel="tareas">
+          <div class="row between">
+            <h2>Tareas</h2>
+            <button id="schedule-new" class="btn">+ tarea</button>
+          </div>
+          <p class="muted verify-line">
+            Trabajos recurrentes que corren solos mientras el server está vivo. <code>agent</code> corre un turno
+            (con las tools y permisos configurados); <code>shell</code> ejecuta un comando permitido.
+          </p>
+          <div id="schedule-status" class="summary"></div>
+          <ul id="schedule-list" class="providers"></ul>
         </div>
 
         <div class="panel ajustes-panel" data-panel="telegram">
@@ -998,6 +1012,58 @@
           <button type="submit" class="btn primary">guardar</button>
         </div>
         <div id="mem-status" class="summary"></div>
+      </form>
+    </dialog>
+
+    <dialog id="schedule-modal" class="modal">
+      <form id="schedule-form" class="modal-card">
+        <div class="row between">
+          <h3 id="schedule-title">nueva tarea</h3>
+          <button type="button" id="schedule-close" class="btn icon" title="cerrar" aria-label="cerrar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <div class="row">
+          <label class="field"><span>id</span><input id="sc-id" spellcheck="false" placeholder="resumen-diario" /></label>
+          <label class="field grow"><span>nombre</span><input id="sc-name" spellcheck="false" placeholder="Resumen diario" /></label>
+        </div>
+        <div class="row">
+          <label class="field"><span>tipo</span>
+            <select id="sc-type">
+              <option value="agent">agent</option>
+              <option value="shell">shell</option>
+            </select>
+          </label>
+          <label class="field grow"><span>cuándo</span>
+            <input id="sc-spec" spellcheck="false" placeholder="every 30 m · daily 09:00 · 0 6 * * 1" />
+          </label>
+        </div>
+        <label class="field" id="sc-agent-prompt-row"><span>prompt (agent)</span>
+          <textarea id="sc-prompt" rows="4" spellcheck="false" placeholder="Qué tiene que hacer el agente…"></textarea>
+        </label>
+        <label class="field" id="sc-agent-mode-row"><span>modo (agent)</span>
+          <select id="sc-mode">
+            <option value="agent">agent</option>
+            <option value="plan">plan</option>
+          </select>
+        </label>
+        <label class="field" id="sc-shell-cmd-row"><span>comando (shell)</span>
+          <input id="sc-command" spellcheck="false" placeholder="node · npm · pnpm" />
+        </label>
+        <label class="field" id="sc-shell-args-row"><span>argumentos (shell)</span>
+          <input id="sc-args" spellcheck="false" placeholder="run build" />
+        </label>
+        <label class="field"><span>carpeta (opcional)</span>
+          <input id="sc-cwd" spellcheck="false" placeholder="por defecto: la carpeta del server" />
+        </label>
+        <label class="check"><input id="sc-enabled" type="checkbox" checked /> activa</label>
+        <div class="row between settings-actions">
+          <button type="button" id="sc-cancel" class="btn">cancelar</button>
+          <button type="submit" class="btn primary">guardar</button>
+        </div>
+        <div id="sc-status" class="summary"></div>
       </form>
     </dialog>
 

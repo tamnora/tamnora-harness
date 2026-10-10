@@ -115,6 +115,21 @@ CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT
 );
+
+CREATE TABLE IF NOT EXISTS schedules (
+  id TEXT PRIMARY KEY,
+  name TEXT,
+  type TEXT,
+  spec TEXT,
+  payload TEXT,
+  cwd TEXT,
+  enabled INTEGER,
+  last_run INTEGER,
+  last_status TEXT,
+  next_run INTEGER,
+  created_at INTEGER,
+  updated_at INTEGER
+);
 `;
 
 /** Open (creating if needed) a SQLite database with the harness schema. */
@@ -533,8 +548,71 @@ export class Store {
     this.db.prepare(`DELETE FROM providers WHERE id = ?`).run(id);
   }
 
-  // --- Settings (key/value) ----------------------------------------------
+  // --- Schedules (tareas programadas) ------------------------------------
 
+  listSchedules() {
+    return this.db
+      .prepare(`SELECT * FROM schedules ORDER BY created_at ASC`)
+      .all()
+      .map(toSchedule);
+  }
+
+  getSchedule(id) {
+    const row = this.db.prepare(`SELECT * FROM schedules WHERE id = ?`).get(id);
+    return row ? toSchedule(row) : null;
+  }
+
+  saveSchedule(schedule) {
+    const ts = now();
+    const existing = this.getSchedule(schedule.id);
+    this.db
+      .prepare(
+        `INSERT INTO schedules (id, name, type, spec, payload, cwd, enabled, last_run, last_status, next_run, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           name = excluded.name, type = excluded.type, spec = excluded.spec, payload = excluded.payload,
+           cwd = excluded.cwd, enabled = excluded.enabled, next_run = excluded.next_run, updated_at = excluded.updated_at`
+      )
+      .run(
+        schedule.id,
+        schedule.name ?? schedule.id,
+        schedule.type ?? 'agent',
+        schedule.spec ?? '',
+        json(schedule.payload ?? {}),
+        schedule.cwd ?? null,
+        schedule.enabled === false ? 0 : 1,
+        schedule.lastRun ?? existing?.lastRun ?? null,
+        schedule.lastStatus ?? existing?.lastStatus ?? null,
+        schedule.nextRun ?? null,
+        existing?.createdAt ?? ts,
+        ts
+      );
+    return this.getSchedule(schedule.id);
+  }
+
+  deleteSchedule(id) {
+    this.db.prepare(`DELETE FROM schedules WHERE id = ?`).run(id);
+  }
+
+  setScheduleEnabled(id, enabled) {
+    this.db.prepare(`UPDATE schedules SET enabled = ?, updated_at = ? WHERE id = ?`).run(enabled ? 1 : 0, now(), id);
+  }
+
+  markScheduleRun(id, { status, nextRun } = {}) {
+    this.db
+      .prepare(`UPDATE schedules SET last_run = ?, last_status = ?, next_run = ?, updated_at = ? WHERE id = ?`)
+      .run(now(), status ?? null, nextRun ?? null, now(), id);
+  }
+
+  /** Tareas habilitadas cuyo `next_run` ya venció. */
+  dueSchedules(at = Date.now()) {
+    return this.db
+      .prepare(`SELECT * FROM schedules WHERE enabled = 1 AND next_run IS NOT NULL AND next_run <= ? ORDER BY next_run ASC`)
+      .all(at)
+      .map(toSchedule);
+  }
+
+  // --- Settings (key/value) ----------------------------------------------
   getSetting(key, fallback = null) {
     const row = this.db.prepare(`SELECT value FROM settings WHERE key = ?`).get(key);
     return row ? parseJson(row.value) : fallback;
@@ -569,6 +647,23 @@ function toAgent(row) {
     status: row.status ?? 'running',
     model: row.model ?? null,
     summary: row.summary ?? null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function toSchedule(row) {
+  return {
+    id: row.id,
+    name: row.name ?? row.id,
+    type: row.type ?? 'agent',
+    spec: row.spec ?? '',
+    payload: parseJson(row.payload) ?? {},
+    cwd: row.cwd ?? null,
+    enabled: row.enabled === 0 ? false : true,
+    lastRun: row.last_run ?? null,
+    lastStatus: row.last_status ?? null,
+    nextRun: row.next_run ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

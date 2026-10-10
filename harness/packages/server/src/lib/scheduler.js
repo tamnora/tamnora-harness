@@ -1,0 +1,183 @@
+// Tareas programadas: un tick por minuto revisa `schedules` y dispara las que
+// vencieron. `shell` usa la allowlist de procesos; `agent` corre un turno
+// headless en una sesion (reusa runManager, asi que los canales avisan solos).
+
+import { runAgent, createTools, resolveMode, parseScheduleSpec, nextRun, MAX_TOOL_ROUNDS } from './core.js';
+import {
+  combineToolset,
+  composeAgentMessages,
+  buildUserMessage,
+  resolveProviderFor,
+  toolCallPayload,
+  toolResultPayload,
+} from './agentRun.js';
+import { createSubagentTool } from './tasks.js';
+import { createRulesInjector } from './rules.js';
+
+function scheduleSessionId(ctx, schedule) {
+  const payload = schedule.payload ?? {};
+  if (payload.sessionId) return payload.sessionId;
+  return ctx.store.getSetting(`scheduleSession:${schedule.id}`) ?? null;
+}
+
+async function runAgentSchedule(ctx, schedule) {
+  const payload = schedule.payload ?? {};
+  const cwd = schedule.cwd || ctx.cwd;
+  const providerId = payload.provider || ctx.effectiveProviderId();
+  const model = payload.model || ctx.effectiveModel();
+  if (!model) throw new Error('Falta el modelo para la tarea.');
+  const mode = resolveMode(payload.mode ?? 'agent');
+  const prompt = String(payload.prompt ?? '').trim() || `Ejecutá la tarea programada "${schedule.name}".`;
+
+  let sessionId = scheduleSessionId(ctx, schedule);
+  if (!sessionId || !ctx.store.getSession(sessionId)) {
+    sessionId = ctx.store.createSession({ title: `Tarea: ${schedule.name}`, provider: providerId, model, cwd });
+    ctx.store.setSetting(`scheduleSession:${schedule.id}`, sessionId);
+  }
+
+  const run = ctx.runs.start(sessionId);
+  if (!run) throw new Error('La sesión de la tarea ya está corriendo.');
+
+  let mcp = null;
+  try {
+    mcp = await ctx.getMcp();
+  } catch {
+    mcp = null;
+  }
+
+  const signal = ctx.runs.signal(sessionId);
+  const sessionRecord = ctx.store.getSession(sessionId);
+  const history = ctx.store.getMessages(sessionId);
+  const userMessage = buildUserMessage(prompt);
+  const messages = await composeAgentMessages({ ctx, cwd, mode, history, userMessage, sessionRecord });
+  ctx.store.addMessage(sessionId, userMessage);
+  const prefixLength = messages.length;
+
+  const local = createTools({ root: cwd, enabled: mode.tools ?? undefined, permissions: ctx.config.permissions, yes: true, mcp, signal });
+  const exposeAdmin = !mode.tools;
+  const admin = ctx.agentTools;
+  const emit = (type, data, agentId = null) => ctx.runs.emit(sessionId, type, data, { agentId });
+  const tasks = createSubagentTool(ctx, {
+    sessionId,
+    cwd,
+    providerId,
+    model,
+    permissions: ctx.config.permissions,
+    mcp,
+    signal,
+    exclude: admin.definitions.map((d) => d.function.name),
+    emit,
+  });
+  const { definitions, execute } = combineToolset({ local, admin, tasks, exposeAdmin, approve: async () => true });
+  const { provider, config } = resolveProviderFor(ctx, providerId);
+
+  try {
+    const result = await runAgent({
+      provider,
+      config,
+      model,
+      messages,
+      tools: definitions,
+      execute,
+      toolContext: { cwd, sessionId },
+      onLifecycle: createRulesInjector({ cwd, patterns: ctx.config.rules ?? [] }) ?? undefined,
+      signal,
+      maxRounds: ctx.effectiveMaxRounds?.() || MAX_TOOL_ROUNDS,
+      maxTokens: ctx.effectiveMaxTokens?.() || 0,
+      maxDurationMs: ctx.effectiveMaxDurationMs?.() || 0,
+      maxOutputTokens: ctx.effectiveMaxOutputTokens?.() || 0,
+      onEvent(event) {
+        if (event.type === 'text') emit('text', { full: event.full });
+        else if (event.type === 'reasoning') emit('reasoning', { full: event.full });
+        else if (event.type === 'tool_call') emit('tool_call', toolCallPayload(event));
+        else if (event.type === 'tool_result') emit('tool_result', { id: event.id, name: event.name, ...toolResultPayload(event) });
+        else if (event.type === 'usage') emit('usage', { tokens: event.usage });
+      },
+    });
+    ctx.store.addMessages(sessionId, result.messages.slice(prefixLength));
+    ctx.runs.emit(sessionId, 'done', {
+      sessionId,
+      content: result.content,
+      rounds: result.rounds,
+      stopReason: result.stopReason,
+      wrappedUp: result.wrappedUp === true,
+      tokens: result.usage ?? null,
+      schedule: schedule.id,
+    });
+    return { ok: true, sessionId };
+  } finally {
+    ctx.runs.finish(sessionId);
+  }
+}
+
+function runShellSchedule(ctx, schedule) {
+  const payload = schedule.payload ?? {};
+  if (!ctx.procsEnabled) throw new Error('Los procesos están deshabilitados.');
+  const cwd = schedule.cwd || ctx.cwd;
+  const proc = ctx.procs.start({ cwd, command: payload.command, args: payload.args ?? [], port: payload.port });
+  return { ok: true, procId: proc.id };
+}
+
+async function executeSchedule(ctx, schedule) {
+  if (schedule.type === 'shell') return runShellSchedule(ctx, schedule);
+  return runAgentSchedule(ctx, schedule);
+}
+
+/**
+ * Crea el scheduler. `tick()` revisa y dispara lo vencido; `start()` lo corre
+ * cada `intervalMs` (default 30 s). `runNow(id)` dispara una tarea a mano.
+ */
+export function createScheduler(ctx, { intervalMs = 30000, log = () => {} } = {}) {
+  let timer = null;
+  let ticking = false;
+
+  function plan(schedule, from = Date.now()) {
+    const parsed = parseScheduleSpec(schedule.spec);
+    return parsed ? nextRun(parsed, from) : null;
+  }
+
+  async function fire(schedule) {
+    const next = plan(schedule);
+    ctx.store.markScheduleRun(schedule.id, { status: 'running', nextRun: next });
+    try {
+      const result = await executeSchedule(ctx, schedule);
+      ctx.store.markScheduleRun(schedule.id, { status: 'ok', nextRun: next });
+      log(`tarea "${schedule.id}" ok`);
+      return result;
+    } catch (error) {
+      const message = String(error?.message ?? error);
+      ctx.store.markScheduleRun(schedule.id, { status: `error: ${message}`.slice(0, 140), nextRun: next });
+      log(`tarea "${schedule.id}" falló: ${message}`);
+      throw error;
+    }
+  }
+
+  async function tick() {
+    if (ticking) return;
+    ticking = true;
+    try {
+      for (const schedule of ctx.store.dueSchedules()) {
+        try {
+          await fire(schedule);
+        } catch {
+          // seguir con las siguientes
+        }
+      }
+    } finally {
+      ticking = false;
+    }
+  }
+
+  function start() {
+    if (timer) return;
+    timer = setInterval(() => tick().catch(() => {}), intervalMs);
+    timer.unref?.();
+  }
+
+  function stop() {
+    if (timer) clearInterval(timer);
+    timer = null;
+  }
+
+  return { start, stop, tick, fire, runNow: (id) => fire(ctx.store.getSchedule(id)) };
+}

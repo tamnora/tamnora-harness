@@ -1221,6 +1221,78 @@ test('rules by path are injected (transiently) when a tool touches a matching fi
   }
 });
 
+test('manages scheduled tasks from the console', async () => {
+  const { instance, base } = await startServer();
+  const json = { 'Content-Type': 'application/json' };
+  const create = (body) => fetch(`${base}/api/schedules`, { method: 'POST', headers: json, body: JSON.stringify(body) });
+  try {
+    let res = await create({ id: 'nightly', type: 'agent', spec: 'daily 03:00', prompt: 'hacé el resumen' });
+    assert.equal(res.status, 201);
+    let data = await res.json();
+    assert.equal(data.schedule.id, 'nightly');
+    assert.equal(data.schedule.enabled, true);
+    assert.ok(data.schedule.nextRun);
+
+    res = await create({ id: 'bad', spec: 'nope', prompt: 'x' });
+    assert.equal(res.status, 400);
+
+    res = await create({ id: 'nightly', type: 'agent', spec: 'daily 03:00', prompt: 'otra' });
+    assert.equal(res.status, 409);
+
+    res = await fetch(`${base}/api/schedules/nightly/toggle`, { method: 'POST' });
+    data = await res.json();
+    assert.equal(data.enabled, false);
+
+    data = await (await fetch(`${base}/api/schedules`)).json();
+    assert.equal(data.schedules.length, 1);
+    assert.equal(data.schedules[0].enabled, false);
+
+    res = await fetch(`${base}/api/schedules/nightly`, { method: 'DELETE' });
+    assert.equal(res.status, 200);
+    data = await res.json();
+    assert.equal(data.schedules.length, 0);
+  } finally {
+    await instance.close();
+  }
+});
+
+test('runs a scheduled task on demand (shell and agent)', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-sched-'));
+  const provider = {
+    id: 'fake',
+    async streamChat(_config, { onEvent }) {
+      onEvent?.({ type: 'text', delta: 'ok', full: 'ok' });
+      return { content: 'ok', reasoning: '', toolCalls: [] };
+    },
+  };
+  const { instance, base } = await startServer({ cwd, resolveProvider: () => ({ provider, config: {} }) });
+  const json = { 'Content-Type': 'application/json' };
+  const create = (body) => fetch(`${base}/api/schedules`, { method: 'POST', headers: json, body: JSON.stringify(body) });
+  let data;
+  try {
+    await create({ id: 'ver', type: 'shell', spec: 'every 1 h', command: 'node', args: ['--version'] });
+    let res = await fetch(`${base}/api/schedules/ver/run`, { method: 'POST' });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).ok, true);
+
+    await create({ id: 'nope', type: 'shell', spec: 'every 1 h', command: 'definitely-not-allowed' });
+    res = await fetch(`${base}/api/schedules/nope/run`, { method: 'POST' });
+    assert.equal(res.status, 500);
+
+    await create({ id: 'job', type: 'agent', spec: 'every 1 h', prompt: 'hacé algo útil', model: 'm' });
+    res = await fetch(`${base}/api/schedules/job/run`, { method: 'POST' });
+    data = await res.json();
+    assert.equal(res.status, 200, JSON.stringify(data));
+    assert.equal(data.ok, true, JSON.stringify(data));
+    assert.ok(data.result.sessionId);
+
+    const sessions = await (await fetch(`${base}/api/sessions`)).json();
+    assert.ok(sessions.sessions.some((s) => s.title === 'Tarea: job'));
+  } finally {
+    await instance.close();
+  }
+});
+
 test('skills: modo eager inyecta el body en el system prompt', async () => {
   let captured = '';
   const captureProvider = {

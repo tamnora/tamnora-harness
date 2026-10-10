@@ -123,6 +123,7 @@ export {
   buildStaticRulesBlock,
   buildPathRulesBlock,
 } from './rules/index.js';
+export { parseScheduleSpec, parseCronFields, nextRun, nextRunFor } from './schedule/cron.js';
 export {
   searchMcpRegistry,
   getMcpRegistryServer,
