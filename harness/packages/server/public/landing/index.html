@@ -183,9 +183,11 @@
       }
       .nav-icon:hover { color: var(--accent); }
       .nav-icon svg { width: 17px; height: 17px; display: block; }
-      #theme-toggle .ico-moon { display: none; }
-      html[data-theme='dark'] #theme-toggle .ico-sun { display: none; }
-      html[data-theme='dark'] #theme-toggle .ico-moon { display: block; }
+      /* El icono muestra el tema al que se va a cambiar: claro -> luna, oscuro -> sol. */
+      #theme-toggle .ico-sun { display: none; }
+      #theme-toggle .ico-moon { display: block; }
+      html[data-theme='dark'] #theme-toggle .ico-sun { display: block; }
+      html[data-theme='dark'] #theme-toggle .ico-moon { display: none; }
 
       .hero {
         width: min(1180px, calc(100% - 48px));

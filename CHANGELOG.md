@@ -5,6 +5,17 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [Unreleased]
+
+### Cambios
+
+- Consola: el botón de tema muestra el icono del tema al que se va a cambiar
+  (en claro, luna; en oscuro, sol). Igual en la landing.
+- Consola: el fondo del chat pasa a un color sólido; la imagen queda solo en la
+  landing.
+- Consola: los botones de los paneles (p. ej. cerrar/refrescar) ya no se recortan
+  al angostar: las pestañas se comprimen y hacen scroll.
+
 ## [0.13.1] - 2026-10-10
 
 ### Arreglado

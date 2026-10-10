@@ -22,7 +22,7 @@
   --mono: "DM Mono", ui-monospace, "Cascadia Code", "JetBrains Mono", "SF Mono", Consolas, monospace;
   --font: var(--sans);
   --chat-font: 14.5px;
-  --page-bg: linear-gradient(rgba(11, 12, 8, 0.96), rgba(11, 12, 8, 0.96)), url("/img/fondo-agentes.webp") center/cover fixed no-repeat;
+  --page-bg: #101107;
   color-scheme: dark;
 }
 
@@ -48,7 +48,7 @@ html[data-theme='paper'] {
   --warn: #8a5a00;
   --solid: #f7f2e6;
   --primary-fg: #fbf6ec;
-  --page-bg: linear-gradient(90deg, rgba(248, 244, 234, 0.9), rgba(244, 238, 224, 0.86)), url("/img/fondo-agentes.webp") center/cover fixed no-repeat;
+  --page-bg: #f5efe2;
 }
 html[data-theme='paper'] .tok-comment { color: #7a7669; }
 html[data-theme='paper'] .tok-string { color: #7a4a2c; }
@@ -144,9 +144,11 @@ pre, code, kbd, samp { font-family: var(--mono); }
   #more-menu button.menu-primary { display: none; }
 }
 
-#theme-toggle .ico-moon { display: none; }
-html[data-theme='dark'] #theme-toggle .ico-sun { display: none; }
-html[data-theme='dark'] #theme-toggle .ico-moon { display: block; }
+/* El icono muestra el tema al que se va a cambiar: claro -> luna, oscuro -> sol. */
+#theme-toggle .ico-sun { display: none; }
+#theme-toggle .ico-moon { display: block; }
+html[data-theme='dark'] #theme-toggle .ico-sun { display: block; }
+html[data-theme='dark'] #theme-toggle .ico-moon { display: none; }
 .menu-pop {
   position: absolute;
   top: calc(100% + 4px);
@@ -1384,9 +1386,12 @@ pre.code code { background: none; border: 0; padding: 0; font-size: 0.92em; }
   background: var(--rail);
   backdrop-filter: blur(14px);
 }
-.explorer-head { display: flex; align-items: center; gap: 6px; padding: 9px 12px; border-bottom: 1px solid var(--border); }
+.explorer-head { display: flex; align-items: center; gap: 6px; padding: 9px 12px; border-bottom: 1px solid var(--border); min-width: 0; }
 .explorer-title { font: 700 14px var(--serif); letter-spacing: -0.02em; }
 .explorer-head .spacer { flex: 1; }
+/* Los botones de accion (refrescar/cerrar) nunca se recortan: las pestanas se
+   angostan y hacen scroll horizontal en vez de empujarlos fuera del panel. */
+.explorer-head .btn.icon { flex: 0 0 auto; }
 .explorer-cwd { padding: 9px 12px 0; color: var(--muted); font: 500 11px var(--mono); word-break: break-all; }
 .explorer-cwd:empty { display: none; }
 .explorer-filter { padding: 9px 12px; }
@@ -1407,8 +1412,9 @@ pre.code code { background: none; border: 0; padding: 0; font-size: 0.92em; }
 .explorer-status { padding: 6px 12px; border-top: 1px solid var(--border); color: var(--muted); font: 500 11px var(--mono); min-height: 27px; }
 .explorer-status.err { color: var(--danger); }
 
-.xtabs { display: flex; gap: 4px; }
-.xtab { border: 0; background: none; color: var(--muted); cursor: pointer; font: 600 12px var(--sans); padding: 4px 7px; border-radius: 7px; }
+.xtabs { display: flex; gap: 4px; min-width: 0; flex: 0 1 auto; overflow-x: auto; scrollbar-width: none; }
+.xtabs::-webkit-scrollbar { display: none; }
+.xtab { flex: 0 0 auto; border: 0; background: none; color: var(--muted); cursor: pointer; font: 600 12px var(--sans); padding: 4px 7px; border-radius: 7px; }
 .xtab:hover { background: var(--theirs); color: var(--text); }
 .xtab.is-active { background: var(--theirs); color: var(--text); }
 .xp-pane { display: flex; flex-direction: column; flex: 1; min-height: 0; }
@@ -1566,8 +1572,9 @@ dialog.file-modal.preview-maximized {
 }
 
 /* panel heads + collapsed handles ----------------------------------------- */
-.panel-head { display: flex; align-items: center; gap: 8px; padding: 2px 2px 6px; }
-.panel-head-title { flex: 1; font: 700 13px var(--serif); letter-spacing: -0.02em; color: var(--muted); text-transform: lowercase; }
+.panel-head { display: flex; align-items: center; gap: 8px; padding: 2px 2px 6px; min-width: 0; }
+.panel-head-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 13px var(--serif); letter-spacing: -0.02em; color: var(--muted); text-transform: lowercase; }
+.panel-head .btn.icon { flex: 0 0 auto; }
 .panel-handle {
   position: absolute;
   top: 50%;
