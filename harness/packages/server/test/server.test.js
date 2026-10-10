@@ -729,10 +729,14 @@ test('approving clears the permission instead of bringing it back', async () => 
         });
         assert.equal(decision.status, 200);
         approved.push(ask.askId);
-        // Inmediatamente despues de resolver, no queda pendiente: si volviera,
-        // el cliente lo re-pintaria en bucle.
+        // Inmediatamente despues de resolver, ese permiso no queda pendiente: si
+        // volviera, el cliente lo re-pintaria en bucle. (Puede haber otro askId
+        // nuevo del siguiente paso, pero el resuelto no puede reaparecer.)
         const after = await (await fetch(`${base}/api/state`)).json();
-        assert.equal(after.permissions.length, 0, 'el permiso resuelto no debe reaparecer');
+        assert.ok(
+          !after.permissions.some((p) => p.askId === ask.askId),
+          'el permiso resuelto no debe reaparecer'
+        );
       }
     }
     // Tres peticiones del agente -> tres askId distintos, ninguno revivido.

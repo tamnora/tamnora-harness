@@ -5,6 +5,14 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [Unreleased]
+
+### Arreglado
+
+- El test de permisos ya no es flaky: verifica que el `askId` resuelto no
+  reaparezca (antes asumía que no quedaba ninguno pendiente, lo que fallaba por
+  carrera cuando el agente ya pedía el siguiente permiso).
+
 ## [0.13.0] - 2026-10-10
 
 ### Agregado
