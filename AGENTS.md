@@ -212,6 +212,7 @@ pnpm tamnora doctor            # verifica Node, casa, puerto, base y version nue
 | `POST /api/sessions/:id/compact` | resumen + borra el historial y lo guarda como `summary` de la sesion |
 | `GET /api/sessions/:id/checkpoints`, `POST /api/sessions/:id/rewind` | turnos con checkpoint y deshacer (restaura archivos + trunca) |
 | `GET/POST /api/schedules`, `PUT/DELETE`, `POST .../:id/toggle`, `.../run` | tareas programadas (CRUD + correr ahora) |
+| `GET /api/hooks`, `GET /api/plugins` | hooks y plugins locales cargados (solo lectura) |
 | `GET /api/search?q=` | busca en titulos de sesion y contenido de mensajes (para la command palette) |
 | `GET /api/folders` / `POST /api/folders` | navegador y creacion de carpetas (solo loopback) |
 | `GET /api/files`, `GET /api/files/content` | explorador de archivos del workspace (solo lectura) |
@@ -396,6 +397,23 @@ pnpm tamnora doctor            # verifica Node, casa, puerto, base y version nue
   usuario. `POST /api/sessions/:id/rewind { turn }` restaura los archivos y trunca
   el historial; `GET /api/sessions/:id/checkpoints` lista los turnos. La consola
   ofrece **deshacer cambios** en el menú de cada mensaje del asistente.
+
+### Hooks y plugins
+
+- **Hooks** (`core/src/hooks/index.js` + `server/src/lib/hooks.js`): módulos `.mjs`
+  en `.tamnora/hooks/*.mjs` (o `config.hooks[]`) que observan el ciclo de vida.
+  Exportan `{ name?, events: { '<tipo>': fn } }` o una función (wildcard `*`).
+  Eventos: `run.start`/`run.end`, `tool.before`/`tool.after`,
+  `session.compacting`/`session.compacted` y `advice`. `ctx.hooks.dispatch(event)`
+  los corre **aislados** (uno que tira no rompe el run) y con los datos redactados
+  (`redactDeep`). Es **opt-in**: sin archivos, no se ejecuta código. `GET /api/hooks`.
+- **Plugins** (`core/src/plugins/index.js` + `server/src/lib/plugins.js`): módulos
+  `.mjs` en `.tamnora/plugins/*.mjs` (o `config.plugins[]`) que exportan
+  `{ name, tools: [{ name, description, parameters, required, handler(args, ctx) }] }`.
+  Se exponen como `plugin__<plugin>__<tool>` (solo en modo agente) y pasan por
+  permisos (`permissions[<tool>]`, default `ask`). `GET /api/plugins`.
+- **Asesor**: `app.json -> advisor` puede fijar `provider`/`model` propios; si están
+  vacíos usa el proveedor/modelo activos.
 
 ### Perfil del usuario
 

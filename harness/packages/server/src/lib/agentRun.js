@@ -20,16 +20,18 @@ export function toolCallPayload(event) {
  * Combina tools locales + admin + subagentes en un toolset unificado.
  * `approve` es el callback de aprobacion de las tools de administraación.
  */
-export function combineToolset({ local, admin = null, tasks = null, exposeAdmin = false, approve = null }) {
+export function combineToolset({ local, admin = null, tasks = null, plugins = null, exposeAdmin = false, approve = null }) {
   const adminAllowed = (name) => Boolean(admin?.handles(name)) && (exposeAdmin || admin.readOnly?.has(name));
   const definitions = [
     ...local.definitions,
     ...(admin ? admin.definitions.filter((d) => adminAllowed(d.function.name)) : []),
     ...(tasks ? tasks.definitions : []),
+    ...(plugins ? plugins.definitions : []),
   ];
   const execute = (name, args, context = {}) => {
     if (tasks?.handles(name)) return tasks.execute(name, args);
     if (adminAllowed(name)) return admin.execute(name, args, { approve, ...context });
+    if (plugins?.handles(name)) return plugins.execute(name, args, { approve, ...context });
     return local.execute(name, args, context);
   };
   return { definitions, execute };

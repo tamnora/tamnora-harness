@@ -1356,6 +1356,72 @@ test('rewind restores files and truncates the turn', async () => {
   }
 });
 
+test('hooks observe tool events and plugins add custom tools', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-hooks-plugins-'));
+  await mkdir(path.join(cwd, '.tamnora', 'hooks'), { recursive: true });
+  await mkdir(path.join(cwd, '.tamnora', 'plugins'), { recursive: true });
+  await writeFile(
+    path.join(cwd, '.tamnora', 'hooks', 'audit.mjs'),
+    "import { appendFileSync } from 'node:fs';\nimport path from 'node:path';\n" +
+      "export default { name: 'audit', events: { 'tool.after': (event, ctx) => { appendFileSync(path.join(ctx.cwd, 'hook.log'), `${event.type}:${event.name}\\n`); } } };\n"
+  );
+  await writeFile(
+    path.join(cwd, '.tamnora', 'plugins', 'demo.mjs'),
+    "export default { name: 'demo', tools: [{ name: 'saludar', description: 'saluda', parameters: { quien: { type: 'string' } }, handler: (args) => `Hola ${args.quien}` }] };\n"
+  );
+  await writeFile(path.join(cwd, 'tamnora.json'), JSON.stringify({ permissions: { plugin__demo__saludar: 'allow' } }));
+
+  let captured = null;
+  const provider = {
+    id: 'hp',
+    async streamChat(_config, { messages }) {
+      const toolMsg = messages.find((m) => m.role === 'tool' && String(m.name).startsWith('plugin__'));
+      if (toolMsg) {
+        captured = toolMsg.content;
+        return { content: 'ok', reasoning: '', toolCalls: [] };
+      }
+      return {
+        content: '',
+        reasoning: '',
+        toolCalls: [
+          {
+            id: 't1',
+            type: 'function',
+            function: { name: 'plugin__demo__saludar', arguments: JSON.stringify({ quien: 'mundo' }) },
+          },
+        ],
+      };
+    },
+  };
+  const { instance, base } = await startServer({ cwd, resolveProvider: () => ({ provider, config: {} }) });
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    const hooks = await (await fetch(`${base}/api/hooks`)).json();
+    assert.ok(hooks.hooks.some((h) => h.id === 'audit'));
+
+    const plugins = await (await fetch(`${base}/api/plugins`)).json();
+    assert.ok(plugins.plugins.some((p) => p.name === 'plugin__demo__saludar'));
+
+    const created = await (
+      await fetch(`${base}/api/sessions`, { method: 'POST', headers: json, body: JSON.stringify({ title: 't', model: 'm', cwd }) })
+    ).json();
+    await (
+      await fetch(`${base}/api/chat`, {
+        method: 'POST',
+        headers: json,
+        body: JSON.stringify({ sessionId: created.session.id, model: 'm', input: 'saludá' }),
+      })
+    ).text();
+    assert.equal(captured, 'Hola mundo');
+
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    const log = await readFile(path.join(cwd, 'hook.log'), 'utf8').catch(() => '');
+    assert.match(log, /tool\.after:plugin__demo__saludar/);
+  } finally {
+    await instance.close();
+  }
+});
+
 test('skills: modo eager inyecta el body en el system prompt', async () => {
   let captured = '';
   const captureProvider = {

@@ -124,6 +124,8 @@ export {
   buildPathRulesBlock,
 } from './rules/index.js';
 export { parseScheduleSpec, parseCronFields, nextRun, nextRunFor } from './schedule/cron.js';
+export { loadHooks, normalizeHookModule, DEFAULT_HOOK_PATTERNS } from './hooks/index.js';
+export { loadPlugins, normalizePlugin, DEFAULT_PLUGIN_PATTERNS } from './plugins/index.js';
 export {
   searchMcpRegistry,
   getMcpRegistryServer,

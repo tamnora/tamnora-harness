@@ -100,7 +100,21 @@ pura en `core` para poder reusarla luego en CLI/TUI.
     usuario. `POST /api/sessions/:id/rewind { turn }` restaura los archivos y trunca
     el historial; `GET /api/sessions/:id/checkpoints` lista los turnos. Acción
     **deshacer cambios** en el menú de cada mensaje del asistente.
-- **Fase 4+ — pendientes.**
+- **Fase 4 — completada**:
+  - **Hooks** (`core/src/hooks/index.js` + `server/src/lib/hooks.js`): módulos `.mjs`
+    de `.tamnora/hooks/*.mjs` o config `hooks[]`, con `{ events: { '<tipo>': fn } }`
+    o una función (wildcard). `dispatch(event)` los corre aislados (uno que tira no
+    rompe el run) y con los datos redactados (`redactDeep`). Se engancha al seam
+    (`run.start/end`, `tool.before/after`), a `session.compacting/compacted` y a
+    `advice`. Opt-in por presencia; `GET /api/hooks`.
+  - **Plugins** (`core/src/plugins/index.js` + `server/src/lib/plugins.js`): módulos
+    `.mjs` de `.tamnora/plugins/*.mjs` o config `plugins[]` que exportan
+    `{ name, tools: [{ name, description, parameters, handler }] }`; se exponen como
+    `plugin__<plugin>__<tool>` y pasan por permisos (default `ask`). `GET
+    /api/plugins`.
+  - **Asesor**: puede tener **proveedor y modelo propios** (`app.json -> advisor`
+    `provider`/`model`); usa los activos si no están seteados.
+- **Roadmap completo.**
 
 Pendiente menor de Fase 1: exponer `maxOutputTokens` y `promptCaching` en la
 pestaña *Límites* de la consola (hoy se setean por `tamnora.json`).

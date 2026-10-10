@@ -737,8 +737,16 @@
           <p class="muted verify-line">
             Un asesor que observa lo que el agente hace, lo interpreta y solo habla cuando tiene
             algo que aportar: te alerta de un problema en el código, te explica un proceso o te da
-            un consejo. No lee la respuesta del agente. Usa el proveedor y modelo activos.
+            un consejo. No lee la respuesta del agente. Usa el proveedor y modelo activos, o unos propios.
           </p>
+          <div class="row">
+            <label class="field"><span>proveedor (opcional)</span>
+              <input id="asesor-provider" spellcheck="false" placeholder="por defecto: el activo" />
+            </label>
+            <label class="field grow"><span>modelo (opcional)</span>
+              <input id="asesor-model" spellcheck="false" placeholder="por defecto: el activo" />
+            </label>
+          </div>
           <label class="check" title="tener un asesor que interprete y comente el turno">
             <input id="asesor-enabled" type="checkbox" /> Habilitar el asesor
           </label>

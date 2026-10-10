@@ -20,6 +20,8 @@ export function registerAdvisor(route, ctx) {
     if ('explain' in body) next.explain = body.explain !== false;
     if ('advice' in body) next.advice = body.advice !== false;
     if ('notes' in body) next.notes = String(body.notes ?? '').slice(0, 2000);
+    if ('provider' in body) next.provider = String(body.provider ?? '').trim().slice(0, 60);
+    if ('model' in body) next.model = String(body.model ?? '').trim().slice(0, 120);
     if ('maxWords' in body) {
       const value = Number(body.maxWords);
       next.maxWords = Number.isFinite(value)
@@ -34,8 +36,8 @@ export function registerAdvisor(route, ctx) {
 
   route('POST', '/api/advisor/test', async ({ res }) => {
     const options = resolveAdvisor(ctx.app);
-    const providerId = ctx.effectiveProviderId();
-    const model = ctx.effectiveModel();
+    const providerId = options.provider || ctx.effectiveProviderId();
+    const model = options.model || ctx.effectiveModel();
     if (!model) return sendError(res, 400, 'Elegí un proveedor y un modelo primero.');
     const { provider, config } = ctx.resolveProvider({
       ...ctx.providerSettings(providerId),

@@ -68,7 +68,14 @@ async function runAgentSchedule(ctx, schedule) {
     exclude: admin.definitions.map((d) => d.function.name),
     emit,
   });
-  const { definitions, execute } = combineToolset({ local, admin, tasks, exposeAdmin, approve: async () => true });
+  const { definitions, execute } = combineToolset({
+    local,
+    admin,
+    tasks,
+    plugins: exposeAdmin ? ctx.plugins : null,
+    exposeAdmin,
+    approve: async () => true,
+  });
   const { provider, config } = resolveProviderFor(ctx, providerId);
 
   try {

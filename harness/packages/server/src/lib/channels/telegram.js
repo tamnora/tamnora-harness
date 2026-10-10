@@ -477,7 +477,13 @@ export function startTelegramChannel(
     });
     const exposeAdmin = !mode.tools;
     const admin = ctx.agentTools;
-    const { definitions, execute } = combineToolset({ local, admin, exposeAdmin, approve: onAsk });
+    const { definitions, execute } = combineToolset({
+      local,
+      admin,
+      plugins: exposeAdmin ? ctx.plugins : null,
+      exposeAdmin,
+      approve: onAsk,
+    });
     const { provider, config } = resolveProviderFor(ctx, providerId);
     const userMessage = buildUserMessage(input, images);
     const messages = await composeAgentMessages({ ctx, cwd, mode, history, userMessage });

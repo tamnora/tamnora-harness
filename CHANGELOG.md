@@ -5,6 +5,21 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [Unreleased]
+
+### Agregado
+
+- **Fase 4 del roadmap del server (plataforma)**:
+  - **Hooks locales**: módulos `.mjs` en `.tamnora/hooks/*.mjs` (o `hooks[]` en
+    `tamnora.json`) que observan el ciclo de vida (`run.start/end`,
+    `tool.before/after`, `session.compacting/compacted`, `advice`). Aislados de
+    errores, con datos redactados, opt-in.
+  - **Plugins**: módulos `.mjs` en `.tamnora/plugins/*.mjs` (o `plugins[]`) que
+    agregan **tools propias** al agente (`plugin__<plugin>__<tool>`), sujetas a
+    permisos (default `ask`).
+  - **Asesor con proveedor/modelo propios**: `app.json -> advisor`
+    `provider`/`model`; si están vacíos usa los activos.
+
 ## [0.14.0] - 2026-10-10
 
 ### Agregado

@@ -52,8 +52,10 @@ export async function summarizeSession(ctx, session, instruction) {
   if (!messages.length) return { error: 'La sesión no tiene mensajes para resumir.', status: 400 };
   const resolved = providerFor(ctx, session);
   if (resolved.error) return resolved;
+  ctx.hooks?.dispatch({ type: 'session.compacting', sessionId: session.id, messages: messages.length });
   const summary = await summarize(ctx, session, messages, instruction);
   if (!summary) return { error: 'El modelo no devolvió un resumen.', status: 502 };
+  ctx.hooks?.dispatch({ type: 'session.compacted', sessionId: session.id, summary });
   return { summary };
 }
 
@@ -70,8 +72,10 @@ export async function maybeAutoCompact(ctx, session, history, { contextTokens } 
   const live = liveHistory(history, session.meta?.summaryCursor ?? null);
   const plan = planCompaction(live, { contextTokens, threshold, keepLast });
   if (!plan) return null;
+  ctx.hooks?.dispatch({ type: 'session.compacting', sessionId: session.id, auto: true, messages: plan.toSummarize.length });
   const summary = await summarize(ctx, session, plan.toSummarize, COMPACT_INSTRUCTION, session.meta?.summary);
   if (!summary) return null;
   ctx.store.touchSession(session.id, { meta: { summary, summaryCursor: plan.cursor } });
+  ctx.hooks?.dispatch({ type: 'session.compacted', sessionId: session.id, auto: true, summary });
   return { summary, cursor: plan.cursor, summarized: plan.toSummarize.length };
 }

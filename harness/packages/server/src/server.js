@@ -53,6 +53,8 @@ import { registerPresence } from './routes/presence.js';
 import { registerEval } from './routes/eval.js';
 import { registerSchedules } from './routes/schedules.js';
 import { createScheduler } from './lib/scheduler.js';
+import { createHookRunner } from './lib/hooks.js';
+import { createPlugins } from './lib/plugins.js';
 
 const VERSION = readPackageVersion();
 
@@ -217,6 +219,12 @@ export async function createTamnoraServer({
   ctx.systemPrompt = (await ctx.systemPromptFor(cwd)) || DEFAULT_SYSTEM_PROMPT;
   ctx.agentTools = createAgentTools(ctx);
 
+  // Hooks locales (opt-in: solo si hay archivos). Observan el ciclo de vida.
+  ctx.hooks = await createHookRunner(ctx, config.hooks ?? []);
+
+  // Plugins locales: tools propias del usuario (`.tamnora/plugins/*.mjs`).
+  ctx.plugins = await createPlugins(ctx, config.plugins ?? []);
+
   // Canales de mensajeria (Telegram via long polling) si hay token.
   const channels = createChannelsManager(ctx, {
     enabled: telegram,
@@ -269,6 +277,14 @@ export async function createTamnoraServer({
   registerPresence(route, ctx);
   registerEval(route, ctx);
   registerSchedules(route, ctx);
+
+  route('GET', '/api/hooks', ({ res }) => {
+    sendJson(res, 200, { hooks: ctx.hooks?.list?.() ?? [] });
+  });
+
+  route('GET', '/api/plugins', ({ res }) => {
+    sendJson(res, 200, { plugins: ctx.plugins?.list?.() ?? [] });
+  });
 
   function matchRoute(method, pathname) {
     const parts = pathname.split('/').filter(Boolean);

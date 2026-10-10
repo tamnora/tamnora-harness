@@ -16,6 +16,8 @@ export const DEFAULT_CONFIG = {
   compact: { enabled: true, threshold: 0.75, keepLast: 8 },
   rules: ['.tamnora/rules/*.md'],
   memory: { enabled: true },
+  hooks: [],
+  plugins: [],
   tools: [],
   permissions: {},
   mcp: [],

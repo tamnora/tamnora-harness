@@ -3754,6 +3754,8 @@ const asesorExplainEl = $('#asesor-explain');
 const asesorAdviceEl = $('#asesor-advice');
 const asesorWordsEl = $('#asesor-words');
 const asesorNotesEl = $('#asesor-notes');
+const asesorProviderEl = $('#asesor-provider');
+const asesorModelEl = $('#asesor-model');
 const trProviderEl = $('#tr-provider');
 const trModelEl = $('#tr-model');
 
@@ -4734,6 +4736,8 @@ function aplicarAsesor(data) {
   if (asesorAdviceEl) asesorAdviceEl.checked = data.advice !== false;
   if (asesorWordsEl) asesorWordsEl.value = data.maxWords ?? 40;
   if (asesorNotesEl) asesorNotesEl.value = data.notes ?? '';
+  if (asesorProviderEl) asesorProviderEl.value = data.provider ?? '';
+  if (asesorModelEl) asesorModelEl.value = data.model ?? '';
   const estado = $('#asesor-status');
   if (estado) {
     estado.className = `summary${data.enabled ? ' ok' : ''}`;
@@ -4755,6 +4759,8 @@ function asesorBody() {
     advice: asesorAdviceEl?.checked !== false,
     maxWords: Number(asesorWordsEl?.value) || 40,
     notes: asesorNotesEl?.value ?? '',
+    provider: asesorProviderEl?.value ?? '',
+    model: asesorModelEl?.value ?? '',
   };
 }
 

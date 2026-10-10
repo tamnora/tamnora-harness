@@ -221,11 +221,18 @@ export function registerChat(route, ctx) {
       permissions: ctx.config.permissions,
       mcp,
       signal: ctx.runs.signal(sessionId),
-      exclude: admin.definitions.map((d) => d.function.name),
+      exclude: [...admin.definitions.map((d) => d.function.name), ...(ctx.plugins?.list?.().map((t) => t.name) ?? [])],
       emit: emitAgent,
     });
     const approve = autoApprove ? async () => true : (name, args) => onAsk(name, args);
-    const { definitions, execute } = combineToolset({ local, admin, tasks, exposeAdmin, approve });
+    const { definitions, execute } = combineToolset({
+      local,
+      admin,
+      tasks,
+      plugins: exposeAdmin ? ctx.plugins : null,
+      exposeAdmin,
+      approve,
+    });
 
     const { provider, config } = resolveProviderFor(ctx, providerId, {
       baseUrl: body.baseUrl || ctx.providerSettings(providerId).baseUrl,
@@ -261,6 +268,7 @@ export function registerChat(route, ctx) {
     const onLifecycle = combineLifecycle([
       createRulesInjector({ cwd: sessionCwd, patterns: ctx.config.rules ?? [] }),
       createCheckpointer(ctx, { sessionId, cwd: sessionCwd, turnId: userMessageId }),
+      ctx.hooks ? (event) => ctx.hooks.dispatch(event) : null,
     ]);
 
     (async () => {
@@ -356,10 +364,20 @@ export function registerChat(route, ctx) {
           advisorOptions.enabled &&
           advisorShouldRun({ toolCalls, answer: result.content })
         ) {
+          // El asesor puede tener proveedor/modelo propios; si no, usa los activos.
+          let advisorProvider = provider;
+          let advisorConfig = config;
+          let advisorModel = model;
+          if (advisorOptions.provider || advisorOptions.model) {
+            const resolved = resolveProviderFor(ctx, advisorOptions.provider || providerId);
+            advisorProvider = resolved.provider;
+            advisorConfig = resolved.config;
+            advisorModel = advisorOptions.model || model;
+          }
           const advice = await consultAdvisor({
-            provider,
-            config,
-            model,
+            provider: advisorProvider,
+            config: advisorConfig,
+            model: advisorModel,
             signal: ctx.runs.signal(sessionId),
             userInput: input,
             answer: result.content,
@@ -374,6 +392,7 @@ export function registerChat(route, ctx) {
               mode: advice.kind,
             });
             ctx.runs.emit(sessionId, 'advice', { text: advice.text, kind: advice.kind, say: advice.text });
+            ctx.hooks?.dispatch({ type: 'advice', sessionId, text: advice.text, kind: advice.kind });
           }
         }
       } catch (error) {

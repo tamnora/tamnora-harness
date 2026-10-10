@@ -2,9 +2,9 @@
 // Las que no tienen `paths` son estáticas (van siempre al system prompt); las
 // que sí, se inyectan en runtime cuando una tool toca un archivo que matchea.
 
-import { readFile, readdir, stat } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { globToRegExp } from '../tools/glob.js';
+import { globToRegExp, globFiles } from '../tools/glob.js';
 
 /** Parsea un archivo de reglas: frontmatter (name, paths/globs) + body. */
 export function parseRuleMarkdown(text, fallbackId = '') {
@@ -41,74 +41,20 @@ function normalizePaths(paths) {
   return [...new Set((paths ?? []).map((p) => String(p).replace(/\\/g, '/').replace(/^\.?\//, '').trim()).filter(Boolean))];
 }
 
-function hasGlob(pattern) {
-  return /[*?]/.test(pattern);
-}
-
-function fixedPrefix(pattern) {
-  if (!hasGlob(pattern)) return pattern;
-  const at = pattern.search(/[*?]/);
-  const slash = pattern.slice(0, at).lastIndexOf('/');
-  return slash >= 0 ? pattern.slice(0, slash) : '';
-}
-
 /** Carga y parsea los archivos de reglas que matchean `patterns` (rel a `root`). */
 export async function loadRules(root, patterns = []) {
-  const seen = new Set();
   const rules = [];
-  for (const pattern of patterns) {
-    const normalized = String(pattern).replace(/\\/g, '/');
-    const candidates = await matchFiles(root, normalized);
-    for (const rel of candidates) {
-      if (seen.has(rel)) continue;
-      seen.add(rel);
-      try {
-        const text = await readFile(path.join(root, rel), 'utf8');
-        const parsed = parseRuleMarkdown(text, rel);
-        if (!parsed.body) continue;
-        rules.push({ id: rel, name: parsed.name, paths: parsed.paths, body: parsed.body });
-      } catch {
-        /* ignore unreadable rule */
-      }
+  for (const rel of await globFiles(root, patterns)) {
+    try {
+      const text = await readFile(path.join(root, rel), 'utf8');
+      const parsed = parseRuleMarkdown(text, rel);
+      if (!parsed.body) continue;
+      rules.push({ id: rel, name: parsed.name, paths: parsed.paths, body: parsed.body });
+    } catch {
+      /* ignore unreadable rule */
     }
   }
   return rules.sort((a, b) => a.id.localeCompare(b.id, 'es'));
-}
-
-async function matchFiles(root, pattern) {
-  if (!hasGlob(pattern)) {
-    try {
-      return (await stat(path.join(root, pattern))).isFile() ? [pattern] : [];
-    } catch {
-      return [];
-    }
-  }
-  const prefix = fixedPrefix(pattern);
-  const base = prefix ? path.join(root, prefix) : root;
-  const files = [];
-  const walk = async (dir, depth) => {
-    let entries;
-    try {
-      entries = await readdir(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const entry of entries) {
-      if (entry.name === '.git' || entry.name === 'node_modules') continue;
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
-        if (depth < 6 && entry.name !== '.git' && entry.name !== 'node_modules') {
-          await walk(full, depth + 1);
-        }
-      } else if (entry.isFile()) {
-        const rel = path.relative(root, full).replace(/\\/g, '/');
-        files.push(rel);
-      }
-    }
-  };
-  await walk(base, 0);
-  const re = globToRegExp(pattern);
-  return files.filter((rel) => re.test(rel));
 }
 
 /** Reglas sin `paths` (aplican siempre). */

@@ -15,6 +15,8 @@ export const DEFAULT_ADVISOR = {
   advice: true,
   notes: '',
   maxWords: 40,
+  provider: '',
+  model: '',
 };
 
 const KINDS = new Set(['code', 'explain', 'advice']);
@@ -34,6 +36,8 @@ export function resolveAdvisor(app) {
     maxWords: Number.isFinite(maxWords)
       ? Math.min(Math.max(Math.round(maxWords), 10), 120)
       : DEFAULT_ADVISOR.maxWords,
+    provider: typeof saved.provider === 'string' ? saved.provider.trim().slice(0, 60) : '',
+    model: typeof saved.model === 'string' ? saved.model.trim().slice(0, 120) : '',
   };
 }
 
