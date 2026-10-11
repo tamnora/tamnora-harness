@@ -72,6 +72,7 @@
               <a href="#mcp">MCP</a>
               <a href="#evaluacion">Evaluación</a>
               <a href="#server">Server y acceso remoto</a>
+              <a href="#procesos">Procesos de desarrollo</a>
               <a href="#subagentes">Subagentes</a>
               <a href="#telegram">Telegram</a>
               <a href="#faq">Preguntas frecuentes</a>
@@ -504,6 +505,48 @@ tamnora autostart install # arranque automático del server</code></pre>
                   el turno sigue corriendo en el server. Al volver, la consola reconecta y
                   reconstruye el progreso. Para cortarlo usá el botón de detener (o
                   <code class="inline">POST /api/sessions/:id/stop</code>).
+                </p>
+                <p>
+                  Si el agente está trabajando, lo que escribís queda en una <strong>cola</strong>
+                  visible y se manda al terminar. Para cortarlo y mandar tu mensaje <strong>ya
+                  mismo</strong>, usá el botón <strong>interrumpir</strong> (⚡) o
+                  <strong>Ctrl/Cmd+Enter</strong>: cancela el turno en curso y arranca el nuevo
+                  apenas se desenrolla.
+                </p>
+              </section>
+
+              <!-- Procesos de desarrollo -->
+              <section class="doc-section" id="procesos">
+                <h2>Procesos de desarrollo</h2>
+                <p>
+                  La pestaña <em>procs</em> de la consola detecta cómo arrancar el proyecto
+                  (scripts <code class="inline">dev</code>/<code class="inline">start</code>,
+                  Laravel, <code class="inline">composer</code>, entrypoints PHP y, si no hay nada,
+                  un sitio estático) y muestra <strong>chips</strong> para lanzar cada dev server.
+                </p>
+                <p>
+                  En un <strong>monorepo</strong> donde cada parte arranca distinto, la
+                  autodetección no alcanza. El proyecto declara sus procesos en
+                  <code class="inline">.tamnora/procs.json</code> (relativo al proyecto
+                  seleccionado):
+                </p>
+                <pre class="code"><code data-lang="json">{
+  "processes": [
+    { "label": "backend",  "dir": "backend",  "command": "node", "args": ["index.js"], "port": 3000 },
+    { "label": "frontend", "dir": "frontend", "command": "npm",  "args": ["run", "dev"], "port": 5173 }
+  ]
+}</code></pre>
+                <ul class="checklist">
+                  <li>Los chips del archivo salen <strong>primero</strong> y se <strong>suman</strong> a los detectados (deduplicados).</li>
+                  <li><code class="inline">dir</code> es relativo a la raíz y <strong>no puede salirse</strong> de ella; lo que quede afuera se descarta.</li>
+                  <li>El archivo <strong>no habilita nada por sí solo</strong>: al arrancar, el binario sigue pasando por la allowlist <code class="inline">processes.allow</code> y los chips no permitidos salen deshabilitados.</li>
+                  <li>Cada proceso muestra su consola de logs y un botón para <strong>verlo</strong> en la pestaña preview.</li>
+                </ul>
+                <p>
+                  Los puertos se consultan y se liberan desde el chat:
+                  <code class="inline">/port &lt;puerto&gt;</code> dice si está activo (y qué PID
+                  lo usa) y <code class="inline">/portkill &lt;puerto&gt;</code> mata el proceso
+                  que lo escucha (solo en conexiones locales).
                 </p>
               </section>
 

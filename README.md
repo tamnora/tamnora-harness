@@ -117,6 +117,10 @@ menu "mas" (los tres puntitos). En el chat:
   volver, la consola **reconecta** y reconstruye el progreso. Para cortarlo se usa
   el boton de detener (o `POST /api/sessions/:id/stop`), que ademas corta el stream
   del modelo y mata las tools de larga duracion (p. ej. `bash`) en curso.
+- **Encolar o interrumpir**: si el agente esta trabajando, lo que envias queda en
+  una **cola** visible y se manda al terminar. Para cortarlo y mandar el mensaje
+  **ya**, usa el boton **interrumpir** (⚡) o **Ctrl/Cmd+Enter**: cancela el turno en
+  curso y arranca el nuevo apenas se desenrolla.
 - **Solo lo pedido (estricto)**: el toggle de la pestaña Agente (o `PUT
   /api/settings` con `strictScope`) hace que el agente se limite a lo solicitado,
   sin mejoras ni cambios extra; se combina con Plan o Build.
@@ -128,7 +132,8 @@ menu "mas" (los tres puntitos). En el chat:
 - **Actualizar**: cuando npm tiene una version nueva aparece un banner para
   actualizar con un click; el server se reinicia solo.
 - **Comandos**: el input muestra un menu al escribir `/` (`/new`, `/init`, `/goal`,
-  `/resumen`, `/audioresumen`, `/compact`, `/clear`, `/cwd`, `/kill`, `/help`).
+  `/resumen`, `/audioresumen`, `/compact`, `/clear`, `/cwd`, `/port`, `/portkill`,
+  `/help`).
 - **Capturas**: el tool `screenshot` muestra la imagen inline en su tarjeta.
 
 ### Memoria, reglas y automatizacion
@@ -173,6 +178,21 @@ La consola puede levantar un dev server (deteccion de scripts `dev`/`start`,
 Laravel, PHP) y abrir un tunel al puerto para verlo desde el celular. Para sitios
 **estaticos** (un `index.html` sin script de dev) ofrece un chip "sitio estatico"
 que los sirve con un servidor sin dependencias (`harness/scripts/static-server.mjs`).
+
+En un **monorepo** donde cada parte arranca distinto, el proyecto declara sus
+procesos en `.tamnora/procs.json` (relativo al proyecto seleccionado); salen
+primero, se suman a los detectados y **solo** se pueden lanzar los que pasan por
+la allowlist `processes.allow`:
+
+```jsonc
+{ "processes": [
+  { "label": "backend",  "dir": "backend",  "command": "node", "args": ["index.js"], "port": 3000 },
+  { "label": "frontend", "dir": "frontend", "command": "npm",  "args": ["run", "dev"], "port": 5173 }
+] }
+```
+
+Los puertos se consultan y se liberan desde el chat: `/port <puerto>` dice si esta
+activo (y que PID lo usa) y `/portkill <puerto>` mata el proceso que lo escucha.
 
 El visor de archivos tiene **vista previa**: `.html`/`.svg` se sirven con sus CSS,
 JS e imagenes relativas, y `.md` se renderiza como markdown. Ambas vistas suman

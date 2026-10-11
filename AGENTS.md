@@ -219,8 +219,10 @@ pnpm tamnora doctor            # verifica Node, casa, puerto, base y version nue
 | `GET /api/screenshots/:name` | captura PNG del tool `screenshot` (vive en la casa, no en el workspace) |
 | `GET /api/git/status`, `GET /api/git/diff?path=&staged=` | estado del arbol git y diff por archivo (solo loopback, solo lectura) |
 | `POST /api/shell` | comando de shell directo en el workspace (comando `!` de la consola; solo loopback) |
-| `POST /api/procs/kill` | mata el proceso que escucha en un puerto (`/kill <puerto>`; solo loopback) |
-| `POST /api/chat` | **SSE**: `start`, `text`, `reasoning`, `usage`, `stall`, `retry`, `trim`, `tool_call`, `tool_result`, `agent_*`, `done`, `advice`, `warning`, `error` (los de progreso llevan `say`: la frase hablada) |
+| `GET /api/procs`, `GET /api/procs/detect?cwd=`, `POST /api/procs/start`, `GET /api/procs/:id/logs`, `POST /api/procs/:id/stop` | pestaña **procs**: procesos de dev (detección + ejecución con allowlist) |
+| `GET /api/ports/:port`, `POST /api/ports/kill` | estado de un puerto y matar su proceso (`/port`, `/portkill`; solo loopback) |
+| `POST /api/procs/kill` | alias de `POST /api/ports/kill` (compat; solo loopback) |
+| `POST /api/chat` | **SSE**: `start`, `text`, `reasoning`, `usage`, `stall`, `retry`, `trim`, `tool_call`, `tool_result`, `agent_*`, `done`, `advice`, `warning`, `error` (los de progreso llevan `say`: la frase hablada); con `interrupt: true` cancela el run en curso y espera a que termine antes de arrancar el nuevo |
 | `POST /api/sessions/:id/stop` | cancela el run en curso de la sesion |
 | `GET /api/sessions/:id/stream?from=` | **SSE** de reconexion: reproduce el run log y sigue en vivo (`resumed`, `idle`) |
 | `GET /api/state` | **la verdad**: snapshot chico con `running`/`awaiting` de cada sesion + permisos pendientes (sin mensajes) |
@@ -254,8 +256,14 @@ pnpm tamnora doctor            # verifica Node, casa, puerto, base y version nue
   cubrir toda la pantalla.
 - **Entrada del chat**: si el agente esta trabajando, lo que se envia queda en
   una **cola** visible (`#chat-queue`) y se procesa solo al terminar el turno
-  (`drainQueue`). `! comando` ejecuta un shell directo (`POST /api/shell`) sin
-  pasar por el modelo; `/kill <puerto>` mata el proceso que escucha en el puerto.
+  (`drainQueue`). Para cortarlo y mandar el mensaje **ya**, el boton de
+  **interrumpir** (`#interrupt-btn`, ⚡; atajo Ctrl/Cmd+Enter) cancela el turno en
+  curso y arranca el mensaje nuevo: el cliente espera a que el turno viejo se
+  desenrolle (`whenIdle`) y manda `interrupt: true` en `POST /api/chat`, y el
+  server (`ctx.runs.waitForIdle`) cancela el run y espera a que termine antes de
+  aceptar el nuevo (sin esto chocaria con el 409). `! comando` ejecuta un shell
+  directo (`POST /api/shell`) sin pasar por el modelo; `/port <puerto>` dice si un
+  puerto está activo y `/portkill <puerto>` mata el proceso que escucha en él.
 - **Markdown y scroll**: `public/markdown.js` renderiza **tablas** (`|`, con
   alineación y escape de celdas) además del resto del Markdown; los paneles de
   chat muestran **saltos de scroll** flotantes (`#scroll-nav`, `scheduleScrollNav`
@@ -381,6 +389,35 @@ pnpm tamnora doctor            # verifica Node, casa, puerto, base y version nue
   toca un archivo que matchea (`server/src/lib/rules.js`, dedup por run): son
   efímeras, entran al contexto de las rondas siguientes pero **no** se persisten
   (`runAgent.transient`).
+
+### Procesos de desarrollo (dev servers)
+
+- **Deteccion y ejecucion** (`core/src/procs/detect.js` + `server/src/lib/procs.js`):
+  la pestaña **procs** de la consola detecta como arrancar el proyecto y muestra
+  **chips** para lanzar cada dev server. `detectProcs(dir)` mira `package.json`
+  (`dev`/`start`/`serve`/`preview`), Laravel (`artisan`), `composer.json`,
+  entrypoints PHP y, como ultimo recurso, un sitio estatico.
+- **Definicion por proyecto** (`<proyecto>/.tamnora/procs.json`): cuando la
+  autodeteccion no alcanza (p. ej. un monorepo con `backend/` y `frontend/`), el
+  proyecto declara sus procesos:
+
+  ```jsonc
+  { "processes": [
+    { "label": "backend",  "dir": "backend",  "command": "node", "args": ["index.js"], "port": 3000 },
+    { "label": "frontend", "dir": "frontend", "command": "npm",  "args": ["run", "dev"], "port": 5173 }
+  ] }
+  ```
+
+  Los chips del archivo salen **primero** y se **suman** a los detectados
+  (deduplicados; se marcan como `source: 'project'`). Se lee del **cwd de la
+  sesion**, asi que aplica solo al proyecto seleccionado; `dir` es relativo a la
+  raiz y **no puede salirse** de ella (`loadProjectProcs` descarta lo que quede
+  afuera o no exista). El archivo **no habilita** nada por si solo: al arrancar,
+  el binario sigue pasando por la allowlist `processes.allow` (`ctx.procs.allows`;
+  los chips no permitidos salen deshabilitados).
+- **Puertos**: `GET /api/ports/:port` (estado + PIDs) y `POST /api/ports/kill`
+  matan el proceso que escucha; en la consola son `/port <puerto>` y
+  `/portkill <puerto>` (`/kill` queda como alias).
 
 ### Tareas programadas y deshacer
 
