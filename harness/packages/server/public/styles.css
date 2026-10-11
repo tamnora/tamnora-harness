@@ -1018,6 +1018,10 @@ details.reasoning .body { color: var(--muted); white-space: pre-wrap; margin-top
 .send-btn:hover { filter: brightness(1.08); }
 .send-btn:disabled { opacity: 0.5; cursor: default; }
 .send-btn[data-working="1"] { background: var(--theirs); color: var(--accent); border-color: var(--accent); }
+/* Interrumpir: corta el turno en curso y manda el mensaje ya. */
+.interrupt-btn { color: var(--accent); border-color: var(--accent); }
+.interrupt-btn:hover { background: var(--accent); color: var(--primary-fg); }
+.interrupt-btn:disabled { opacity: 0.45; cursor: default; color: var(--muted); border-color: var(--border); }
 /* Dictado activo: verde titilando (cuenta regresiva y grabación). */
 .add-btn.recording { color: #2eb872; border-color: currentColor; animation: live-pulse 1s ease-in-out infinite; }
 .add-btn.busy { opacity: 0.55; }
@@ -1407,8 +1411,8 @@ pre.code code { background: none; border: 0; padding: 0; font-size: 0.92em; }
 .explorer-head { display: flex; align-items: center; gap: 6px; padding: 9px 12px; border-bottom: 1px solid var(--border); min-width: 0; }
 .explorer-title { font: 700 14px var(--serif); letter-spacing: -0.02em; }
 .explorer-head .spacer { flex: 1; }
-/* Los botones de accion (refrescar/cerrar) nunca se recortan: las pestanas se
-   angostan y hacen scroll horizontal en vez de empujarlos fuera del panel. */
+/* Los botones de accion (refrescar/cerrar) nunca se recortan: las pestanas
+   bajan a una segunda fila (wrap) en vez de empujarlos fuera o desaparecer. */
 .explorer-head .btn.icon { flex: 0 0 auto; }
 .explorer-cwd { padding: 9px 12px 0; color: var(--muted); font: 500 11px var(--mono); word-break: break-all; }
 .explorer-cwd:empty { display: none; }
@@ -1430,8 +1434,7 @@ pre.code code { background: none; border: 0; padding: 0; font-size: 0.92em; }
 .explorer-status { padding: 6px 12px; border-top: 1px solid var(--border); color: var(--muted); font: 500 11px var(--mono); min-height: 27px; }
 .explorer-status.err { color: var(--danger); }
 
-.xtabs { display: flex; gap: 4px; min-width: 0; flex: 0 1 auto; overflow-x: auto; scrollbar-width: none; }
-.xtabs::-webkit-scrollbar { display: none; }
+.xtabs { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; flex: 0 1 auto; }
 .xtab { flex: 0 0 auto; border: 0; background: none; color: var(--muted); cursor: pointer; font: 600 12px var(--sans); padding: 4px 7px; border-radius: 7px; }
 .xtab:hover { background: var(--theirs); color: var(--text); }
 .xtab.is-active { background: var(--theirs); color: var(--text); }

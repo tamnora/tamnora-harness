@@ -824,7 +824,13 @@ const chatForm = $('#chat-form');
 const chatInput = $('#chat-input');
 const submitBtn = chatForm.querySelector('button[type="submit"]');
 const stopBtn = $('#stop-btn');
+const interruptBtn = $('#interrupt-btn');
 const controllers = new Map();
+// `whenIdle` espera a que el turno de una sesion termine (lo usa "interrumpir").
+const idleWaiters = new Map();
+// Sesiones donde el turno actual se esta cortando a proposito: `drainQueue` no
+// debe arrancar un mensaje al final de ese turno (lo arranca el interruptor).
+const interrupting = new Set();
 const sessionsEl = $('#sessions');
 
 let activePane = blankPane;
@@ -1874,6 +1880,7 @@ function activateSession(id) {
   showPane(id);
   if (record.cwd) setCwd(record.cwd);
   if (stopBtn) stopBtn.hidden = !record.working;
+  syncInterruptBtn();
   auditStatus(record);
   updateStatus();
   renderTokens();
@@ -1889,6 +1896,39 @@ function updateSubmitLabel(working) {
   submitBtn.dataset.working = working ? '1' : '0';
   submitBtn.setAttribute('aria-label', working ? 'encolar' : 'enviar');
   submitBtn.title = working ? 'El agente está trabajando: se envía al terminar' : 'enviar';
+}
+
+/** El boton de interrumpir solo tiene sentido con un turno en curso y texto que mandar. */
+function syncInterruptBtn() {
+  if (!interruptBtn) return;
+  const record = state.panes.get(state.sessionId);
+  const working = Boolean(record?.working);
+  const hasInput = Boolean(chatInput.value.trim()) || state.attachments.length > 0;
+  interruptBtn.hidden = !working;
+  interruptBtn.disabled = !working || !hasInput;
+}
+
+/** Promesa que resuelve cuando el turno de la sesion deja de estar activo. */
+function whenIdle(sessionKey, timeoutMs = 8000) {
+  const record = state.panes.get(sessionKey);
+  if (!record?.working) return Promise.resolve();
+  return new Promise((resolve) => {
+    let timer = null;
+    const settle = () => {
+      if (timer) clearTimeout(timer);
+      const list = idleWaiters.get(sessionKey);
+      if (list) {
+        const index = list.indexOf(settle);
+        if (index >= 0) list.splice(index, 1);
+        if (!list.length) idleWaiters.delete(sessionKey);
+      }
+      resolve();
+    };
+    timer = setTimeout(settle, timeoutMs);
+    const list = idleWaiters.get(sessionKey) ?? [];
+    list.push(settle);
+    idleWaiters.set(sessionKey, list);
+  });
 }
 
 function auditStatus(record) {
@@ -1941,10 +1981,18 @@ function setWorking(id, working) {
   // solo se recupera recargando.
   if (record) record.working = record.attached = working;
   renderTabs();
+  if (!working) {
+    const waiters = idleWaiters.get(id);
+    if (waiters) {
+      idleWaiters.delete(id);
+      for (const settle of [...waiters]) settle();
+    }
+  }
   if (id === state.sessionId) {
     submitBtn.disabled = false;
     updateSubmitLabel(working);
     if (stopBtn) stopBtn.hidden = !working;
+    syncInterruptBtn();
     $('#sb-rounds').textContent = working ? '' : 'listo';
     $('#sb-rounds').classList.toggle('running', working);
     renderFooterActivity(working ? 'thinking' : null);
@@ -2361,7 +2409,7 @@ function contextTokensForRequest() {
   return context ? Math.floor(context * 0.8) : undefined;
 }
 
-async function startTurn(sessionKey, pane, input, images) {
+async function startTurn(sessionKey, pane, input, images, opts = {}) {
   const user = addMessage('user', input || `(${images.length} imagen${images.length > 1 ? 'es' : ''})`, pane);
   appendImages(user, images);
   const turn = createChatTurn(pane, sessionKey);
@@ -2386,6 +2434,7 @@ async function startTurn(sessionKey, pane, input, images) {
         mode: modeSelect.value || undefined,
         yes: yesInput.checked ? true : undefined,
         contextTokens: contextTokensForRequest(),
+        interrupt: opts.interrupt ? true : undefined,
       },
       (event, data, id) => {
         if (id !== null) turn.cursor = Number(id) || turn.cursor;
@@ -2463,6 +2512,9 @@ function renderQueue(sessionKey = state.sessionId) {
 function drainQueue(sessionKey) {
   const record = state.panes.get(sessionKey);
   if (!record || record.working) return;
+  // Mientras se interrumpe, el mensaje que manda el usuario lo arranca
+  // `interruptAndSend`, no la cola.
+  if (interrupting.has(sessionKey)) return;
   const list = queueFor(sessionKey);
   if (!list.length) return;
   const next = list.shift();
@@ -2530,11 +2582,13 @@ async function sendMessage() {
   }
 
   // Si el agente está trabajando, el mensaje queda en cola y se envía solo.
+  // Para cortarlo y mandar el mensaje ya, está el botón/atajo de interrumpir.
   if (current?.working) {
     enqueueMessage(state.sessionId, input, images);
     chatInput.value = '';
     state.attachments = [];
     renderAttachments();
+    syncInterruptBtn();
     return;
   }
 
@@ -2572,12 +2626,55 @@ if (stopBtn) {
   });
 }
 
+/**
+ * Interrumpe el turno en curso y manda `input`/`images` ya mismo.
+ *
+ * Marcamos la sesion en `interrupting` para que el `finally` del turno viejo no
+ * dispare la cola (lo arrancamos nosotros). Esperamos a que el turno anterior se
+ * desenrolle antes de empezar el nuevo; el server, por su lado, cancela el run y
+ * espera a que termine antes de aceptar el POST con `interrupt: true`.
+ */
+async function interruptAndSend(sessionKey, input, images) {
+  const record = state.panes.get(sessionKey);
+  if (!record) return;
+  interrupting.add(sessionKey);
+  controllers.get(sessionKey)?.abort();
+  await whenIdle(sessionKey);
+  const promise = startTurn(sessionKey, record.el, input, images, { interrupt: true });
+  // startTurn ya arranco (working=true y controller nuevo); soltamos el guardia
+  // para que SU finally pueda drenar la cola.
+  interrupting.delete(sessionKey);
+  await promise;
+}
+
+function sendInterrupt() {
+  const record = state.panes.get(state.sessionId);
+  if (!record?.working) return;
+  const input = chatInput.value.trim();
+  // Los comandos (`/…`, `!…`) se resuelven por su camino normal, no interrumpen.
+  if (input.startsWith('/') || input.startsWith('!')) return sendMessage();
+  const images = state.attachments.slice();
+  if (!input && !images.length) return;
+  chatInput.value = '';
+  state.attachments = [];
+  renderAttachments();
+  syncInterruptBtn();
+  interruptAndSend(state.sessionId, input, images);
+}
+
+if (interruptBtn) interruptBtn.addEventListener('click', sendInterrupt);
+
 chatForm.addEventListener('submit', (event) => {
   event.preventDefault();
   sendMessage();
 });
 chatInput.addEventListener('keydown', (event) => {
   if (handleSlashKey(event)) return;
+  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+    event.preventDefault();
+    sendInterrupt();
+    return;
+  }
   if (event.key === 'Enter' && !event.shiftKey) {
     event.preventDefault();
     sendMessage();
@@ -3041,7 +3138,8 @@ const COMMANDS = [
   ['/compact', 'resumir la conversación y liberar contexto'],
   ['/clear', 'borrar los mensajes de esta sesión'],
   ['/cwd', 'mostrar la carpeta de trabajo'],
-  ['/kill <puerto>', 'matar el proceso que escucha en un puerto'],
+  ['/port <puerto>', 'ver si un puerto está activo (y qué PID lo usa)'],
+  ['/portkill <puerto>', 'matar el proceso que escucha en un puerto'],
   ['/help', 'mostrar esta ayuda'],
 ];
 
@@ -3104,19 +3202,32 @@ async function runCommand(name, arg) {
       notify(`Carpeta de trabajo: \`${cwd}\``);
       return { handled: true };
     }
+    case 'portkill':
     case 'kill': {
       const port = Number(arg);
       if (!Number.isInteger(port) || port < 1 || port > 65535) {
-        notify('Uso: `/kill <puerto>`, por ejemplo `/kill 3000`.', 'notice err');
+        notify('Uso: `/portkill <puerto>`, por ejemplo `/portkill 3000`.', 'notice err');
         return { handled: true };
       }
-      const out = await api('/api/procs/kill', { method: 'POST', body: { port } }).catch((error) => ({
+      const out = await api('/api/ports/kill', { method: 'POST', body: { port } }).catch((error) => ({
         error: error.message,
       }));
       if (out.error) notify(`No se pudo matar el puerto ${port}: ${out.error}`, 'notice err');
       else if (!out.pids.length) notify(`No hay ningún proceso escuchando en el puerto ${port}.`);
       else if (out.killed.length) notify(`Puerto ${port}: maté el PID ${out.killed.join(', ')}.`);
       else notify(`Puerto ${port}: no se pudo matar (PID ${out.errors.join(', ')}).`, 'notice err');
+      return { handled: true };
+    }
+    case 'port': {
+      const port = Number(arg);
+      if (!Number.isInteger(port) || port < 1 || port > 65535) {
+        notify('Uso: `/port <puerto>`, por ejemplo `/port 3000`.', 'notice err');
+        return { handled: true };
+      }
+      const out = await api(`/api/ports/${port}`).catch((error) => ({ error: error.message }));
+      if (out.error) notify(`No se pudo consultar el puerto ${port}: ${out.error}`, 'notice err');
+      else if (out.listening) notify(`Puerto ${port}: **activo** (PID ${out.pids.join(', ')}).`);
+      else notify(`Puerto ${port}: nada escuchando.`);
       return { handled: true };
     }
     case 'clear':
@@ -3274,6 +3385,7 @@ function handleSlashKey(event) {
 function onChatInputChanged() {
   slashIndex = 0;
   updateSlashMenu();
+  syncInterruptBtn();
 }
 
 chatInput.addEventListener('blur', () => setTimeout(hideSlashMenu, 120));
@@ -5508,8 +5620,19 @@ async function detectProcs() {
   procsCwdEl.textContent = cwd ? `cwd: ${cwd}` : 'sin carpeta';
   const data = await api(`/api/procs/detect?cwd=${encodeURIComponent(cwd)}`).catch(() => null);
   if (!data) return;
-  for (const chip of data.chips) procsChipsEl.appendChild(button(chip.label, () => startProc(chip), 'xchip'));
+  for (const chip of data.chips) {
+    const node = button(chip.label, () => startProc(chip), 'xchip');
+    if (chip.source === 'project') node.title = 'definido en .tamnora/procs.json';
+    if (chip.allowed === false) {
+      node.disabled = true;
+      node.title = `"${chip.command}" no está en processes.allow`;
+    }
+    procsChipsEl.appendChild(node);
+  }
   if (!data.chips.length) procsChipsEl.appendChild(el('span', 'muted', 'no detecté comandos de dev'));
+  else if (data.chips.some((c) => c.source === 'project')) {
+    procsChipsEl.appendChild(el('span', 'muted', '· desde .tamnora/procs.json'));
+  }
   await refreshProcs();
 }
 

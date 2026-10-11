@@ -155,7 +155,15 @@ export function registerChat(route, ctx) {
     }
 
     if (ctx.runs.isActive(sessionId)) {
-      return sendError(res, 409, 'La sesión ya tiene una respuesta en curso.');
+      // "Interrumpir": si el cliente lo pide, cancelamos el run en curso y
+      // esperamos a que se desenrolle antes de arrancar el nuevo. Sin esto, un
+      // segundo mensaje del mismo cliente chocaria con el 409.
+      if (body.interrupt !== true) {
+        return sendError(res, 409, 'La sesión ya tiene una respuesta en curso.');
+      }
+      ctx.runs.cancel(sessionId);
+      ctx.approvals.cancelForSession(sessionId);
+      await ctx.runs.waitForIdle(sessionId);
     }
 
     const mode = resolveMode(body.mode ?? ctx.store.getSetting('activeMode'));

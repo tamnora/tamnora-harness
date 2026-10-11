@@ -5,8 +5,8 @@ import net from 'node:net';
 import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { detectProcs, packageManager, DEFAULT_PROCESS_ALLOW } from '../src/procs/detect.js';
-import { killPort } from '../src/procs/kill.js';
+import { detectProcs, loadProjectProcs, packageManager, DEFAULT_PROCESS_ALLOW, PROCS_FILE } from '../src/procs/detect.js';
+import { killPort, portInfo } from '../src/procs/kill.js';
 
 async function waitForPort(port, attempts = 50) {
   for (let i = 0; i < attempts; i++) {
@@ -98,4 +98,72 @@ test('detectProcs does not add the static chip when there is a dev script', asyn
   await writeFile(path.join(dir, 'index.html'), '<h1>hola</h1>');
   await writeFile(path.join(dir, 'package.json'), JSON.stringify({ scripts: { dev: 'vite' } }));
   assert.ok(!detectProcs(dir).some((c) => c.args.some((a) => String(a).endsWith('static-server.mjs'))));
+});
+
+test('loadProjectProcs reads .tamnora/procs.json and confines dir to the root', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'tamnora-proc-'));
+  await mkdir(path.join(dir, '.tamnora'), { recursive: true });
+  await mkdir(path.join(dir, 'backend'));
+  await writeFile(
+    path.join(dir, PROCS_FILE),
+    JSON.stringify({
+      processes: [
+        { label: 'backend', dir: 'backend', command: 'node', args: ['index.js'], port: 3000 },
+        { label: 'afuera', dir: '..', command: 'node', args: ['evil.js'] },
+        { label: 'sin dir', command: 'npm', args: ['run', 'dev'] },
+      ],
+    })
+  );
+
+  const chips = loadProjectProcs(dir);
+  assert.equal(chips.length, 2, 'descarta el dir que se escapa');
+  assert.equal(chips[0].cwd, path.join(dir, 'backend'));
+  assert.equal(chips[0].port, 3000);
+  assert.equal(chips[0].source, 'project');
+  assert.equal(chips[1].cwd, dir);
+  assert.ok(chips.every((c) => c.source === 'project'));
+});
+
+test('detectProcs puts project chips first and dedupes against auto-detection', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'tamnora-proc-'));
+  await mkdir(path.join(dir, '.tamnora'), { recursive: true });
+  await writeFile(path.join(dir, 'package.json'), JSON.stringify({ scripts: { dev: 'vite' } }));
+  await writeFile(
+    path.join(dir, PROCS_FILE),
+    JSON.stringify({
+      processes: [
+        { label: 'backend', command: 'node', args: ['server.js'], port: 3000 },
+        { label: 'dev repetido', command: 'npm', args: ['run', 'dev'] },
+      ],
+    })
+  );
+
+  const chips = detectProcs(dir);
+  assert.equal(chips[0].source, 'project');
+  assert.equal(chips[0].command, 'node');
+  const devChips = chips.filter((c) => c.command === 'npm' && c.args.join(' ') === 'run dev');
+  assert.equal(devChips.length, 1, 'el chip manual gana al autodetectado');
+});
+
+test('portInfo reports whether a port is listening', async (t) => {
+  const free = await portInfo(47599);
+  assert.equal(free.listening, false);
+  assert.deepEqual(free.pids, []);
+  await assert.rejects(() => portInfo(0), /Puerto inválido/);
+
+  const port = 48000 + Math.floor(Math.random() * 1000);
+  const script = `const http=require('node:http');http.createServer((q,r)=>r.end('ok')).listen(${port},'127.0.0.1');setInterval(()=>{},1000);`;
+  const child = spawn(process.execPath, ['-e', script], { stdio: 'ignore', windowsHide: true });
+  t.after(() => {
+    try {
+      child.kill('SIGKILL');
+    } catch {
+      // already gone
+    }
+  });
+  await waitForPort(port);
+  const info = await portInfo(port);
+  assert.equal(info.port, port);
+  assert.equal(info.listening, true);
+  assert.ok(info.pids.length >= 1);
 });

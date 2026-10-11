@@ -36,11 +36,17 @@ export function createProcManager({ allow } = {}) {
   );
   const procs = new Map();
 
+  function allows(bin) {
+    const value = String(bin ?? '').trim();
+    if (!value) return false;
+    const base = path.basename(value).replace(/\.(exe|cmd|bat)$/i, '').toLowerCase();
+    return allowed.has(base) || allowed.has(value.toLowerCase());
+  }
+
   function start({ cwd, command, args = [], port } = {}) {
     const bin = String(command ?? '').trim();
     if (!bin) throw new Error('Falta el comando.');
-    const base = path.basename(bin).replace(/\.(exe|cmd|bat)$/i, '').toLowerCase();
-    if (!allowed.has(base) && !allowed.has(bin.toLowerCase())) {
+    if (!allows(bin)) {
       throw new Error(`Comando no permitido: ${bin}. Agregalo a processes.allow en tamnora.json.`);
     }
     const child = spawn(bin, args.map(String), {
@@ -106,5 +112,5 @@ export function createProcManager({ allow } = {}) {
     procs.clear();
   }
 
-  return { start, stop, list, logs, close, allowed: [...allowed] };
+  return { start, stop, list, logs, close, allows, allowed: [...allowed] };
 }

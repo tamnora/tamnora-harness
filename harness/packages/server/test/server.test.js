@@ -262,6 +262,72 @@ test('keeps a run alive after the client disconnects and can stop it', async () 
   }
 });
 
+test('interrupt cancels the running turn and starts the new message right away', async () => {
+  const calls = { n: 0 };
+  let abortedFirst = false;
+  const provider = {
+    id: 'interrupt',
+    async streamChat(_config, { onEvent, signal }) {
+      calls.n += 1;
+      if (calls.n === 1) {
+        onEvent?.({ type: 'text', delta: 'trabajando', full: 'trabajando' });
+        await new Promise((resolve, reject) => {
+          const timer = setTimeout(resolve, 5000);
+          const onAbort = () => {
+            clearTimeout(timer);
+            abortedFirst = true;
+            reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+          };
+          if (signal?.aborted) return onAbort();
+          signal?.addEventListener('abort', onAbort, { once: true });
+        });
+      }
+      onEvent?.({ type: 'text', delta: 'listo', full: 'listo' });
+      return { content: 'listo', reasoning: '', toolCalls: [] };
+    },
+  };
+  const { instance, base } = await startServer({ resolveProvider: () => ({ provider, config: {} }) });
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    const created = await (
+      await fetch(`${base}/api/sessions`, {
+        method: 'POST',
+        headers: json,
+        body: JSON.stringify({ model: 'm' }),
+      })
+    ).json();
+    const id = created.session.id;
+
+    const first = fetch(`${base}/api/chat`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ input: 'uno', model: 'm', sessionId: id }),
+    })
+      .then((res) => res.text())
+      .catch(() => null);
+    await new Promise((resolve) => setTimeout(resolve, 80));
+
+    const second = await (
+      await fetch(`${base}/api/chat`, {
+        method: 'POST',
+        headers: json,
+        body: JSON.stringify({ input: 'dos', model: 'm', sessionId: id, interrupt: true }),
+      })
+    ).text();
+
+    assert.match(second, /event: text/);
+    assert.match(second, /listo/);
+    assert.equal(abortedFirst, true);
+    await first;
+
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    const after = await (await fetch(`${base}/api/sessions/${id}`)).json();
+    assert.equal(after.running, false);
+  } finally {
+    await instance.close();
+  }
+});
+
 /** Lee un SSE hasta que `until(data)` se cumpla, y devuelve lo acumulado. */
 async function readSse(url, options, until, timeoutMs = 5000) {
   const controller = new AbortController();
@@ -1575,6 +1641,24 @@ test('runs a console shell command and kills a port', async () => {
     });
     assert.equal(none.status, 200);
     assert.deepEqual((await none.json()).pids, []);
+
+    const status = await fetch(`${base}/api/ports/47555`);
+    assert.equal(status.status, 200);
+    const info = await status.json();
+    assert.equal(info.port, 47555);
+    assert.equal(info.listening, false);
+    assert.deepEqual(info.pids, []);
+
+    const aliasKill = await fetch(`${base}/api/ports/kill`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ port: 47555 }),
+    });
+    assert.equal(aliasKill.status, 200);
+    assert.deepEqual((await aliasKill.json()).pids, []);
+
+    const badStatus = await fetch(`${base}/api/ports/0`);
+    assert.equal(badStatus.status, 400);
   } finally {
     await instance.close();
   }

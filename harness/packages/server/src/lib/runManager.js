@@ -10,6 +10,15 @@
 export function createRunManager({ store }) {
   const runs = new Map();
   const listeners = new Set();
+  // Resolvers esperando a que el run de una sesion termine (`waitForIdle`).
+  const idleWaiters = new Map();
+
+  function settleIdle(sessionId) {
+    const waiters = idleWaiters.get(sessionId);
+    if (!waiters) return;
+    idleWaiters.delete(sessionId);
+    for (const resolve of waiters) resolve();
+  }
 
   function persist(run, sessionId, type, data, agentId) {
     const coalesce =
@@ -82,6 +91,7 @@ export function createRunManager({ store }) {
     run.subscribers.clear();
     runs.delete(sessionId);
     announce(sessionId, 'end', { durationMs: Date.now() - run.startedAt });
+    settleIdle(sessionId);
   }
 
   function cancel(sessionId) {
@@ -92,7 +102,24 @@ export function createRunManager({ store }) {
     const active = [...runs.values()];
     for (const run of active) run.controller.abort();
     runs.clear();
-    for (const run of active) announce(run.sessionId, 'end', { durationMs: Date.now() - run.startedAt, reason: 'shutdown' });
+    for (const run of active) {
+      announce(run.sessionId, 'end', { durationMs: Date.now() - run.startedAt, reason: 'shutdown' });
+      settleIdle(run.sessionId);
+    }
+  }
+
+  /**
+   * Promesa que resuelve cuando el run de la sesion ya no esta activo. Sirve
+   * para "interrumpir": cancelar el run actual y esperar a que se desenrolle
+   * antes de arrancar el siguiente (si no, `start` devuelve null y se pierde).
+   */
+  function waitForIdle(sessionId) {
+    if (!runs.has(sessionId)) return Promise.resolve();
+    return new Promise((resolve) => {
+      const waiters = idleWaiters.get(sessionId) ?? [];
+      waiters.push(resolve);
+      idleWaiters.set(sessionId, waiters);
+    });
   }
 
   function isActive(sessionId) {
@@ -120,5 +147,5 @@ export function createRunManager({ store }) {
     return () => listeners.delete(fn);
   }
 
-  return { emit, start, finish, cancel, cancelAll, isActive, signal, subscribe, subscribeAll, activeSessions };
+  return { emit, start, finish, cancel, cancelAll, isActive, waitForIdle, signal, subscribe, subscribeAll, activeSessions };
 }

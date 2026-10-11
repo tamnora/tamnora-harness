@@ -71,16 +71,37 @@ async function pidsOnUnix(port) {
   return [];
 }
 
+function validPort(port) {
+  const value = Number(port);
+  if (!Number.isInteger(value) || value < 1 || value > 65535) {
+    throw new Error('Puerto inválido (usá 1-65535).');
+  }
+  return value;
+}
+
+/** PIDs escuchando en `port` (Windows `netstat` o Unix lsof/fuser/ss). */
+export async function pidsOnPort(port) {
+  const value = validPort(port);
+  return process.platform === 'win32' ? pidsOnWindows(value) : pidsOnUnix(value);
+}
+
+/**
+ * Estado de un puerto.
+ * @returns {Promise<{port:number,listening:boolean,pids:number[]}>}
+ */
+export async function portInfo(port) {
+  const value = validPort(port);
+  const pids = await pidsOnPort(value);
+  return { port: value, listening: pids.length > 0, pids };
+}
+
 /**
  * Kill every process listening on `port`.
  * @returns {Promise<{port:number,pids:number[],killed:number[],errors:string[]}>}
  */
 export async function killPort(port) {
-  const value = Number(port);
-  if (!Number.isInteger(value) || value < 1 || value > 65535) {
-    throw new Error('Puerto inválido (usá 1-65535).');
-  }
-  const pids = process.platform === 'win32' ? await pidsOnWindows(value) : await pidsOnUnix(value);
+  const value = validPort(port);
+  const pids = await pidsOnPort(value);
   const killed = [];
   const errors = [];
   for (const pid of pids) {

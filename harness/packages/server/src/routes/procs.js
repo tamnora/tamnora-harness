@@ -1,4 +1,4 @@
-import { detectProcs, killPort } from '../lib/core.js';
+import { detectProcs, killPort, portInfo } from '../lib/core.js';
 import { readJson, sendJson, sendError } from '../lib/http.js';
 import { requireLocal, resolveDirOr400 } from '../lib/workspace.js';
 
@@ -8,9 +8,11 @@ export function registerProcs(route, ctx) {
   });
 
   route('GET', '/api/procs/detect', ({ res, query }) => {
+    if (!ctx.procsEnabled) return sendJson(res, 200, { cwd: ctx.cwd, chips: [] });
     const dir = resolveDirOr400(res, query.get('cwd'), ctx.cwd);
     if (!dir) return;
-    sendJson(res, 200, { cwd: dir, chips: detectProcs(dir) });
+    const chips = detectProcs(dir).map((chip) => ({ ...chip, allowed: ctx.procs.allows(chip.command) }));
+    sendJson(res, 200, { cwd: dir, chips });
   });
 
   route('POST', '/api/procs/start', async ({ req, res }) => {
@@ -43,13 +45,28 @@ export function registerProcs(route, ctx) {
     sendJson(res, 200, { ok: true });
   });
 
-  route('POST', '/api/procs/kill', async ({ req, res }) => {
+  async function killPortHandler({ req, res }) {
     if (!requireLocal(req, res, 'Matar procesos solo está disponible en conexiones locales.')) {
       return;
     }
     const body = await readJson(req);
     try {
       sendJson(res, 200, await killPort(body.port));
+    } catch (error) {
+      sendError(res, 400, error.message);
+    }
+  }
+
+  route('POST', '/api/procs/kill', killPortHandler);
+
+  route('POST', '/api/ports/kill', killPortHandler);
+
+  route('GET', '/api/ports/:port', async ({ req, res, params }) => {
+    if (!requireLocal(req, res, 'Consultar puertos solo está disponible en conexiones locales.')) {
+      return;
+    }
+    try {
+      sendJson(res, 200, await portInfo(params.port));
     } catch (error) {
       sendError(res, 400, error.message);
     }
