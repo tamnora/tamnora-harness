@@ -857,6 +857,18 @@ body.resizing * { cursor: col-resize !important; }
 .question-card.answered { border-color: var(--ok); background: var(--ok-soft); }
 .question-card.answered .question-title { color: var(--ok); }
 
+/* choice card (offer_choices) ---------------------------------------------- */
+.choice-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--theirs);
+  margin-top: 6px;
+}
+.choice-question { margin-bottom: 8px; }
+.choice-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.choice-btn { border-radius: 999px; padding: 5px 12px; }
+
 /* activity indicators ------------------------------------------------------ */
 .activity { display: flex; align-items: center; gap: 9px; margin-top: 10px; color: var(--muted); font-size: 12.5px; }
 .activity .loader { color: var(--accent); }

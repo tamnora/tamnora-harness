@@ -130,6 +130,7 @@ de rutas (`resolveInRoot`) y permisos:
 | `console_errors` | abre una URL con el navegador headless y devuelve los mensajes/errores de consola (`allow`) |
 | `preview_url` | pedir abrir una URL en el panel de vista previa de la consola (entrega por cliente, como `speak`; `allow`) |
 | `ask_user` | pedir al usuario un **formulario** interactivo (preguntas con `text`/`textarea`/`select`/`confirm`); la consola lo renderiza y el submit devuelve las respuestas al modelo (`allow`) |
+| `offer_choices` | ofrecer opciones como **botones** tappables; al tocar una se manda como mensaje del usuario (entrega por cliente; `allow`) |
 | `git_status` / `git_diff` / `git_log` | estado, diff y log (solo lectura, `allow`) |
 | `git_commit` | `add` opcional + `commit`; **no** hace push (`ask`) |
 | `memory` | memoria durable del proyecto (`.tamnora/memory/`): `read` / `write` / `search` / `list`; `write` = `ask` |
@@ -162,6 +163,10 @@ El harness es CLI-first, pero la consola puede responder con **UI interactiva**
   el executor devuelve un texto que le pide al modelo preguntar en prosa.
 - **Modo plan**: `ask_user` esta entre las tools de solo lectura (no modifica
   nada), asi que el agente puede preguntar tambien en Plan.
+- **Botones de opcion** (`offer_choices`): a diferencia de `ask_user`, **no pausa**
+  el run: la consola dibuja los botones y, al tocar uno, lo manda como **mensaje
+  del usuario** (siguiente turno). Sirve para bifurcaciones rapidas (A/B/C). Se
+  reconstruye al recargar desde el `tool_call` persistido.
 
 ### Navegador headless
 

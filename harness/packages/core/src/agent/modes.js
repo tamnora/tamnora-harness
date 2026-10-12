@@ -24,6 +24,7 @@ export const MODES = {
       'console_errors',
       'preview_url',
       'ask_user',
+      'offer_choices',
       'git_status',
       'git_diff',
       'git_log',

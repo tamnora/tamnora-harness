@@ -6,7 +6,7 @@ import path from 'node:path';
 import { resolveInRoot, toRel } from '../src/tools/paths.js';
 import { evaluatePermission } from '../src/tools/permissions.js';
 import { createTools, createToolRegistry } from '../src/tools/index.js';
-import { fetchUrlTool, previewUrlTool, screenshotTool, consoleTool, askUserTool } from '../src/tools/executors.js';
+import { fetchUrlTool, previewUrlTool, screenshotTool, consoleTool, askUserTool, offerChoicesTool } from '../src/tools/executors.js';
 
 async function makeWorkspace() {
   const root = await mkdtemp(path.join(tmpdir(), 'tamnora-ws-'));
@@ -226,4 +226,12 @@ test('ask_user: fallback sin canal y respuestas formateadas con onQuestion', asy
   assert.equal(evaluatePermission('ask_user', {}, {}), 'allow');
   const { definitions } = createTools({ root: await makeWorkspace() });
   assert.ok(definitions.some((d) => d.function.name === 'ask_user'));
+});
+
+test('offer_choices valida question y options', async () => {
+  assert.match(offerChoicesTool(null, {}), /Error/);
+  const out = offerChoicesTool(null, { question: '¿Sigo?', options: ['sí', 'no'] });
+  assert.match(out, /sí/);
+  assert.match(out, /no/);
+  assert.equal(evaluatePermission('offer_choices', {}, {}), 'allow');
 });

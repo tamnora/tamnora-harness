@@ -235,6 +235,26 @@ export const TOOL_DEFINITIONS = [
   {
     type: 'function',
     function: {
+      name: 'offer_choices',
+      description:
+        'Offer the user 2-6 options as tappable buttons when you need them to pick a direction (instead of writing "opción A/B/C" in the text). Tapping one sends it as the user message. Use it for quick forks; for free-form input use ask_user.',
+      parameters: {
+        type: 'object',
+        properties: {
+          question: { type: 'string', description: 'Short prompt above the buttons' },
+          options: {
+            type: 'array',
+            items: { type: 'string' },
+            description: 'Option labels (2-6)',
+          },
+        },
+        required: ['question', 'options'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
       name: 'git_status',
       description: 'Show the git working-tree status (short) and current branch.',
       parameters: { type: 'object', properties: {}, required: [] },

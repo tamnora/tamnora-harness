@@ -1578,7 +1578,7 @@ function addQuestionCard(container, data) {
   actions.append(status, el('span', 'spacer'), submit);
   form.appendChild(actions);
   card.appendChild(form);
-  container.appendChild(card);
+  (container.tools ?? container).appendChild(card);
   scrollMessages(paneOf(container));
   state.questionCards.set(data.askId, { card, fields, status });
 
@@ -1623,6 +1623,27 @@ function showStandaloneQuestion(record, ask) {
   addQuestionCard(holder, { askId: ask.askId, title: ask.title, questions: ask.questions });
   state.pendingQuestions.set(ask.askId, { sessionId: record.id });
   renderAlertSignals();
+}
+
+/* --- botones de opcion (offer_choices) ------------------------------------ */
+
+function sendChoice(label) {
+  chatInput.value = label;
+  sendMessage();
+}
+
+/** Botones tappables: al tocar uno se manda como mensaje del usuario. */
+function addChoiceCard(container, { question, options } = {}) {
+  const items = Array.isArray(options) ? options.map((o) => String(o).trim()).filter(Boolean).slice(0, 6) : [];
+  if (!items.length || !container) return null;
+  const card = el('div', 'choice-card');
+  if (question) card.appendChild(el('div', 'choice-question', question));
+  const row = el('div', 'choice-options');
+  for (const label of items) row.appendChild(button(label, () => sendChoice(label), 'btn choice-btn'));
+  card.appendChild(row);
+  (container.tools ?? container).appendChild(card);
+  scrollMessages(paneOf(container));
+  return card;
 }
 
 function userText(content) {
@@ -1700,11 +1721,13 @@ function renderStored(message, pane) {
     }
     for (const call of message.tool_calls ?? []) {
       const name = call.function?.name ?? call.name;
-      const tool = addToolCard(bubble, name, parseToolArgs(call), { callId: call.id, open: false });
+      const args = parseToolArgs(call);
+      const tool = addToolCard(bubble, name, args, { callId: call.id, open: false });
       tool.card.classList.remove('running');
       tool.card.classList.add('done');
       tool.glyph.textContent = '✓';
       if (call.id) toolCardIndex.set(call.id, tool);
+      if (name === 'offer_choices') addChoiceCard(bubble, { question: args.question, options: args.options });
     }
   } else if (message.role === 'tool') {
     const tool = toolCardIndex.get(message.tool_call_id);
@@ -2326,6 +2349,9 @@ function handleChatEvent(event, data, turn) {
       const port = isLocalHost() ? 0 : localPortOf(data.args.url);
       if (port) openRemoteTunnel(port);
       else loadPreview(data.args.url);
+    }
+    if (turn.live && data.name === 'offer_choices') {
+      addChoiceCard(target, { question: data.args?.question, options: data.args?.options });
     }
   } else if (event === 'tool_result') {
     setActivity(turn.assistant(), 'thinking');

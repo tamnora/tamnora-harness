@@ -2464,6 +2464,7 @@ test('plan mode exposes only read-only tools and adds guidance', async () => {
       'list',
       'list_mcp',
       'list_skills',
+      'offer_choices',
       'preview_url',
       'read',
       'screenshot',

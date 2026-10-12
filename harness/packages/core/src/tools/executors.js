@@ -511,6 +511,18 @@ export async function askUserTool(_root, args = {}, { onQuestion } = {}) {
 }
 
 /**
+ * Ofrece opciones como botones tappables. La entrega es del cliente (como
+ * `speak`/`preview_url`): aca solo se valida; al tocar una, la consola manda la
+ * opcion como mensaje del usuario.
+ */
+export function offerChoicesTool(_root, { question, options } = {}) {
+  const prompt = String(question ?? '').trim();
+  const items = Array.isArray(options) ? options.map((o) => String(o).trim()).filter(Boolean).slice(0, 6) : [];
+  if (!prompt || !items.length) return 'Error: pasá "question" y "options" (2 a 6 opciones).';
+  return `Opciones mostradas al usuario: ${items.join(' | ')}. Al tocar una, la consola la manda como su mensaje.`;
+}
+
+/**
  * Captura de pantalla con el navegador headless del sistema. La guarda en la
  * casa (`screenshots/`) y devuelve un `meta.screenshot` para que la consola la
  * muestre y Telegram la mande como foto.
@@ -588,6 +600,7 @@ export const EXECUTORS = {
   speak: speakTool,
   preview_url: previewUrlTool,
   ask_user: askUserTool,
+  offer_choices: offerChoicesTool,
   screenshot: screenshotTool,
   console_errors: consoleTool,
 };
