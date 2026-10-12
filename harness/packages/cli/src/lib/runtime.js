@@ -1,4 +1,26 @@
-import { runAgent, resolveProviderRuntime, composeProviderSettings, resolveApiKey } from './core.js';
+import { runAgent, resolveProviderRuntime, composeProviderSettings, resolveApiKey, useLazyMcp, buildMcpIndex, MCP_AUTO_THRESHOLD } from './core.js';
+
+const MCP_MODES = new Set(['auto', 'eager', 'lazy']);
+
+/** Modo y tools fijadas de MCP (setting de la base, con fallback a tamnora.json). */
+export function mcpSettings(store, config = {}) {
+  const raw = String(store.getSetting('mcpMode') ?? config.mcpMode ?? 'auto');
+  const mode = MCP_MODES.has(raw) ? raw : 'auto';
+  const stored = store.getSetting('mcpPinned');
+  const pinned = Array.isArray(stored)
+    ? stored.map(String)
+    : Array.isArray(config.mcpPinned)
+      ? config.mcpPinned.map(String)
+      : [];
+  return { mode, pinned };
+}
+
+/** Bloque de indice de MCP para el prompt (vacio si el modo es completo). */
+export function mcpIndexBlock(mcp, { mode = 'auto' } = {}) {
+  const total = mcp?.definitions?.length ?? 0;
+  if (!total || !useLazyMcp(mode, total, MCP_AUTO_THRESHOLD)) return '';
+  return buildMcpIndex(mcp.tools ?? []);
+}
 
 /**
  * Resolve provider/model/apiKey/baseUrl for CLI commands, merging the active

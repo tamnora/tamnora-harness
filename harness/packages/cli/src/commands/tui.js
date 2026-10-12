@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { loadConfig, loadInstructions, Store, buildMcpRegistry, resolveMode, scopeDirective } from '../lib/core.js';
 import { parse, databasePath, num } from '../lib/util.js';
-import { buildSystemPrompt, resolveCliProvider } from '../lib/runtime.js';
+import { buildSystemPrompt, resolveCliProvider, mcpSettings, mcpIndexBlock } from '../lib/runtime.js';
 import { runTui } from '../tui/app.js';
 import { color } from '../ui/color.js';
 
@@ -55,6 +55,8 @@ export async function tuiCommand(argv) {
       process.stderr.write(color.yellow(`MCP: ${err.message}\n`));
     }
   }
+  const { mode: mcpMode, pinned: mcpPinned } = mcpSettings(store, config);
+  const mcpBlock = mcpIndexBlock(mcp, { mode: mcpMode });
 
   const baseEnabled = values['no-tools']
     ? []
@@ -69,7 +71,10 @@ export async function tuiCommand(argv) {
   const enabledFor = (m) =>
     m.tools ? (baseEnabled ? baseEnabled.filter((tool) => m.tools.includes(tool)) : m.tools) : baseEnabled;
   const promptFor = (m) =>
-    buildSystemPrompt(instructions, [values.system, m.systemPrompt, scopeDirective(strict)].filter(Boolean).join('\n\n'));
+    buildSystemPrompt(
+      instructions,
+      [values.system, m.systemPrompt, mcpBlock, scopeDirective(strict)].filter(Boolean).join('\n\n')
+    );
   const modeContext = (id) => {
     const m = resolveMode(id);
     return { label: m.label, enabled: enabledFor(m), systemPrompt: promptFor(m) };
@@ -101,6 +106,8 @@ export async function tuiCommand(argv) {
       enabled: enabledFor(mode),
       permissions: config.permissions,
       mcp,
+      mcpMode,
+      mcpPinned,
       yes: Boolean(values.yes),
     },
     store,

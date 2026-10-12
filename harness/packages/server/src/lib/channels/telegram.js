@@ -474,6 +474,8 @@ export function startTelegramChannel(
       yes: false,
       onAsk,
       mcp,
+      mcpMode: ctx.effectiveMcpMode(),
+      mcpPinned: ctx.effectiveMcpPinned(),
     });
     const exposeAdmin = !mode.tools;
     const admin = ctx.agentTools;

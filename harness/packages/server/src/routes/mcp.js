@@ -9,6 +9,8 @@ import {
   MCP_CATALOG,
   mcpCatalogEntry,
   maskEnv,
+  useLazyMcp,
+  MCP_AUTO_THRESHOLD,
 } from '../lib/core.js';
 import { readJson, sendJson, sendError } from '../lib/http.js';
 
@@ -83,11 +85,15 @@ function parseServer(body, id, existing = null) {
 export function registerMcp(route, ctx) {
   route('GET', '/api/mcp', async ({ res, query }) => {
     const servers = listServers(ctx);
+    const mode = ctx.effectiveMcpMode();
+    const pinned = ctx.effectiveMcpPinned();
+    let toolCount = null;
 
     if (query.get('connect')) {
       const connectable = ctx.mergedMcpServers().filter((s) => s.enabled !== false);
       const registry = await buildMcpRegistry(connectable);
       try {
+        toolCount = registry.definitions.length;
         for (const server of servers) {
           const session = registry.sessions.find((s) => s.server.id === server.id);
           const failure = registry.errors.find((e) => e.server.id === server.id);
@@ -112,7 +118,14 @@ export function registerMcp(route, ctx) {
       }
     }
 
-    sendJson(res, 200, { servers });
+    sendJson(res, 200, {
+      servers,
+      mode,
+      pinned,
+      threshold: MCP_AUTO_THRESHOLD,
+      toolCount,
+      lazy: toolCount === null ? null : useLazyMcp(mode, toolCount, MCP_AUTO_THRESHOLD),
+    });
   });
 
   route('GET', '/api/mcp/catalog', ({ res }) => {

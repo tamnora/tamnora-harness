@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { loadConfig, loadInstructions, Store, createTools, buildMcpRegistry, scopeDirective } from '../lib/core.js';
 import { parse, databasePath, num } from '../lib/util.js';
-import { buildSystemPrompt, runTurn, createPrinter, resolveCliProvider } from '../lib/runtime.js';
+import { buildSystemPrompt, runTurn, createPrinter, resolveCliProvider, mcpSettings, mcpIndexBlock } from '../lib/runtime.js';
 import { color } from '../ui/color.js';
 
 const OPTIONS = {
@@ -64,12 +64,15 @@ export async function runCommand(argv) {
       : Array.isArray(config.tools) && config.tools.length
         ? config.tools
         : undefined;
+  const { mode: mcpMode, pinned: mcpPinned } = mcpSettings(store, config);
   const { definitions: toolDefs, execute } = createTools({
     root: cwd,
     enabled,
     permissions: config.permissions,
     yes: Boolean(values.yes),
     mcp,
+    mcpMode,
+    mcpPinned,
   });
 
   let sessionId = values.session;
@@ -108,7 +111,7 @@ export async function runCommand(argv) {
       customProviders,
       systemPrompt: buildSystemPrompt(
         instructions,
-        [values.system, scopeDirective(strict)].filter(Boolean).join('\n\n')
+        [values.system, mcpIndexBlock(mcp, { mode: mcpMode }), scopeDirective(strict)].filter(Boolean).join('\n\n')
       ),
       history,
       input: prompt,

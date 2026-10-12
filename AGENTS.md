@@ -714,6 +714,19 @@ HTTP y stdio. `connectMcpServer` elige el transporte (`mcpTransport`): `{ "url":
 - **Agente**: `search_mcp`/`list_mcp` son `readOnly` (todo modo) y no instalan;
   `install_mcp`/`remove_mcp` viven en modo agente y piden permiso (`ask`). El `env`
   de los `requiredEnv` que devuelve el registro viene con placeholder `env:VAR`.
+- **Carga diferida (progressive disclosure)**: inyectar el esquema de todas las
+  tools MCP en cada turno es ruido de contexto. `core/src/tools/mcp.js` resuelve
+  esto como las skills: con **muchas** tools, `createTools` expone solo las
+  **fijadas** mas una tool router `mcp_call({ tool, args })`, y el **indice**
+  compacto (`buildMcpIndex(mcp.tools)`) viaja en el system prompt. `mcpMode`
+  (`auto` default | `eager` | `lazy`): `auto` difiere recien arriba de
+  `MCP_AUTO_THRESHOLD` (12). `mcpPinned` fija tools por nombre
+  (`mcp__postgres__query`) o por servidor (`postgres`, que fija todas las suyas).
+  Se edita en la pestaña **MCP** (modo + fijas + conteo) o con `PUT /api/settings`;
+  `GET /api/mcp` devuelve `mode`/`pinned`/`toolCount`/`lazy`. `buildMcpRegistry`
+  ahora tambien devuelve `tools` (`name`/`server`/`serverName`/`description`) para
+  armar el indice. Aplica a consola, Telegram, subagentes, `run`, `repl`, `tui` y
+  scheduler (todos leen `mcpMode`/`mcpPinned`).
 
 ## Skills
 

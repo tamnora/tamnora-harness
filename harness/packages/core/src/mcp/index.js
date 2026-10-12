@@ -70,12 +70,19 @@ export async function buildMcpRegistry(servers = [], { signal } = {}) {
 
   const map = new Map();
   const definitions = [];
+  const tools = [];
   const sessions = [];
   const errors = [];
 
-  const add = (name, definition, call) => {
+  const add = (server, name, definition, call) => {
     map.set(name, call);
     definitions.push(definition);
+    tools.push({
+      name,
+      server: server.id,
+      serverName: server.name ?? server.id,
+      description: definition.function?.description ?? '',
+    });
   };
 
   for (const r of results) {
@@ -101,19 +108,21 @@ export async function buildMcpRegistry(servers = [], { signal } = {}) {
 
     for (const tool of session.tools ?? []) {
       const name = qualifiedToolName(server.id, tool.name);
-      add(name, mcpToolToDefinition(tool, server, name), async (args) => (await reconnect()).callTool(tool.name, args));
+      add(server, name, mcpToolToDefinition(tool, server, name), async (args) => (await reconnect()).callTool(tool.name, args));
     }
 
     if (session.capabilities?.resources || session.resources?.length) {
       const label = server.name ?? server.id;
       const listName = qualifiedToolName(server.id, 'list_resources');
       add(
+        server,
         listName,
         syntheticDefinition(listName, `Lista los recursos MCP del servidor ${label}.`),
         async () => formatResources(await (await reconnect()).listResources())
       );
       const readName = qualifiedToolName(server.id, 'read_resource');
       add(
+        server,
         readName,
         syntheticDefinition(readName, `Lee un recurso MCP del servidor ${label} a partir de su uri.`, {
           type: 'object',
@@ -128,12 +137,14 @@ export async function buildMcpRegistry(servers = [], { signal } = {}) {
       const label = server.name ?? server.id;
       const listName = qualifiedToolName(server.id, 'list_prompts');
       add(
+        server,
         listName,
         syntheticDefinition(listName, `Lista los prompts MCP del servidor ${label}.`),
         async () => formatPrompts(await (await reconnect()).listPrompts())
       );
       const getName = qualifiedToolName(server.id, 'get_prompt');
       add(
+        server,
         getName,
         syntheticDefinition(getName, `Obtiene un prompt MCP del servidor ${label}.`, {
           type: 'object',
@@ -150,6 +161,7 @@ export async function buildMcpRegistry(servers = [], { signal } = {}) {
 
   return {
     definitions,
+    tools,
     sessions,
     errors,
     resources: sessions.flatMap((s) => s.resources ?? []),

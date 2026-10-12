@@ -9,7 +9,7 @@ import {
   scopeDirective,
 } from '../lib/core.js';
 import { parse, databasePath, num } from '../lib/util.js';
-import { buildSystemPrompt, runTurn, createPrinter, resolveCliProvider } from '../lib/runtime.js';
+import { buildSystemPrompt, runTurn, createPrinter, resolveCliProvider, mcpSettings, mcpIndexBlock } from '../lib/runtime.js';
 import { color } from '../ui/color.js';
 
 const OPTIONS = {
@@ -31,11 +31,12 @@ export async function replCommand(argv) {
 
   const instructions = await loadInstructions(cwd, config.instructions);
   let systemExtra = '';
+  let mcpBlock = '';
   const maxRounds = num(values['max-steps'], config.maxRounds);
   const store = new Store(databasePath(cwd));
   let strict = values.strict ? true : values['no-strict'] ? false : store.getSetting('strictScope') === true;
   const buildPrompt = () =>
-    buildSystemPrompt(instructions, [systemExtra, scopeDirective(strict)].filter(Boolean).join('\n\n'));
+    buildSystemPrompt(instructions, [systemExtra, mcpBlock, scopeDirective(strict)].filter(Boolean).join('\n\n'));
   const resolved = resolveCliProvider(store, config, { provider: values.provider, model: values.model });
   let providerId = resolved.providerId;
   let model = resolved.model;
@@ -76,6 +77,8 @@ export async function replCommand(argv) {
       process.stdout.write(color.yellow(`MCP: ${err.message}\n`));
     }
   }
+  const { mode: mcpMode, pinned: mcpPinned } = mcpSettings(store, config);
+  mcpBlock = mcpIndexBlock(mcp, { mode: mcpMode });
   const enabled = values['no-tools']
     ? []
     : values.tools
@@ -90,6 +93,8 @@ export async function replCommand(argv) {
     yes: Boolean(values.yes),
     onAsk,
     mcp,
+    mcpMode,
+    mcpPinned,
   });
 
   process.stdout.write(color.dim(`Tamnora REPL · ${providerId}/${model}\n`));

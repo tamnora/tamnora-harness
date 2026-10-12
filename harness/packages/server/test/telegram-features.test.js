@@ -79,6 +79,8 @@ function makeCtx(cwd, { app = {}, presence } = {}) {
     effectiveProviderId: () => 'fake',
     effectiveModel: () => 'm',
     effectiveMode: () => 'agent',
+    effectiveMcpMode: () => 'auto',
+    effectiveMcpPinned: () => [],
     providerSettings: () => ({ baseUrl: 'http://127.0.0.1:1', apiKey: '' }),
     apiKeyFor: () => '',
     customProviderDefs: () => [],

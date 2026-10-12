@@ -12,6 +12,9 @@ import {
   resolveApiKey,
   composeProviderSettings,
   buildMcpRegistry,
+  buildMcpIndex,
+  useLazyMcp,
+  MCP_AUTO_THRESHOLD,
   readPackageVersion,
   scopeDirective,
 } from './lib/core.js';
@@ -124,11 +127,17 @@ export async function createTamnoraServer({
   };
 
   let mcpPromise = null;
+  let mcpMeta = null;
   const getMcp = async () => {
     if (!loadMcp) return null;
     const servers = mergedMcpServers().filter((s) => s.enabled !== false);
     if (!servers.length) return null;
-    if (!mcpPromise) mcpPromise = buildMcpRegistry(servers);
+    if (!mcpPromise) {
+      mcpPromise = buildMcpRegistry(servers).then((registry) => {
+        mcpMeta = { total: registry.definitions.length, index: buildMcpIndex(registry.tools ?? []) };
+        return registry;
+      });
+    }
     return mcpPromise;
   };
 
@@ -140,6 +149,7 @@ export async function createTamnoraServer({
       // ignore MCP shutdown errors
     }
     mcpPromise = null;
+    mcpMeta = null;
   };
 
   const customProviderDefs = () =>
@@ -170,6 +180,24 @@ export async function createTamnoraServer({
   const effectiveMaxDurationMs = () => settingNumber('maxDurationMs', config.maxDurationMs);
   const effectiveMaxOutputTokens = () => settingNumber('maxOutputTokens', config.maxOutputTokens);
   const effectiveStrictScope = () => store.getSetting('strictScope') === true;
+  const MCP_MODES = new Set(['auto', 'eager', 'lazy']);
+  const effectiveMcpMode = () => {
+    const value = String(store.getSetting('mcpMode') ?? config.mcpMode ?? 'auto');
+    return MCP_MODES.has(value) ? value : 'auto';
+  };
+  const effectiveMcpPinned = () => {
+    const stored = store.getSetting('mcpPinned');
+    if (Array.isArray(stored)) return stored.map(String);
+    return Array.isArray(config.mcpPinned) ? config.mcpPinned.map(String) : [];
+  };
+  // Indice de tools MCP (para carga diferida con `mcp_call`): solo si el modo
+  // es diferido y el registro ya se conecto. Se rearma con cada `reloadMcp`.
+  const mcpText = () => {
+    if (!mcpMeta?.index) return '';
+    const total = mcpMeta.total;
+    if (!useLazyMcp(effectiveMcpMode(), total, MCP_AUTO_THRESHOLD)) return '';
+    return mcpMeta.index;
+  };
 
   const ctx = {
     cwd,
@@ -192,6 +220,9 @@ export async function createTamnoraServer({
     effectiveMaxDurationMs,
     effectiveMaxOutputTokens,
     effectiveStrictScope,
+    effectiveMcpMode,
+    effectiveMcpPinned,
+    mcpText,
     providerSettings,
     customProviderDefs,
     apiKeyFor: (id) => resolveApiKey(providerSettings(id).apiKey, process.env),
@@ -215,6 +246,7 @@ export async function createTamnoraServer({
     files: config.instructions,
     profileText: () => profilePrompt(resolveProfile(ctx.app)),
     skillsText: () => skillsBlock(ctx),
+    mcpText: () => ctx.mcpText(),
     scopeText: () => scopeDirective(ctx.effectiveStrictScope()),
     ruleFiles: config.rules ?? [],
     memory: config.memory?.enabled !== false,

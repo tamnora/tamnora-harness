@@ -4022,6 +4022,9 @@ const mcpSearchResultsEl = $('#mcp-search-results');
 const mcpCatalogEl = $('#mcp-catalog');
 const mcpModal = $('#mcp-modal');
 const mcpForm = $('#mcp-form');
+const mcpModeEl = $('#mcp-mode');
+const mcpCountEl = $('#mcp-count');
+const mcpPinnedEl = $('#mcp-pinned');
 const skillListEl = $('#skill-list');
 const skillSearchResultsEl = $('#skill-search-results');
 const skillCatalogEl = $('#skill-catalog');
@@ -4119,6 +4122,16 @@ function setStatus(node, text, cls = '') {
 async function refreshMcp({ connect = false } = {}) {
   const data = await api(`/api/mcp${connect ? '?connect=1' : ''}`).catch(() => null);
   if (!data) return;
+  if (mcpModeEl && data.mode) mcpModeEl.value = data.mode;
+  if (mcpPinnedEl && Array.isArray(data.pinned) && document.activeElement !== mcpPinnedEl) {
+    mcpPinnedEl.value = data.pinned.join(', ');
+  }
+  if (mcpCountEl) {
+    mcpCountEl.textContent =
+      data.toolCount == null
+        ? ''
+        : `${data.toolCount} herramientas · ${data.lazy ? 'diferidas (mcp_call)' : 'completas en contexto'}`;
+  }
   clear(mcpListEl);
   if (!data.servers.length) {
     mcpListEl.appendChild(el('li', 'muted', 'sin servidores MCP'));
@@ -5376,6 +5389,29 @@ if (mcpListEl) {
   refreshMcpCatalog();
   refreshSkillCatalog();
   $('#mcp-reload').addEventListener('click', () => refreshMcp({ connect: true }));
+  mcpModeEl?.addEventListener('change', async () => {
+    try {
+      await api('/api/settings', { method: 'PUT', body: { mcpMode: mcpModeEl.value } });
+      await refreshMcp({ connect: true });
+    } catch (error) {
+      toast(error.message);
+    }
+  });
+  const savePinnedMcp = async () => {
+    try {
+      await api('/api/settings', { method: 'PUT', body: { mcpPinned: String(mcpPinnedEl.value || '') } });
+      await refreshMcp({ connect: true });
+    } catch (error) {
+      toast(error.message);
+    }
+  };
+  $('#mcp-pinned-save')?.addEventListener('click', savePinnedMcp);
+  mcpPinnedEl?.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      savePinnedMcp();
+    }
+  });
   $('#tg-save')?.addEventListener('click', submitChannel);
   $('#tg-test')?.addEventListener('click', testChannel);
 $('#voz-save')?.addEventListener('click', submitVoz);

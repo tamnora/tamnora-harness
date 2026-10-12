@@ -79,6 +79,12 @@ export {
   evaluatePermission,
   resolveInRoot,
   toRel,
+  MCP_ROUTER_NAME,
+  MCP_AUTO_THRESHOLD,
+  useLazyMcp,
+  buildMcpIndex,
+  mcpRouterDefinition,
+  planMcpTools,
 } from './tools/index.js';
 export { Store, openDatabase } from './storage/sqlite.js';
 export { runTask } from './eval/runTask.js';

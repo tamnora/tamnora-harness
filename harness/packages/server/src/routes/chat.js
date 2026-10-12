@@ -240,6 +240,8 @@ export function registerChat(route, ctx) {
       onAsk,
       onQuestion,
       mcp,
+      mcpMode: ctx.effectiveMcpMode(),
+      mcpPinned: ctx.effectiveMcpPinned(),
       signal: ctx.runs.signal(sessionId),
     });
     // En modo plan (solo lectura) no exponemos las tools de administración.
@@ -253,6 +255,8 @@ export function registerChat(route, ctx) {
       model,
       permissions: ctx.config.permissions,
       mcp,
+      mcpMode: ctx.effectiveMcpMode(),
+      mcpPinned: ctx.effectiveMcpPinned(),
       signal: ctx.runs.signal(sessionId),
       exclude: [...admin.definitions.map((d) => d.function.name), ...(ctx.plugins?.list?.().map((t) => t.name) ?? [])],
       emit: emitAgent,

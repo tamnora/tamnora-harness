@@ -570,6 +570,20 @@
             Se combinan con <code>mcp[]</code> de <code>tamnora.json</code>; los guardados acá viven en la base.
           </p>
           <div class="import-bar">
+            <label class="field grow"><span>carga de herramientas MCP</span>
+              <select id="mcp-mode">
+                <option value="auto">auto (diferir si hay muchas)</option>
+                <option value="lazy">diferido (índice + mcp_call)</option>
+                <option value="eager">completas (todas en cada turno)</option>
+              </select>
+            </label>
+            <span id="mcp-count" class="muted"></span>
+          </div>
+          <div class="import-bar">
+            <input id="mcp-pinned" placeholder="tools/servidores fijos (coma), ej. mcp__postgres__query" spellcheck="false" />
+            <button id="mcp-pinned-save" class="btn" type="button">fijar</button>
+          </div>
+          <div class="import-bar">
             <input id="mcp-import" placeholder="nombre del registro oficial, URL o JSON (bloque mcpServers)" spellcheck="false" />
             <button id="mcp-import-btn" class="btn" type="button">importar</button>
           </div>

@@ -21,6 +21,8 @@ export const DEFAULT_CONFIG = {
   tools: [],
   permissions: {},
   mcp: [],
+  mcpMode: 'auto',
+  mcpPinned: [],
   server: { host: '127.0.0.1', port: 4517 },
   processes: { enabled: true, allow: [] },
   preview: { provider: 'tailscale', tailscalePort: 8443, fallback: true },

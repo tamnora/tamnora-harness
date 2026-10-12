@@ -1076,6 +1076,36 @@ test('guarda los límites del agente desde Ajustes', async () => {
   }
 });
 
+test('guarda el modo de carga y las tools fijas de MCP', async () => {
+  const { instance, base } = await startServer();
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    const res = await fetch(`${base}/api/settings`, {
+      method: 'PUT',
+      headers: json,
+      body: JSON.stringify({ mcpMode: 'lazy', mcpPinned: 'mcp__postgres__query, postgres' }),
+    });
+    const data = await res.json();
+    assert.equal(data.settings.mcpMode, 'lazy');
+    assert.deepEqual(data.settings.mcpPinned, ['mcp__postgres__query', 'postgres']);
+
+    const mcp = await (await fetch(`${base}/api/mcp`)).json();
+    assert.equal(mcp.mode, 'lazy');
+    assert.deepEqual(mcp.pinned, ['mcp__postgres__query', 'postgres']);
+    assert.equal(mcp.threshold, 12);
+    assert.equal(mcp.toolCount, null);
+
+    const bad = await fetch(`${base}/api/settings`, {
+      method: 'PUT',
+      headers: json,
+      body: JSON.stringify({ mcpMode: 'nope' }),
+    });
+    assert.equal((await bad.json()).settings.mcpMode, 'auto');
+  } finally {
+    await instance.close();
+  }
+});
+
 test('imports an MCP server from a JSON snippet', async () => {
   const { instance, base } = await startServer();
   const json = { 'Content-Type': 'application/json' };

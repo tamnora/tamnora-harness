@@ -53,7 +53,16 @@ async function runAgentSchedule(ctx, schedule) {
   ctx.store.addMessage(sessionId, userMessage);
   const prefixLength = messages.length;
 
-  const local = createTools({ root: cwd, enabled: mode.tools ?? undefined, permissions: ctx.config.permissions, yes: true, mcp, signal });
+  const local = createTools({
+    root: cwd,
+    enabled: mode.tools ?? undefined,
+    permissions: ctx.config.permissions,
+    yes: true,
+    mcp,
+    mcpMode: ctx.effectiveMcpMode(),
+    mcpPinned: ctx.effectiveMcpPinned(),
+    signal,
+  });
   const exposeAdmin = !mode.tools;
   const admin = ctx.agentTools;
   const emit = (type, data, agentId = null) => ctx.runs.emit(sessionId, type, data, { agentId });
@@ -64,6 +73,8 @@ async function runAgentSchedule(ctx, schedule) {
     model,
     permissions: ctx.config.permissions,
     mcp,
+    mcpMode: ctx.effectiveMcpMode(),
+    mcpPinned: ctx.effectiveMcpPinned(),
     signal,
     exclude: admin.definitions.map((d) => d.function.name),
     emit,

@@ -78,6 +78,8 @@ export function registerProviders(route, ctx) {
     maxOutputTokens: ctx.effectiveMaxOutputTokens(),
     defaultCwd: ctx.store.getSetting('defaultCwd') || '',
     strictScope: ctx.effectiveStrictScope(),
+    mcpMode: ctx.effectiveMcpMode(),
+    mcpPinned: ctx.effectiveMcpPinned(),
   });
 
   route('GET', '/api/settings', ({ res }) => {
@@ -91,6 +93,16 @@ export function registerProviders(route, ctx) {
     if (body.mode !== undefined) ctx.store.setSetting('activeMode', resolveMode(String(body.mode)).id);
     if (body.defaultCwd !== undefined) ctx.store.setSetting('defaultCwd', String(body.defaultCwd ?? '').trim() || null);
     if (body.strictScope !== undefined) ctx.store.setSetting('strictScope', Boolean(body.strictScope));
+    if (body.mcpMode !== undefined) {
+      const mode = String(body.mcpMode);
+      ctx.store.setSetting('mcpMode', ['auto', 'eager', 'lazy'].includes(mode) ? mode : 'auto');
+    }
+    if (body.mcpPinned !== undefined) {
+      const list = Array.isArray(body.mcpPinned)
+        ? body.mcpPinned.map((v) => String(v).trim()).filter(Boolean)
+        : String(body.mcpPinned).split(/[\s,]+/).map((v) => v.trim()).filter(Boolean);
+      ctx.store.setSetting('mcpPinned', list);
+    }
     for (const key of ['maxRounds', 'maxTokens', 'maxDurationMs', 'maxOutputTokens']) {
       if (body[key] === undefined) continue;
       const value = Number(body[key]);
