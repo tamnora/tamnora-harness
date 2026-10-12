@@ -18,16 +18,21 @@ export function createToolRegistry({ root, enabled, permissions = {}, onAsk, onQ
   const names = new Set(enabled?.length ? enabled : TOOL_NAMES);
   const definitions = TOOL_DEFINITIONS.filter((d) => names.has(d.function.name));
 
-  async function execute(name, args = {}) {
-    if (!names.has(name) || !(name in EXECUTORS)) {
-      return `Error: herramienta desconocida "${name}".`;
-    }
-
+  async function authorize(name, args = {}) {
     let decision = evaluatePermission(name, args, permissions);
     if (decision === 'ask') {
       if (onAsk) decision = (await onAsk(name, args)) ? 'allow' : 'deny';
       else decision = yes ? 'allow' : 'deny';
     }
+    return decision;
+  }
+
+  async function execute(name, args = {}) {
+    if (!names.has(name) || !(name in EXECUTORS)) {
+      return `Error: herramienta desconocida "${name}".`;
+    }
+
+    const decision = await authorize(name, args);
     if (decision === 'deny') {
       const detail = args?.command ?? args?.path ?? '';
       return `Permiso denegado para "${name}"${detail ? ` (${detail})` : ''}.`;
@@ -41,6 +46,7 @@ export function createToolRegistry({ root, enabled, permissions = {}, onAsk, onQ
     definitions,
     names: [...names],
     handles: (name) => names.has(name) && name in EXECUTORS,
+    authorize,
     execute,
   };
 }

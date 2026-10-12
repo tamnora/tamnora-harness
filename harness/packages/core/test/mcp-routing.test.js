@@ -73,14 +73,41 @@ test('planMcpTools: lazy expone las fijadas + el router', () => {
 test('createTools enruta mcp_call solo cuando esta diferido', async () => {
   const names = Array.from({ length: 20 }, (_, i) => `mcp__srv__t${i}`);
   const mcp = fakeMcp(names);
-  const lazy = createTools({ root: '/tmp', mcp, mcpMode: 'lazy' });
+  const lazy = createTools({ root: '/tmp', mcp, mcpMode: 'lazy', yes: true });
   assert.ok(lazy.definitions.some((d) => d.function.name === MCP_ROUTER_NAME));
   assert.equal(await lazy.execute(MCP_ROUTER_NAME, { tool: 'mcp__srv__t7', args: { q: 1 } }), 'ok:mcp__srv__t7:{"q":1}');
   assert.match(await lazy.execute(MCP_ROUTER_NAME, { tool: 'nope' }), /desconocida/);
 
-  const eager = createTools({ root: '/tmp', mcp, mcpMode: 'eager' });
+  const eager = createTools({ root: '/tmp', mcp, mcpMode: 'eager', yes: true });
   assert.ok(!eager.definitions.some((d) => d.function.name === MCP_ROUTER_NAME));
   assert.equal(await eager.execute('mcp__srv__t7', { q: 1 }), 'ok:mcp__srv__t7:{"q":1}');
+});
+
+test('las tools MCP pasan por permisos (default ask)', async () => {
+  const names = Array.from({ length: 20 }, (_, i) => `mcp__srv__t${i}`);
+  const mcp = fakeMcp(names);
+
+  // Sin onAsk y sin yes: denegado (como cualquier 'ask' en headless).
+  const denied = createTools({ root: '/tmp', mcp, mcpMode: 'eager' });
+  assert.match(await denied.execute('mcp__srv__t7', { q: 1 }), /denegado/);
+
+  // allow explicito por tool.
+  const allowed = createTools({ root: '/tmp', mcp, mcpMode: 'eager', permissions: { mcp__srv__t7: 'allow' } });
+  assert.equal(await allowed.execute('mcp__srv__t7', { q: 1 }), 'ok:mcp__srv__t7:{"q":1}');
+
+  // El router consulta con el nombre real de la tool.
+  const asked = [];
+  const routed = createTools({
+    root: '/tmp',
+    mcp,
+    mcpMode: 'lazy',
+    onAsk: async (name, args) => {
+      asked.push([name, args]);
+      return true;
+    },
+  });
+  assert.equal(await routed.execute(MCP_ROUTER_NAME, { tool: 'mcp__srv__t2', args: { x: 1 } }), 'ok:mcp__srv__t2:{"x":1}');
+  assert.deepEqual(asked, [['mcp__srv__t2', { x: 1 }]]);
 });
 
 test('mcpRouterDefinition usa el nombre reservado', () => {

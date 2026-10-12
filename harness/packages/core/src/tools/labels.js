@@ -67,6 +67,8 @@ export function summarizeToolCall(name, args = {}) {
     case 'task':
     case 'spawn_agent':
       return shorten(a.description || a.prompt, 80);
+    case 'mcp_call':
+      return shorten(a.tool, 70);
     default:
       return '';
   }

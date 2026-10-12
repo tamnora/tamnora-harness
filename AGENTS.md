@@ -727,6 +727,13 @@ HTTP y stdio. `connectMcpServer` elige el transporte (`mcpTransport`): `{ "url":
   ahora tambien devuelve `tools` (`name`/`server`/`serverName`/`description`) para
   armar el indice. Aplica a consola, Telegram, subagentes, `run`, `repl`, `tui` y
   scheduler (todos leen `mcpMode`/`mcpPinned`).
+- **Permisos**: las tools MCP (y el router `mcp_call`) pasan por el **mismo control
+  de permisos** que las locales (`evaluatePermission`): default **`ask`** (no
+  `allow` como antes, que se ejecutaban sin consultar). La evaluacion y el prompt
+  usan el **nombre real** de la tool (`mcp__<server>__<tool>`), asi que se permite
+  por tool: `permissions: { "mcp__postgres__query": "allow" }`. En headless/subagentes
+  (`yes:false`, sin `onAsk`) se deniegan salvo que la config las habilite; Telegram y
+  la consola preguntan con sus botones.
 
 ## Skills
 

@@ -152,7 +152,10 @@ test('createTools combines local and MCP tool routing', async () => {
     handles: (n) => n === 'mcp__x__ping',
     call: async () => 'pong',
   };
-  const { definitions, execute } = createTools({ root, mcp });
+  const denied = createTools({ root, mcp });
+  assert.match(await denied.execute('mcp__x__ping', {}), /denegado/);
+
+  const { definitions, execute } = createTools({ root, mcp, permissions: { 'mcp__x__ping': 'allow' } });
   assert.ok(definitions.some((d) => d.function.name === 'mcp__x__ping'));
   assert.equal(await execute('mcp__x__ping', {}), 'pong');
   assert.match(await execute('nope', {}), /desconocida/);

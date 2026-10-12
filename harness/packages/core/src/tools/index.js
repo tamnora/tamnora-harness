@@ -31,12 +31,17 @@ export function createTools({ mcp, mcpMode = 'auto', mcpPinned = [], mcpThreshol
 
   async function execute(name, args, context) {
     if (registry.handles(name)) return registry.execute(name, args, context);
-    if (planned.routed && name === MCP_ROUTER_NAME) {
-      const tool = String(args?.tool ?? '').trim();
-      if (!mcp?.handles?.(tool)) return `Herramienta MCP desconocida: "${tool}". Mirá el índice de MCP.`;
-      return mcp.call(tool, args?.args ?? {});
+    // Las tools MCP y el router pasan por el mismo control de permisos que las
+    // locales (default `ask`): se evalua/consulta con el nombre real de la tool.
+    const routed = planned.routed && name === MCP_ROUTER_NAME;
+    const toolName = routed ? String(args?.tool ?? '').trim() : name;
+    if (mcp?.handles?.(toolName)) {
+      const toolArgs = routed ? args?.args ?? {} : args;
+      const decision = await registry.authorize(toolName, toolArgs);
+      if (decision === 'deny') return `Permiso denegado para "${toolName}".`;
+      return mcp.call(toolName, toolArgs);
     }
-    if (mcp?.handles?.(name)) return mcp.call(name, args);
+    if (routed) return `Herramienta MCP desconocida: "${toolName}". Mirá el índice de MCP.`;
     return `Error: herramienta desconocida "${name}".`;
   }
 

@@ -14,6 +14,7 @@ test('summarizeToolCall describe acciones y comandos', () => {
   assert.equal(summarizeToolCall('bash', { command: 'npm test\n--watch' }), 'npm test --watch');
   assert.equal(summarizeToolCall('write', { path: 'a/b.txt' }), 'a/b.txt');
   assert.equal(summarizeToolCall('git_commit', { message: 'feat: algo' }), 'feat: algo');
+  assert.equal(summarizeToolCall('mcp_call', { tool: 'mcp__postgres__query' }), 'mcp__postgres__query');
 });
 
 test('summarizeToolCall tolera args invalidos y recorta', () => {
