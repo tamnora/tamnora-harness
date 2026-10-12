@@ -822,7 +822,7 @@ body.resizing * { cursor: col-resize !important; }
 }
 .perm-card .perm-head { display: flex; gap: 7px; align-items: center; color: var(--warn); font-weight: 700; }
 .perm-card .perm-args { color: var(--muted); margin: 5px 0 9px; white-space: pre-wrap; word-break: break-word; max-height: 7.5em; overflow: auto; }
-.perm-card .perm-actions { display: flex; align-items: center; gap: 8px; }
+.perm-card .perm-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .perm-card .spacer { flex: 1; }
 .perm-card.approved { border-color: var(--ok); background: rgba(63, 185, 80, 0.06); }
 .perm-card.approved .perm-head { color: var(--ok); }
@@ -1890,6 +1890,27 @@ dialog.file-modal.preview-maximized {
   }
   .session-tab {
     max-width: 160px;
+  }
+  /* Permiso: en un movil la fila de acciones aplastaba "requiere aprobación"
+     a una letra por linea y los botones se salian. El veredicto pasa a su
+     propia linea y los botones se reparten el ancho. */
+  .perm-card .perm-head {
+    flex-wrap: wrap;
+  }
+  .perm-card .perm-actions .muted {
+    flex: 1 0 100%;
+  }
+  .perm-card .perm-actions .spacer {
+    display: none;
+  }
+  .perm-card .perm-actions .btn {
+    flex: 1 1 auto;
+    min-height: 40px;
+  }
+  /* Preview: el input de la URL se aplastaba contra los botones y no se leia.
+     Le damos la fila entera y los controles caen abajo. */
+  .xp-bar #preview-url {
+    flex: 1 1 100%;
   }
 }
 
