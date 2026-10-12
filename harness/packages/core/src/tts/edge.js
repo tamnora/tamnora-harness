@@ -30,7 +30,11 @@ export const MAX_TEXTO = 2000;
 /** Voz por defecto del harness. */
 export const VOZ_POR_DEFECTO = 'es-AR-ElenaNeural';
 
-const URL_BASE = 'wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1';
+// Desde octubre de 2026 el host viejo (`speech.platform.bing.com`) responde 403
+// a la sintesis. Edge 155 sintetiza por `api.msedgeservices.com`, que acepta el
+// mismo token legacy pero como `Ocp-Apim-Subscription-Key`. La lista de voces
+// sigue sirviendose desde el host viejo.
+const URL_SINTESIS = 'wss://api.msedgeservices.com/tts/cognitiveservices/websocket/v1';
 const URL_VOCES = `https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/voices/list?trustedclienttoken=${TRUSTED_CLIENT_TOKEN}`;
 const ORIGEN_EDGE = 'chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold';
 const SEGUNDOS_EPOCA_WINDOWS = 11644473600;
@@ -80,12 +84,27 @@ export function generarSsml({ voz, lang, rate, pitch, volume, texto }) {
 
 function urlSintesis() {
   const parametros = new URLSearchParams({
-    TrustedClientToken: TRUSTED_CLIENT_TOKEN,
+    'Ocp-Apim-Subscription-Key': TRUSTED_CLIENT_TOKEN,
     'Sec-MS-GEC': generarSecMsGec(),
     'Sec-MS-GEC-Version': `1-${EDGE_VERSION}`,
     ConnectionId: randomBytes(16).toString('hex'),
   });
-  return `${URL_BASE}?${parametros.toString()}`;
+  return `${URL_SINTESIS}?${parametros.toString()}`;
+}
+
+/**
+ * Marca de tiempo con el formato que espera el servicio (UTC, en ingles).
+ * No se usa `toUTCString` porque el servicio pide este formato exacto.
+ */
+function marcaDeTiempo(ahora = new Date()) {
+  const dias = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const meses = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const dos = (n) => String(n).padStart(2, '0');
+  return (
+    `${dias[ahora.getUTCDay()]} ${meses[ahora.getUTCMonth()]} ${dos(ahora.getUTCDate())} ` +
+    `${ahora.getUTCFullYear()} ${dos(ahora.getUTCHours())}:${dos(ahora.getUTCMinutes())}:${dos(ahora.getUTCSeconds())} ` +
+    'GMT+0000 (Coordinated Universal Time)'
+  );
 }
 
 /**
@@ -162,20 +181,22 @@ export function sintetizar(texto, opciones = {}) {
 
     ws.addEventListener('open', () => {
       ws.send(
-        'Content-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n' +
+        `X-Timestamp:${marcaDeTiempo()}\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n` +
           JSON.stringify({
             context: {
               synthesis: {
                 audio: {
-                  metadataoptions: { sentenceBoundaryEnabled: false, wordBoundaryEnabled: false },
+                  metadataoptions: { sentenceBoundaryEnabled: 'false', wordBoundaryEnabled: 'false' },
                   outputFormat,
                 },
               },
             },
-          })
+          }) +
+          '\r\n'
       );
       ws.send(
-        `X-RequestId:${randomBytes(16).toString('hex')}\r\nContent-Type:application/ssml+xml\r\nPath:ssml\r\n\r\n` +
+        `X-RequestId:${randomBytes(16).toString('hex')}\r\nContent-Type:application/ssml+xml\r\n` +
+          `X-Timestamp:${marcaDeTiempo()}Z\r\nPath:ssml\r\n\r\n` +
           generarSsml({ voz, rate, pitch, volume, texto: contenido })
       );
     });
