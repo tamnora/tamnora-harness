@@ -5,6 +5,13 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [0.19.0] - 2026-10-12
+
+### Cambios
+
+- fix(consola): permiso y URL de preview legibles en movil
+- feat(voz): velocidad y tono como rangos numericos
+
 ## [0.18.0] - 2026-10-12
 
 ### Agregado
