@@ -4,7 +4,7 @@ import { mkdtemp, readFile, writeFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { resolveInRoot, toRel } from '../src/tools/paths.js';
-import { evaluatePermission } from '../src/tools/permissions.js';
+import { evaluatePermission, bashGuard } from '../src/tools/permissions.js';
 import { createTools, createToolRegistry } from '../src/tools/index.js';
 import {
   fetchUrlTool,
@@ -42,6 +42,23 @@ test('evaluatePermission applies defaults and pattern maps', () => {
     evaluatePermission('bash', { command: 'rm -rf /' }, { bash: { 'git *': 'allow', '*': 'deny' } }),
     'deny'
   );
+});
+
+test('bashGuard marca comandos peligrosos (piso de seguridad)', () => {
+  assert.equal(bashGuard('rm -rf /'), 'deny');
+  assert.equal(bashGuard('sudo rm -rf ~'), 'deny');
+  assert.equal(bashGuard('mkfs.ext4 /dev/sda1'), 'deny');
+  assert.equal(bashGuard('dd if=/dev/zero of=/dev/sda'), 'deny');
+  assert.equal(bashGuard('git push --force origin main'), 'ask');
+  assert.equal(bashGuard('git reset --hard HEAD~3'), 'ask');
+  assert.equal(bashGuard('rm -rf .'), 'ask');
+  assert.equal(bashGuard('rm -rf ./build'), null);
+  assert.equal(bashGuard('npm test'), null);
+
+  // El piso no se saltea con una policy permisiva.
+  assert.equal(evaluatePermission('bash', { command: 'rm -rf /' }, { bash: 'allow' }), 'deny');
+  assert.equal(evaluatePermission('bash', { command: 'git push -f' }, { bash: 'allow' }), 'ask');
+  assert.equal(evaluatePermission('bash', { command: 'rm -rf ./dist' }, { bash: 'allow' }), 'allow');
 });
 
 test('local tools read, write, list, glob, grep and edit', async () => {
@@ -167,6 +184,23 @@ test('bash runs inside the workspace root', async () => {
   const out = await reg.execute('bash', { command: 'echo hola' });
   assert.match(out, /hola/);
   assert.match(out, /\[exit 0\]/);
+});
+
+test('bash no hereda variables con pinta de secreto', async () => {
+  const root = await makeWorkspace();
+  process.env.TAMNORA_TEST_API_KEY = 'supersecret123';
+  process.env.TAMNORA_TEST_OK = 'visible';
+  try {
+    const reg = createToolRegistry({ root, permissions: { bash: 'allow' } });
+    const out = await reg.execute('bash', {
+      command: `node -e "process.stdout.write('K='+String(process.env.TAMNORA_TEST_API_KEY)+' O='+process.env.TAMNORA_TEST_OK)"`,
+    });
+    assert.doesNotMatch(out, /supersecret123/);
+    assert.match(out, /visible/);
+  } finally {
+    delete process.env.TAMNORA_TEST_API_KEY;
+    delete process.env.TAMNORA_TEST_OK;
+  }
 });
 
 test('bash se cancela cuando aborta la señal del run', async () => {

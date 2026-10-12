@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import {
   REDACTED,
   isSecretName,
+  isSensitiveEnvName,
   maskEnv,
   maskSecret,
   redactDeep,
   redactSecrets,
+  scrubEnv,
   secretValues,
 } from '../src/redact.js';
 
@@ -42,4 +44,24 @@ test('maskSecret y maskEnv enmascaran sin exponer el valor', () => {
     MYSQL_HOST: 'db.local',
     MYSQL_PASSWORD: '••••cret',
   });
+});
+
+test('scrubEnv quita credenciales pero conserva vars legitimas', () => {
+  const env = {
+    PATH: '/usr/bin',
+    HOME: '/home/ana',
+    OPENROUTER_API_KEY: 'sk-xxx',
+    GITHUB_TOKEN: 'ghp_yyy',
+    MYSQL_PASSWORD: 'zzz',
+    SSH_AUTH_SOCK: '/tmp/agent.sock',
+  };
+  const clean = scrubEnv(env);
+  assert.equal(clean.PATH, '/usr/bin');
+  assert.equal(clean.HOME, '/home/ana');
+  assert.equal(clean.SSH_AUTH_SOCK, '/tmp/agent.sock');
+  assert.equal(clean.OPENROUTER_API_KEY, undefined);
+  assert.equal(clean.GITHUB_TOKEN, undefined);
+  assert.equal(clean.MYSQL_PASSWORD, undefined);
+  assert.equal(isSensitiveEnvName('SSH_AUTH_SOCK'), false);
+  assert.equal(isSensitiveEnvName('OPENAI_API_KEY'), true);
 });

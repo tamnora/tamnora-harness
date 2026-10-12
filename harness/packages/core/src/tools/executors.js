@@ -6,6 +6,7 @@ import { globToRegExp, walkFiles } from './glob.js';
 import { diffLines } from './diff.js';
 import { captureScreenshot, readConsole } from '../browser/index.js';
 import { screenshotsDir } from '../config/home.js';
+import { scrubEnv } from '../redact.js';
 
 const MAX_READ_LINES = 2000;
 const MAX_LIST = 500;
@@ -314,7 +315,7 @@ export function bashTool(root, { command, timeout } = {}, { signal } = {}) {
     const seconds = Math.min(Math.max(Number(timeout) || 30, 1), 300);
     let child;
     try {
-      child = spawn(command, { cwd: root, shell: true, windowsHide: true });
+      child = spawn(command, { cwd: root, shell: true, windowsHide: true, env: scrubEnv(process.env) });
     } catch (err) {
       resolve(`Error ejecutando el comando: ${err.message}`);
       return;
@@ -359,7 +360,7 @@ function runGit(root, args) {
   return new Promise((resolve) => {
     let child;
     try {
-      child = spawn('git', args, { cwd: root, windowsHide: true });
+      child = spawn('git', args, { cwd: root, windowsHide: true, env: scrubEnv(process.env) });
     } catch (err) {
       resolve(`Error ejecutando git: ${err.message}`);
       return;

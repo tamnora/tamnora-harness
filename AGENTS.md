@@ -139,6 +139,15 @@ de rutas (`resolveInRoot`) y permisos:
 - Permisos en `tamnora.json` → `permissions`: `allow` \| `ask` \| `deny` (por tool o
   mapa de patrones para `bash`). Default: lectura `allow`, escritura/bash `ask`.
 - En headless, `ask` se **deniega** salvo `--yes`. En el REPL, `ask` pregunta por consola.
+- **Endurecimiento de `bash`** (`tools/permissions.js` + `redact.js`): el piso de
+  seguridad `bashGuard(command)` no se puede saltear ni con `bash: "allow"` ni con
+  `--yes`: comandos catastroficos (`rm -rf /`/`~`, fork bomb, `mkfs`, `dd of=/dev/`,
+  formatear/borrar una unidad) quedan `deny`, y los irreversibles (`rm -rf *`/`.`,
+  `git push --force`, `git reset --hard`, `git clean -f`) al menos `ask`. Ademas el
+  shell **no hereda el entorno completo**: `scrubEnv` quita las variables con nombre
+  de credencial (`*_API_KEY`, `*_TOKEN`, `*PASSWORD`, ...) antes de `spawn`, asi que
+  `env`/`printenv` no filtran las claves del proceso (conserva `PATH`/`HOME`/
+  `SSH_AUTH_SOCK`). Mismo scrub en los `git` locales.
 - `--tools read,list,grep` limita las tools; `--no-tools` las desactiva.
 
 ### UI interactiva (formularios)

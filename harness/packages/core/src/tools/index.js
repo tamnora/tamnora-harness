@@ -3,7 +3,7 @@ import { MCP_ROUTER_NAME, planMcpTools } from './mcp.js';
 
 export { createToolRegistry } from './registry.js';
 export { TOOL_DEFINITIONS, TOOL_NAMES } from './schema.js';
-export { DEFAULT_PERMISSIONS, evaluatePermission } from './permissions.js';
+export { DEFAULT_PERMISSIONS, evaluatePermission, bashGuard } from './permissions.js';
 export { resolveInRoot, toRel } from './paths.js';
 export { globToRegExp, walkFiles, DEFAULT_IGNORES } from './glob.js';
 export { MCP_ROUTER_NAME, MCP_AUTO_THRESHOLD, useLazyMcp, buildMcpIndex, mcpRouterDefinition, planMcpTools } from './mcp.js';

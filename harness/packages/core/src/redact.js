@@ -28,6 +28,31 @@ export function isSecretName(name) {
 }
 
 /**
+ * Nombre sensible con criterio mas estricto (para el scrub de entorno): solo
+ * credenciales reales, para no romper variables legitimas como `SSH_AUTH_SOCK`
+ * o `DBUS_SESSION_BUS_ADDRESS` que matchean el patron amplio de `isSecretName`.
+ */
+const SENSITIVE_ENV_NAME = /(API[_-]?KEY|ACCESS[_-]?KEY|SECRET|PASSWORD|PASSWD|TOKEN|CREDENTIAL|PRIVATE[_-]?KEY|OAUTH)/i;
+
+export function isSensitiveEnvName(name) {
+  return SENSITIVE_ENV_NAME.test(String(name ?? ''));
+}
+
+/**
+ * Copia el entorno sin las variables con nombre de credencial, para no filtrar
+ * secretos a un proceso hijo (`bash`). Conserva PATH/HOME/etc. Defensa en
+ * profundidad: el comando del modelo no puede leer `env` y ver las claves.
+ */
+export function scrubEnv(env = getEnv()) {
+  const out = {};
+  for (const [name, value] of Object.entries(env ?? {})) {
+    if (isSensitiveEnvName(name)) continue;
+    out[name] = value;
+  }
+  return out;
+}
+
+/**
  * Valores de entorno que hay que redactar: los de variables con nombre
  * sensible y al menos 8 caracteres (evita tapar valores triviales).
  * @param {Record<string,string>} [env]

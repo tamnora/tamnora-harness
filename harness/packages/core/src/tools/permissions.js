@@ -53,27 +53,69 @@ function subjectFor(name, args) {
   return args?.path ?? '';
 }
 
+// Guardas de `bash`: comandos catastroficos o irreversibles que no deberian
+// colarse aunque la policy sea `allow` (o `--yes`). `deny` = nunca legitimo;
+// `ask` = nunca se autoaprueba (siempre consulta, aunque bash sea `allow`).
+const BASH_DENY = [
+  /:\s*\(\s*\)\s*\{[\s\S]*\}\s*;?\s*:/, // fork bomb :(){ :|:& };:
+  /\brm\s+(-[a-z]*r[a-z]*f|-[a-z]*f[a-z]*r)(\s+--?[\w-]+)*\s+(\/|~|\$HOME|\/\*)(\s|$)/i,
+  /\bmkfs(\.|\s|$)/i,
+  /\bdd\b[^\n]*\bof=\/dev\//i,
+  />\s*\/dev\/(sd|nvme|disk)/i,
+  /\bchmod\s+-R\s+777\s+\/(\s|$)/i,
+  /\b(?:format|del|erase|rd|rmdir)\b[^\n]*\b[a-z]:[\\/]\*/i, // Windows: borrar/formatear unidad
+  /\b(?:remove-item|del|rd|rmdir|format)\b[^\n]*(?:-recurse|-r\b)[^\n]*\b[a-z]:\\?\s*$/i,
+];
+const BASH_ASK = [
+  /\brm\s+(-[a-z]*r[a-z]*f|-[a-z]*f[a-z]*r)(\s+--?[\w-]+)*\s+(\*|\.|\.\/)(\s|$)/i, // rm -rf * | . (workspace)
+  /\bgit\s+push\b[^\n]*(\s-f\b|\s--force\b)/i,
+  /\bgit\s+reset\s+--hard\b/i,
+  /\bgit\s+clean\s+-[a-z]*f/i,
+];
+
+/** Devuelve `'deny'`/`'ask'` si el comando es peligroso, o `null`. */
+export function bashGuard(command) {
+  const text = String(command ?? '');
+  if (!text.trim()) return null;
+  for (const re of BASH_DENY) if (re.test(text)) return 'deny';
+  for (const re of BASH_ASK) if (re.test(text)) return 'ask';
+  return null;
+}
+
+const RANK = { allow: 0, ask: 1, deny: 2 };
+
 /**
  * Decide the permission for a tool call.
  * @returns {'allow'|'ask'|'deny'}
  */
 export function evaluatePermission(name, args = {}, permissions = {}) {
   const value = permissions[name] ?? DEFAULT_PERMISSIONS[name] ?? 'ask';
+  let decision = 'ask';
 
-  if (typeof value === 'string') return value;
-
-  if (value && typeof value === 'object') {
+  if (typeof value === 'string') {
+    decision = value;
+  } else if (value && typeof value === 'object') {
     const subject = subjectFor(name, args);
     let fallback = 'ask';
-    for (const [pattern, decision] of Object.entries(value)) {
+    let matched = false;
+    for (const [pattern, d] of Object.entries(value)) {
       if (pattern === '*') {
-        fallback = decision;
+        fallback = d;
         continue;
       }
-      if (matchPattern(pattern, subject)) return decision;
+      if (matchPattern(pattern, subject)) {
+        decision = d;
+        matched = true;
+        break;
+      }
     }
-    return fallback;
+    if (!matched) decision = fallback;
   }
 
-  return 'ask';
+  // Piso de seguridad: un comando peligroso no se puede autoaprobar por policy.
+  if (name === 'bash') {
+    const guard = bashGuard(args?.command);
+    if (guard && RANK[guard] > RANK[decision]) decision = guard;
+  }
+  return decision;
 }
