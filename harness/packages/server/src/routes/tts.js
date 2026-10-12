@@ -5,7 +5,7 @@
 import { sintetizar, listarVoces, MAX_TEXTO } from '../lib/core.js';
 import { readApp, writeApp } from '../lib/core.js';
 import { ffmpegDisponible } from '../lib/ffmpeg.js';
-import { resolveTts, sanearVoz, sanearRate } from '../lib/ttsSettings.js';
+import { resolveTts, sanearVoz, sanearRate, sanearPitch } from '../lib/ttsSettings.js';
 import { sendJson, sendError, readJson } from '../lib/http.js';
 
 const cacheVoces = { at: 0, data: null, filtro: 'es-' };
@@ -37,6 +37,7 @@ export function registerTts(route, ctx) {
     if ('enabled' in body) next.enabled = body.enabled === true;
     if ('voice' in body) next.voice = sanearVoz(body.voice, actual.voice);
     if ('rate' in body) next.rate = sanearRate(body.rate, actual.rate);
+    if ('pitch' in body) next.pitch = sanearPitch(body.pitch, actual.pitch);
     if (body.announce && typeof body.announce === 'object') {
       const announce = { ...actual.announce };
       for (const key of ['start', 'tools', 'end', 'advice', 'answer', 'summary']) {
@@ -68,8 +69,9 @@ export function registerTts(route, ctx) {
     if (!texto) return sendError(res, 400, 'Falta "texto".');
     const voz = sanearVoz(query.get('voice'), config.voice);
     const rate = sanearRate(query.get('rate'), config.rate);
+    const pitch = sanearPitch(query.get('pitch'), config.pitch);
     try {
-      const mp3 = await sintetizar(texto, { voice: voz, rate });
+      const mp3 = await sintetizar(texto, { voice: voz, rate, pitch });
       res.writeHead(200, {
         'Content-Type': 'audio/mpeg',
         'Content-Length': mp3.length,

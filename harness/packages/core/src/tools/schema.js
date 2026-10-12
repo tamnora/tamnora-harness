@@ -145,6 +145,7 @@ export const TOOL_DEFINITIONS = [
           texto: { type: 'string', description: 'Text to speak (long text is trimmed)' },
           voice: { type: 'string', description: 'Optional voice id, e.g. "es-AR-ElenaNeural"' },
           rate: { type: 'string', description: 'Optional speed, e.g. "+10%"' },
+          pitch: { type: 'string', description: 'Optional tone, e.g. "-10Hz"' },
         },
         required: ['texto'],
       },

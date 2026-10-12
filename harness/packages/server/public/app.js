@@ -1367,7 +1367,7 @@ async function loadFullToolResult(entry, message) {
 function speakControl(args) {
   const texto = String(args?.texto ?? '').trim();
   if (!texto) return null;
-  const btn = button('', () => reproducirVoz(texto, { voice: args?.voice, rate: args?.rate, label: 'voz' }).catch(() => {}), 'tool-audio-btn');
+  const btn = button('', () => reproducirVoz(texto, { voice: args?.voice, rate: args?.rate, pitch: args?.pitch, label: 'voz' }).catch(() => {}), 'tool-audio-btn');
   btn.append(icon('play', 13), el('span', '', 'escuchar'));
   return btn;
 }
@@ -2366,7 +2366,7 @@ function handleChatEvent(event, data, turn) {
     turn.lastTool = addToolCard(target, data.name, data.args, { callId: data.id, summary: data.summary });
     if (turn.live && data.name === 'speak') {
       const texto = String(data.args?.texto ?? '').trim();
-      if (texto) reproducirVoz(texto, { voice: data.args?.voice, rate: data.args?.rate, label: 'voz' }).catch(() => {});
+      if (texto) reproducirVoz(texto, { voice: data.args?.voice, rate: data.args?.rate, pitch: data.args?.pitch, label: 'voz' }).catch(() => {});
     }
     if (turn.live && data.name === 'preview_url' && data.args?.url) {
       setExplorerMode('preview');
@@ -4050,6 +4050,9 @@ const tgStatusEl = $('#tg-status');
 const vozEnabledEl = $('#voz-enabled');
 const vozVoiceEl = $('#voz-voice');
 const vozRateEl = $('#voz-rate');
+const vozRateValEl = $('#voz-rate-val');
+const vozPitchEl = $('#voz-pitch');
+const vozPitchValEl = $('#voz-pitch-val');
 const vozAnnStartEl = $('#voz-ann-start');
 const vozAnnToolsEl = $('#voz-ann-tools');
 const vozAnnEndEl = $('#voz-ann-end');
@@ -4645,6 +4648,7 @@ const voz = {
     enabled: false,
     voice: 'es-AR-ElenaNeural',
     rate: '+0%',
+    pitch: '+0Hz',
     announce: { start: true, tools: true, end: true, advice: true, answer: false, summary: false },
   },
 };
@@ -4689,13 +4693,53 @@ function ensurePlayer() {
   });
 }
 
+/** Convierte la velocidad guardada ("+20%") al valor del slider (20). */
+function rateToSlider(rate) {
+  const m = /^([+-]?)(\d+)%$/.exec(String(rate ?? '').trim());
+  return m ? (m[1] === '-' ? -1 : 1) * Number(m[2]) : 0;
+}
+
+/** Convierte el valor del slider (-20) a la velocidad guardada. */
+function sliderToRate(n) {
+  const v = Math.max(-100, Math.min(100, Math.round(Number(n) || 0)));
+  return v === 0 ? '+0%' : `${v > 0 ? '+' : '-'}${Math.abs(v)}%`;
+}
+
+/** Convierte el tono guardado ("-10Hz") al valor del slider (-10). */
+function pitchToSlider(pitch) {
+  const m = /^([+-]?)(\d+)Hz$/.exec(String(pitch ?? '').trim());
+  return m ? (m[1] === '-' ? -1 : 1) * Number(m[2]) : 0;
+}
+
+/** Convierte el valor del slider (-10) al tono guardado. */
+function sliderToPitch(n) {
+  const v = Math.max(-50, Math.min(50, Math.round(Number(n) || 0)));
+  return v === 0 ? '+0Hz' : `${v > 0 ? '+' : '-'}${Math.abs(v)}Hz`;
+}
+
+function etiquetaRate(n) {
+  const v = Math.round(Number(n) || 0);
+  return v === 0 ? 'normal' : `${v > 0 ? '+' : '−'}${Math.abs(v)}%`;
+}
+
+function etiquetaPitch(n) {
+  const v = Math.round(Number(n) || 0);
+  return v === 0 ? 'normal' : `${v > 0 ? '+' : '−'}${Math.abs(v)} Hz`;
+}
+
+/** Refresca la etiqueta numérica de los sliders de voz. */
+function renderVozSliders() {
+  if (vozRateValEl && vozRateEl) vozRateValEl.textContent = etiquetaRate(vozRateEl.value);
+  if (vozPitchValEl && vozPitchEl) vozPitchValEl.textContent = etiquetaPitch(vozPitchEl.value);
+}
+
 /** Encola un audio. La promesa se resuelve al terminar (o al detenerlo). */
-function enqueueSpeech({ texto, voice, rate, label = 'audio', maxAgeMs = 0 } = {}) {
+function enqueueSpeech({ texto, voice, rate, pitch, label = 'audio', maxAgeMs = 0 } = {}) {
   const frase = String(texto ?? '').trim();
   if (!frase) return Promise.resolve();
   ensurePlayer();
   return new Promise((resolve, reject) => {
-    ap.queue.push({ texto: frase, voice, rate, label, createdAt: Date.now(), maxAgeMs, resolve, reject });
+    ap.queue.push({ texto: frase, voice, rate, pitch, label, createdAt: Date.now(), maxAgeMs, resolve, reject });
     if (ap.current) renderAudio();
     else playNextAudio();
   });
@@ -4717,6 +4761,7 @@ function playNextAudio() {
     texto: item.texto,
     voice: item.voice ?? voz.settings.voice,
     rate: item.rate ?? voz.settings.rate,
+    pitch: item.pitch ?? voz.settings.pitch,
   });
   ap.audio.src = `/api/tts?${params}`;
   ap.audio.play().catch(() => {
@@ -4768,8 +4813,8 @@ function renderAudio() {
 }
 
 /** Reproduce una frase contra el endpoint de sintesis del server. */
-function reproducirVoz(frase, { voice, rate, label, maxAgeMs } = {}) {
-  return enqueueSpeech({ texto: frase, voice, rate, label, maxAgeMs });
+function reproducirVoz(frase, { voice, rate, pitch, label, maxAgeMs } = {}) {
+  return enqueueSpeech({ texto: frase, voice, rate, pitch, label, maxAgeMs });
 }
 
 /**
@@ -4824,6 +4869,7 @@ async function aplicarVoz(data) {
     enabled: data.enabled === true,
     voice: data.voice || 'es-AR-ElenaNeural',
     rate: data.rate || '+0%',
+    pitch: data.pitch || '+0Hz',
     announce: {
       start: data.announce?.start !== false,
       tools: data.announce?.tools !== false,
@@ -4844,7 +4890,9 @@ async function aplicarVoz(data) {
     }
     vozVoiceEl.value = voz.settings.voice;
   }
-  if (vozRateEl) vozRateEl.value = voz.settings.rate;
+  if (vozRateEl) vozRateEl.value = rateToSlider(voz.settings.rate);
+  if (vozPitchEl) vozPitchEl.value = pitchToSlider(voz.settings.pitch);
+  renderVozSliders();
   if (vozAnnStartEl) vozAnnStartEl.checked = voz.settings.announce.start;
   if (vozAnnToolsEl) vozAnnToolsEl.checked = voz.settings.announce.tools;
   if (vozAnnEndEl) vozAnnEndEl.checked = voz.settings.announce.end;
@@ -4869,7 +4917,8 @@ async function submitVoz() {
   const body = {
     enabled: vozEnabledEl?.checked === true,
     voice: vozVoiceEl?.value,
-    rate: vozRateEl?.value,
+    rate: sliderToRate(vozRateEl?.value),
+    pitch: sliderToPitch(vozPitchEl?.value),
     announce: {
       start: vozAnnStartEl?.checked !== false,
       tools: vozAnnToolsEl?.checked !== false,
@@ -5043,10 +5092,15 @@ trTestBtn?.addEventListener('click', toggleTrTest);
 
 async function testVoz() {
   setStatus('#voz-msg', 'sintetizando…');
+  const trato = ($('#perfil-address')?.value || '').trim();
+  const frase = trato
+    ? `${trato}, esta sería la voz predeterminada para mí`
+    : 'Esta sería la voz predeterminada para mí';
   try {
-    await reproducirVoz('Hola!, soy tu agente de IA,  y así es la voz con la que cuento lo que estoy haciendo. ¿Qué te parece?', {
+    await reproducirVoz(frase, {
       voice: vozVoiceEl?.value,
-      rate: vozRateEl?.value,
+      rate: sliderToRate(vozRateEl?.value),
+      pitch: sliderToPitch(vozPitchEl?.value),
     });
     setStatus('#voz-msg', 'sonó', 'ok');
   } catch (error) {
@@ -5416,6 +5470,8 @@ if (mcpListEl) {
   $('#tg-test')?.addEventListener('click', testChannel);
 $('#voz-save')?.addEventListener('click', submitVoz);
 $('#voz-test')?.addEventListener('click', testVoz);
+vozRateEl?.addEventListener('input', renderVozSliders);
+vozPitchEl?.addEventListener('input', renderVozSliders);
 $('#asesor-save')?.addEventListener('click', submitAsesor);
 $('#asesor-test')?.addEventListener('click', testAsesor);
   $('#mcp-close').addEventListener('click', closeMcpForm);

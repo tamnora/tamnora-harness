@@ -8,6 +8,7 @@ export const DEFAULT_TTS = {
   enabled: false,
   voice: VOZ_POR_DEFECTO,
   rate: '+0%',
+  pitch: '+0Hz',
   announce: { start: true, tools: true, end: true, advice: true, answer: false, summary: false },
 };
 
@@ -23,6 +24,7 @@ export function resolveTts(app) {
     enabled: saved.enabled === true,
     voice: typeof saved.voice === 'string' && saved.voice ? saved.voice : DEFAULT_TTS.voice,
     rate: typeof saved.rate === 'string' && saved.rate ? saved.rate : DEFAULT_TTS.rate,
+    pitch: typeof saved.pitch === 'string' && saved.pitch ? saved.pitch : DEFAULT_TTS.pitch,
   };
 }
 
@@ -39,4 +41,13 @@ export function sanearRate(value, fallback = '+0%') {
   const numero = Math.min(100, Number(match[2]));
   if (numero === 0) return '+0%';
   return `${match[1] === '-' ? '-' : '+'}${numero}%`;
+}
+
+/** Sanitiza un tono: "+10Hz", "-20Hz", "30Hz" -> "+30Hz". */
+export function sanearPitch(value, fallback = '+0Hz') {
+  const match = /^([+-]?)(\d+)Hz$/.exec(String(value ?? '').trim());
+  if (!match) return fallback;
+  const numero = Math.min(50, Number(match[2]));
+  if (numero === 0) return '+0Hz';
+  return `${match[1] === '-' ? '-' : '+'}${numero}Hz`;
 }

@@ -252,12 +252,16 @@ export function startTelegramChannel(
    * (`sendVoice`, aparece como nota de voz); sin ffmpeg cae a audio MP3.
    * Un fallo del TTS no debe romper el run: se loguea y sigue.
    */
-  async function enviarNotaDeVoz(chatId, texto, { voice, rate } = {}) {
+  async function enviarNotaDeVoz(chatId, texto, { voice, rate, pitch } = {}) {
     const tts = resolveTts(ctx.app);
     const frase = String(texto ?? '').trim().slice(0, MAX_TEXTO);
     if (!frase) return;
     try {
-      const mp3 = await sintetizar(frase, { voice: voice || tts.voice, rate: rate || tts.rate });
+      const mp3 = await sintetizar(frase, {
+        voice: voice || tts.voice,
+        rate: rate || tts.rate,
+        pitch: pitch || tts.pitch,
+      });
       const ogg = await mp3AOgg(mp3);
       const form = new FormData();
       form.append('chat_id', chatId);
@@ -527,7 +531,7 @@ export function startTelegramChannel(
           } else if (event.type === 'tool_call') {
             activity = `${event.name} ${toolCallPayload(event).summary}`.trim();
             if (event.name === 'speak') {
-              enviarNotaDeVoz(chatId, event.args?.texto, { voice: event.args?.voice, rate: event.args?.rate });
+              enviarNotaDeVoz(chatId, event.args?.texto, { voice: event.args?.voice, rate: event.args?.rate, pitch: event.args?.pitch });
             }
           } else if (event.type === 'tool_result') {
             activity = `${event.name} ✓`;
@@ -888,6 +892,7 @@ export function startTelegramChannel(
           enviarNotaDeVoz(linked, event.data?.args?.texto, {
             voice: event.data?.args?.voice,
             rate: event.data?.args?.rate,
+            pitch: event.data?.args?.pitch,
           });
         }
         return;

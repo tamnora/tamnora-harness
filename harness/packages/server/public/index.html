@@ -736,11 +736,16 @@
             <select id="voz-voice" title="voz del catálogo de Edge"></select>
           </label>
           <label class="field"><span>velocidad</span>
-            <select id="voz-rate" title="velocidad del habla">
-              <option value="-20%">más lenta</option>
-              <option value="+0%">normal</option>
-              <option value="+20%">más rápida</option>
-            </select>
+            <div class="voz-range">
+              <input id="voz-rate" type="range" min="-100" max="100" step="5" value="0" title="velocidad del habla (%)" />
+              <output id="voz-rate-val" for="voz-rate">normal</output>
+            </div>
+          </label>
+          <label class="field"><span>tono</span>
+            <div class="voz-range">
+              <input id="voz-pitch" type="range" min="-50" max="50" step="5" value="0" title="tono de la voz (Hz)" />
+              <output id="voz-pitch-val" for="voz-pitch">normal</output>
+            </div>
           </label>
           <div class="voz-announce">
             <span class="muted">qué cuenta:</span>
