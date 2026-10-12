@@ -6,7 +6,15 @@ import path from 'node:path';
 import { resolveInRoot, toRel } from '../src/tools/paths.js';
 import { evaluatePermission } from '../src/tools/permissions.js';
 import { createTools, createToolRegistry } from '../src/tools/index.js';
-import { fetchUrlTool, previewUrlTool, screenshotTool, consoleTool, askUserTool, offerChoicesTool } from '../src/tools/executors.js';
+import {
+  fetchUrlTool,
+  previewUrlTool,
+  screenshotTool,
+  consoleTool,
+  askUserTool,
+  offerChoicesTool,
+  showPlanTool,
+} from '../src/tools/executors.js';
 
 async function makeWorkspace() {
   const root = await mkdtemp(path.join(tmpdir(), 'tamnora-ws-'));
@@ -234,4 +242,20 @@ test('offer_choices valida question y options', async () => {
   assert.match(out, /sí/);
   assert.match(out, /no/);
   assert.equal(evaluatePermission('offer_choices', {}, {}), 'allow');
+});
+
+test('show_plan valida steps y marca el estado', () => {
+  assert.match(showPlanTool(null, {}), /Error/);
+  const out = showPlanTool(null, {
+    title: 'Plan',
+    steps: [
+      { text: 'Uno', status: 'done' },
+      { text: 'Dos', status: 'active' },
+      { text: 'Tres' },
+    ],
+  });
+  assert.match(out, /\[x\] Uno/);
+  assert.match(out, /\[~\] Dos/);
+  assert.match(out, /\[ \] Tres/);
+  assert.equal(evaluatePermission('show_plan', {}, {}), 'allow');
 });

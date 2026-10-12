@@ -1646,6 +1646,31 @@ function addChoiceCard(container, { question, options } = {}) {
   return card;
 }
 
+/* --- plan/checklist (show_plan) ------------------------------------------- */
+
+const PLAN_MARKS = { done: '✓', active: '◐', pending: '○' };
+
+/** Checklist interactivo: el modelo lo reemite para actualizar el estado. */
+function addPlanCard(container, { title, steps } = {}) {
+  const items = Array.isArray(steps)
+    ? steps.filter((s) => s && String(s.text ?? '').trim()).slice(0, 20)
+    : [];
+  if (!items.length || !container) return null;
+  const card = el('div', 'plan-card');
+  if (title) card.appendChild(el('div', 'plan-title', String(title)));
+  const list = el('ul', 'plan-steps');
+  for (const step of items) {
+    const status = ['done', 'active', 'pending'].includes(step.status) ? step.status : 'pending';
+    const li = el('li', `plan-step ${status}`);
+    li.append(el('span', 'plan-mark', PLAN_MARKS[status]), el('span', 'plan-text', String(step.text)));
+    list.appendChild(li);
+  }
+  card.appendChild(list);
+  (container.tools ?? container).appendChild(card);
+  scrollMessages(paneOf(container));
+  return card;
+}
+
 function userText(content) {
   if (typeof content === 'string') return content;
   if (Array.isArray(content)) {
@@ -1728,6 +1753,7 @@ function renderStored(message, pane) {
       tool.glyph.textContent = '✓';
       if (call.id) toolCardIndex.set(call.id, tool);
       if (name === 'offer_choices') addChoiceCard(bubble, { question: args.question, options: args.options });
+      if (name === 'show_plan') addPlanCard(bubble, { title: args.title, steps: args.steps });
     }
   } else if (message.role === 'tool') {
     const tool = toolCardIndex.get(message.tool_call_id);
@@ -2352,6 +2378,9 @@ function handleChatEvent(event, data, turn) {
     }
     if (turn.live && data.name === 'offer_choices') {
       addChoiceCard(target, { question: data.args?.question, options: data.args?.options });
+    }
+    if (turn.live && data.name === 'show_plan') {
+      addPlanCard(target, { title: data.args?.title, steps: data.args?.steps });
     }
   } else if (event === 'tool_result') {
     setActivity(turn.assistant(), 'thinking');

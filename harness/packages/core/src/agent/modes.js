@@ -25,6 +25,7 @@ export const MODES = {
       'preview_url',
       'ask_user',
       'offer_choices',
+      'show_plan',
       'git_status',
       'git_diff',
       'git_log',

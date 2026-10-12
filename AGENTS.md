@@ -131,6 +131,7 @@ de rutas (`resolveInRoot`) y permisos:
 | `preview_url` | pedir abrir una URL en el panel de vista previa de la consola (entrega por cliente, como `speak`; `allow`) |
 | `ask_user` | pedir al usuario un **formulario** interactivo (preguntas con `text`/`textarea`/`select`/`confirm`); la consola lo renderiza y el submit devuelve las respuestas al modelo (`allow`) |
 | `offer_choices` | ofrecer opciones como **botones** tappables; al tocar una se manda como mensaje del usuario (entrega por cliente; `allow`) |
+| `show_plan` | mostrar un **checklist** (plan/tareas con estado `pending`/`active`/`done`); solo lectura, se reemite para actualizar (`allow`) |
 | `git_status` / `git_diff` / `git_log` | estado, diff y log (solo lectura, `allow`) |
 | `git_commit` | `add` opcional + `commit`; **no** hace push (`ask`) |
 | `memory` | memoria durable del proyecto (`.tamnora/memory/`): `read` / `write` / `search` / `list`; `write` = `ask` |
@@ -167,6 +168,9 @@ El harness es CLI-first, pero la consola puede responder con **UI interactiva**
   el run: la consola dibuja los botones y, al tocar uno, lo manda como **mensaje
   del usuario** (siguiente turno). Sirve para bifurcaciones rapidas (A/B/C). Se
   reconstruye al recargar desde el `tool_call` persistido.
+- **Checklist/plan** (`show_plan`): tarjeta con pasos y estado
+  (`pending`/`active`/`done`); es **solo lectura** (no rastrea estado: el modelo
+  la reemite para actualizar). Se reconstruye al recargar desde el `tool_call`.
 
 ### Navegador headless
 

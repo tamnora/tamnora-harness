@@ -19,6 +19,7 @@ export const DEFAULT_PERMISSIONS = {
   preview_url: 'allow',
   ask_user: 'allow',
   offer_choices: 'allow',
+  show_plan: 'allow',
   write: 'ask',
   edit: 'ask',
   bash: 'ask',

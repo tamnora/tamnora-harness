@@ -255,6 +255,37 @@ export const TOOL_DEFINITIONS = [
   {
     type: 'function',
     function: {
+      name: 'show_plan',
+      description:
+        'Show the user your plan or task list as an interactive checklist, so they can follow the steps and what is left. Re-emit it as you progress to update the status of each step. Read-only: it only displays, it does not track state by itself.',
+      parameters: {
+        type: 'object',
+        properties: {
+          title: { type: 'string', description: 'Short heading (optional)' },
+          steps: {
+            type: 'array',
+            description: 'Ordered steps',
+            items: {
+              type: 'object',
+              properties: {
+                text: { type: 'string', description: 'What the step is' },
+                status: {
+                  type: 'string',
+                  enum: ['pending', 'active', 'done'],
+                  description: 'Step status (default pending)',
+                },
+              },
+              required: ['text'],
+            },
+          },
+        },
+        required: ['steps'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
       name: 'git_status',
       description: 'Show the git working-tree status (short) and current branch.',
       parameters: { type: 'object', properties: {}, required: [] },

@@ -522,6 +522,29 @@ export function offerChoicesTool(_root, { question, options } = {}) {
   return `Opciones mostradas al usuario: ${items.join(' | ')}. Al tocar una, la consola la manda como su mensaje.`;
 }
 
+const PLAN_STATUSES = new Set(['pending', 'active', 'done']);
+
+/**
+ * Muestra un plan/checklist interactivo. Solo lectura: el cliente lo dibuja; el
+ * modelo lo reemite para actualizar el estado de los pasos.
+ */
+export function showPlanTool(_root, { title, steps } = {}) {
+  const clean = Array.isArray(steps)
+    ? steps
+        .filter((step) => step && typeof step === 'object' && String(step.text ?? '').trim())
+        .slice(0, 20)
+        .map((step) => ({
+          text: String(step.text).trim(),
+          status: PLAN_STATUSES.has(step.status) ? step.status : 'pending',
+        }))
+    : [];
+  if (!clean.length) return 'Error: pasá "steps" (una lista con "text").';
+  const marks = { done: '[x]', active: '[~]', pending: '[ ]' };
+  const head = String(title ?? '').trim();
+  const lines = clean.map((step) => `- ${marks[step.status]} ${step.text}`);
+  return `Plan mostrado al usuario${head ? ` ("${head}")` : ''}:\n${lines.join('\n')}`;
+}
+
 /**
  * Captura de pantalla con el navegador headless del sistema. La guarda en la
  * casa (`screenshots/`) y devuelve un `meta.screenshot` para que la consola la
@@ -601,6 +624,7 @@ export const EXECUTORS = {
   preview_url: previewUrlTool,
   ask_user: askUserTool,
   offer_choices: offerChoicesTool,
+  show_plan: showPlanTool,
   screenshot: screenshotTool,
   console_errors: consoleTool,
 };
