@@ -10,10 +10,11 @@ import { evaluatePermission } from './permissions.js';
  * @param {string[]} [opts.enabled] - tool names to expose (default: all)
  * @param {object} [opts.permissions] - policy per tool ('allow'|'ask'|'deny' or pattern map)
  * @param {(name:string, args:object)=>Promise<boolean>} [opts.onAsk] - interactive approval
+ * @param {(payload:{title:string, questions:object[]})=>Promise<{answers:object,cancelled?:boolean}>} [opts.onQuestion] - interactive form
  * @param {boolean} [opts.yes] - auto-approve 'ask' (non-interactive)
  * @param {AbortSignal} [opts.signal] - cancela las tools de larga duracion (bash, git)
  */
-export function createToolRegistry({ root, enabled, permissions = {}, onAsk, yes = false, signal } = {}) {
+export function createToolRegistry({ root, enabled, permissions = {}, onAsk, onQuestion, yes = false, signal } = {}) {
   const names = new Set(enabled?.length ? enabled : TOOL_NAMES);
   const definitions = TOOL_DEFINITIONS.filter((d) => names.has(d.function.name));
 
@@ -32,7 +33,7 @@ export function createToolRegistry({ root, enabled, permissions = {}, onAsk, yes
       return `Permiso denegado para "${name}"${detail ? ` (${detail})` : ''}.`;
     }
 
-    return EXECUTORS[name](root, args, { signal });
+    return EXECUTORS[name](root, args, { signal, onQuestion });
   }
 
   return {

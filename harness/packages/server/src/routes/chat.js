@@ -76,12 +76,28 @@ export function registerChat(route, ctx) {
     sendJson(res, 200, { pending: ctx.approvals.list({ sessionId }) });
   });
 
+  // Respuesta de un formulario interactivo (`ask_user`).
+  route('POST', '/api/questions/:askId', async ({ req, res, params }) => {
+    const body = await readJson(req);
+    const answers = body.answers && typeof body.answers === 'object' ? body.answers : {};
+    if (!ctx.questions.answer(params.askId, answers)) {
+      return sendError(res, 404, 'Formulario expirado o inexistente.');
+    }
+    sendJson(res, 200, { ok: true });
+  });
+
+  route('GET', '/api/questions', ({ res, query }) => {
+    const sessionId = query.get('sessionId') ?? undefined;
+    sendJson(res, 200, { pending: ctx.questions.list({ sessionId }) });
+  });
+
   route('POST', '/api/sessions/:id/stop', ({ res, params }) => {
     if (!ctx.runs.isActive(params.id)) return sendJson(res, 200, { ok: true, stopped: false });
     ctx.runs.cancel(params.id);
-    // Un run esperando una aprobacion quedaria colgado: la denegamos para que
-    // el bucle del agente pueda desenrollarse y termine.
+    // Un run esperando una aprobacion o un formulario quedaria colgado: los
+    // resolvemos para que el bucle del agente pueda desenrollarse y termine.
     ctx.approvals.cancelForSession(params.id);
+    ctx.questions.cancelForSession(params.id);
     sendJson(res, 200, { ok: true, stopped: true });
   });
 
@@ -163,6 +179,7 @@ export function registerChat(route, ctx) {
       }
       ctx.runs.cancel(sessionId);
       ctx.approvals.cancelForSession(sessionId);
+      ctx.questions.cancelForSession(sessionId);
       await ctx.runs.waitForIdle(sessionId);
     }
 
@@ -208,12 +225,20 @@ export function registerChat(route, ctx) {
           ctx.runs.emit(sessionId, 'permission_resolved', { askId, allow });
           return allow;
         };
+    const onQuestion = async ({ title, questions }) => {
+      const askId = randomUUID();
+      ctx.runs.emit(sessionId, 'question', { askId, sessionId, title, questions });
+      const result = await ctx.questions.ask(askId, { sessionId, title, questions });
+      ctx.runs.emit(sessionId, 'question_answered', { askId, answers: result.answers, cancelled: !result.ok });
+      return result;
+    };
     const local = createTools({
       root: sessionCwd,
       enabled,
       permissions: ctx.config.permissions,
       yes: autoApprove,
       onAsk,
+      onQuestion,
       mcp,
       signal: ctx.runs.signal(sessionId),
     });

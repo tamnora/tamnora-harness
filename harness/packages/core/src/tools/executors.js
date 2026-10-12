@@ -458,6 +458,58 @@ export function previewUrlTool(_root, { url } = {}) {
   return `Vista previa pedida: ${parsed.url}. La consola la abre en el panel de vista previa.`;
 }
 
+const QUESTION_TYPES = new Set(['text', 'textarea', 'select', 'confirm']);
+
+function normalizeQuestions(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const id = String(item.id ?? '').trim();
+    const label = String(item.label ?? '').trim();
+    if (!id || !label) continue;
+    let type = QUESTION_TYPES.has(item.type) ? item.type : 'text';
+    const options = Array.isArray(item.options) ? item.options.map((o) => String(o)) : [];
+    if (type === 'select' && !options.length) type = 'text';
+    out.push({
+      id,
+      label,
+      type,
+      options,
+      placeholder: String(item.placeholder ?? ''),
+      required: item.required === true,
+    });
+    if (out.length >= 12) break;
+  }
+  return out;
+}
+
+function formatAnswer(value) {
+  if (value === undefined || value === null || value === '') return '(sin respuesta)';
+  if (Array.isArray(value)) return value.join(', ');
+  if (typeof value === 'boolean') return value ? 'sí' : 'no';
+  return String(value);
+}
+
+/**
+ * Pregunta al usuario con un formulario interactivo. La entrega es del cliente
+ * (como `speak`/`preview_url`): aca se normaliza el pedido y se espera la
+ * respuesta via `onQuestion`. Sin canal interactivo, se le pide al modelo que
+ * pregunte en el texto.
+ */
+export async function askUserTool(_root, args = {}, { onQuestion } = {}) {
+  const questions = normalizeQuestions(args.questions);
+  if (!questions.length) return 'Error: falta "questions" (una lista con id y label).';
+  if (typeof onQuestion !== 'function') {
+    return 'No hay formulario interactivo en este canal: hacé las preguntas en el texto de la respuesta.';
+  }
+  const result = await onQuestion({ title: String(args.title ?? '').trim(), questions });
+  if (!result || result.ok === false || result.cancelled) return 'El usuario no respondió el formulario.';
+  const answers = result.answers ?? {};
+  const lines = questions.map((q) => `- ${q.label}: ${formatAnswer(answers[q.id])}`);
+  return `Respuestas del usuario:\n${lines.join('\n')}`;
+}
+
 /**
  * Captura de pantalla con el navegador headless del sistema. La guarda en la
  * casa (`screenshots/`) y devuelve un `meta.screenshot` para que la consola la
@@ -535,6 +587,7 @@ export const EXECUTORS = {
   git_commit: gitCommitTool,
   speak: speakTool,
   preview_url: previewUrlTool,
+  ask_user: askUserTool,
   screenshot: screenshotTool,
   console_errors: consoleTool,
 };

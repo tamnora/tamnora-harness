@@ -832,6 +832,31 @@ body.resizing * { cursor: col-resize !important; }
 .perm-card.collapsed .perm-args,
 .perm-card.collapsed .perm-actions { display: none; }
 
+/* question card (ask_user) ------------------------------------------------- */
+.question-card {
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--accent-soft);
+}
+.question-title { font-weight: 700; margin-bottom: 8px; }
+.question-form { display: flex; flex-direction: column; gap: 9px; }
+.question-field { display: flex; flex-direction: column; gap: 4px; }
+.question-label { font-size: 12.5px; color: var(--muted); }
+.question-input {
+  font: inherit;
+  color: var(--text);
+  background: var(--theirs);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+.question-input:focus { outline: none; border-color: var(--accent); }
+.question-actions { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+.question-actions .spacer { flex: 1; }
+.question-card.answered { border-color: var(--ok); background: var(--ok-soft); }
+.question-card.answered .question-title { color: var(--ok); }
+
 /* activity indicators ------------------------------------------------------ */
 .activity { display: flex; align-items: center; gap: 9px; margin-top: 10px; color: var(--muted); font-size: 12.5px; }
 .activity .loader { color: var(--accent); }
@@ -1509,6 +1534,16 @@ pre.code code { background: none; border: 0; padding: 0; font-size: 0.92em; }
 .git-diff .diff-meta { color: var(--muted); opacity: 0.7; }
 .import-bar { display: flex; gap: 6px; margin: 4px 0 10px; }
 .import-bar input { flex: 1; min-width: 0; }
+
+details.catalog { margin: 10px 0; }
+details.catalog > summary {
+  cursor: pointer;
+  font: 600 11px var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+details.catalog[open] > summary { margin-bottom: 6px; }
 
 .file-actions { display: flex; align-items: center; gap: 10px; }
 .file-modal { width: min(880px, calc(100vw - 40px)); }

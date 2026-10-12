@@ -13,6 +13,7 @@ const state = {
   active: { provider: '', model: '' },
   pendingInput: null,
   permissionCards: new Map(),
+  questionCards: new Map(),
   attachments: [],
   home: null,
   cwd: '',
@@ -32,6 +33,8 @@ const state = {
   // del stream a proposito: un cliente sin stream abierto igual tiene que poder
   // ver que la IA esta esperando una autorizacion suya.
   pendingAsks: new Map(),
+  // Formularios interactivos (`ask_user`) esperando respuesta: askId -> { sessionId }.
+  pendingQuestions: new Map(),
   // Ponerlo en cola para reconciliar apenas termine la que esta en curso.
   reconcileAgain: false,
 };
@@ -196,7 +199,7 @@ function activateTab(name) {
   hideMoreMenu();
   if (name === 'runs') refreshRuns();
   if (name === 'providers') refreshProviders();
-  if (name === 'ajustes') { refreshMcp(); refreshSkills(); refreshMemory(); refreshSchedules(); refreshChannels(); refreshLimits(); refreshVoz(); refreshAsesor(); refreshTranscribe(); refreshProfile(); }
+  if (name === 'ajustes') { refreshMcp(); refreshMcpCatalog(); refreshSkills(); refreshSkillCatalog(); refreshMemory(); refreshSchedules(); refreshChannels(); refreshLimits(); refreshVoz(); refreshAsesor(); refreshTranscribe(); refreshProfile(); }
 }
 
 document.querySelectorAll('.tab[data-tab]').forEach((t) =>
@@ -1021,6 +1024,7 @@ async function renderPane(id) {
   // borra. Hay que repintarlos aca: sin esto una tarjeta de permiso se ve y
   // al primer re-render (run_start, sweep, reconexion) desaparece para siempre.
   for (const ask of detail.permissions ?? []) showStandalonePermission(record, ask);
+  for (const ask of detail.questions ?? []) showStandaloneQuestion(record, ask);
   return detail;
 }
 
@@ -1521,6 +1525,106 @@ function resolvePermissionCard(entry, allow) {
   entry.verdict.textContent = allow ? 'aprobado desde otra ventana' : 'denegado desde otra ventana';
 }
 
+/* --- formularios interactivos (ask_user) ---------------------------------- */
+
+function liveQuestion(askId) {
+  const entry = state.questionCards.get(askId);
+  return entry && entry.card.isConnected ? entry : null;
+}
+
+/**
+ * Formulario que el modelo pide con `ask_user`: en vez de preguntas numeradas en
+ * el texto, la consola renderiza los campos y el usuario los contesta de una.
+ */
+function addQuestionCard(container, data) {
+  const previous = state.questionCards.get(data.askId);
+  if (previous && previous.card.isConnected) return previous.card;
+  const card = el('div', 'question-card');
+  if (data.title) card.appendChild(el('div', 'question-title', data.title));
+  const form = el('form', 'question-form');
+  const fields = [];
+  for (const q of data.questions ?? []) {
+    const field = el('label', 'question-field');
+    field.appendChild(el('span', 'question-label', q.label));
+    let input;
+    if (q.type === 'textarea') {
+      input = document.createElement('textarea');
+      input.rows = 3;
+    } else if (q.type === 'select' || q.type === 'confirm') {
+      input = document.createElement('select');
+      const options = q.type === 'confirm' ? ['sí', 'no'] : q.options ?? [];
+      for (const opt of options) {
+        const option = document.createElement('option');
+        option.value = opt;
+        option.textContent = opt;
+        input.appendChild(option);
+      }
+    } else {
+      input = document.createElement('input');
+      input.type = 'text';
+    }
+    if (q.placeholder && 'placeholder' in input) input.placeholder = q.placeholder;
+    input.name = q.id;
+    input.className = 'question-input';
+    field.appendChild(input);
+    form.appendChild(field);
+    fields.push({ q, input });
+  }
+  const actions = el('div', 'question-actions');
+  const status = el('span', 'muted', '');
+  const submit = button('enviar', () => {});
+  submit.type = 'submit';
+  submit.classList.add('btn', 'primary');
+  actions.append(status, el('span', 'spacer'), submit);
+  form.appendChild(actions);
+  card.appendChild(form);
+  container.appendChild(card);
+  scrollMessages(paneOf(container));
+  state.questionCards.set(data.askId, { card, fields, status });
+
+  const settle = (text, klass) => {
+    card.classList.add(klass);
+    status.textContent = text;
+    submit.disabled = true;
+    for (const { input } of fields) input.disabled = true;
+    state.pendingQuestions.delete(data.askId);
+    renderAlertSignals();
+  };
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const answers = {};
+    for (const { q, input } of fields) {
+      answers[q.id] = q.type === 'confirm' ? input.value === 'sí' : input.value;
+    }
+    submit.disabled = true;
+    try {
+      await api(`/api/questions/${encodeURIComponent(data.askId)}`, { method: 'POST', body: { answers } });
+      settle('enviado', 'answered');
+    } catch (error) {
+      if (error?.status === 404) {
+        settle('ya no aplica', 'answered');
+        reconcile({ immediate: true });
+        return;
+      }
+      submit.disabled = false;
+      status.textContent = `no se pudo enviar: ${error.message}`;
+    }
+  });
+  return card;
+}
+
+/** Formulario pendiente recreado tras un reload (no se reconstruye de mensajes). */
+function showStandaloneQuestion(record, ask) {
+  if (liveQuestion(ask.askId)) return;
+  record.el.querySelector('.empty')?.remove();
+  const holder = addMessage('assistant', '', record.el);
+  holder.textEl.remove();
+  addQuestionCard(holder, { askId: ask.askId, title: ask.title, questions: ask.questions });
+  state.pendingQuestions.set(ask.askId, { sessionId: record.id });
+  renderAlertSignals();
+}
+
 function userText(content) {
   if (typeof content === 'string') return content;
   if (Array.isArray(content)) {
@@ -1790,7 +1894,7 @@ async function removeProject(cwd, count) {
 
 /* --- session tabs --------------------------------------------------------- */
 
-function registerSession(session, messages = [], tokens = { in: 0, out: 0 }, running = false, permissions = []) {
+function registerSession(session, messages = [], tokens = { in: 0, out: 0 }, running = false, permissions = [], questions = []) {
   const id = session.id;
   if (state.panes.has(id)) return state.panes.get(id);
   const pane = document.createElement('div');
@@ -1817,6 +1921,7 @@ function registerSession(session, messages = [], tokens = { in: 0, out: 0 }, run
   // sesion. Sin esto, recargar con un permiso en el aire dejaba el run
   // bloqueado esperando una decision que no se podia tomar.
   for (const ask of permissions) showStandalonePermission(record, ask);
+  for (const ask of questions) showStandaloneQuestion(record, ask);
   return record;
 }
 
@@ -1878,7 +1983,7 @@ async function openTab(id) {
     return null;
   });
   if (!data) return;
-  registerSession(data.session, data.messages, data.tokens, data.running, data.permissions);
+  registerSession(data.session, data.messages, data.tokens, data.running, data.permissions, data.questions);
   activateSession(id);
 }
 
@@ -2015,7 +2120,7 @@ async function restoreTabs() {
   for (const id of ids) {
     if (state.panes.has(id)) continue;
     const data = await api(`/api/sessions/${id}`).catch(() => null);
-    if (data) registerSession(data.session, data.messages, data.tokens, data.running, data.permissions);
+    if (data) registerSession(data.session, data.messages, data.tokens, data.running, data.permissions, data.questions);
   }
   const active = saved?.active && state.panes.has(saved.active) ? saved.active : state.tabOrder[state.tabOrder.length - 1];
   if (active) activateSession(active);
@@ -2225,6 +2330,20 @@ function handleChatEvent(event, data, turn) {
   } else if (event === 'tool_result') {
     setActivity(turn.assistant(), 'thinking');
     finishToolCard(turn.lastTool, data);
+  } else if (event === 'question') {
+    if (!liveQuestion(data.askId)) addQuestionCard(turn.assistant(), data);
+    state.pendingQuestions.set(data.askId, { sessionId: data.sessionId ?? turn.sessionKey });
+    renderAlertSignals();
+    if (paneOf(turn.active) !== activePane) toast('Formulario pendiente en otra pestaña.');
+  } else if (event === 'question_answered') {
+    state.pendingQuestions.delete(data?.askId);
+    renderAlertSignals();
+    const entry = state.questionCards.get(data.askId);
+    if (entry && !entry.card.classList.contains('answered')) {
+      entry.card.classList.add('answered');
+      entry.status.textContent = data?.cancelled ? 'cancelado' : 'respondido en otra ventana';
+      for (const { input } of entry.fields) input.disabled = true;
+    }
   } else if (event === 'permission') {
     // Si la tarjeta ya esta en el DOM (la creo `renderPane` antes del replay, o
     // llego por el canal global) no hay que crear OTRO mensaje del asistente
@@ -3844,9 +3963,13 @@ providerModal.addEventListener('click', (event) => {
 /* --- ajustes: MCP + Skills ----------------------------------------------- */
 
 const mcpListEl = $('#mcp-list');
+const mcpSearchResultsEl = $('#mcp-search-results');
+const mcpCatalogEl = $('#mcp-catalog');
 const mcpModal = $('#mcp-modal');
 const mcpForm = $('#mcp-form');
 const skillListEl = $('#skill-list');
+const skillSearchResultsEl = $('#skill-search-results');
+const skillCatalogEl = $('#skill-catalog');
 const skillModal = $('#skill-modal');
 const skillForm = $('#skill-form');
 const memoryListEl = $('#memory-list');
@@ -5034,6 +5157,137 @@ async function importSkill() {
   });
 }
 
+/* --- ajustes: biblioteca y buscador de MCP y skills ----------------------- */
+
+async function refreshMcpCatalog() {
+  if (!mcpCatalogEl) return;
+  const data = await api('/api/mcp/catalog').catch(() => null);
+  if (!data) return;
+  clear(mcpCatalogEl);
+  for (const entry of data.catalog) {
+    const li = el('li', entry.installed ? 'active' : '');
+    const main = el('div', 'grow');
+    main.append(el('div', '', entry.name), el('div', 'pmeta', entry.description || ''));
+    li.appendChild(main);
+    const actions = el('div', 'pactions');
+    if (entry.requiredEnv?.length) actions.appendChild(el('span', 'pmeta', `env: ${entry.requiredEnv.join(', ')}`));
+    if (entry.installed) actions.appendChild(el('span', 'pmeta', 'instalado'));
+    else actions.appendChild(button('agregar', (event) => { event.stopPropagation(); installCatalogMcp(entry.id); }));
+    li.appendChild(actions);
+    mcpCatalogEl.appendChild(li);
+  }
+}
+
+async function installCatalogMcp(id) {
+  setStatus('#mcp-import-status', `agregando ${id}…`);
+  const data = await api('/api/mcp/import', { method: 'POST', body: { catalog: id } }).catch((e) => ({ error: e.message }));
+  if (data?.error) return setStatus('#mcp-import-status', data.error, 'err');
+  setStatus('#mcp-import-status', `agregado ${id} (deshabilitado)`, 'ok');
+  await refreshMcp();
+  await refreshMcpCatalog();
+}
+
+async function searchMcp() {
+  const input = $('#mcp-search');
+  const q = input?.value.trim();
+  if (!q) return;
+  setStatus('#mcp-search-status', 'buscando…');
+  const data = await api(`/api/mcp/search?q=${encodeURIComponent(q)}`).catch((e) => ({ error: e.message }));
+  if (data?.error) return setStatus('#mcp-search-status', data.error, 'err');
+  clear(mcpSearchResultsEl);
+  if (!data.results.length) {
+    setStatus('#mcp-search-status', 'sin resultados');
+    return;
+  }
+  setStatus('#mcp-search-status', `${data.results.length} resultado(s)`);
+  for (const r of data.results) {
+    const li = el('li', r.installed ? 'active' : '');
+    const main = el('div', 'grow');
+    main.append(el('div', '', r.name || r.id), el('div', 'pmeta', r.description || r.id));
+    li.appendChild(main);
+    const actions = el('div', 'pactions');
+    if (r.requiredEnv?.length) actions.appendChild(el('span', 'pmeta', `env: ${r.requiredEnv.join(', ')}`));
+    if (r.installed) actions.appendChild(el('span', 'pmeta', 'instalado'));
+    else actions.appendChild(button('instalar', (event) => { event.stopPropagation(); installMcpFromRegistry(r.registry || r.name); }));
+    li.appendChild(actions);
+    mcpSearchResultsEl.appendChild(li);
+  }
+}
+
+async function installMcpFromRegistry(name) {
+  setStatus('#mcp-search-status', `instalando ${name}…`);
+  const data = await api('/api/mcp/import', { method: 'POST', body: { name } }).catch((e) => ({ error: e.message }));
+  if (data?.error) return setStatus('#mcp-search-status', data.error, 'err');
+  const required = (data.requiredEnv ?? []).length ? ` · requiere env: ${data.requiredEnv.join(', ')}` : '';
+  setStatus('#mcp-search-status', `instalado ${data.imported}${required}`, 'ok');
+  await refreshMcp();
+  await refreshMcpCatalog();
+  await searchMcp();
+}
+
+async function refreshSkillCatalog() {
+  if (!skillCatalogEl) return;
+  const data = await api('/api/skills/catalog').catch(() => null);
+  if (!data) return;
+  clear(skillCatalogEl);
+  for (const entry of data.catalog) {
+    const li = el('li', entry.installed ? 'active' : '');
+    const main = el('div', 'grow');
+    main.append(el('div', '', entry.name), el('div', 'pmeta', entry.description || ''));
+    li.appendChild(main);
+    const actions = el('div', 'pactions');
+    if (entry.installed) actions.appendChild(el('span', 'pmeta', 'instalada'));
+    else actions.appendChild(button('instalar', (event) => { event.stopPropagation(); installCatalogSkill(entry.id); }));
+    li.appendChild(actions);
+    skillCatalogEl.appendChild(li);
+  }
+}
+
+async function installCatalogSkill(id) {
+  setStatus('#skill-import-status', `instalando ${id}…`);
+  const data = await api('/api/skills', { method: 'POST', body: { id } }).catch((e) => ({ error: e.message }));
+  if (data?.error) return setStatus('#skill-import-status', data.error, 'err');
+  setStatus('#skill-import-status', `instalada ${id} (deshabilitada)`, 'ok');
+  await refreshSkills();
+  await refreshSkillCatalog();
+}
+
+async function searchSkills() {
+  const input = $('#skill-search');
+  const q = input?.value.trim();
+  if (!q) return;
+  setStatus('#skill-search-status', 'buscando…');
+  const data = await api(`/api/skills/search?q=${encodeURIComponent(q)}`).catch((e) => ({ error: e.message }));
+  if (data?.error) return setStatus('#skill-search-status', data.error, 'err');
+  clear(skillSearchResultsEl);
+  if (!data.results.length) {
+    setStatus('#skill-search-status', 'sin resultados');
+    return;
+  }
+  setStatus('#skill-search-status', `${data.results.length} resultado(s)`);
+  for (const r of data.results) {
+    const li = el('li', r.installed ? 'active' : '');
+    const main = el('div', 'grow');
+    main.append(el('div', '', r.source), el('div', 'pmeta', r.description || r.ref));
+    li.appendChild(main);
+    const actions = el('div', 'pactions');
+    if (r.installed) actions.appendChild(el('span', 'pmeta', 'instalada'));
+    else actions.appendChild(button('instalar', (event) => { event.stopPropagation(); installSkillRef(r.ref); }));
+    li.appendChild(actions);
+    skillSearchResultsEl.appendChild(li);
+  }
+}
+
+async function installSkillRef(ref) {
+  setStatus('#skill-search-status', `instalando ${ref}…`);
+  const data = await api('/api/skills/import', { method: 'POST', body: { ref } }).catch((e) => ({ error: e.message }));
+  if (data?.error) return setStatus('#skill-search-status', data.error, 'err');
+  setStatus('#skill-search-status', `instalada ${data.installed}`, 'ok');
+  await refreshSkills();
+  await refreshSkillCatalog();
+  await searchSkills();
+}
+
 if (mcpListEl) {
   $('#mcp-new').addEventListener('click', () => openMcpForm());
   $('#mcp-import-btn')?.addEventListener('click', importMcp);
@@ -5050,6 +5304,22 @@ if (mcpListEl) {
       importSkill();
     }
   });
+  $('#mcp-search-btn')?.addEventListener('click', searchMcp);
+  $('#mcp-search')?.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      searchMcp();
+    }
+  });
+  $('#skill-search-btn')?.addEventListener('click', searchSkills);
+  $('#skill-search')?.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      searchSkills();
+    }
+  });
+  refreshMcpCatalog();
+  refreshSkillCatalog();
   $('#mcp-reload').addEventListener('click', () => refreshMcp({ connect: true }));
   $('#tg-save')?.addEventListener('click', submitChannel);
   $('#tg-test')?.addEventListener('click', testChannel);
@@ -6110,7 +6380,7 @@ let baseTitle = '';
  * tienen que marcar que hay un permiso esperando.
  */
 function renderAlertSignals() {
-  const pending = state.pendingAsks.size;
+  const pending = state.pendingAsks.size + state.pendingQuestions.size;
   if (!baseTitle) baseTitle = document.title;
   const clean = baseTitle.replace(/^\(⚠ \d+\) /, '');
   document.title = pending > 0 ? `(⚠ ${pending}) ${clean}` : clean;

@@ -96,7 +96,8 @@ export {
   buildSkillsPrompt,
   buildSkillsIndex,
 } from './skills/index.js';
-export { parseSkillRef, fetchSkillFromGithub } from './skills/remote.js';
+export { parseSkillRef, fetchSkillFromGithub, searchSkillsGithub } from './skills/remote.js';
+export { SKILLS_CATALOG, skillCatalogEntry } from './skills/catalog.js';
 export {
   MEMORY_DIR,
   MEMORY_INDEX_NAME,
@@ -130,8 +131,10 @@ export {
   searchMcpRegistry,
   getMcpRegistryServer,
   registryServerToConfig,
+  registryServerToCandidate,
   normalizeMcpConfig,
 } from './mcp/registry.js';
+export { MCP_CATALOG, mcpCatalogEntry } from './mcp/catalog.js';
 export {
   parseTunnelmoleUrls,
   parseTailscaleStatus,

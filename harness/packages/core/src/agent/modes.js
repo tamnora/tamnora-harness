@@ -23,6 +23,7 @@ export const MODES = {
       'screenshot',
       'console_errors',
       'preview_url',
+      'ask_user',
       'git_status',
       'git_diff',
       'git_log',

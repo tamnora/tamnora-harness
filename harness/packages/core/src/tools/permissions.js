@@ -17,6 +17,7 @@ export const DEFAULT_PERMISSIONS = {
   screenshot: 'allow',
   console_errors: 'allow',
   preview_url: 'allow',
+  ask_user: 'allow',
   write: 'ask',
   edit: 'ask',
   bash: 'ask',

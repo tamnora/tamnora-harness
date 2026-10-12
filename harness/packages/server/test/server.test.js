@@ -952,6 +952,67 @@ test('manages MCP servers from the console', async () => {
   }
 });
 
+test('sirve el catálogo de MCP/skills y los instala deshabilitados', async () => {
+  const { instance, base } = await startServer();
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    const catalog = await (await fetch(`${base}/api/mcp/catalog`)).json();
+    assert.ok(catalog.catalog.some((e) => e.id === 'playwright' && e.installed === false));
+
+    const add = await fetch(`${base}/api/mcp/import`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ catalog: 'playwright' }),
+    });
+    assert.equal(add.status, 200);
+    const added = await add.json();
+    assert.equal(added.imported, 'playwright');
+    assert.equal(added.servers.find((s) => s.id === 'playwright').enabled, false);
+
+    const again = await (await fetch(`${base}/api/mcp/catalog`)).json();
+    assert.equal(again.catalog.find((e) => e.id === 'playwright').installed, true);
+
+    const skills = await (await fetch(`${base}/api/skills/catalog`)).json();
+    assert.ok(skills.catalog.some((e) => e.id === 'code-review' && e.installed === false));
+    const skillAdd = await fetch(`${base}/api/skills`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ id: 'code-review' }),
+    });
+    assert.equal(skillAdd.status, 200);
+    const skillData = await skillAdd.json();
+    assert.equal(skillData.installed, 'code-review');
+    assert.equal(skillData.skills.find((s) => s.id === 'code-review').enabled, false);
+
+    const unknown = await fetch(`${base}/api/mcp/import`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ catalog: 'nope' }),
+    });
+    assert.equal(unknown.status, 404);
+    const unknownSkill = await fetch(`${base}/api/skills`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ id: 'nope' }),
+    });
+    assert.equal(unknownSkill.status, 404);
+  } finally {
+    await instance.close();
+  }
+});
+
+test('los buscadores devuelven vacío sin query', async () => {
+  const { instance, base } = await startServer();
+  try {
+    const mcp = await (await fetch(`${base}/api/mcp/search`)).json();
+    assert.deepEqual(mcp.results, []);
+    const skills = await (await fetch(`${base}/api/skills/search`)).json();
+    assert.deepEqual(skills.results, []);
+  } finally {
+    await instance.close();
+  }
+});
+
 test('MCP: el env se enmascara y no se pisa al guardar sin cambios', async () => {
   const { instance, base } = await startServer();
   const json = { 'Content-Type': 'application/json' };
@@ -2080,6 +2141,77 @@ test('rejects unknown permission requests', async () => {
   }
 });
 
+test('ask_user muestra un formulario y recibe las respuestas', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-askuser-'));
+  let calls = 0;
+  let captured = null;
+  const provider = {
+    id: 'formy',
+    async streamChat(_config, opts) {
+      calls += 1;
+      if (calls === 1) {
+        return {
+          content: '',
+          reasoning: '',
+          toolCalls: [
+            {
+              id: 'q1',
+              function: {
+                name: 'ask_user',
+                arguments: JSON.stringify({
+                  questions: [
+                    { id: 'nombre', label: '¿Tu nombre?' },
+                    { id: 'color', label: 'Color', type: 'select', options: ['rojo', 'verde'] },
+                  ],
+                }),
+              },
+            },
+          ],
+        };
+      }
+      captured = opts.messages;
+      return { content: 'Gracias', reasoning: '', toolCalls: [] };
+    },
+  };
+  const { instance, base } = await startServer({ cwd, resolveProvider: () => ({ provider, config: {} }) });
+  try {
+    const res = await fetch(`${base}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ input: 'preguntame', model: 'm' }),
+    });
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let askId = null;
+    let done = false;
+    while (!done) {
+      const { value } = await reader.read();
+      if (!value) break;
+      buffer += decoder.decode(value, { stream: true });
+      if (!askId && buffer.includes('event: question')) {
+        const match = buffer.match(/"askId":"([0-9a-f-]+)"/);
+        if (match) {
+          askId = match[1];
+          const answer = await fetch(`${base}/api/questions/${askId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ answers: { nombre: 'Ana', color: 'verde' } }),
+          });
+          assert.equal(answer.status, 200);
+        }
+      }
+      if (buffer.includes('event: done')) done = true;
+    }
+    assert.ok(askId, 'emitió el evento question');
+    const toolMsg = (captured ?? []).find((m) => m.role === 'tool');
+    assert.match(String(toolMsg?.content ?? ''), /Ana/);
+    assert.match(String(toolMsg?.content ?? ''), /verde/);
+  } finally {
+    await instance.close();
+  }
+});
+
 async function readEvents(res, onFrame) {
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
@@ -2321,6 +2453,7 @@ test('plan mode exposes only read-only tools and adds guidance', async () => {
       })
     ).text();
     assert.deepEqual(captured.tools, [
+      'ask_user',
       'console_errors',
       'fetch_url',
       'git_diff',
@@ -2334,6 +2467,8 @@ test('plan mode exposes only read-only tools and adds guidance', async () => {
       'preview_url',
       'read',
       'screenshot',
+      'search_mcp',
+      'search_skills',
       'skill',
       'speak',
       'task',

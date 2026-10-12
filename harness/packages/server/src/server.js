@@ -20,6 +20,7 @@ import { createPromptBuilder, DEFAULT_SYSTEM_PROMPT } from './lib/prompt.js';
 import { profilePrompt, resolveProfile } from './lib/profile.js';
 import { skillsBlock } from './lib/skills.js';
 import { createApprovalBroker } from './lib/approvals.js';
+import { createQuestionBroker } from './lib/questions.js';
 import { createPresence } from './lib/presence.js';
 import { createRunManager } from './lib/runManager.js';
 import { createProcManager } from './lib/procs.js';
@@ -91,6 +92,7 @@ export async function createTamnoraServer({
   const authEnabled = Boolean(app.user && app.user.password);
   const store = new Store(dbPath ?? databasePath(cwd));
   const approvals = createApprovalBroker({ timeoutMs: config.approvalTimeoutMs });
+  const questions = createQuestionBroker({ timeoutMs: config.questionTimeoutMs });
   const presence = createPresence();
   const runs = createRunManager({ store });
   const procs = createProcManager({ allow: config.processes?.allow });
@@ -176,6 +178,7 @@ export async function createTamnoraServer({
     authEnabled,
     store,
     approvals,
+    questions,
     presence,
     runs,
     isAutoApprove,
@@ -377,6 +380,7 @@ export async function createTamnoraServer({
 
   const close = async () => {
     approvals.cancelAll();
+    questions.cancelAll();
     runs.cancelAll();
     ctx.scheduler?.stop();
     channels.stop();

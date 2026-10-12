@@ -3,7 +3,11 @@ import {
   mcpTransport,
   getMcpRegistryServer,
   registryServerToConfig,
+  registryServerToCandidate,
+  searchMcpRegistry,
   normalizeMcpConfig,
+  MCP_CATALOG,
+  mcpCatalogEntry,
   maskEnv,
 } from '../lib/core.js';
 import { readJson, sendJson, sendError } from '../lib/http.js';
@@ -111,11 +115,46 @@ export function registerMcp(route, ctx) {
     sendJson(res, 200, { servers });
   });
 
+  route('GET', '/api/mcp/catalog', ({ res }) => {
+    const installed = new Set(ctx.mergedMcpServers().map((s) => s.id));
+    sendJson(res, 200, {
+      catalog: MCP_CATALOG.map((entry) => ({
+        id: entry.id,
+        name: entry.name,
+        description: entry.description ?? '',
+        transport: entry.type === 'http' ? 'http' : 'stdio',
+        command: entry.command ?? null,
+        args: entry.args ?? [],
+        requiredEnv: entry.requiredEnv ?? [],
+        installed: installed.has(entry.id),
+      })),
+    });
+  });
+
+  route('GET', '/api/mcp/search', async ({ res, query }) => {
+    const q = String(query.get('q') ?? '').trim();
+    if (!q) return sendJson(res, 200, { results: [] });
+    let servers;
+    try {
+      servers = await searchMcpRegistry(q, { limit: 15 });
+    } catch (error) {
+      return sendError(res, 502, `No pude consultar el registro MCP: ${error.message}`);
+    }
+    const installed = new Set(ctx.mergedMcpServers().map((s) => s.id));
+    sendJson(res, 200, {
+      results: servers.map(registryServerToCandidate).map((c) => ({ ...c, installed: installed.has(c.id) })),
+    });
+  });
+
   route('POST', '/api/mcp/import', async ({ req, res }) => {
     const body = await readJson(req);
     let record;
     try {
-      if (body.json !== undefined || body.config !== undefined) {
+      if (body.catalog) {
+        const entry = mcpCatalogEntry(String(body.catalog));
+        if (!entry) return sendError(res, 404, 'Ese servidor no está en el catálogo.');
+        record = entry;
+      } else if (body.json !== undefined || body.config !== undefined) {
         record = normalizeMcpConfig(body.json ?? body.config, body.id);
       } else if (body.name) {
         const server = await getMcpRegistryServer(String(body.name), { strict: true });

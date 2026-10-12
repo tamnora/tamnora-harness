@@ -6,7 +6,7 @@ import path from 'node:path';
 import { resolveInRoot, toRel } from '../src/tools/paths.js';
 import { evaluatePermission } from '../src/tools/permissions.js';
 import { createTools, createToolRegistry } from '../src/tools/index.js';
-import { fetchUrlTool, previewUrlTool, screenshotTool, consoleTool } from '../src/tools/executors.js';
+import { fetchUrlTool, previewUrlTool, screenshotTool, consoleTool, askUserTool } from '../src/tools/executors.js';
 
 async function makeWorkspace() {
   const root = await mkdtemp(path.join(tmpdir(), 'tamnora-ws-'));
@@ -201,4 +201,29 @@ test('screenshot, console_errors y preview_url validan la URL sin lanzar el nave
   for (const name of ['screenshot', 'console_errors', 'preview_url']) {
     assert.ok(definitions.some((d) => d.function.name === name), `falta ${name}`);
   }
+});
+
+test('ask_user: fallback sin canal y respuestas formateadas con onQuestion', async () => {
+  assert.match(await askUserTool(null, {}), /Error/);
+  assert.match(await askUserTool(null, { questions: [{ id: 'n', label: 'Nombre' }] }), /canal/);
+
+  const out = await askUserTool(
+    null,
+    {
+      questions: [
+        { id: 'n', label: 'Nombre' },
+        { id: 'f', label: 'Framework', type: 'select', options: ['React', 'Vue'] },
+      ],
+    },
+    { onQuestion: async () => ({ ok: true, answers: { n: 'Ana', f: 'Vue' } }) }
+  );
+  assert.match(out, /Nombre: Ana/);
+  assert.match(out, /Framework: Vue/);
+
+  const cancelled = await askUserTool(null, { questions: [{ id: 'n', label: 'N' }] }, { onQuestion: async () => ({ ok: false }) });
+  assert.match(cancelled, /no respondi/i);
+
+  assert.equal(evaluatePermission('ask_user', {}, {}), 'allow');
+  const { definitions } = createTools({ root: await makeWorkspace() });
+  assert.ok(definitions.some((d) => d.function.name === 'ask_user'));
 });

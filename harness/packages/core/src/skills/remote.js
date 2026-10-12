@@ -42,6 +42,57 @@ async function ghJson(url) {
 }
 
 /**
+ * Busca skills en GitHub y devuelve refs (`owner/repo[/slug]`) instalables.
+ * Sin token usa la busqueda de repositorios (limitada); con token usa la
+ * busqueda de codigo por `filename:SKILL.md`, que es mucho mas precisa.
+ */
+export async function searchSkillsGithub(query, { token, limit = 10 } = {}) {
+  const q = String(query ?? '').trim();
+  if (!q) return [];
+  const headers = { 'User-Agent': 'tamnora-harness', Accept: 'application/vnd.github+json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const only = Math.max(1, Math.min(30, Number(limit) || 10));
+
+  if (token) {
+    const url = new URL(`${GITHUB_API}/search/code`);
+    url.searchParams.set('q', `${q} filename:SKILL.md`);
+    url.searchParams.set('per_page', String(only));
+    const res = await fetch(url.toString(), { headers });
+    if (!res.ok) throw new Error(`GitHub respondio HTTP ${res.status}`);
+    const data = await res.json();
+    return (data.items ?? [])
+      .map((item) => {
+        const [owner, repo] = String(item.repository?.full_name ?? '').split('/');
+        const parts = String(item.path ?? '').split('/');
+        const idx = parts.lastIndexOf('SKILL.md');
+        const slug = idx > 0 ? parts[idx - 1] : null;
+        return { ref: slug ? `${owner}/${repo}/${slug}` : `${owner}/${repo}`, owner, repo, slug, source: `${owner}/${repo}` };
+      })
+      .filter((r) => r.owner && r.repo);
+  }
+
+  const url = new URL(`${GITHUB_API}/search/repositories`);
+  url.searchParams.set('q', `${q} SKILL.md in:readme`);
+  url.searchParams.set('per_page', String(only));
+  const res = await fetch(url.toString(), { headers });
+  if (!res.ok) throw new Error(`GitHub respondio HTTP ${res.status}`);
+  const data = await res.json();
+  return (data.items ?? [])
+    .map((item) => {
+      const [owner, repo] = String(item.full_name ?? '').split('/');
+      return {
+        ref: `${owner}/${repo}`,
+        owner,
+        repo,
+        slug: null,
+        source: `${owner}/${repo}`,
+        description: item.description ?? '',
+      };
+    })
+    .filter((r) => r.owner && r.repo);
+}
+
+/**
  * Baja los archivos de una skill (`SKILL.md` y los del mismo directorio) desde
  * el repositorio de GitHub. Sin `slug`, toma el `SKILL.md` de la raiz.
  */

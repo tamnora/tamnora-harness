@@ -200,6 +200,41 @@ export const TOOL_DEFINITIONS = [
   {
     type: 'function',
     function: {
+      name: 'ask_user',
+      description:
+        'Ask the user with an interactive form when you need input before continuing (choices, confirmations, short texts). Use this instead of listing numbered questions in the text: the console renders the fields and the user answers them in one go. Each question has id, label and type (text|textarea|select|confirm); for select pass options. For a single choice, prefer type "select" (or "confirm" for yes/no).',
+      parameters: {
+        type: 'object',
+        properties: {
+          title: { type: 'string', description: 'Short form heading (optional)' },
+          questions: {
+            type: 'array',
+            description: 'Questions to show the user',
+            items: {
+              type: 'object',
+              properties: {
+                id: { type: 'string', description: 'Short id (slug) for the answer' },
+                label: { type: 'string', description: 'Question text' },
+                type: {
+                  type: 'string',
+                  enum: ['text', 'textarea', 'select', 'confirm'],
+                  description: 'Field type (default text)',
+                },
+                options: { type: 'array', items: { type: 'string' }, description: 'Options for type=select' },
+                placeholder: { type: 'string', description: 'Placeholder for text inputs' },
+                required: { type: 'boolean', description: 'Whether an answer is required' },
+              },
+              required: ['id', 'label'],
+            },
+          },
+        },
+        required: ['questions'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
       name: 'git_status',
       description: 'Show the git working-tree status (short) and current branch.',
       parameters: { type: 'object', properties: {}, required: [] },

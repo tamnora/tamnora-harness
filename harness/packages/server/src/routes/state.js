@@ -14,7 +14,8 @@ import { sessionState, awaitingBySession } from '../lib/sessionView.js';
 export function registerState(route, ctx) {
   route('GET', '/api/state', ({ res }) => {
     const permissions = ctx.approvals.list();
-    const awaiting = awaitingBySession(permissions);
+    const questions = ctx.questions.list();
+    const awaiting = awaitingBySession([...permissions, ...questions]);
     const sessions = ctx.store.listSessions(50).map((session) => sessionState(session, ctx, awaiting.get(session.id) ?? 0));
     sendJson(res, 200, {
       sessions,
@@ -23,6 +24,12 @@ export function registerState(route, ctx) {
         sessionId,
         name,
         args,
+        requestedAt,
+      })),
+      questions: questions.map(({ askId, sessionId, title, requestedAt }) => ({
+        askId,
+        sessionId,
+        title,
         requestedAt,
       })),
       // Para que el cliente pueda detectar que el server va en otro reloj.

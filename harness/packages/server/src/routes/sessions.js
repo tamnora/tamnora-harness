@@ -6,7 +6,7 @@ import { rewindSession, checkpointTurns } from '../lib/checkpoints.js';
 
 export function registerSessions(route, ctx) {
   route('GET', '/api/sessions', ({ res }) => {
-    const awaiting = awaitingBySession(ctx.approvals.list());
+    const awaiting = awaitingBySession([...ctx.approvals.list(), ...ctx.questions.list()]);
     const sessions = ctx.store.listSessions(50).map((session) => sessionState(session, ctx, awaiting.get(session.id) ?? 0));
     sendJson(res, 200, { sessions });
   });
@@ -68,6 +68,8 @@ export function registerSessions(route, ctx) {
       // mensajes), asi que va aparte: sin esto, recargar la pagina dejaba el run
       // esperando una decision que no se podia tomar.
       permissions: ctx.approvals.list({ sessionId: params.id }),
+      // Idem para los formularios interactivos (`ask_user`).
+      questions: ctx.questions.list({ sessionId: params.id }),
     });
   });
 

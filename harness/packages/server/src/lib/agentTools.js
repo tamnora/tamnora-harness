@@ -7,11 +7,15 @@ import {
   parseSkillMarkdown,
   parseSkillRef,
   fetchSkillFromGithub,
+  searchSkillsGithub,
   writeSkillFiles,
   getMcpRegistryServer,
   registryServerToConfig,
+  registryServerToCandidate,
+  searchMcpRegistry,
   normalizeMcpConfig,
   homeDir,
+  envValue,
   memorySlug,
   listMemoryTopics,
   readMemoryIndex,
@@ -38,6 +42,12 @@ function definition(name, description, parameters, required = []) {
 const DEFINITIONS = [
   definition('list_mcp', 'Lista los servidores MCP configurados (de tamnora.json y de la base).', {}),
   definition(
+    'search_mcp',
+    'Busca servidores en el registro oficial de MCP y devuelve candidatos (id, nombre, descripción y env requerido) sin instalarlos. Para registrar uno, usá install_mcp con el nombre del registro.',
+    { query: { type: 'string', description: 'Texto a buscar, ej. "github" o "postgres"' } },
+    ['query']
+  ),
+  definition(
     'install_mcp',
     'Registra un servidor MCP. stdio: pasá command (y args). http: pasá url. Para webs con JavaScript/Cloudflare (que fetch_url no lee) instalá un MCP de navegador, ej. command "npx" args ["-y","@playwright/mcp@latest"].',
     {
@@ -57,6 +67,12 @@ const DEFINITIONS = [
   ),
   definition('remove_mcp', 'Elimina un servidor MCP guardado desde la consola.', { id: { type: 'string' } }, ['id']),
   definition('list_skills', 'Lista las skills instaladas y si están habilitadas.', {}),
+  definition(
+    'search_skills',
+    'Busca skills en GitHub y devuelve refs instalables (owner/repo/slug). Para instalarlas, usá install_skill con "ref".',
+    { query: { type: 'string', description: 'Texto a buscar, ej. "testing" o "react"' } },
+    ['query']
+  ),
   definition(
     'skill',
     'Carga el contenido completo de una skill por su id. Usala cuando una skill del índice aplique a la tarea.',
@@ -113,7 +129,7 @@ function decisionFor(ctx, name, args) {
   const value = perms[name];
   if (value === 'allow' || value === 'ask' || value === 'deny') return value;
   if (name === 'memory') return String(args?.action ?? 'read').toLowerCase() === 'write' ? 'ask' : 'allow';
-  return name.startsWith('list_') || name === 'skill' ? 'allow' : 'ask';
+  return name.startsWith('list_') || name.startsWith('search_') || name === 'skill' ? 'allow' : 'ask';
 }
 
 /**
@@ -143,6 +159,19 @@ export function createAgentTools(ctx) {
           enabled: s.enabled !== false,
           source: s.source ?? 'config',
         })), null, 2);
+
+      case 'search_mcp': {
+        const query = String(args.query ?? '').trim();
+        if (!query) return 'Pasá "query" para buscar en el registro MCP.';
+        let servers;
+        try {
+          servers = await searchMcpRegistry(query, { limit: 10 });
+        } catch (error) {
+          return `No se pudo consultar el registro MCP: ${error.message}`;
+        }
+        if (!servers.length) return `Sin resultados para "${query}".`;
+        return JSON.stringify(servers.map(registryServerToCandidate), null, 2);
+      }
 
       case 'install_mcp': {
         if (args.registry || args.name) {
@@ -222,6 +251,19 @@ export function createAgentTools(ctx) {
 
       case 'list_skills':
         return JSON.stringify(skillsView(ctx).map(({ id, name, enabled, description }) => ({ id, name, enabled, description })), null, 2);
+
+      case 'search_skills': {
+        const query = String(args.query ?? '').trim();
+        if (!query) return 'Pasá "query" para buscar skills.';
+        let results;
+        try {
+          results = await searchSkillsGithub(query, { token: envValue(['GITHUB_TOKEN', 'GH_TOKEN']) });
+        } catch (error) {
+          return `No se pudo buscar en GitHub: ${error.message}`;
+        }
+        if (!results.length) return `Sin resultados para "${query}".`;
+        return JSON.stringify(results, null, 2);
+      }
 
       case 'skill': {
         const id = String(args.name ?? args.id ?? '').trim();
@@ -308,7 +350,7 @@ export function createAgentTools(ctx) {
     }
   }
 
-  // Tools de admin que no modifican nada (lístar/leer): disponibles en todo modo.
-  const readOnly = new Set(['list_mcp', 'list_skills', 'skill']);
+  // Tools de admin que no modifican nada (lístar/leer/buscar): disponibles en todo modo.
+  const readOnly = new Set(['list_mcp', 'search_mcp', 'list_skills', 'search_skills', 'skill']);
   return { definitions: DEFINITIONS, handles, execute, readOnly };
 }

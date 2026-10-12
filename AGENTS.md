@@ -129,6 +129,7 @@ de rutas (`resolveInRoot`) y permisos:
 | `screenshot` | captura PNG de una URL con el navegador headless (ejecuta JS); devuelve tambien los errores de consola (`allow`) |
 | `console_errors` | abre una URL con el navegador headless y devuelve los mensajes/errores de consola (`allow`) |
 | `preview_url` | pedir abrir una URL en el panel de vista previa de la consola (entrega por cliente, como `speak`; `allow`) |
+| `ask_user` | pedir al usuario un **formulario** interactivo (preguntas con `text`/`textarea`/`select`/`confirm`); la consola lo renderiza y el submit devuelve las respuestas al modelo (`allow`) |
 | `git_status` / `git_diff` / `git_log` | estado, diff y log (solo lectura, `allow`) |
 | `git_commit` | `add` opcional + `commit`; **no** hace push (`ask`) |
 | `memory` | memoria durable del proyecto (`.tamnora/memory/`): `read` / `write` / `search` / `list`; `write` = `ask` |
@@ -137,6 +138,30 @@ de rutas (`resolveInRoot`) y permisos:
   mapa de patrones para `bash`). Default: lectura `allow`, escritura/bash `ask`.
 - En headless, `ask` se **deniega** salvo `--yes`. En el REPL, `ask` pregunta por consola.
 - `--tools read,list,grep` limita las tools; `--no-tools` las desactiva.
+
+### UI interactiva (formularios)
+
+El harness es CLI-first, pero la consola puede responder con **UI interactiva**
+(estilo *Intelligent UI*): el modelo no numera preguntas en el texto, llama
+`ask_user` y el cliente renderiza un formulario.
+
+- **Tool `ask_user`** (`core/src/tools/executors.js`): acepta `questions[]`
+  (`id`, `label`, `type` `text|textarea|select|confirm`, `options`, `placeholder`,
+  `required`) y `title`. La entrega es del **cliente**: aca se normaliza y se
+  espera la respuesta por `onQuestion` (igual que `speak`/`preview_url`).
+- **Broker** (`server/src/lib/questions.js`): `ctx.questions.ask(id, meta)` se
+  resuelve con el submit; el chat emite `question` (con `askId`, `title`,
+  `questions`) y `question_answered`, y la consola responde con
+  `POST /api/questions/:askId { answers }`. Los pendientes se listan en
+  `GET /api/questions`, en `/api/sessions/:id` y (resumidos) en `/api/state`.
+- **Ciclo de vida**: igual que los permisos `ask`: para parar el run
+  (`/api/sessions/:id/stop` o interrumpir) se cancelan con
+  `questions.cancelForSession`; al cerrar el server, `cancelAll()`.
+- **Canales**: la **consola** renderiza el formulario y lo restaura al recargar
+  (no se reconstruye de mensajes). En Telegram/CLI/scheduler no hay formulario:
+  el executor devuelve un texto que le pide al modelo preguntar en prosa.
+- **Modo plan**: `ask_user` esta entre las tools de solo lectura (no modifica
+  nada), asi que el agente puede preguntar tambien en Plan.
 
 ### Navegador headless
 
@@ -662,16 +687,40 @@ HTTP y stdio. `connectMcpServer` elige el transporte (`mcpTransport`): `{ "url":
   exponen como tools sinteticas `list_resources` / `read_resource` / `list_prompts`
   / `get_prompt`. `notifications/tools/list_changed` marca la lista como vieja y
   se refresca con `refreshTools()`. Las sesiones stdio se **reconectan** solas una
-  vez si el proceso murio. `tamnora mcp [--json]` y `/api/mcp?connect=1` los muestran.
+  vez si el proceso murio. `tamnora mcp [--json]` (que combina `tamnora.json` + la
+  base de la consola, solo los habilitados) y `/api/mcp?connect=1` los muestran.
 - En Windows, comandos "pelados" (`npx`, `uvx`) se lanzan con shell; rutas absolutas sin
   shell (`server.shell` lo fuerza).
 - **Webs con JavaScript/Cloudflare**: `fetch_url` es un GET crudo y no las puede
   leer, pero las tools `screenshot` / `console_errors` si (navegador headless). Para
   automatizacion de navegador mas completa, registrar un MCP (Playwright) desde
-  Ajustes → MCP o con `install_mcp` (`npx -y @playwright/mcp@latest`); ver
-  `harness/tamnora.example.json` (entrada `playwright`, deshabilitada por default).
-  Para el catalogo de MCP, usar el registro oficial (`list_mcp`/`install_mcp`), no
-  scrapear `mcpservers.org`.
+  Ajustes → MCP o con `install_mcp` (`npx -y @playwright/mcp@latest`).
+- **Catalogo y busqueda**: `core/src/mcp/catalog.js` trae un catalogo curado
+  (`MCP_CATALOG`) que la consola muestra en **sugeridos**; se agregan
+  **deshabilitados** y el usuario los prende. `GET /api/mcp/catalog` lo sirve y
+  `POST /api/mcp/import { catalog: "<id>" }` agrega uno. `GET /api/mcp/search?q=`
+  busca en el registro oficial; el agente tiene `search_mcp` (read-only) y
+  `install_mcp` (con `registry`). El registro oficial es
+  `registry.modelcontextprotocol.io`; no scrapear `mcpservers.org`.
+- **Agente**: `search_mcp`/`list_mcp` son `readOnly` (todo modo) y no instalan;
+  `install_mcp`/`remove_mcp` viven en modo agente y piden permiso (`ask`). El `env`
+  de los `requiredEnv` que devuelve el registro viene con placeholder `env:VAR`.
+
+## Skills
+
+Instrucciones especializadas (`core/src/skills/`) en `<casa>/skills/<id>/SKILL.md`
+y `<cwd>/.tamnora/skills/`; las habilitadas se inyectan al system prompt (índice
+`lazy` por defecto o cuerpo completo en `eager`). El "enabled" vive en el setting
+`disabledSkills`.
+
+- **Catalogo**: `core/src/skills/catalog.js` (`SKILLS_CATALOG`) con skills genéricas;
+  la consola las muestra en **sugeridas** y `POST /api/skills { id }` las instala
+  **deshabilitadas**. `GET /api/skills/catalog` las lista.
+- **Busqueda**: `searchSkillsGithub` (`GET /api/skills/search?q=`) busca en GitHub
+  (`filename:SKILL.md` si hay `GITHUB_TOKEN`/`GH_TOKEN`; si no, buscador de repos).
+  `skills.sh` no es scrapeable (pide OIDC), asi que se resuelve por GitHub.
+- **Agente**: `search_skills`/`list_skills`/`skill` son read-only; `install_skill`
+  (contenido, URL o `ref`) escribe en la casa y pide permiso (`ask`).
 
 ## Convenciones de codigo
 

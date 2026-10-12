@@ -54,7 +54,9 @@ export function registryServerToConfig(server) {
     if (runtime === 'npx' && !args.includes('-y')) args.unshift('-y');
     args.push(`${pkg.identifier}${pkg.version ? `@${pkg.version}` : ''}`);
     const env = {};
-    for (const variable of pkg.environmentVariables ?? []) env[variable.name] = '';
+    for (const variable of pkg.environmentVariables ?? []) {
+      env[variable.name] = variable.isRequired ? `env:${variable.name}` : '';
+    }
     const requiredEnv = (pkg.environmentVariables ?? []).filter((v) => v.isRequired).map((v) => v.name);
     return {
       id,
@@ -68,6 +70,32 @@ export function registryServerToConfig(server) {
     };
   }
   throw new Error('El servidor del registro no tiene remotes ni packages compatibles.');
+}
+
+/** Vista liviana de un server del registro, para mostrar candidatos sin instalar. */
+export function registryServerToCandidate(server) {
+  const id = slugifyId(server?.name) || 'mcp';
+  const remote = (server?.remotes ?? [])[0];
+  const pkg = (server?.packages ?? [])[0];
+  const runtime = pkg ? pkg.runtimeHint || (pkg.registryType === 'npm' ? 'npx' : 'uvx') : '';
+  const requiredEnv = (pkg?.environmentVariables ?? []).filter((v) => v.isRequired).map((v) => v.name);
+  const args = pkg
+    ? [
+        ...(pkg.runtimeArguments ?? []).filter((a) => a.type === 'positional' && a.value).map((a) => a.value),
+        `${pkg.identifier}${pkg.version ? `@${pkg.version}` : ''}`,
+      ]
+    : [];
+  return {
+    id,
+    name: server?.title || server?.name || id,
+    description: server?.description ?? '',
+    registry: server?.name ?? null,
+    transport: remote?.url ? 'http' : 'stdio',
+    url: remote?.url ?? null,
+    command: runtime || null,
+    args,
+    requiredEnv,
+  };
 }
 
 /**

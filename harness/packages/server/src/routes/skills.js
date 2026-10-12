@@ -1,8 +1,18 @@
 import path from 'node:path';
-import { homeDir, parseSkillRef, fetchSkillFromGithub, writeSkillFiles } from '../lib/core.js';
+import {
+  homeDir,
+  parseSkillRef,
+  fetchSkillFromGithub,
+  searchSkillsGithub,
+  writeSkillFiles,
+  SKILLS_CATALOG,
+  skillCatalogEntry,
+  envValue,
+} from '../lib/core.js';
 import { readJson, sendJson, sendError } from '../lib/http.js';
 import {
   SKILL_ID_PATTERN,
+  allSkills,
   skillsView,
   findSkill,
   writeSkill,
@@ -44,6 +54,43 @@ export function registerSkills(route, ctx) {
 
   route('GET', '/api/skills', ({ res }) => {
     sendJson(res, 200, { skills: skillsView(ctx) });
+  });
+
+  route('GET', '/api/skills/catalog', ({ res }) => {
+    sendJson(res, 200, {
+      catalog: SKILLS_CATALOG.map((entry) => ({
+        id: entry.id,
+        name: entry.name,
+        description: entry.description ?? '',
+        when: entry.when ?? '',
+        installed: Boolean(findSkill(ctx, entry.id)),
+      })),
+    });
+  });
+
+  route('GET', '/api/skills/search', async ({ res, query }) => {
+    const q = String(query.get('q') ?? '').trim();
+    if (!q) return sendJson(res, 200, { results: [] });
+    let results;
+    try {
+      results = await searchSkillsGithub(q, { token: envValue(['GITHUB_TOKEN', 'GH_TOKEN']) });
+    } catch (error) {
+      return sendError(res, 502, `No pude buscar en GitHub: ${error.message}`);
+    }
+    const installed = new Set(allSkills(ctx.cwd).map((s) => s.id));
+    sendJson(res, 200, { results: results.map((r) => ({ ...r, installed: installed.has(r.slug || r.repo) })) });
+  });
+
+  /** Instala una skill del catalogo (queda deshabilitada hasta que la prendan). */
+  route('POST', '/api/skills', async ({ req, res }) => {
+    const body = await readJson(req);
+    const entry = skillCatalogEntry(String(body.id ?? ''));
+    if (!entry) return sendError(res, 404, 'Esa skill no está en el catálogo.');
+    const id = sanitizeId(entry.id);
+    if (!SKILL_ID_PATTERN.test(id)) return sendError(res, 500, 'Id de skill inválido.');
+    await writeSkill(id, { name: entry.name, description: entry.description, when: entry.when, body: entry.body });
+    setSkillEnabled(ctx.store, id, false);
+    sendJson(res, 200, { installed: id, skills: skillsView(ctx) });
   });
 
   route('GET', '/api/skills/:id', ({ res, params }) => {

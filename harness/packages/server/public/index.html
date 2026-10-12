@@ -573,8 +573,18 @@
             <input id="mcp-import" placeholder="nombre del registro oficial, URL o JSON (bloque mcpServers)" spellcheck="false" />
             <button id="mcp-import-btn" class="btn" type="button">importar</button>
           </div>
+          <div class="import-bar">
+            <input id="mcp-search" placeholder="buscar en el registro oficial (ej. github, postgres)" spellcheck="false" />
+            <button id="mcp-search-btn" class="btn" type="button">buscar</button>
+          </div>
           <div id="mcp-import-status" class="summary"></div>
+          <div id="mcp-search-status" class="summary"></div>
+          <ul id="mcp-search-results" class="providers"></ul>
           <ul id="mcp-list" class="providers"></ul>
+          <details class="catalog">
+            <summary>sugeridos</summary>
+            <ul id="mcp-catalog" class="providers"></ul>
+          </details>
         </div>
 
         <div class="panel ajustes-panel" data-panel="skills">
@@ -589,8 +599,18 @@
             <input id="skill-import" placeholder="https://skills.sh/owner/repo/skill" spellcheck="false" />
             <button id="skill-import-btn" class="btn" type="button">importar</button>
           </div>
+          <div class="import-bar">
+            <input id="skill-search" placeholder="buscar skills en GitHub (ej. testing, react)" spellcheck="false" />
+            <button id="skill-search-btn" class="btn" type="button">buscar</button>
+          </div>
           <div id="skill-import-status" class="summary"></div>
+          <div id="skill-search-status" class="summary"></div>
+          <ul id="skill-search-results" class="providers"></ul>
           <ul id="skill-list" class="providers"></ul>
+          <details class="catalog">
+            <summary>sugeridas</summary>
+            <ul id="skill-catalog" class="providers"></ul>
+          </details>
         </div>
 
         <div class="panel ajustes-panel" data-panel="memoria">

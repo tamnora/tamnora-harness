@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parseSkillMarkdown, loadSkills, mergeSkills, buildSkillsPrompt, buildSkillsIndex } from '../src/skills/index.js';
 import { parseSkillRef } from '../src/skills/remote.js';
+import { SKILLS_CATALOG, skillCatalogEntry } from '../src/skills/catalog.js';
 
 test('parseSkillMarkdown reads frontmatter and body', () => {
   const parsed = parseSkillMarkdown(
@@ -75,4 +76,14 @@ test('buildSkillsIndex lists id + when without the body (progressive disclosure)
   assert.match(text, /usar en PRs/);
   assert.match(text, /skill\(\{ name \}\)/);
   assert.doesNotMatch(text, /SECRETO_BODY/);
+});
+
+test('el catálogo de skills trae cuerpo con frontmatter parseable', () => {
+  assert.ok(SKILLS_CATALOG.length > 0);
+  for (const entry of SKILLS_CATALOG) {
+    assert.match(entry.id, /^[a-z0-9][a-z0-9_-]*$/);
+    assert.ok(entry.body.trim().length > 0);
+  }
+  assert.equal(skillCatalogEntry('code-review').id, 'code-review');
+  assert.equal(skillCatalogEntry('nope'), null);
 });

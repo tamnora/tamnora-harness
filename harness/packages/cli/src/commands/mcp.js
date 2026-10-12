@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { loadConfig, buildMcpRegistry, mcpTransport } from '../lib/core.js';
+import { loadConfig, buildMcpRegistry, mcpTransport, Store, databasePath } from '../lib/core.js';
 import { parse } from '../lib/util.js';
 import { color } from '../ui/color.js';
 
@@ -8,6 +8,26 @@ const OPTIONS = {
   json: { type: 'boolean' },
   help: { type: 'boolean', short: 'h' },
 };
+
+/** Servidores de `tamnora.json` + los guardados desde la consola (gana la base). */
+function mergedServers(config, store) {
+  const fromConfig = Array.isArray(config.mcp) ? config.mcp : [];
+  const fromStore = store.listMcpServers().map((row) => ({
+    id: row.id,
+    name: row.name ?? row.id,
+    type: row.transport ?? 'stdio',
+    command: row.command ?? undefined,
+    args: Array.isArray(row.config?.args) ? row.config.args : [],
+    url: row.url ?? undefined,
+    env: row.config?.env ?? undefined,
+    inheritEnv: row.config?.inheritEnv === true,
+    enabled: row.enabled !== false,
+  }));
+  const byId = new Map();
+  for (const server of fromConfig) if (server?.id) byId.set(server.id, server);
+  for (const server of fromStore) byId.set(server.id, server);
+  return [...byId.values()].filter((server) => server.enabled !== false);
+}
 
 export async function mcpCommand(argv) {
   const { values } = parse(argv, OPTIONS);
@@ -18,11 +38,17 @@ export async function mcpCommand(argv) {
 
   const cwd = values.dir ? path.resolve(values.dir) : process.cwd();
   const config = await loadConfig(cwd);
-  const servers = Array.isArray(config.mcp) ? config.mcp : [];
+  const store = new Store(databasePath(cwd));
+  let servers;
+  try {
+    servers = mergedServers(config, store);
+  } finally {
+    store.close?.();
+  }
 
   if (!servers.length) {
     if (values.json) process.stdout.write(`${JSON.stringify({ servers: [] }, null, 2)}\n`);
-    else process.stdout.write(color.dim('No hay servidores MCP configurados en tamnora.json.\n'));
+    else process.stdout.write(color.dim('No hay servidores MCP habilitados (tamnora.json + consola).\n'));
     return 0;
   }
 
@@ -93,7 +119,8 @@ function safeTransport(server) {
 function printHelp() {
   console.log(`Uso: tamnora mcp [opciones]
 
-Conecta a los servidores MCP de tamnora.json y lista sus herramientas.
+Conecta a los servidores MCP habilitados (de tamnora.json y de la consola) y
+lista sus herramientas.
 
 Opciones:
   --dir <path>   Directorio del proyecto (tamnora.json)
