@@ -8,7 +8,9 @@ test('liveHistory saca al asesor y recorta hasta el cursor', () => {
     { id: 'b', role: 'assistant', name: 'advisor', content: 'charla' },
     { id: 'c', role: 'assistant', content: '2' },
     { id: 'd', role: 'user', content: '3' },
+    { id: 'e', role: 'assistant', name: 'advisor', mode: 'summary', content: 'resumen de lo hecho' },
   ];
+  // El consejo y el resumen del asesor nunca entran al contexto del modelo.
   assert.deepEqual(liveHistory(history).map((m) => m.id), ['a', 'c', 'd']);
   assert.deepEqual(liveHistory(history, 'a').map((m) => m.id), ['c', 'd']);
   // Cursor inexistente: no perdemos contexto, devolvemos todo (sin asesor).

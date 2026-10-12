@@ -155,6 +155,8 @@ no ejecuta JS; esto cubre las webs con JavaScript.
   (`agent/runAgent.js`) separa el texto que ve el modelo del `meta` que viaja en el
   evento `tool_result` (y se persiste en el run log). El contenido sigue siendo texto.
 - `preview_url` es solo del cliente: la consola abre la URL en la pestaña preview.
+  Si la consola corre en **otro dispositivo** y la URL es `127.0.0.1:puerto`, la
+  consola la traduce a acceso remoto (tailscale/túnel) antes de cargarla.
 
 ### Evaluacion
 
@@ -419,6 +421,35 @@ pnpm tamnora doctor            # verifica Node, casa, puerto, base y version nue
   matan el proceso que escucha; en la consola son `/port <puerto>` y
   `/portkill <puerto>` (`/kill` queda como alias).
 
+### Preview remoto (vista previa)
+
+La pestaña **preview** embebe un dev server. Si la consola corre en la misma
+maquina, `http://127.0.0.1:puerto` alcanza; si se accede **remoto** (tablet por
+tailscale), ese loopback apunta al dispositivo, así que hay que publicar el puerto.
+
+- **Provider** (`tamnora.json` -> `preview`): `tailscale` (default; privado, la
+  recomendacion), `tunnelmole` (tunel publico, se conserva solo aca) o `none`. Si
+  tailscale falla y `preview.fallback !== false`, cae a `tunnelmole`.
+- **Tailscale** (`startTailscalePreview`, `core/src/tunnel.js`): corre
+  `tailscale serve --bg --https=<preview.tailscalePort>` (default **8443**) al
+  puerto de dev y devuelve `https://<dns>:8443`. Usa un **puerto propio** para no
+  pisar el `serve` de la consola en 443, y el `stop` es **puntual**
+  (`tailscale serve --https=8443 off`): un `serve reset` borraria tambien el
+  bridge. El provider tailscale entra por loopback, asi que los guards locales
+  (`localOk`) siguen confiando.
+- **Endpoints** (`server/src/routes/preview.js`): `GET /api/preview` (tunel
+  activo), `POST /api/preview/tunnel { port, provider }` y `DELETE
+  /api/preview/tunnel`. La ruta guarda el tunel en memoria y lo expone en el
+  `GET`, asi el cliente **recupera la URL tras un reload** (iOS descarta la
+  pagina en background y antes se perdia). `POST`/`DELETE` piden conexion local
+  (o sesion si hay usuario); remoto solo se pueden exponer puertos de procesos
+  activos.
+- **Consola**: el selector de provider, el boton **tunel** (abre remoto al puerto
+  del input) y **cerrar** (`DELETE`) viven en el panel; el túnel activo aparece
+  como fila en la pestaña **procs** con *detener*. La URL y el tamaño elegido se
+  persisten en `localStorage`; el boton *preview* de un proc, y `preview_url`
+  cuando la URL es local, abren por tailscale/`tunel` si la consola es remota.
+
 ### Tareas programadas y deshacer
 
 - **Tareas programadas** (`core/src/schedule/cron.js` puro + `server/src/lib/scheduler.js`):
@@ -562,8 +593,11 @@ las frases son cortas y el MP3 ronda los 50-150 KB.
   en el PATH (`sendVoice`, `lib/ffmpeg.js`) y cae a MP3 (`sendAudio`) sin ffmpeg.
   Un fallo del TTS se loguea y no rompe el run.
 - Servicio no oficial: si todo empieza a dar 403, cambio de protocolo/token de
-  Edge (actualizar `EDGE_VERSION`/`TRUSTED_CLIENT_TOKEN`). Tope de texto por
-  sintesis: `MAX_TEXTO` (2000).
+  Edge (actualizar `EDGE_VERSION`/`TRUSTED_CLIENT_TOKEN`). Desde octubre de 2026
+  la sintesis se hace por `api.msedgeservices.com/tts/cognitiveservices/websocket/v1`
+  (Edge 155) con el token como `Ocp-Apim-Subscription-Key`; el host viejo
+  (`speech.platform.bing.com/edge/v1`) responde 403. La **lista de voces** sigue
+  en el host viejo. Tope de texto por sintesis: `MAX_TEXTO` (2000).
 - Voz default `es-AR-ElenaNeural` (`VOZ_POR_DEFECTO`), configurable desde la
   pestaña Voz o `PUT /api/tts/settings`.
 
@@ -591,9 +625,15 @@ persona y breve (`maxWords`, default 40).
 - Ajustes en `app.json` -> `advisor` (`enabled`, `code`, `explain`, `advice`, `summary`,
   `notes`, `maxWords`); pestaña **Asesor** de la consola o `GET/PUT
   /api/advisor/settings`; `POST /api/advisor/test` corre un ejemplo real.
-- La consola pinta una **tarjeta** (`addAdvisorCard`, distinta segun `kind`) y la
-  voz la narra si `tts.announce.advice` (o `tts.announce.summary` para el resumen)
-  esta activo.
+- La consola pinta una **tarjeta** (`addAdvisorCard`) con color y **etiqueta por
+  tipo** (`ADVISOR_KINDS`): `code` → *Cuidado!* (rojo), `explain` → *Importante!*
+  (azul), `advice` → *Consejo* (verde), `summary` → *Resumen* (gris); el borde
+  izquierdo y el fondo se tinen con el mismo color. La voz la narra si
+  `tts.announce.advice` (o `tts.announce.summary` para el resumen) esta activo.
+- El asesor es **solo de salida al usuario**: el consejo y el resumen se guardan
+  como mensajes `name:'advisor'`, y `liveHistory` (`core/src/agent/compact.js`)
+  los descarta antes de armar **cualquier** turno, asi que **nunca entran al
+  siguiente prompt** (test de regresion en `core/test/compact.test.js`).
 
 ## MCP
 

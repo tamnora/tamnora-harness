@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseTunnelmoleUrls, parseTailscaleStatus, startTunnel } from '../src/lib/tunnel.js';
+import { parseTunnelmoleUrls, parseTailscaleStatus, startTunnel, tailscalePreviewUrl } from '../src/lib/tunnel.js';
 import { qrTerminal } from '../src/lib/qr.js';
 
 test('parseTunnelmoleUrls extracts the https URL', () => {
@@ -30,6 +30,18 @@ test('parseTailscaleStatus marca desconectado sin DNSName', () => {
 
 test('startTunnel rechaza el proveedor retirado (relay)', async () => {
   await assert.rejects(() => startTunnel(4517, 'relay'), /no soportado/);
+});
+
+test('startTunnel con provider none no abre nada', async () => {
+  const tun = await startTunnel(4517, 'none', { preview: true });
+  assert.equal(tun.provider, 'none');
+  assert.equal(tun.url, '');
+});
+
+test('tailscalePreviewUrl usa el 8443 y omite el 443', () => {
+  assert.equal(tailscalePreviewUrl('pc.tailnet.ts.net'), 'https://pc.tailnet.ts.net:8443');
+  assert.equal(tailscalePreviewUrl('pc.tailnet.ts.net', 9000), 'https://pc.tailnet.ts.net:9000');
+  assert.equal(tailscalePreviewUrl('pc.tailnet.ts.net', 443), 'https://pc.tailnet.ts.net');
 });
 
 test('qrTerminal renders a block matrix for a URL', () => {

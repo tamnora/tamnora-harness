@@ -1540,11 +1540,15 @@ function userImages(content) {
     .filter(Boolean);
 }
 
-function advisorGlyph(kind) {
-  if (kind === 'code') return '⚠';
-  if (kind === 'explain') return 'ℹ';
-  if (kind === 'summary') return '✎';
-  return '✦';
+const ADVISOR_KINDS = {
+  code: { label: 'Cuidado!', glyph: '⚠' },
+  explain: { label: 'Importante!', glyph: 'ℹ' },
+  advice: { label: 'Consejo', glyph: '✦' },
+  summary: { label: 'Resumen', glyph: '✎' },
+};
+
+function advisorMeta(kind) {
+  return ADVISOR_KINDS[kind] || { label: 'Asesor', glyph: '✦' };
 }
 
 /** Tarjeta del asesor: una capa de comentario, no un mensaje del agente. */
@@ -1553,9 +1557,15 @@ function addAdvisorCard(container, { text, kind } = {}) {
   if (!clean || !container) return null;
   const exists = [...container.querySelectorAll('.advisor-text')].some((node) => node.textContent === clean);
   if (exists) return null;
-  const card = el('div', `advisor-card${kind ? ` advisor-${kind}` : ''}`);
+  const meta = advisorMeta(kind);
+  const klass = ADVISOR_KINDS[kind] ? ` advisor-${kind}` : '';
+  const card = el('div', `advisor-card${klass}`);
   const head = el('div', 'advisor-head');
-  head.append(el('span', 'advisor-glyph', advisorGlyph(kind)), el('span', 'advisor-title', 'asesor'));
+  head.append(
+    el('span', 'advisor-glyph', meta.glyph),
+    el('span', 'advisor-title', 'asesor'),
+    el('span', `advisor-badge advisor-badge-${kind || 'advice'}`, meta.label)
+  );
   card.append(head, el('div', 'advisor-text', clean));
   container.appendChild(card);
   return card;
@@ -2206,7 +2216,11 @@ function handleChatEvent(event, data, turn) {
     }
     if (turn.live && data.name === 'preview_url' && data.args?.url) {
       setExplorerMode('preview');
-      loadPreview(data.args.url);
+      // Desde otro dispositivo, 127.0.0.1 apunta al dispositivo: si el agente
+      // pidio una URL local, la publicamos por tailscale/tunel.
+      const port = isLocalHost() ? 0 : localPortOf(data.args.url);
+      if (port) openRemoteTunnel(port);
+      else loadPreview(data.args.url);
     }
   } else if (event === 'tool_result') {
     setActivity(turn.assistant(), 'thinking');
@@ -5523,6 +5537,7 @@ function refreshExplorerMode() {
   if (explorerMode === 'files') refreshExplorer();
   else if (explorerMode === 'procs') detectProcs();
   else if (explorerMode === 'git') refreshGit();
+  else if (explorerMode === 'preview') syncPreviewTunnel();
 }
 
 document.querySelectorAll('.xtab').forEach((tab) => tab.addEventListener('click', () => setExplorerMode(tab.dataset.xp)));
@@ -5575,14 +5590,73 @@ const previewTools = setupPreviewTools({
   teleport: true,
 });
 restorePreviewMax = () => previewTools.setMax(false);
-previewTools.applyDevice();
+
+const PREVIEW_URL_KEY = 'tamnora-preview-url';
+const PREVIEW_DEVICE_KEY = 'tamnora-preview-device';
+
+/** True si la consola corre en la misma maquina que el server (loopback). */
+function isLocalHost() {
+  const host = String(location.hostname || '').toLowerCase();
+  return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]' || host.endsWith('.localhost');
+}
+
+/** Puerto si la URL apunta a loopback (127.0.0.1/localhost/::1). */
+function localPortOf(url) {
+  const match = String(url ?? '').match(/^https?:\/\/(?:localhost|127(?:\.\d+){3}|\[::1\]):(\d+)/i);
+  return match ? Number(match[1]) : 0;
+}
+
+function setTunnelUi(tunnel) {
+  const closeBtn = $('#preview-close');
+  if (closeBtn) closeBtn.hidden = !tunnel;
+  if (tunnel) {
+    const why = tunnel.provider === 'tailscale' ? 'privado (tailscale)' : tunnel.provider ? tunnel.provider : '';
+    setPreviewStatus(`acceso remoto activo: ${tunnel.url}${why ? ` · ${why}` : ''}`);
+  }
+}
+
+async function syncPreviewTunnel({ load = false } = {}) {
+  const data = await api('/api/preview').catch(() => null);
+  const tunnel = data?.tunnel || null;
+  setTunnelUi(tunnel);
+  if (tunnel?.url && load) loadPreview(tunnel.url);
+  return tunnel;
+}
+
+/** Espera a que el server confirme el tunel si la respuesta del POST se corto. */
+async function pollPreviewTunnel(tries = 5, delayMs = 1200) {
+  for (let i = 0; i < tries; i++) {
+    const data = await api('/api/preview').catch(() => null);
+    if (data?.tunnel?.url) return data.tunnel;
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
+  return null;
+}
 
 function loadPreview(url) {
   const value = String(url ?? '').trim();
   if (!value) return setPreviewStatus('Poné una URL (p. ej. http://127.0.0.1:5173).', true);
   previewUrlInput.value = value;
   previewFrame.src = value;
+  storage.set(PREVIEW_URL_KEY, value);
   setPreviewStatus(`cargando ${value} …`);
+}
+
+/** Abre acceso remoto al puerto (tailscale privado o tunel publico). */
+async function openRemoteTunnel(port) {
+  const provider = $('#preview-provider')?.value || 'tailscale';
+  setPreviewStatus(`abriendo acceso remoto (${provider})…`);
+  const data = await api('/api/preview/tunnel', { method: 'POST', body: { port, provider } }).catch((e) => ({ error: e.message }));
+  if (data?.error) {
+    // La respuesta pudo cortarse (p. ej. la tablet en background): el server pudo
+    // haber abierto igual el tunel, asi que lo confirmamos antes de fallar.
+    const tunnel = await pollPreviewTunnel();
+    if (!tunnel) return setPreviewStatus(`error: ${data.error}`, true);
+    setTunnelUi(tunnel);
+    return loadPreview(tunnel.url);
+  }
+  setTunnelUi(data.tunnel);
+  loadPreview(data.tunnel.url);
 }
 
 $('#preview-open')?.addEventListener('click', () => loadPreview(previewUrlInput.value));
@@ -5595,16 +5669,29 @@ previewUrlInput?.addEventListener('keydown', (event) => {
 previewFrame?.addEventListener('load', () => {
   if (previewFrame.src) setPreviewStatus(previewFrame.src);
 });
-$('#preview-tunnel')?.addEventListener('click', async () => {
+$('#preview-tunnel')?.addEventListener('click', () => {
   const match = String(previewUrlInput.value).match(/:(\d+)/);
   const port = match ? Number(match[1]) : 0;
   if (!port) return setPreviewStatus('Poné una URL con puerto (p. ej. http://127.0.0.1:5173).', true);
-  setPreviewStatus('abriendo túnel público…');
-  const data = await api('/api/preview/tunnel', { method: 'POST', body: { port } }).catch((e) => ({ error: e.message }));
-  if (data?.error) return setPreviewStatus(`error: ${data.error}`, true);
-  loadPreview(data.tunnel.url);
-  setPreviewStatus(`túnel público: ${data.tunnel.url}`);
+  openRemoteTunnel(port);
 });
+$('#preview-close')?.addEventListener('click', async () => {
+  await api('/api/preview/tunnel', { method: 'DELETE' }).catch(() => null);
+  setTunnelUi(null);
+  setPreviewStatus('acceso remoto cerrado.');
+});
+$('#preview-device')?.addEventListener('change', (event) => storage.set(PREVIEW_DEVICE_KEY, event.target.value));
+
+// Restaurar lo tipeado y el tamano elegido: en la tablet la pagina se recarga
+// sola (iOS la descarta en background) y antes se perdia todo el estado.
+(function restorePreview() {
+  const savedDevice = storage.get(PREVIEW_DEVICE_KEY, '');
+  if (savedDevice && $('#preview-device')) $('#preview-device').value = savedDevice;
+  previewTools.applyDevice();
+  const savedUrl = storage.get(PREVIEW_URL_KEY, '');
+  if (savedUrl) previewUrlInput.value = savedUrl;
+  syncPreviewTunnel({ load: true });
+})();
 
 /* procs: deteccion y dev servers */
 
@@ -5646,7 +5733,6 @@ async function refreshProcs() {
   }
   if (!data.procs.length) {
     procsListEl.appendChild(el('li', 'muted', 'sin procesos corriendo'));
-    return;
   }
   for (const proc of data.procs) {
     const li = el('li', proc.running ? 'active' : '');
@@ -5658,11 +5744,42 @@ async function refreshProcs() {
     li.appendChild(main);
     const actions = el('div', 'pactions');
     actions.appendChild(button('logs', () => { selectedProc = proc.id; refreshProcLog(); }));
-    if (proc.port) actions.appendChild(button('preview', () => { setExplorerMode('preview'); loadPreview(`http://127.0.0.1:${proc.port}`); }));
+    if (proc.port) actions.appendChild(button('preview', () => openProcPreview(proc.port)));
     if (proc.running) actions.appendChild(button('detener', () => stopProc(proc.id), 'btn danger'));
     li.appendChild(actions);
     procsListEl.appendChild(li);
   }
+  await renderTunnelRow();
+}
+
+/** Fila del tunel activo: no es un proc (lo maneja la ruta preview), pero
+ * conviene verlo y poder cerrarlo aca. */
+async function renderTunnelRow() {
+  const data = await api('/api/preview').catch(() => null);
+  const tunnel = data?.tunnel;
+  if (!tunnel?.url) return;
+  const li = el('li', 'active');
+  const main = el('div', 'grow');
+  main.append(
+    el('div', '', `túnel → puerto ${tunnel.port}`),
+    el('div', 'pmeta', `${tunnel.provider || ''} · ${tunnel.url}`)
+  );
+  li.appendChild(main);
+  const actions = el('div', 'pactions');
+  actions.appendChild(button('preview', () => { setExplorerMode('preview'); loadPreview(tunnel.url); }));
+  actions.appendChild(
+    button('detener', async () => { await api('/api/preview/tunnel', { method: 'DELETE' }).catch(() => null); refreshProcs(); }, 'btn danger')
+  );
+  li.appendChild(actions);
+  procsListEl.appendChild(li);
+}
+
+/** Preview de un proc: local si la consola corre en la misma maquina, remoto
+ * (tailscale/tunel) si se accede desde otro dispositivo. */
+async function openProcPreview(port) {
+  setExplorerMode('preview');
+  if (isLocalHost()) return loadPreview(`http://127.0.0.1:${port}`);
+  return openRemoteTunnel(port);
 }
 
 async function startProc(chip) {

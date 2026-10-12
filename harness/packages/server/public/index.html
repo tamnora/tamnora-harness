@@ -270,7 +270,12 @@
             <div class="xp-bar">
               <input id="preview-url" placeholder="http://127.0.0.1:5173" spellcheck="false" />
               <button id="preview-open" class="btn" type="button">abrir</button>
-              <button id="preview-tunnel" class="btn" type="button" title="Abrir un túnel público al puerto (para el celular)">túnel</button>
+              <select id="preview-provider" title="cómo exponer el puerto para acceso remoto" aria-label="proveedor de acceso remoto">
+                <option value="tailscale">tailscale</option>
+                <option value="tunnelmole">público</option>
+              </select>
+              <button id="preview-tunnel" class="btn" type="button" title="Exponer el puerto para acceso remoto (tailscale privado o túnel público)">túnel</button>
+              <button id="preview-close" class="btn danger" type="button" hidden title="Cerrar el túnel/exposición remota">cerrar</button>
             </div>
             <div class="preview-tools">
               <select id="preview-device" title="tamaño de pantalla" aria-label="tamaño de pantalla">

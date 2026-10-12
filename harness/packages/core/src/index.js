@@ -138,8 +138,10 @@ export {
   probeTailscale,
   resetTailscaleServe,
   startTailscaleServe,
+  startTailscalePreview,
   startTunnelmole,
   startTunnel,
+  tailscalePreviewUrl,
   tunnelState,
   tunnelActive,
 } from './tunnel.js';

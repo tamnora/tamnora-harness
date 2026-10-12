@@ -184,8 +184,8 @@ export function parseTailscaleStatus(json) {
   return { dnsName, ipv4, connected: Boolean(dnsName) };
 }
 
-export async function startTailscaleServe(port, opts = {}) {
-  const log = opts.log ?? (() => {});
+/** DNSName del nodo si Tailscale esta instalado y conectado. */
+async function tailscaleDnsName() {
   let status;
   try {
     status = await runTailscale(['status', '--json']);
@@ -201,6 +201,18 @@ export async function startTailscaleServe(port, opts = {}) {
   if (!parsed.connected) {
     throw new Error('Tailscale no esta conectado. Inicia sesion con `tailscale up`.');
   }
+  return parsed.dnsName;
+}
+
+/** URL del handler HTTPS de `tailscale serve` (sin `:443`). */
+export function tailscalePreviewUrl(dnsName, httpsPort = 8443) {
+  const port = Number(httpsPort) || 8443;
+  return `https://${dnsName}${port === 443 ? '' : `:${port}`}`;
+}
+
+export async function startTailscaleServe(port, opts = {}) {
+  const log = opts.log ?? (() => {});
+  const dnsName = await tailscaleDnsName();
   const backend = `http://127.0.0.1:${port}`;
   try {
     await runTailscale(['serve', '--bg', backend], { timeoutMs: 30000 });
@@ -211,7 +223,7 @@ export async function startTailscaleServe(port, opts = {}) {
       throw new Error(`no pude publicar con \`tailscale serve\`: ${first.message}`);
     }
   }
-  const url = `https://${parsed.dnsName}`;
+  const url = `https://${dnsName}`;
   log(`tailscale: ${url} -> ${backend}`);
   return {
     url,
@@ -220,6 +232,34 @@ export async function startTailscaleServe(port, opts = {}) {
     child: null,
     probeUrl: `${url}/api/health`,
     stop: () => runTailscale(['serve', 'reset']).catch(() => {}),
+  };
+}
+
+/**
+ * Publica un puerto de dev en el tailnet para el panel de vista previa, en un
+ * puerto HTTPS propio (default 8443) para NO pisar el `serve` de la consola en
+ * 443. El `stop` es puntual (`--https=<p> off`): un `serve reset` borraria
+ * tambien el bridge de la consola.
+ */
+export async function startTailscalePreview(port, opts = {}) {
+  const log = opts.log ?? (() => {});
+  const httpsPort = Number(opts.httpsPort) || 8443;
+  const dnsName = await tailscaleDnsName();
+  const backend = `http://127.0.0.1:${port}`;
+  try {
+    await runTailscale(['serve', '--bg', `--https=${httpsPort}`, backend], { timeoutMs: 30000 });
+  } catch (error) {
+    throw new Error(`no pude publicar la vista previa con \`tailscale serve\`: ${error.message}`);
+  }
+  const url = tailscalePreviewUrl(dnsName, httpsPort);
+  log(`tailscale (preview): ${url} -> ${backend}`);
+  return {
+    url,
+    provider: 'tailscale',
+    port,
+    pid: 0,
+    child: null,
+    stop: () => runTailscale(['serve', `--https=${httpsPort}`, 'off']).catch(() => {}),
   };
 }
 
@@ -234,11 +274,17 @@ export function resetTailscaleServe() {
   return runTailscale(['serve', 'reset'], { timeoutMs: 30000 });
 }
 
-/** Devuelve { url, provider, pid, stop }. provider 'none' no abre nada. */
+/**
+ * Devuelve { url, provider, pid, stop }. provider 'none' no abre nada.
+ * `opts.preview` usa el `serve` de un puerto HTTPS propio (8443) para no pisar el
+ * bridge de la consola en 443.
+ */
 export async function startTunnel(port, provider = 'tunnelmole', opts = {}) {
   const p = String(provider || 'tunnelmole').toLowerCase();
   if (p === 'none' || p === 'off' || p === '') return { url: '', provider: 'none', pid: 0, stop: () => {} };
-  if (p === 'tailscale' || p === 'ts') return startTailscaleServe(port, opts);
+  if (p === 'tailscale' || p === 'ts') {
+    return opts.preview ? startTailscalePreview(port, opts) : startTailscaleServe(port, opts);
+  }
   if (p === 'tunnelmole' || p === 'tmole') return startTunnelmole(port, opts);
   throw new Error(`proveedor de tunel no soportado: ${provider}`);
 }

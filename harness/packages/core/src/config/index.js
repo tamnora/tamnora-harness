@@ -23,7 +23,7 @@ export const DEFAULT_CONFIG = {
   mcp: [],
   server: { host: '127.0.0.1', port: 4517 },
   processes: { enabled: true, allow: [] },
-  preview: { provider: 'tunnelmole' },
+  preview: { provider: 'tailscale', tailscalePort: 8443, fallback: true },
   telegram: { token: '', allowedChatIds: [] },
   agents: { maxRounds: 6 },
 };
