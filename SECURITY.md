@@ -35,6 +35,14 @@ asi que se lo debe tratar como codigo con acceso a tu usuario.
   servidores de confianza. Un tool tipo `get-env` no puede leer tus secretos del
   shell, y los resultados MCP se **redactan** (`redactSecrets`) por si devuelven un
   token. No pases credenciales en los argumentos de las tools: van por `env`.
+- **Tools locales y `bash`**: `bash` corre en tu maquina como tu usuario, asi que
+  hay un piso de seguridad que **no se puede saltear** ni con `bash: "allow"` ni
+  con `--yes`: los comandos catastroficos (`rm -rf /`/`~`, fork bomb, `mkfs`,
+  `dd of=/dev/`, formatear/borrar una unidad) quedan **denegados**, y los
+  irreversibles (`rm -rf *`/`.`, `git push --force`, `git reset --hard`,
+  `git clean -f`) al menos `ask`. Ademas el shell y los `git` locales **no heredan**
+  las variables con nombre de credencial (`scrubEnv` quita `*_API_KEY`, `*_TOKEN`,
+  `*PASSWORD`, ...), asi que `env`/`printenv` no filtran tus claves del proceso.
 
 ## Buenas practicas
 

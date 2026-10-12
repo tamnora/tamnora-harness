@@ -5,6 +5,44 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [Unreleased]
+
+### Agregado
+
+- **UI interactiva**: el agente pide un **formulario** (`ask_user`), ofrece
+  **botones** (`offer_choices`) o muestra un **checklist** (`show_plan`); la
+  consola los renderiza (el formulario pausa el turno, los botones se mandan como
+  mensaje, el checklist tiene estado) y los reconstruye al recargar la sesión.
+- **MCP con carga diferida**: cuando hay muchas tools, se expone un índice y un
+  router `mcp_call` en vez de inyectar todos los esquemas (`mcpMode` `auto` /
+  `eager` / `lazy`; `mcpPinned` fija tools o servidores). Ajustes → MCP muestra
+  modo, fijas y conteo en contexto.
+- **Catálogo y búsqueda de MCP y skills**: catálogo curado en "sugeridos" (se
+  agregan deshabilitados) y búsqueda en el registro oficial de MCP y en GitHub. El
+  agente suma `search_mcp` / `install_mcp` y `search_skills` / `install_skill`.
+- **Preview remoto**: la pestaña preview publica el dev server por Tailscale
+  (`tailscale serve --https=8443`) para verlo desde otro dispositivo.
+
+### Cambiado
+
+- **Voz (Edge)**: la síntesis usa el host nuevo
+  (`api.msedgeservices.com/.../websocket/v1`) con el token como
+  `Ocp-Apim-Subscription-Key`; el host viejo respondía 403.
+- **Asesor**: la tarjeta cambia de color y etiqueta según el tipo
+  (código / explicación / consejo / resumen).
+
+### Seguridad
+
+- **Tools MCP por permisos**: ahora pasan por el mismo control que las locales
+  (default `ask`); antes se ejecutaban sin consultar. Se habilita por tool con
+  `permissions: { "mcp__...": "allow" }`.
+- **Endurecimiento de `bash`**: piso de seguridad que **deniega** los comandos
+  catastróficos aunque la política sea `allow` o `--yes` (`rm -rf /`/`~`, fork
+  bomb, `mkfs`, `dd of=/dev/`, formatear/borrar una unidad) y marca como `ask` los
+  irreversibles (`git push --force`, `git reset --hard`, `git clean -f`).
+- **Scrub de entorno**: `bash` y los `git` locales ya no heredan las variables con
+  nombre de credencial (`*_API_KEY`, `*_TOKEN`, `*PASSWORD`, ...).
+
 ## [0.17.0] - 2026-10-11
 
 ### Cambios

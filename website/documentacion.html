@@ -68,6 +68,7 @@
               <a href="#automatizacion">Tareas y deshacer</a>
               <a href="#contexto">Contexto y costo</a>
               <a href="#extensible">Hooks y plugins</a>
+              <a href="#ui-interactiva">UI interactiva</a>
               <a href="#tools">Tools y permisos</a>
               <a href="#mcp">MCP</a>
               <a href="#evaluacion">Evaluación</a>
@@ -342,6 +343,28 @@ daily 09:00       # todos los días a las 9
 };</code></pre>
               </section>
 
+              <!-- UI interactiva -->
+              <section class="doc-section" id="ui-interactiva">
+                <h2>UI interactiva</h2>
+                <p>
+                  El agente no numera preguntas en el texto: cuando necesita que decidas
+                  algo, usa un <strong>componente</strong> que la consola dibuja. Los tres se
+                  renderizan en vivo y se reconstruyen al recargar la sesión.
+                </p>
+                <ul class="checklist">
+                  <li><strong>Formulario</strong> (<code class="inline">ask_user</code>):
+                    pausa el turno y devuelve las respuestas (texto, textarea, select o
+                    confirmar). En Telegram/CLI cae a una pregunta en prosa; también está
+                    disponible en modo <code class="inline">plan</code>.</li>
+                  <li><strong>Botones</strong> (<code class="inline">offer_choices</code>):
+                    opciones tappables para bifurcaciones rápidas (A/B/C). No pausa el turno:
+                    al tocar una, se manda como tu mensaje.</li>
+                  <li><strong>Checklist</strong> (<code class="inline">show_plan</code>):
+                    pasos con estado <code class="inline">pending</code>/<code class="inline">active</code>/<code class="inline">done</code>;
+                    es de solo lectura y el agente lo reemite para actualizarlo.</li>
+                </ul>
+              </section>
+
               <!-- Tools y permisos -->
               <section class="doc-section" id="tools">
                 <h2>Tools y permisos</h2>
@@ -356,12 +379,25 @@ daily 09:00       # todos los días a las 9
                   <code class="inline">list</code>, <code class="inline">glob</code>,
                   <code class="inline">grep</code>, <code class="inline">write</code>,
                   <code class="inline">edit</code>, <code class="inline">bash</code>,
-                  <code class="inline">fetch_url</code>, las de Git
+                  <code class="inline">fetch_url</code>, las de interfaz interactiva
+                  (<code class="inline">ask_user</code>, <code class="inline">offer_choices</code>,
+                  <code class="inline">show_plan</code>), las de Git
                   (<code class="inline">git_status</code>, <code class="inline">git_diff</code>,
                   <code class="inline">git_log</code>, <code class="inline">git_commit</code>) y las
                   de conocimiento (<code class="inline">memory</code>, <code class="inline">skill</code>).
                   <code class="inline">fetch_url</code> convierte HTML a texto y avisa cuando un
                   sitio exige JavaScript o está detrás de Cloudflare.
+                </p>
+                <p>
+                  <code class="inline">bash</code> está <strong>endurecido</strong>: un piso de
+                  seguridad <strong>deniega</strong> los comandos catastróficos
+                  (<code class="inline">rm -rf /</code>/<code class="inline">~</code>, fork bomb,
+                  <code class="inline">mkfs</code>, <code class="inline">dd of=/dev/</code>,
+                  formatear/borrar una unidad) aunque la política sea
+                  <code class="inline">allow</code>, marca como <code class="inline">ask</code> los
+                  irreversibles (<code class="inline">git push --force</code>,
+                  <code class="inline">git reset --hard</code>) y el shell <strong>no hereda</strong>
+                  las variables con nombre de credencial (no filtra tus API keys).
                 </p>
                 <pre class="code"><code data-lang="bash"># Limitar las tools disponibles
 tamnora run "buscá TODOs" --tools read,list,grep
@@ -404,6 +440,19 @@ tamnora run "..." --yes</code></pre>
                   (<code class="inline">"KEY": "env:VAR"</code>). Sus resultados pasan por
                   <code class="inline">redactSecrets</code>, que tapa tokens; para un servidor de
                   confianza que necesite el entorno completo, <code class="inline">inheritEnv: true</code>.
+                </p>
+                <p>
+                  Con <strong>muchas</strong> tools, el harness las carga de forma
+                  <strong>diferida</strong>: en vez de inyectar todos los esquemas, expone un
+                  <strong>índice</strong> y una tool router
+                  <code class="inline">mcp_call({ tool, args })</code>, dejando solo las
+                  &ldquo;calientes&rdquo; con esquema completo. Se ajusta con
+                  <code class="inline">mcpMode</code> (<code class="inline">auto</code> ·
+                  <code class="inline">eager</code> · <code class="inline">lazy</code>) y
+                  <code class="inline">mcpPinned</code> en Ajustes → MCP (que además muestra el
+                  conteo en contexto). Las tools MCP pasan por los <strong>mismos permisos</strong>
+                  que las locales (default <code class="inline">ask</code>): habilitalas por tool
+                  con <code class="inline">permissions: { "mcp__postgres__query": "allow" }</code>.
                 </p>
                 <p>
                   Para webs con JavaScript o Cloudflare (que <code class="inline">fetch_url</code>

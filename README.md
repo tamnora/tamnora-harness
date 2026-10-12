@@ -22,8 +22,11 @@ con TUI, consola web, tools locales, MCP y evaluacion de modelos.
   que se inyectan solo cuando el agente toca el archivo.
 - **Automatizacion**: tareas programadas (`every`, `daily`, cron) que corren solas
   y **deshacer** un turno (restaura los archivos a como estaban).
-- **Contexto y costo**: skills on-demand, auto-compactacion, `max_tokens` por ronda
-  y prompt caching.
+- **Contexto y costo**: skills on-demand, MCP con **carga diferida** (índice +
+  router `mcp_call`), auto-compactacion, `max_tokens` por ronda y prompt caching.
+- **UI interactiva**: el agente pide un **formulario** (`ask_user`), ofrece
+  **botones** (`offer_choices`) o muestra un **checklist** (`show_plan`); la
+  consola los renderiza.
 - **Plataforma**: hooks y plugins locales (`.tamnora/hooks`, `.tamnora/plugins`).
 
 ## Instalacion
@@ -154,6 +157,20 @@ menu "mas" (los tres puntitos). En el chat:
   archivo; con **deshacer cambios** (menú `⋮` de cada respuesta) se restauran los
   archivos y se borra el turno del historial.
 
+### UI interactiva
+
+El agente no numera preguntas en el texto: cuando necesita decidir algo, usa un
+componente que la consola dibuja.
+
+- **Formulario** (`ask_user`): pausa el turno y devuelve las respuestas (texto,
+  textarea, select o confirmar). En Telegram/CLI cae a una pregunta en prosa.
+- **Botones** (`offer_choices`): opciones tappables; al tocar una se manda como tu
+  mensaje (bifurcaciones A/B/C). No pausa el turno.
+- **Checklist** (`show_plan`): pasos con estado (`pending`/`active`/`done`); es de
+  solo lectura y el agente lo reemite para actualizarlo.
+
+Los tres se renderizan en vivo y se reconstruyen al recargar la consola.
+
 ### Contexto y costo
 
 - **Skills on-demand**: en vez de inyectar todas las skills, el prompt lleva un
@@ -269,13 +286,30 @@ Los MCP stdio **no heredan `process.env`**: reciben un baseline minimo mas el
 (ver [`SECURITY.md`](SECURITY.md)). Para un servidor de confianza que necesite el
 entorno completo, `"inheritEnv": true`.
 
+Cuando hay **muchas** tools MCP, el harness no inyecta todos los esquemas en cada
+turno: expone un **indice** y una tool router `mcp_call({ tool, args })`, y deja
+solo las "calientes" con esquema completo (`mcpMode`: `auto` | `eager` | `lazy`;
+`mcpPinned` fija tools o servidores enteros). Ademas, las tools MCP pasan por los
+**mismos permisos** que las locales (default `ask`): se habilita por tool con
+`permissions: { "mcp__postgres__query": "allow" }`. Se ajustan en Ajustes → MCP.
+
+Desde Ajustes → MCP tambien hay un **catalogo de sugeridos** y busqueda en el
+registro oficial; se agregan deshabilitados y los prendes cuando quieras.
+
 ## Tools
 
 Tools locales confinadas al workspace (`read`, `list`, `glob`, `grep`, `write`,
 `edit`, `bash`, `fetch_url`), de navegador (`screenshot`, `console_errors`,
-`preview_url`), de voz (`speak`), de Git (`git_status`, `git_diff`, `git_log`,
+`preview_url`), de voz (`speak`), de interfaz interactiva (`ask_user`,
+`offer_choices`, `show_plan`), de Git (`git_status`, `git_diff`, `git_log`,
 `git_commit`) y de conocimiento (`memory`, `skill`), con permisos
 `allow`/`ask`/`deny` por tool o por patron.
+
+`bash` esta **endurecido**: un piso de seguridad **deniega** los comandos
+catastroficos (`rm -rf /`/`~`, fork bomb, `mkfs`, `dd of=/dev/`, formatear/borrar
+una unidad) aunque la politica sea `allow`, marca como `ask` los irreversibles
+(`git push --force`, `git reset --hard`) y el shell **no hereda** las variables con
+nombre de credencial (`scrubEnv`), asi que no filtra tus API keys.
 
 `fetch_url` lee URLs (HTML a texto) y avisa cuando un sitio exige JavaScript o
 esta detras de Cloudflare; para esos casos las tools `screenshot` / `console_errors`

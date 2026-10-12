@@ -56,6 +56,7 @@
           <div class="tabs-shell" data-tabs>
             <div class="tab-list" role="tablist" aria-label="Áreas del harness">
               <button class="tab-btn is-active" type="button" data-tab="agente">Agente</button>
+              <button class="tab-btn" type="button" data-tab="ui">UI interactiva</button>
               <button class="tab-btn" type="button" data-tab="tools">Tools</button>
               <button class="tab-btn" type="button" data-tab="mcp">MCP</button>
               <button class="tab-btn" type="button" data-tab="server">Server</button>
@@ -97,6 +98,34 @@
               </div>
             </div>
 
+            <!-- UI interactiva -->
+            <div class="tab-panel" data-panel="ui">
+              <div class="panel-card">
+                <div>
+                  <h3>El agente pide, la consola dibuja</h3>
+                  <p>
+                    Cuando el agente necesita que decidas algo, no numera preguntas en el
+                    texto: usa un componente que la consola renderiza en vivo.
+                  </p>
+                  <ul class="checklist">
+                    <li><strong>Formulario</strong> (<code class="inline">ask_user</code>): pausa el turno y devuelve tus respuestas (texto, textarea, select, confirmar).</li>
+                    <li><strong>Botones</strong> (<code class="inline">offer_choices</code>): opciones tappables para bifurcaciones A/B/C; al tocar una se manda como tu mensaje.</li>
+                    <li><strong>Checklist</strong> (<code class="inline">show_plan</code>): pasos con estado <code class="inline">pending</code>/<code class="inline">active</code>/<code class="inline">done</code>.</li>
+                    <li>Se reconstruyen al recargar la sesión y, en Telegram/CLI, caen a una pregunta en prosa.</li>
+                  </ul>
+                </div>
+                <div class="terminal" aria-hidden="true">
+                  <div class="terminal-bar"><i></i><i></i><i></i></div>
+                  <div class="t-line c-muted">$ tamnora run "reorganizá el proyecto"</div>
+                  <div class="t-line c-info">ask_user · "¿cómo lo estructuro?"</div>
+                  <div class="t-line">→ [ ] por capas  [ ] por features</div>
+                  <div class="t-line c-ok">✓ respuesta: por features</div>
+                  <div class="t-line c-info">show_plan · 3 pasos</div>
+                  <div class="t-line c-ok">✓ [x] crear carpetas  [~] mover archivos</div>
+                </div>
+              </div>
+            </div>
+
             <!-- Tools -->
             <div class="tab-panel" data-panel="tools">
               <div class="panel-card">
@@ -111,6 +140,7 @@
                     <li><code class="inline">write</code> y <code class="inline">edit</code> devuelven un diff que la consola colorea.</li>
                     <li><code class="inline">fetch_url</code> lee URLs (HTML→texto) y <code class="inline">git_status</code> / <code class="inline">git_diff</code> / <code class="inline">git_log</code> / <code class="inline">git_commit</code> cubren Git.</li>
                     <li>Permisos <code class="inline">allow</code> / <code class="inline">ask</code> / <code class="inline">deny</code> por tool o por patrón.</li>
+                    <li><strong><code class="inline">bash</code> endurecido</strong>: un piso deniega los comandos catastróficos aunque la política sea <code class="inline">allow</code>, y el shell no hereda tus variables con credenciales.</li>
                   </ul>
                 </div>
                 <div class="terminal" aria-hidden="true">
@@ -139,6 +169,8 @@
                     <li>Tools expuestas como <code class="inline">mcp__servidor__tool</code>.</li>
                     <li>Recursos y prompts (<code class="inline">list_resources</code>, <code class="inline">get_prompt</code>) y reconexión de stdio.</li>
                     <li><strong>Entorno confinado</strong>: los MCP stdio no heredan <code class="inline">process.env</code>; los secretos van por <code class="inline">env</code> (<code class="inline">env:VAR</code>) y los resultados se redactan.</li>
+                    <li><strong>Carga diferida</strong> con muchas tools: índice + router <code class="inline">mcp_call</code> (<code class="inline">mcpMode</code>/<code class="inline">mcpPinned</code>); el conteo en contexto se ve en Ajustes → MCP.</li>
+                    <li>Las tools MCP pasan por los mismos <strong>permisos</strong> que las locales (default <code class="inline">ask</code>); se habilita por tool en <code class="inline">permissions</code>.</li>
                   </ul>
                 </div>
                 <div class="terminal" aria-hidden="true">
@@ -376,9 +408,18 @@
             <article class="feature-card" data-reveal data-delay="90">
               <div class="icon">⧉</div>
               <h3>MCP</h3>
-              <p>Servidores HTTP o stdio cuyas tools, recursos y prompts se
-                integran en la misma conversación.</p>
+              <p>Servidores HTTP o stdio cuyas tools, recursos y prompts se integran en la
+                misma conversación; con muchas tools se cargan de forma <strong>diferida</strong>
+                (índice + router <code>mcp_call</code>).</p>
               <div class="tags"><span class="tag">mcp</span><span class="tag">stdio</span></div>
+            </article>
+
+            <article class="feature-card" data-reveal data-delay="180">
+              <div class="icon">▢</div>
+              <h3>UI interactiva</h3>
+              <p>El agente pide un <strong>formulario</strong>, ofrece <strong>botones</strong> o
+                muestra un <strong>checklist</strong>; la consola los dibuja en vivo.</p>
+              <div class="tags"><span class="tag">ask_user</span><span class="tag">show_plan</span></div>
             </article>
 
             <article class="feature-card" data-reveal data-delay="180">
@@ -469,7 +510,7 @@
         <div class="container">
           <div class="stats">
             <div class="stat" data-reveal>
-              <b data-count="16">16</b>
+              <b data-count="19">19</b>
               <span>Tools locales</span>
             </div>
             <div class="stat" data-reveal data-delay="90">
