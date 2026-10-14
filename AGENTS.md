@@ -323,6 +323,13 @@ pnpm tamnora doctor            # verifica Node, casa, puerto, base y version nue
   (evento `usage`) y las acciones del mensaje (copiar/regenerar/editar/borrar) se
   agrupan en un menú `⋮`. La vista previa maximizada se mueve a `body` para
   cubrir toda la pantalla.
+- **Comandos `/` y `!`**: al ejecutar un comando el input se **limpia de una**
+  (algunos tardan: `compactar`, `resumir`), asi no queda el texto escrito mientras
+  corren. `/compact` deja una **tarjeta** (`contexto compactado`) con el resumen en
+  **markdown con secciones fijas** (`## Estado`, `## Decisiones`, `## Archivos y
+  cambios`, `## Hallazgos`, `## Pendientes`). La instruccion vive en
+  `COMPACT_INSTRUCTION` (`core/src/agent/compact.js`) y la comparte la
+  auto-compactacion.
 - **Entrada del chat**: si el agente esta trabajando, lo que se envia queda en
   una **cola** visible (`#chat-queue`) y se procesa solo al terminar el turno
   (`drainQueue`). Para cortarlo y mandar el mensaje **ya**, el boton de

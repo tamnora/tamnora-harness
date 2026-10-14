@@ -5,6 +5,20 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Cambiado
+
+- **Resumen de compactación con formato**: `/compact` y la auto-compactación ahora
+  producen **markdown con secciones fijas** (`Estado`, `Decisiones`, `Archivos y
+  cambios`, `Hallazgos`, `Pendientes`) y la tarjeta lo **renderiza** (títulos y
+  bullets con estilo, sin `#`/`**` crudos).
+
+### Corregido
+
+- **Consola**: al ejecutar un comando (`/…`) el input se **limpia de inmediato**,
+  sin quedar escrito mientras el comando tarda (p. ej. `compactar`).
+
 ## [0.20.0] - 2026-10-14
 
 ### Agregado

@@ -317,6 +317,7 @@ daily 09:00       # todos los días a las 9
                 <ul class="checklist">
                   <li><strong>Skills on-demand</strong>: menos tokens por turno (índice + carga del cuerpo solo cuando aplica).</li>
                   <li><strong>Auto-compactación</strong>: si el historial no entra en el contexto del modelo, se resume lo viejo y se sigue con el resumen + lo reciente, sin borrar nada.</li>
+                  <li><strong>Compactación manual</strong> (<code class="inline">/compact</code>): deja una tarjeta <em>contexto compactado</em> con el resumen en markdown y secciones fijas (<code class="inline">Estado</code>, <code class="inline">Decisiones</code>, <code class="inline">Archivos y cambios</code>, <code class="inline">Hallazgos</code>, <code class="inline">Pendientes</code>).</li>
                   <li><strong><code class="inline">max_tokens</code> por ronda</strong> (<code class="inline">maxOutputTokens</code>): limitá la salida de cada respuesta.</li>
                   <li><strong>Prompt caching</strong> opt-in (<code class="inline">promptCaching</code>): <code class="inline">cache_control</code> en Anthropic y <code class="inline">prompt_cache_key</code> en OpenAI.</li>
                 </ul>

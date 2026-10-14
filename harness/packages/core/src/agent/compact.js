@@ -4,7 +4,12 @@
 import { estimateTokens } from './context.js';
 
 export const COMPACT_INSTRUCTION =
-  'Resumí la conversación en un texto conciso que preserve decisiones tomadas, archivos tocados, hallazgos y el estado actual, para poder continuar el trabajo sin el historial completo.';
+  'Resumí la conversación para poder continuar el trabajo sin el historial completo. ' +
+  'Devolvé SOLO markdown, en español, conciso, sin introducción ni cierre, usando estas secciones ' +
+  '(omití las que queden vacías): "## Estado" (dónde quedó el trabajo, en 1-3 frases), "## Decisiones", ' +
+  '"## Archivos y cambios" (un bullet por archivo, con la forma `path: qué cambió`), "## Hallazgos" ' +
+  '(causas, gotchas o descubrimientos relevantes) y "## Pendientes" (lo que falta o el próximo paso). ' +
+  'Usá bullets "-" en las listas.';
 
 export const SUMMARY_INSTRUCTION =
   'Resumí la conversación para la persona: qué se pidió, qué se hizo, decisiones tomadas, archivos o comandos relevantes y el estado actual. Sé claro y conciso, en español, sin markdown pesado.';

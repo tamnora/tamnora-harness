@@ -2094,7 +2094,6 @@ dialog.modal::backdrop { background: rgba(24, 22, 16, 0.55); backdrop-filter: bl
   margin-top: 10px;
   padding-left: 12px;
   border-left: 2px dashed var(--border);
-  white-space: pre-wrap;
   word-break: break-word;
   color: var(--text);
   line-height: 1.5;

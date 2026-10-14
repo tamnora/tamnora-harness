@@ -1786,7 +1786,11 @@ function addCompactCard(container, { text, label = 'contexto compactado' } = {})
   const card = el('div', 'compact-card');
   card.append(el('div', 'compact-rule', label));
   const clean = String(text ?? '').trim();
-  if (clean) card.append(el('div', 'compact-text', clean));
+  if (clean) {
+    const body = el('div', 'compact-text text');
+    body.innerHTML = renderMarkdown(clean);
+    card.append(body);
+  }
   container.appendChild(card);
   return card;
 }
@@ -2838,11 +2842,12 @@ async function sendMessage() {
   if (input.startsWith('/') && !images.length) {
     const name = input.slice(1).split(/\s+/)[0].toLowerCase();
     const arg = input.slice(1 + name.length).trim();
+    // Limpiamos el input de una: hay comandos lentos (compactar, resumir) y no
+    // queremos dejar el comando escrito mientras corren.
+    chatInput.value = '';
+    onChatInputChanged();
     const outcome = await runCommand(name, arg);
-    if (!outcome || outcome.handled) {
-      chatInput.value = '';
-      return;
-    }
+    if (!outcome || outcome.handled) return;
     input = outcome.input ?? input;
   }
   if (!input && !images.length) return;
