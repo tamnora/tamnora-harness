@@ -48,7 +48,7 @@ async function summarize(ctx, session, messages, instruction, previous) {
 
 /** Resumen no destructivo de toda la sesión (no toca el historial). */
 export async function summarizeSession(ctx, session, instruction) {
-  const messages = ctx.store.getMessages(session.id);
+  const messages = liveHistory(ctx.store.getMessages(session.id));
   if (!messages.length) return { error: 'La sesión no tiene mensajes para resumir.', status: 400 };
   const resolved = providerFor(ctx, session);
   if (resolved.error) return resolved;
@@ -57,6 +57,31 @@ export async function summarizeSession(ctx, session, instruction) {
   if (!summary) return { error: 'El modelo no devolvió un resumen.', status: 502 };
   ctx.hooks?.dispatch({ type: 'session.compacted', sessionId: session.id, summary });
   return { summary };
+}
+
+/**
+ * Compactación manual (/compact): resume el historial vigente y manda al modelo
+ * `meta.summary` + lo posterior al corte (`meta.summaryCursor`).
+ *
+ * A diferencia de la auto-compactación, deja una **marca visible** (un mensaje
+ * `name:'compact'`) en el punto del corte, para que la consola siga mostrando el
+ * historial completo en pantalla sin perderlo. Ese mensaje no entra al contexto
+ * del modelo (`liveHistory` lo excluye; el resumen ya viaja como system).
+ */
+export async function compactSession(ctx, session) {
+  const messages = ctx.store.getMessages(session.id);
+  const live = liveHistory(messages, session.meta?.summaryCursor ?? null);
+  if (!live.length) return { error: 'La sesión no tiene mensajes para compactar.', status: 400 };
+  const resolved = providerFor(ctx, session);
+  if (resolved.error) return resolved;
+  ctx.hooks?.dispatch({ type: 'session.compacting', sessionId: session.id, messages: live.length });
+  const summary = await summarize(ctx, session, live, COMPACT_INSTRUCTION, session.meta?.summary);
+  if (!summary) return { error: 'El modelo no devolvió un resumen.', status: 502 };
+  const cursor = live.at(-1)?.id ?? null;
+  ctx.store.addMessage(session.id, { role: 'assistant', name: 'compact', mode: 'compact', content: summary });
+  ctx.store.touchSession(session.id, { meta: { summary, summaryCursor: cursor } });
+  ctx.hooks?.dispatch({ type: 'session.compacted', sessionId: session.id, summary });
+  return { summary, cursor };
 }
 
 /**

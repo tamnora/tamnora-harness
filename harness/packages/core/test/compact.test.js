@@ -2,15 +2,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { liveHistory, planCompaction } from '../src/agent/compact.js';
 
-test('liveHistory saca al asesor y recorta hasta el cursor', () => {
+test('liveHistory saca al asesor y la marca de compactación, y recorta hasta el cursor', () => {
   const history = [
     { id: 'a', role: 'user', content: '1' },
     { id: 'b', role: 'assistant', name: 'advisor', content: 'charla' },
     { id: 'c', role: 'assistant', content: '2' },
     { id: 'd', role: 'user', content: '3' },
     { id: 'e', role: 'assistant', name: 'advisor', mode: 'summary', content: 'resumen de lo hecho' },
+    { id: 'f', role: 'assistant', name: 'compact', mode: 'compact', content: 'resumen de contexto' },
   ];
-  // El consejo y el resumen del asesor nunca entran al contexto del modelo.
+  // El consejo, el resumen del asesor y la marca de compactación nunca entran
+  // al contexto del modelo.
   assert.deepEqual(liveHistory(history).map((m) => m.id), ['a', 'c', 'd']);
   assert.deepEqual(liveHistory(history, 'a').map((m) => m.id), ['c', 'd']);
   // Cursor inexistente: no perdemos contexto, devolvemos todo (sin asesor).

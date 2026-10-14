@@ -2372,7 +2372,7 @@ test('stores and injects the session goal', async () => {
   }
 });
 
-test('compact summarizes the session and clears its messages', async () => {
+test('compact summarizes and keeps the history with a marker', async () => {
   const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-compact-'));
   let compacting = false;
   const provider = {
@@ -2400,9 +2400,13 @@ test('compact summarizes the session and clears its messages', async () => {
       await fetch(`${base}/api/sessions/${id}/compact`, { method: 'POST', headers: json })
     ).json();
     assert.equal(compact.summary, 'RESUMEN FINAL');
+    assert.ok(compact.cursor, 'debe devolver el cursor de compactación');
 
     const detail = await (await fetch(`${base}/api/sessions/${id}`)).json();
-    assert.deepEqual(detail.messages, []);
+    const marker = detail.messages.find((m) => m.name === 'compact');
+    assert.ok(marker, 'debe dejar una marca de compactación');
+    assert.equal(marker.content, 'RESUMEN FINAL');
+    assert.ok(detail.messages.length > 1, 'no borra el historial');
     assert.equal(detail.session.hasSummary, true);
   } finally {
     await instance.close();

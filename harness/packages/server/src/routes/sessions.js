@@ -1,7 +1,7 @@
 import { readJson, sendJson, sendError } from '../lib/http.js';
 import { workspaceForRequest } from '../lib/workspace.js';
 import { sessionView, sessionState, awaitingBySession } from '../lib/sessionView.js';
-import { summarizeSession, COMPACT_INSTRUCTION, SUMMARY_INSTRUCTION } from '../lib/compact.js';
+import { summarizeSession, compactSession, SUMMARY_INSTRUCTION } from '../lib/compact.js';
 import { rewindSession, checkpointTurns } from '../lib/checkpoints.js';
 
 export function registerSessions(route, ctx) {
@@ -136,13 +136,12 @@ export function registerSessions(route, ctx) {
     sendJson(res, 200, { ok: true, ...result });
   });
 
-  route('POST', '/api/sessions/:id/compact', async ({ res, params }) => {    const session = ctx.store.getSession(params.id);
+  route('POST', '/api/sessions/:id/compact', async ({ res, params }) => {
+    const session = ctx.store.getSession(params.id);
     if (!session) return sendError(res, 404, 'Sesión no encontrada.');
-    const out = await summarizeSession(ctx, session, COMPACT_INSTRUCTION);
+    const out = await compactSession(ctx, session);
     if (out.error) return sendError(res, out.status, out.error);
-    ctx.store.clearMessages(params.id);
-    ctx.store.touchSession(params.id, { meta: { summary: out.summary, summaryCursor: null } });
-    sendJson(res, 200, { summary: out.summary, messages: 0 });
+    sendJson(res, 200, { summary: out.summary, cursor: out.cursor });
   });
 
   route('POST', '/api/sessions/:id/summary', async ({ res, params }) => {

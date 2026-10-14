@@ -1721,8 +1721,27 @@ function addAdvisorCard(container, { text, kind } = {}) {
   return card;
 }
 
+/**
+ * Marca del punto de compactación: una línea que corta el historial y, debajo,
+ * el resumen que pasa a ser el contexto del modelo. Lo de arriba sigue visible
+ * como histórico; al modelo solo le llega lo de abajo (más los mensajes nuevos).
+ */
+function addCompactCard(container, { text, label = 'contexto compactado' } = {}) {
+  if (!container) return null;
+  const card = el('div', 'compact-card');
+  card.append(el('div', 'compact-rule', label));
+  const clean = String(text ?? '').trim();
+  if (clean) card.append(el('div', 'compact-text', clean));
+  container.appendChild(card);
+  return card;
+}
+
 function renderStored(message, pane) {
   if (message.agent_id) return;
+  if (message.name === 'compact') {
+    addCompactCard(pane, { text: typeof message.content === 'string' ? message.content : '' });
+    return;
+  }
   if (message.role === 'assistant' && message.name === 'advisor') {
     addAdvisorCard(pane, {
       text: typeof message.content === 'string' ? message.content : '',
@@ -3465,13 +3484,18 @@ async function runCommand(name, arg) {
     }
     case 'compact': {
       if (!state.sessionId) return needSession();
-      notify('Compactando la conversación…');
+      toast('Compactando la conversación…');
       const out = await api(`/api/sessions/${state.sessionId}/compact`, { method: 'POST' }).catch((error) => ({
         error: error.message,
       }));
-      clear(activePane);
-      if (out.error) notify(`No se pudo compactar: ${out.error}`, 'notice err');
-      else notify(`Contexto compactado. Resumen guardado:\n\n${out.summary}`);
+      if (out.error) {
+        notify(`No se pudo compactar: ${out.error}`, 'notice err');
+        return { handled: true };
+      }
+      // No borramos el pane: el historial queda a la vista y marcamos el corte
+      // con la línea + el resumen que ahora ve el modelo.
+      addCompactCard(activePane, { text: out.summary });
+      scrollMessages();
       refreshSessions();
       return { handled: true };
     }
@@ -6768,6 +6792,10 @@ async function boot() {
   await loadModes();
   await loadModels();
   await refreshTranscribe();
+  // La config de voz se carga al boot (sin `await`, para no bloquear con el
+  // fetch del catálogo de voces): si no, `voz.settings.enabled` queda en el
+  // default `false` hasta abrir Ajustes y la narración no arranca al entrar.
+  refreshVoz();
   await reconcile();
   await restoreTabs();
   renderAlertSignals();

@@ -9,13 +9,18 @@ export const COMPACT_INSTRUCTION =
 export const SUMMARY_INSTRUCTION =
   'Resumí la conversación para la persona: qué se pidió, qué se hizo, decisiones tomadas, archivos o comandos relevantes y el estado actual. Sé claro y conciso, en español, sin markdown pesado.';
 
+// Mensajes que existen para el usuario pero nunca entran al contexto del modelo:
+// el asesor (capa de comentario) y la marca de compactación (el resumen ya viaja
+// aparte como `meta.summary`).
+const NON_CONTEXT_NAMES = new Set(['advisor', 'compact']);
+
 /**
  * Historial vigente: sin los mensajes del asesor ni lo ya resumido (anterior al
  * cursor de compactación). Si el cursor no está (historial truncado), devuelve
  * todo para no perder contexto.
  */
 export function liveHistory(history = [], cursor = null) {
-  const filtered = history.filter((message) => message.name !== 'advisor');
+  const filtered = history.filter((message) => !NON_CONTEXT_NAMES.has(message.name));
   if (!cursor) return filtered;
   const idx = filtered.findIndex((message) => message.id === cursor);
   return idx === -1 ? filtered : filtered.slice(idx + 1);

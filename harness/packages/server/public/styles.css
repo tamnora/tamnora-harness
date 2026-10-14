@@ -2074,5 +2074,28 @@ dialog.modal::backdrop { background: rgba(24, 22, 16, 0.55); backdrop-filter: bl
 .advisor-summary .advisor-glyph,
 .advisor-summary .advisor-badge { color: var(--muted); }
 
+/* compact marker ---------------------------------------------------------- */
+.compact-card { margin: 6px 0; }
+.compact-rule {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 600 10px var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.compact-rule::before,
+.compact-rule::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+.compact-text {
+  margin-top: 10px;
+  padding-left: 12px;
+  border-left: 2px dashed var(--border);
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text);
+  line-height: 1.5;
+}
+
 .brand .ver.ver-action { cursor: pointer; }
 .brand .ver.ver-action:hover { color: var(--accent); }
