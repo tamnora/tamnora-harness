@@ -132,6 +132,35 @@ test('openaiCompatible manda max_tokens y respeta maxTokensField', async () => {
   assert.equal(bodies[2].max_tokens, undefined);
 });
 
+test('openaiCompatible pide usage en streaming y cae si el server no lo soporta', async () => {
+  const bodies = [];
+  const original = globalThis.fetch;
+  const sse = 'data: {"choices":[{"delta":{"content":"hi"}}]}\n\ndata: [DONE]\n\n';
+  globalThis.fetch = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    bodies.push(body);
+    if (body.stream_options) {
+      return new Response(
+        JSON.stringify({ error: { message: 'Unrecognized request argument supplied: stream_options' } }),
+        { status: 400, headers: { 'content-type': 'application/json' } }
+      );
+    }
+    return new Response(sse, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+  };
+  const cfg = { baseUrl: 'https://x/v1', apiKey: 'k' };
+  try {
+    const res = await openaiCompatibleProvider.streamChat(cfg, {
+      model: 'm',
+      messages: [{ role: 'user', content: 'u' }],
+    });
+    assert.equal(res.content, 'hi');
+  } finally {
+    globalThis.fetch = original;
+  }
+  assert.deepEqual(bodies[0].stream_options, { include_usage: true });
+  assert.equal(bodies[1].stream_options, undefined);
+});
+
 test('applyPromptCache: anthropic marca el system, openai agrega la clave', () => {
   const anthropic = { messages: [{ role: 'system', content: 'sys' }, { role: 'user', content: 'u' }] };
   applyPromptCache(anthropic, { mode: 'anthropic' });

@@ -23,24 +23,37 @@ export const openaiCompatibleProvider = {
   },
 
   async streamChat({ baseUrl, apiKey, headers }, { model, messages, tools, signal, onEvent, maxOutputTokens, promptCaching }) {
-    const body = { model, messages, stream: true };
-    if (tools?.length) body.tools = tools;
-    if (maxOutputTokens > 0) {
-      // OpenAI o-series exige `max_completion_tokens`; el resto usa `max_tokens`.
-      const field = this?.maxTokensField ?? 'max_tokens';
-      body[field] = maxOutputTokens;
-    }
-    if (promptCaching) applyPromptCache(body, { mode: this?.caching ?? 'none' });
+    const buildBody = () => {
+      const body = { model, messages, stream: true };
+      if (tools?.length) body.tools = tools;
+      if (maxOutputTokens > 0) {
+        // OpenAI o-series exige `max_completion_tokens`; el resto usa `max_tokens`.
+        const field = this?.maxTokensField ?? 'max_tokens';
+        body[field] = maxOutputTokens;
+      }
+      if (promptCaching) applyPromptCache(body, { mode: this?.caching ?? 'none' });
+      return body;
+    };
+    const run = (body) =>
+      requestStream({
+        url: joinUrl(baseUrl, '/chat/completions'),
+        headers: authHeaders({ apiKey, headers }),
+        providerLabel: 'OpenAI-compatible',
+        model,
+        body,
+        signal,
+        onEvent,
+      });
 
-    return requestStream({
-      url: joinUrl(baseUrl, '/chat/completions'),
-      headers: authHeaders({ apiKey, headers }),
-      providerLabel: 'OpenAI-compatible',
-      model,
-      body,
-      signal,
-      onEvent,
-    });
+    // La mayoria de los proveedores (OpenAI, MiniMax, DeepSeek, Groq...) solo
+    // reportan `usage` en streaming si se pide explicitamente.
+    try {
+      return await run({ ...buildBody(), stream_options: { include_usage: true } });
+    } catch (error) {
+      // Servidores OpenAI-compatibles que no conocen `stream_options`.
+      if (!/stream_options/i.test(error?.message ?? '')) throw error;
+      return run(buildBody());
+    }
   },
 };
 

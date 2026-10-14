@@ -89,6 +89,18 @@ export async function readOpenAISSE(response, { onEvent, signal } = {}) {
   const toolCalls = [];
   let serverError = null;
   let usage = null;
+  // Algunos modelos abren y cierran el stream antes de mandar `usage`; guardamos
+  // el ultimo que hayamos visto (puede llegar en un frame sin `choices`).
+  const think = createThinkSplitter({
+    onText(piece) {
+      content += piece;
+      onEvent?.({ type: 'text', delta: piece, full: content });
+    },
+    onReasoning(piece) {
+      reasoning += piece;
+      onEvent?.({ type: 'reasoning', delta: piece, full: reasoning });
+    },
+  });
 
   while (true) {
     const { done, value } = await readChunk(reader, signal);
@@ -114,14 +126,14 @@ export async function readOpenAISSE(response, { onEvent, signal } = {}) {
       const delta = parsed.choices?.[0]?.delta;
       if (!delta) continue;
 
-      if (delta.content) {
-        content += delta.content;
-        onEvent?.({ type: 'text', delta: delta.content, full: content });
+      // DeepSeek y MiniMax (con `reasoning_split`) mandan el pensamiento en
+      // `reasoning_content`; OpenRouter/OpenAI usan `reasoning`.
+      const reasoningDelta = delta.reasoning ?? delta.reasoning_content;
+      if (reasoningDelta) {
+        reasoning += reasoningDelta;
+        onEvent?.({ type: 'reasoning', delta: reasoningDelta, full: reasoning });
       }
-      if (delta.reasoning) {
-        reasoning += delta.reasoning;
-        onEvent?.({ type: 'reasoning', delta: delta.reasoning, full: reasoning });
-      }
+      if (delta.content) think.feed(delta.content);
       if (delta.tool_calls) {
         for (const tc of delta.tool_calls) {
           const idx = tc.index ?? 0;
@@ -142,7 +154,69 @@ export async function readOpenAISSE(response, { onEvent, signal } = {}) {
   }
 
   if (serverError) throw new Error(serverError);
+  think.flush();
   return finalize({ content, reasoning, toolCalls, usage });
+}
+
+const THINK_OPEN = '<think>';
+const THINK_CLOSE = '</think>';
+
+/**
+ * MiniMax (sin `reasoning_split`) y otros modelos sin un campo de razonamiento
+ * mandan el pensamiento dentro del propio `content`, envuelto en
+ * `<think>…</think>`. Este separador incremental lo mueve a `reasoning`,
+ * tolerando que la etiqueta venga partida entre fragmentos del stream.
+ */
+function createThinkSplitter({ onText, onReasoning }) {
+  let mode = 'start';
+  let pending = '';
+  const emitText = (text) => text && onText(text);
+  const emitReasoning = (text) => text && onReasoning(text);
+
+  return {
+    feed(chunk) {
+      if (!chunk) return;
+      pending += chunk;
+      for (;;) {
+        if (mode === 'content') {
+          emitText(pending);
+          pending = '';
+          return;
+        }
+        if (mode === 'start') {
+          if (pending.startsWith(THINK_OPEN)) {
+            pending = pending.slice(THINK_OPEN.length);
+            mode = 'thinking';
+            continue;
+          }
+          // Mientras sea un prefijo de la etiqueta, puede ser el inicio: esperar.
+          if (THINK_OPEN.startsWith(pending)) return;
+          mode = 'content';
+          continue;
+        }
+        const idx = pending.indexOf(THINK_CLOSE);
+        if (idx !== -1) {
+          emitReasoning(pending.slice(0, idx));
+          pending = pending.slice(idx + THINK_CLOSE.length);
+          mode = 'content';
+          continue;
+        }
+        // Conservamos el posible cierre partido al final.
+        const keep = THINK_CLOSE.length - 1;
+        if (pending.length > keep) {
+          emitReasoning(pending.slice(0, pending.length - keep));
+          pending = pending.slice(-keep);
+        }
+        return;
+      }
+    },
+    flush() {
+      if (!pending) return;
+      if (mode === 'thinking') emitReasoning(pending);
+      else emitText(pending);
+      pending = '';
+    },
+  };
 }
 
 /**

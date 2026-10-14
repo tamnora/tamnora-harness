@@ -21,6 +21,52 @@ test('readOpenAISSE parses content, reasoning and tool calls', async () => {
   assert.equal(res.toolCalls[0].function.arguments, '{"a":1}');
 });
 
+test('readOpenAISSE separa el pensamiento en línea (<think>) del contenido', async () => {
+  const sse = [
+    'data: {"choices":[{"delta":{"content":"<thi"}}]}',
+    'data: {"choices":[{"delta":{"content":"nk>pienso"}}]}',
+    'data: {"choices":[{"delta":{"content":" mucho</thi"}}]}',
+    'data: {"choices":[{"delta":{"content":"nk>Hola"}}]}',
+    'data: [DONE]',
+    '',
+  ].join('\n');
+
+  const events = [];
+  const res = await readOpenAISSE(new Response(sse), { onEvent: (event) => events.push(event) });
+  assert.equal(res.reasoning, 'pienso mucho');
+  assert.equal(res.content, 'Hola');
+  assert.ok(events.some((event) => event.type === 'reasoning' && event.full.includes('pienso')));
+  assert.ok(events.some((event) => event.type === 'text' && event.full === 'Hola'));
+});
+
+test('readOpenAISSE parsea reasoning_content (DeepSeek/MiniMax)', async () => {
+  const sse = [
+    'data: {"choices":[{"delta":{"reasoning_content":"pienso "}}]}',
+    'data: {"choices":[{"delta":{"reasoning_content":"esto"}}]}',
+    'data: {"choices":[{"delta":{"content":"Hola"}}]}',
+    'data: {"choices":[],"usage":{"prompt_tokens":5,"completion_tokens":2,"total_tokens":7}}',
+    'data: [DONE]',
+    '',
+  ].join('\n');
+
+  const res = await readOpenAISSE(new Response(sse));
+  assert.equal(res.reasoning, 'pienso esto');
+  assert.equal(res.content, 'Hola');
+  assert.deepEqual(res.usage, { prompt_tokens: 5, completion_tokens: 2, total_tokens: 7 });
+});
+
+test('readOpenAISSE no toca el contenido sin etiquetas <think>', async () => {
+  const sse = [
+    'data: {"choices":[{"delta":{"content":"<p>hola</p>"}}]}',
+    'data: {"choices":[{"delta":{"content":" mundo"}}]}',
+    'data: [DONE]',
+    '',
+  ].join('\n');
+  const res = await readOpenAISSE(new Response(sse));
+  assert.equal(res.content, '<p>hola</p> mundo');
+  assert.equal(res.reasoning, '');
+});
+
 test('readNDJSON parses Ollama messages and tool calls', async () => {
   const ndjson = [
     '{"message":{"content":"Hola "},"done":false}',
