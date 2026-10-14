@@ -2,7 +2,8 @@
 // el agente hizo (pedido, respuesta, herramientas y diffs), lo interpreta con
 // una llamada corta al modelo y decide si vale la pena decir algo. NO lee la
 // respuesta del agente: solo agrega alertas de codigo, explicaciones o consejos.
-// Opcionalmente (options.summary) devuelve tambien un resumen breve de lo hecho.
+// Opcionalmente (options.summary) arranca el mensaje con un resumen breve: un
+// SOLO texto continuo (resumen + alerta/consejo), como hablaria Jarvis.
 //
 // La salida es JSON estricto para poder decidir el silencio: si el modelo no
 // tiene nada que aportar, no habla ni deja tarjeta.
@@ -21,7 +22,7 @@ export const DEFAULT_ADVISOR = {
   model: '',
 };
 
-const KINDS = new Set(['code', 'explain', 'advice']);
+const KINDS = new Set(['code', 'explain', 'advice', 'summary']);
 const MAX_PROMPT_CHARS = 8000;
 const MAX_DIFF_CHARS = 2500;
 
@@ -118,23 +119,24 @@ export function buildAdvisorPrompt({ userInput = '', answer = '', toolSummary = 
     'Recibis lo que el agente hizo en el ultimo turno: el pedido del usuario, su respuesta\n' +
     'final, las herramientas que uso y los diffs de los archivos que toco.\n\n' +
     (wantsAdvice
-      ? 'Tu trabajo NO es resumir ni repetir la respuesta del agente: el usuario ya la esta\n' +
-        'viendo. Solo aportas algo que el agente no dijo. Enfocate en:\n' +
+      ? 'Tu trabajo NO es repetir la respuesta del agente: el usuario ya la esta viendo.\n' +
+        'Solo aportas algo que el agente no dijo. Enfocate en:\n' +
         `${focusLines(options)}\n` +
         'Si no hay nada que valga la pena decir, pon "speak" en false.\n\n'
       : '') +
     (wantsSummary
-      ? 'Ademas el usuario quiere un resumen breve de lo que hizo el agente: en una o dos\n' +
-        'frases, que se pidio y que se hizo, sin copiar la respuesta palabra por palabra.\n' +
-        'Inclui siempre el campo "summary", aunque no tengas un consejo ("speak" puede ser false).\n\n'
+      ? 'El usuario quiere UN SOLO mensaje continuo: arrancá con un resumen muy breve de\n' +
+        'lo que se hizo (una o dos frases, que se pidio y que se hizo, sin copiar la respuesta)\n' +
+        'y, si tenes un consejo o una alerta, continua con eso en el mismo texto.\n' +
+        'Si no hay nada que alertar, limita el mensaje al resumen y usa "kind": "summary".\n\n'
       : '') +
     'Hablale al usuario en segunda persona, breve (' +
     `${maxWords} palabras como maximo), en espanol, sin markdown ni listas. Si no hay nada\n` +
     'que valga la pena decir, no hables.\n' +
     (options.notes ? `\nInstrucciones del usuario: ${options.notes}\n` : '') +
-    '\nResponde SOLO con JSON: {"speak": true|false, "kind": "code|explain|advice", "text": "..."' +
-    (wantsSummary ? ', "summary": "..."' : '') +
-    '}';
+    `\nResponde SOLO con JSON: {"speak": true|false, "kind": "${
+      wantsSummary ? 'code|explain|advice|summary' : 'code|explain|advice'
+    }", "text": "..."}`;
 
   const parts = [`PEDIDO DEL USUARIO:\n${userInput || '(sin texto)'}`];
   parts.push(`RESPUESTA FINAL DEL AGENTE:\n${answer || '(sin respuesta)'}`);
@@ -188,9 +190,8 @@ export async function consultAdvisor({
     if (error || !value || typeof value !== 'object') return null;
     const kind = KINDS.has(value.kind) ? value.kind : 'advice';
     const text = truncateWords(value.text, maxWords);
-    const summary = options.summary === true ? truncateWords(value.summary, maxWords) : '';
-    if (value.speak !== true || !text) return { speak: false, kind, text: '', summary };
-    return { speak: true, kind, text, summary };
+    if (value.speak !== true || !text) return { speak: false, kind, text: '' };
+    return { speak: true, kind, text };
   } catch {
     return null;
   }

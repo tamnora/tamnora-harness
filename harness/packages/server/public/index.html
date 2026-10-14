@@ -184,6 +184,11 @@
                     <span>Full access</span>
                     <svg class="ctrl-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
                   </button>
+                  <button type="button" class="ctrl-menu-item" data-kind="voice" role="menuitemradio" aria-checked="false" title="conversación por voz: solo notas .md y .json">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19v3" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Z" /></svg>
+                    <span>Voz (.md / .json)</span>
+                    <svg class="ctrl-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
+                  </button>
                 </div>
               </div>
             </div>
@@ -199,6 +204,15 @@
                   <path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Z" />
                 </svg>
                 <span class="mic-count" hidden></span>
+              </button>
+              <button type="button" id="hands-free-btn" class="add-btn" title="manos libres: conversación por voz" aria-label="manos libres" aria-pressed="false">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4.9 19.1a10 10 0 0 1 0-14.2" />
+                  <path d="M7.8 16.2a6 6 0 0 1 0-8.4" />
+                  <circle cx="12" cy="12" r="2" />
+                  <path d="M16.2 7.8a6 6 0 0 1 0 8.4" />
+                  <path d="M19.1 4.9a10 10 0 0 1 0 14.2" />
+                </svg>
               </button>
               <input id="image-input" type="file" accept="image/*" multiple hidden />
               <textarea id="chat-input" rows="1" placeholder="escribí un mensaje…" title="Enter envía · Shift+Enter salto" spellcheck="false"></textarea>
@@ -758,8 +772,8 @@
             <label class="check" title="avisar al terminar">
               <input id="voz-ann-end" type="checkbox" /> el cierre
             </label>
-            <label class="check" title="leer los consejos del asesor">
-              <input id="voz-ann-advice" type="checkbox" /> los consejos del asesor
+            <label class="check" title="leer los consejos y el resumen del asesor">
+              <input id="voz-ann-advice" type="checkbox" /> los consejos/resumen del asesor
             </label>
             <label class="check" title="leer un resumen breve de lo que hizo el agente">
               <input id="voz-ann-summary" type="checkbox" /> Explicar resumidamente qué hizo

@@ -90,7 +90,7 @@ parser de teclas propio.
 - `write`/`edit` muestran un **diff lado a lado** (viejo en rojo, nuevo en verde, con numeros de linea): el TUI captura el archivo antes/despues (`readFileSync` sobre `resolveInRoot`) y lo arma con `diffRows` (`core/src/tools/diff.js`). `layout.js` lo dibuja en dos columnas; si no entra, cae al diff de una sola columna.
 - `keys.js` parsea tambien `←/→`/`home`/`end`/`delete`, `pgup/pgdn` y **bracketed paste** (`\x1b[200~…\x1b[201~]`), que entra como un solo pegado.
 - Atajos: `enter` enviar · `↑/↓` historial · `←/→` cursor · `home/end` · `pgup/pgdn` scroll · `ctrl+l` limpiar · `ctrl+c` cancelar/salir · `/salir` `/limpiar`.
-- `--mode agent|plan` limita las tools y agrega el prompt del modo. El header muestra `ctx <tokens>`.
+- `--mode agent|plan|voice` limita las tools y agrega el prompt del modo. El header muestra `ctx <tokens>`.
 - La terminal se restaura en `exit`/`SIGTERM`; el paste se habilita con `?2004h`.
 
 ### Proveedores y ajustes
@@ -149,6 +149,30 @@ de rutas (`resolveInRoot`) y permisos:
   `env`/`printenv` no filtran las claves del proceso (conserva `PATH`/`HOME`/
   `SSH_AUTH_SOCK`). Mismo scrub en los `git` locales.
 - `--tools read,list,grep` limita las tools; `--no-tools` las desactiva.
+
+### Modos de agente
+
+`core/src/agent/modes.js` define los modos (lista blanca `tools` + `systemPrompt`):
+
+| Modo | Que permite |
+|---|---|
+| `agent` (Build) | todo el toolset; `mode.tools` es `null` (sin limite) |
+| `plan` (Plan) | solo lectura: investiga y propone, sin modificar nada |
+| `voice` (Voz) | como `plan`, **mas `write`/`edit` pero solo `.md` y `.json`** |
+
+- `resolveMode(id)` cae a `agent` si el `id` no existe. El modo activo viaja en
+  `settings.activeMode` y en `meta.mode` de cada sesion; `POST /api/chat` lo toma
+  del cuerpo, si no de la sesion, si no del default (`routes/chat.js`).
+- **Restriccion por extension** (`tools/registry.js`): un modo puede declarar
+  `writeExtensions` (p.ej. `['.md', '.json']`). Si esta definido, `write`/`edit`
+  sobre un path con otra extension (o sin extension) se rechazan con
+  `Error: en este modo solo se permite crear o editar .md / .json.`, **aunque** el
+  permiso del usuario sea `allow`. Sin `writeExtensions`, el modo no restringe.
+- Se propaga a todos los canales que arman tools: chat HTTP, subagentes
+  (`lib/tasks.js`), scheduler (`lib/scheduler.js`) y TUI/`run`/`repl` del CLI.
+- En la consola el modo se elige en el pill del composer (Read Only / Workspace
+  Write / Full access / **Voz**) o en Ajustes → Agente; `/api/modes` lista los
+  modos, asi que un modo nuevo aparece solo.
 
 ### UI interactiva (formularios)
 
@@ -396,6 +420,13 @@ pnpm tamnora doctor            # verifica Node, casa, puerto, base y version nue
   llega como resultado de la tool. Config: `agents.maxRounds`.
 - **Carpeta de trabajo por sesion**: cada sesion guarda su `cwd` y las tools se
   confinan a ese root (`createTools({ root: session.cwd })`).
+- **Tipo de agente por sesion**: cada sesion guarda su `provider`/`model` (columnas
+  de `sessions`) y su `mode` (`meta.mode`), asi que dos pestañas pueden correr con
+  proveedor/modelo/modo distintos. `POST /api/chat` los toma de la sesion salvo que
+  el cuerpo los pise, y `PUT /api/sessions/:id` los fija sin correr. En la consola,
+  abrir una sesion aplica su tipo a los controles compartidos y cambiarlos lo
+  persiste en la sesion (y en `settings` como default de las nuevas); `POST
+  /api/sessions` hereda los activos.
 - Watchdog de estancamiento (`stallWarnMs`, default 90 s) → evento `stall` (⚠).
 - Resiliencia (`core/src/providers/resilience.js`): `runAgent` reintenta cada
   ronda con backoff ante errores transitorios (429/5xx/red) **solo si la ronda no
@@ -563,6 +594,25 @@ primeras/últimas palabras. No hay toasts de estado: solo se avisa en errores. E
 ISO-639-1 (Whisper confunde el idioma si autodetecta en clips cortos) y el error del
 proveedor viaja en el `502` (no un genérico).
 
+### Manos libres (conversacion por voz)
+
+La consola tiene un boton **manos libres** (`#hands-free-btn`) que arma un loop
+conversacional: **escucha -> envia -> espera la voz -> vuelve a escuchar**, como
+hablando con una persona. Se **auto-activa al elegir el modo Voz** (y se apaga al
+salir); el usuario puede prenderlo/apagarlo en cualquier modo.
+
+- `createRecording` (`public/app.js`) acepta VAD por **silencio** (`silenceMs`),
+  timeout sin voz (`noSpeechMs`) y tope duro (`maxMs`); el dictado manual sigue
+  igual (sin esas opciones, no interviene).
+- El reproductor global expone `whenAudioIdle()` (`playNextAudio`/`stopAudio`
+  avisan al vaciarse la cola): el loop no vuelve a escuchar hasta que el asistente
+  **termina de hablar**, para no transcribir su propia voz.
+- En manos libres `narrar` **fuerza** la lectura de la respuesta final (y del
+  asesor) aunque la narracion este apagada en Ajustes, y salta el arranque y las
+  herramientas (charla, no bitacora).
+- Requiere transcripcion configurada (pestaña Transcripcion) y TTS activo (Voz).
+  iOS en segundo plano congela los timers: no opera en background.
+
 ### Canales de mensajeria
 
 `server/src/lib/channels/` abstrae los canales (`stop`, `notify`) y hoy implementa
@@ -657,14 +707,15 @@ persona y breve (`maxWords`, default 40).
   el run sigue vivo para que el evento `advice` llegue y se persista con cursor.
   Gate barato: solo con `toolCalls > 0` o respuesta > 200 chars (`advisorShouldRun`).
   Si el modelo devuelve `{"speak":false}` no dice nada; si tira error, no rompe el run.
-- Respuesta JSON estricta `{"speak","kind":"code|explain|advice","text","summary?"}` (via
+- Respuesta JSON estricta `{"speak","kind":"code|explain|advice|summary","text"}` (via
   `extractJson`). El texto se persiste como **mensaje** (`role:'assistant'`,
-  `name:'advisor'`, `mode:kind`) para que sobreviva al reload, y se emite el evento
-  `advice` (`text`, `kind`, `say`) para el cliente vivo. `composeAgentMessages`
+  `name:'advisor'`, `mode:kind`) para que sobreviva al reload, y se emite **un solo**
+  evento `advice` (`text`, `kind`, `say`) para el cliente vivo. `composeAgentMessages`
   filtra los mensajes `name:'advisor'` para que **no contaminen** el contexto del modelo.
-- Con `summary` activo, la misma consulta devuelve ademas un **resumen breve de lo que
-  hizo** (campo `summary`, sin repetir la respuesta) que va como tarjeta/evento aparte
-  (`kind:'summary'`), asi no compite con el consejo y la voz lo puede leer siempre.
+- **Un solo mensaje (estilo Jarvis)**: con `summary` activo, el mismo `text` arranca con
+  un **resumen breve de lo que hizo** y sigue con la alerta/consejo (o solo el resumen,
+  con `kind:"summary"`, si no hay nada que alertar). Una sola tarjeta y una sola locucion;
+  la voz la lee si `tts.announce.advice` (o `tts.announce.summary`).
 - Ajustes en `app.json` -> `advisor` (`enabled`, `code`, `explain`, `advice`, `summary`,
   `notes`, `maxWords`); pestaña **Asesor** de la consola o `GET/PUT
   /api/advisor/settings`; `POST /api/advisor/test` corre un ejemplo real.
@@ -673,8 +724,8 @@ persona y breve (`maxWords`, default 40).
   (azul), `advice` → *Consejo* (verde), `summary` → *Resumen* (gris); el borde
   izquierdo y el fondo se tinen con el mismo color. La voz la narra si
   `tts.announce.advice` (o `tts.announce.summary` para el resumen) esta activo.
-- El asesor es **solo de salida al usuario**: el consejo y el resumen se guardan
-  como mensajes `name:'advisor'`, y `liveHistory` (`core/src/agent/compact.js`)
+- El asesor es **solo de salida al usuario**: su mensaje se guarda con
+  `name:'advisor'`, y `liveHistory` (`core/src/agent/compact.js`)
   los descarta antes de armar **cualquier** turno, asi que **nunca entran al
   siguiente prompt** (test de regresion en `core/test/compact.test.js`).
 

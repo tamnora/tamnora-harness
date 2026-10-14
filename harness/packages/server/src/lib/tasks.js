@@ -69,7 +69,17 @@ export function createSubagentTool(ctx, options) {
       Array.isArray(args.tools) && args.tools.length
         ? args.tools.filter((tool) => !exclude.includes(tool))
         : mode.tools ?? undefined;
-    const local = createTools({ root: cwd, enabled, permissions, yes: false, mcp, mcpMode, mcpPinned, signal });
+    const local = createTools({
+      root: cwd,
+      enabled,
+      permissions,
+      writeExtensions: mode.writeExtensions,
+      yes: false,
+      mcp,
+      mcpMode,
+      mcpPinned,
+      signal,
+    });
     const basePrompt = await ctx.systemPromptFor(cwd);
     const messages = [
       { role: 'system', content: `${basePrompt}\n\n${SUBAGENT_PROMPT}\n\nTarea: ${description}` },

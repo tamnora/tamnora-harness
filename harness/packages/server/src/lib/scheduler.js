@@ -57,6 +57,7 @@ async function runAgentSchedule(ctx, schedule) {
     root: cwd,
     enabled: mode.tools ?? undefined,
     permissions: ctx.config.permissions,
+    writeExtensions: mode.writeExtensions,
     yes: true,
     mcp,
     mcpMode: ctx.effectiveMcpMode(),

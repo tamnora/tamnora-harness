@@ -12,10 +12,12 @@ con TUI, consola web, tools locales, MCP y evaluacion de modelos.
   saca una captura PNG o lista los errores de consola) y `preview_url`.
 - **Voz**: el agente narra su progreso, puede **leer la respuesta final** (sin
   bloques de codigo ni tablas) y mandar audio bajo pedido (`speak`,
-  `/audioresumen`).
+  `/audioresumen`). El **modo Voz** habilita **manos libres**: hablás y responde en
+  audio, como una conversacion (y solo escribe notas `.md`/`.json`).
 - **Asesor**: una capa de comentario sobre el run que interpreta lo que hizo el
-  agente y, si aporta algo, avisa de un problema en el codigo, explica un proceso
-  o da un consejo (con tarjeta en el chat y voz opcional). No lee la respuesta.
+  agente y, en **un solo mensaje** estilo Jarvis, resume lo hecho y —si aporta—
+  avisa de un problema en el codigo, explica un proceso o da un consejo (tarjeta en
+  el chat y voz opcional). No lee la respuesta.
 - **Actualizar desde la consola**: la consola avisa cuando hay una version nueva
   y la instala con un click (el server se reinicia solo).
 - **Memoria y reglas**: memoria durable por proyecto (`memory`) y reglas por path
@@ -55,6 +57,7 @@ tamnora serve                 # consola web
 ```bash
 tamnora                   # TUI full-screen (REPL si no hay TTY)
 tamnora tui --mode plan   # modo plan: solo lectura, sin escritura ni bash
+tamnora tui --mode voice  # modo voz: solo lectura + notas .md/.json
 ```
 
 Atajos: `enter` enviar · `↑/↓` historial · `←/→` cursor · `home/end` inicio/fin ·

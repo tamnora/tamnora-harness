@@ -1,4 +1,5 @@
 import { readJson, sendJson, sendError } from '../lib/http.js';
+import { resolveMode } from '../lib/core.js';
 import { workspaceForRequest } from '../lib/workspace.js';
 import { sessionView, sessionState, awaitingBySession } from '../lib/sessionView.js';
 import { summarizeSession, compactSession, SUMMARY_INSTRUCTION } from '../lib/compact.js';
@@ -45,13 +46,15 @@ export function registerSessions(route, ctx) {
     } catch (error) {
       return sendError(res, 400, error.message);
     }
-    const meta = body.goal ? { goal: String(body.goal) } : undefined;
+    const meta = {};
+    if (body.goal) meta.goal = String(body.goal);
+    if (body.mode) meta.mode = resolveMode(String(body.mode)).id;
     const id = ctx.store.createSession({
       title: String(body.title || 'Nueva sesión').slice(0, 80),
-      provider: body.provider || ctx.config.provider,
-      model: body.model || ctx.config.model,
+      provider: body.provider || ctx.effectiveProviderId(),
+      model: body.model || ctx.effectiveModel(),
       cwd,
-      meta,
+      meta: Object.keys(meta).length ? meta : undefined,
     });
     sendJson(res, 201, { session: sessionView(ctx.store.getSession(id)) });
   });
@@ -95,7 +98,14 @@ export function registerSessions(route, ctx) {
     const body = await readJson(req);
     const patch = {};
     if ('title' in body) patch.title = String(body.title || '').slice(0, 80) || session.title;
-    if ('goal' in body) patch.meta = { goal: body.goal ? String(body.goal) : undefined };
+    // El "tipo de agente" de la sesion: cada sesion puede correr con su propio
+    // proveedor/modelo/modo sin tocar el default global.
+    if (body.provider) patch.provider = String(body.provider);
+    if (body.model) patch.model = String(body.model);
+    const meta = {};
+    if ('goal' in body) meta.goal = body.goal ? String(body.goal) : undefined;
+    if ('mode' in body) meta.mode = resolveMode(String(body.mode)).id;
+    if (Object.keys(meta).length) patch.meta = meta;
     ctx.store.touchSession(params.id, patch);
     sendJson(res, 200, { session: sessionView(ctx.store.getSession(params.id)) });
   });

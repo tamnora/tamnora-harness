@@ -77,7 +77,7 @@ export async function tuiCommand(argv) {
     );
   const modeContext = (id) => {
     const m = resolveMode(id);
-    return { label: m.label, enabled: enabledFor(m), systemPrompt: promptFor(m) };
+    return { label: m.label, enabled: enabledFor(m), systemPrompt: promptFor(m), writeExtensions: m.writeExtensions };
   };
 
   const sessionId = store.createSession({ title: 'Consola', provider: providerId, model, cwd });
@@ -127,7 +127,7 @@ Consola full-screen (estilo opencode/codex). Atajos:
 Opciones:
   --provider <id>   Proveedor (por defecto: el activo)
   --model <id>      Modelo (por defecto: el activo)
-  --mode <id>       Modo de agente: agent | plan
+  --mode <id>       Modo de agente: agent | plan | voice
   --dir <path>      Directorio del proyecto
   --max-steps <n>   Techo de rondas de herramientas (0 = sin límite, default)
   --tools <lista>   Tools habilitadas (coma)   --no-tools

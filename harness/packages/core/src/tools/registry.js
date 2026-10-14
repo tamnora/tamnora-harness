@@ -1,6 +1,14 @@
+import path from 'node:path';
 import { TOOL_DEFINITIONS, TOOL_NAMES } from './schema.js';
 import { EXECUTORS } from './executors.js';
 import { evaluatePermission } from './permissions.js';
+
+const WRITE_TOOLS = new Set(['write', 'edit']);
+
+/** Extension (en minusculas) de un path, o '' si no tiene. */
+function extensionOf(p) {
+  return path.extname(String(p ?? '')).toLowerCase();
+}
 
 /**
  * Build the local tool registry.
@@ -9,16 +17,25 @@ import { evaluatePermission } from './permissions.js';
  * @param {string} opts.root - workspace root (all paths are confined here)
  * @param {string[]} [opts.enabled] - tool names to expose (default: all)
  * @param {object} [opts.permissions] - policy per tool ('allow'|'ask'|'deny' or pattern map)
+ * @param {string[]} [opts.writeExtensions] - si se define, `write`/`edit` solo aceptan estas extensiones (p.ej. ['.md', '.json'])
  * @param {(name:string, args:object)=>Promise<boolean>} [opts.onAsk] - interactive approval
  * @param {(payload:{title:string, questions:object[]})=>Promise<{answers:object,cancelled?:boolean}>} [opts.onQuestion] - interactive form
  * @param {boolean} [opts.yes] - auto-approve 'ask' (non-interactive)
  * @param {AbortSignal} [opts.signal] - cancela las tools de larga duracion (bash, git)
  */
-export function createToolRegistry({ root, enabled, permissions = {}, onAsk, onQuestion, yes = false, signal } = {}) {
+export function createToolRegistry({ root, enabled, permissions = {}, onAsk, onQuestion, yes = false, signal, writeExtensions } = {}) {
   const names = new Set(enabled?.length ? enabled : TOOL_NAMES);
   const definitions = TOOL_DEFINITIONS.filter((d) => names.has(d.function.name));
+  const allowedWrite = Array.isArray(writeExtensions) && writeExtensions.length
+    ? new Set(writeExtensions.map((ext) => String(ext).toLowerCase()))
+    : null;
+
+  // Restriccion por extension (modo Voz): solo write/edit, y solo si el modo la define.
+  const writeAllowed = (name, args = {}) =>
+    !allowedWrite || !WRITE_TOOLS.has(name) || allowedWrite.has(extensionOf(args?.path));
 
   async function authorize(name, args = {}) {
+    if (!writeAllowed(name, args)) return 'deny';
     let decision = evaluatePermission(name, args, permissions);
     if (decision === 'ask') {
       if (onAsk) decision = (await onAsk(name, args)) ? 'allow' : 'deny';
@@ -30,6 +47,9 @@ export function createToolRegistry({ root, enabled, permissions = {}, onAsk, onQ
   async function execute(name, args = {}) {
     if (!names.has(name) || !(name in EXECUTORS)) {
       return `Error: herramienta desconocida "${name}".`;
+    }
+    if (!writeAllowed(name, args)) {
+      return `Error: en este modo solo se permite crear o editar ${[...allowedWrite].join(' / ')}.`;
     }
 
     const decision = await authorize(name, args);

@@ -72,15 +72,17 @@ test('buildAdvisorPrompt respeta los toggles y las notas', () => {
   assert.match(user, /src\/a\.js/);
 });
 
-test('buildAdvisorPrompt pide el resumen cuando options.summary', () => {
+test('buildAdvisorPrompt pide un solo mensaje con el resumen cuando options.summary', () => {
   const { system } = buildAdvisorPrompt({
     userInput: 'hola',
     answer: 'listo',
     options: { summary: true, code: false, explain: false, advice: false, maxWords: 20 },
   });
-  assert.match(system, /resumen breve/);
-  assert.match(system, /"summary"/);
-  assert.doesNotMatch(system, /Tu trabajo NO es resumir/);
+  assert.match(system, /UN SOLO mensaje/);
+  assert.match(system, /resumen muy breve/);
+  assert.match(system, /code\|explain\|advice\|summary/);
+  assert.doesNotMatch(system, /"summary":/);
+  assert.doesNotMatch(system, /Tu trabajo NO es repetir/);
 });
 
 const fakeProvider = (content) => ({ streamChat: async () => ({ content }) });
@@ -98,24 +100,26 @@ test('consultAdvisor interpreta speak:true', async () => {
   assert.match(advice.text, /token/);
 });
 
-test('consultAdvisor devuelve el resumen aunque no hable', async () => {
+test('consultAdvisor devuelve un resumen solo como kind summary', async () => {
   const advice = await consultAdvisor({
-    provider: fakeProvider('{"speak":false,"text":"","summary":"Revisaste el token y lo pasaste a env."}'),
+    provider: fakeProvider('{"speak":true,"kind":"summary","text":"Revisaste el token y lo pasaste a env."}'),
     config: {},
     model: 'x',
     messages: editMessages(),
     options: { summary: true, code: false, explain: false, advice: false, maxWords: 40 },
   });
-  assert.equal(advice.speak, false);
-  assert.match(advice.summary, /Revisaste el token/);
-  const ignored = await consultAdvisor({
-    provider: fakeProvider('{"speak":false,"text":"","summary":"algo"}'),
+  assert.equal(advice.speak, true);
+  assert.equal(advice.kind, 'summary');
+  assert.match(advice.text, /Revisaste el token/);
+  const off = await consultAdvisor({
+    provider: fakeProvider('{"speak":false,"text":"algo"}'),
     config: {},
     model: 'x',
     messages: [],
     options: { summary: false, code: true, explain: true, advice: true },
   });
-  assert.equal(ignored.summary, '');
+  assert.equal(off.speak, false);
+  assert.equal(off.text, '');
 });
 
 test('consultAdvisor respeta speak:false, JSON invalido y errores', async () => {
@@ -208,7 +212,7 @@ test('el asesor emite el evento advice al cerrar el turno', async () => {
         return { content: text, reasoning: '', toolCalls: [] };
       }
       return {
-        content: '{"speak":true,"kind":"code","text":"Cuidado con el token.","summary":"Revisaste la sesión."}',
+        content: '{"speak":true,"kind":"code","text":"Revisaste la sesión. Cuidado con el token."}',
         reasoning: '',
         toolCalls: [],
       };
@@ -237,8 +241,8 @@ test('el asesor emite el evento advice al cerrar el turno', async () => {
     assert.equal(calls, 2);
     assert.match(body, /event: advice/);
     assert.match(body, /Cuidado con el token/);
-    assert.match(body, /"kind":"summary"/);
     assert.match(body, /Revisaste la sesión/);
+    assert.equal((body.match(/event: advice/g) ?? []).length, 1);
   } finally {
     await instance.close();
   }

@@ -154,6 +154,58 @@ test('lists and deletes sessions grouped by project (cwd)', async () => {
   }
 });
 
+test('cada sesión recuerda su propio tipo de agente (proveedor/modelo/modo)', async () => {
+  const calls = [];
+  const provider = {
+    id: 'recorder',
+    async streamChat(_config, { model }) {
+      calls.push(model);
+      return { content: 'ok', reasoning: '', toolCalls: [] };
+    },
+  };
+  const { instance, base } = await startServer({ resolveProvider: () => ({ provider, config: {} }) });
+  const json = { 'Content-Type': 'application/json' };
+  const create = (body) =>
+    fetch(`${base}/api/sessions`, { method: 'POST', headers: json, body: JSON.stringify(body) }).then((r) => r.json());
+  const chat = (sessionId, body = {}) =>
+    fetch(`${base}/api/chat`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ input: 'hola', sessionId, ...body }),
+    }).then((r) => r.text());
+  try {
+    const a = await create({ title: 'A', provider: 'openrouter', model: 'modelo-a', mode: 'plan' });
+    const b = await create({ title: 'B', provider: 'openai', model: 'modelo-b' });
+    assert.equal(a.session.mode, 'plan');
+
+    // Aunque el cuerpo no manda modelo, cada sesión corre con el suyo.
+    await chat(a.session.id);
+    await chat(b.session.id);
+    assert.deepEqual(calls, ['modelo-a', 'modelo-b']);
+
+    // El tipo de agente se puede fijar sin correr (PUT) y se persiste.
+    const updated = await (
+      await fetch(`${base}/api/sessions/${b.session.id}`, {
+        method: 'PUT',
+        headers: json,
+        body: JSON.stringify({ provider: 'openrouter', model: 'modelo-c', mode: 'agent' }),
+      })
+    ).json();
+    assert.equal(updated.session.model, 'modelo-c');
+    assert.equal(updated.session.mode, 'agent');
+
+    await chat(b.session.id);
+    assert.equal(calls.at(-1), 'modelo-c');
+
+    // El default global no se toca por cambiar el de una sesión.
+    const settings = await (await fetch(`${base}/api/settings`)).json();
+    assert.notEqual(settings.settings.model, 'modelo-c');
+  } finally {
+    await instance.close();
+  }
+});
+
+
 test('streams a chat turn over SSE and persists the messages', async () => {
   const { instance, base } = await startServer();
   try {
@@ -2454,7 +2506,7 @@ test('exposes modes and persists the active mode', async () => {
     const modes = await (await fetch(`${base}/api/modes`)).json();
     assert.deepEqual(
       modes.modes.map((m) => m.id),
-      ['agent', 'plan']
+      ['agent', 'plan', 'voice']
     );
     await fetch(`${base}/api/settings`, { method: 'PUT', headers: json, body: JSON.stringify({ mode: 'plan' }) });
     const settings = await (await fetch(`${base}/api/settings`)).json();
@@ -2510,6 +2562,53 @@ test('plan mode exposes only read-only tools and adds guidance', async () => {
       'task',
     ]);
     assert.match(captured.system, /modo PLAN/);
+  } finally {
+    await instance.close();
+  }
+});
+
+test('voice mode expone write/edit pero solo para .md y .json', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-voice-'));
+  let seenTools = null;
+  let seenSystem = null;
+  let toolResult = null;
+  let round = 0;
+  const provider = {
+    id: 'voice',
+    async streamChat(_config, opts) {
+      round += 1;
+      seenTools = (opts.tools ?? []).map((t) => t.function.name).sort();
+      seenSystem = opts.messages.find((m) => m.role === 'system').content;
+      if (round === 1) {
+        return {
+          content: '',
+          reasoning: '',
+          toolCalls: [
+            {
+              id: 'w1',
+              type: 'function',
+              function: { name: 'write', arguments: JSON.stringify({ path: 'nota.txt', content: 'x' }) },
+            },
+          ],
+        };
+      }
+      toolResult = opts.messages.find((m) => m.role === 'tool')?.content ?? '';
+      return { content: 'ok', reasoning: '', toolCalls: [] };
+    },
+  };
+  const { instance, base } = await startServer({ cwd, resolveProvider: () => ({ provider, config: {} }) });
+  try {
+    await (
+      await fetch(`${base}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ input: 'tomá nota', model: 'm', mode: 'voice' }),
+      })
+    ).text();
+    assert.ok(seenTools.includes('write'));
+    assert.ok(seenTools.includes('edit'));
+    assert.match(seenSystem, /modo VOZ/);
+    assert.match(toolResult, /solo se permite crear o editar/);
   } finally {
     await instance.close();
   }

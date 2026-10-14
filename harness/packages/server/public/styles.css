@@ -1092,6 +1092,9 @@ details.reasoning .body { color: var(--muted); white-space: pre-wrap; margin-top
 .add-btn.recording { color: #2eb872; border-color: currentColor; animation: live-pulse 1s ease-in-out infinite; }
 .add-btn.busy { opacity: 0.55; }
 .add-btn.mic-counting > svg { visibility: hidden; }
+/* Manos libres: encendido (verde fijo) y escuchando (pulso). */
+.add-btn.hands-free-active { color: #2eb872; border-color: currentColor; }
+.add-btn.hands-free-active.listening { animation: live-pulse 1s ease-in-out infinite; }
 .mic-count {
   position: absolute;
   inset: 0;

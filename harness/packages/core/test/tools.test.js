@@ -91,6 +91,36 @@ test('edit refuses ambiguous replacements without replaceAll', async () => {
   );
 });
 
+test('writeExtensions limita write/edit por extension', async () => {
+  const root = await makeWorkspace();
+  const reg = createToolRegistry({
+    root,
+    permissions: { write: 'allow', edit: 'allow' },
+    writeExtensions: ['.md', '.json'],
+  });
+
+  assert.match(await reg.execute('write', { path: 'nota.md', content: '# hola' }), /Creado|Escrito/);
+  assert.match(await reg.execute('write', { path: 'datos.json', content: '{}' }), /Creado|Escrito/);
+  assert.match(await reg.execute('write', { path: 'src/x.txt', content: 'nope' }), /solo se permite crear o editar/);
+  assert.match(await reg.execute('write', { path: 'sin_extension', content: 'nope' }), /solo se permite crear o editar/);
+
+  assert.match(
+    await reg.execute('edit', { path: 'datos.json', oldString: '{}', newString: '{"a":1}' }),
+    /Editado/
+  );
+  assert.match(
+    await reg.execute('edit', { path: 'nota.txt', oldString: 'x', newString: 'y' }),
+    /solo se permite crear o editar/
+  );
+
+  // Leer sigue permitido aunque la extension no este en la lista.
+  assert.match(await reg.execute('read', { path: 'src/a.js' }), /const a = 1;/);
+
+  // Sin writeExtensions no hay restriccion (modo agent intacto).
+  const open = createToolRegistry({ root, permissions: { write: 'allow' } });
+  assert.match(await open.execute('write', { path: 'src/libre.txt', content: 'ok' }), /Creado|Escrito/);
+});
+
 test('permission "ask" is denied by default and allowed with yes', async () => {
   const root = await makeWorkspace();
   const denied = createToolRegistry({ root });

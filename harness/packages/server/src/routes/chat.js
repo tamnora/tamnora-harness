@@ -140,23 +140,30 @@ export function registerChat(route, ctx) {
     );
     if (!input && !images.length) return sendError(res, 400, 'Falta "input".');
 
-    const providerId = body.provider || ctx.effectiveProviderId();
-    const model = body.model || ctx.effectiveModel();
-    if (!model) return sendError(res, 400, 'Falta "model" (en el cuerpo, en Ajustes o en tamnora.json).');
-
     let sessionId = body.sessionId;
     let history = [];
     let sessionCwd;
+    let session = null;
     if (sessionId) {
-      const existing = ctx.store.getSession(sessionId);
-      if (!existing) return sendError(res, 404, 'Sesión no encontrada.');
+      session = ctx.store.getSession(sessionId);
+      if (!session) return sendError(res, 404, 'Sesión no encontrada.');
       history = ctx.store.getMessages(sessionId);
       try {
-        sessionCwd = resolveExistingDir(existing.cwd || ctx.cwd);
+        sessionCwd = resolveExistingDir(session.cwd || ctx.cwd);
       } catch {
         sessionCwd = ctx.cwd;
       }
-    } else {
+    }
+
+    // Cada sesion tiene su propio "tipo de agente": el proveedor/modelo/modo
+    // guardados en la sesion mandan sobre el default global. El cuerpo solo los
+    // pisa si vienen explicitos.
+    const providerId = body.provider || session?.provider || ctx.effectiveProviderId();
+    const model = body.model || session?.model || ctx.effectiveModel();
+    if (!model) return sendError(res, 400, 'Falta "model" (en el cuerpo, en Ajustes o en tamnora.json).');
+    const mode = resolveMode(body.mode ?? session?.meta?.mode ?? ctx.store.getSetting('activeMode'));
+
+    if (!sessionId) {
       try {
         sessionCwd = workspaceForRequest({ req, raw: body.cwd, fallback: ctx.cwd });
       } catch (error) {
@@ -167,6 +174,7 @@ export function registerChat(route, ctx) {
         provider: providerId,
         model,
         cwd: sessionCwd,
+        meta: { mode: mode.id },
       });
     }
 
@@ -183,7 +191,6 @@ export function registerChat(route, ctx) {
       await ctx.runs.waitForIdle(sessionId);
     }
 
-    const mode = resolveMode(body.mode ?? ctx.store.getSetting('activeMode'));
     const sse = openSse(req, res);
     ctx.runs.start(sessionId);
     const unsubscribe = ctx.runs.subscribe(sessionId, (event) => sse.event(event.type, event.data, event.id));
@@ -236,6 +243,7 @@ export function registerChat(route, ctx) {
       root: sessionCwd,
       enabled,
       permissions: ctx.config.permissions,
+      writeExtensions: mode.writeExtensions,
       yes: autoApprove,
       onAsk,
       onQuestion,
@@ -374,7 +382,7 @@ export function registerChat(route, ctx) {
         const current = ctx.store.getSession(sessionId);
         const title =
           current && (!current.title || current.title === 'Nueva sesión') ? input.slice(0, 60) : undefined;
-        ctx.store.touchSession(sessionId, { provider: providerId, model, title });
+        ctx.store.touchSession(sessionId, { provider: providerId, model, title, meta: { mode: mode.id } });
         const toolCalls = newMessages.filter((message) => message.role === 'tool').length;
         const durationMs = Date.now() - startedAt;
         if (result.stopReason === 'aborted')
@@ -421,6 +429,8 @@ export function registerChat(route, ctx) {
             messages: newMessages,
             options: advisorOptions,
           });
+          // Un solo mensaje (estilo Jarvis): el asesor arranca con el resumen y
+          // sigue con la alerta/consejo en el mismo texto. Una sola locucion.
           if (advice?.speak) {
             ctx.store.addMessage(sessionId, {
               role: 'assistant',
@@ -430,22 +440,6 @@ export function registerChat(route, ctx) {
             });
             ctx.runs.emit(sessionId, 'advice', { text: advice.text, kind: advice.kind, say: advice.text });
             ctx.hooks?.dispatch({ type: 'advice', sessionId, text: advice.text, kind: advice.kind });
-          }
-          // El resumen de "que hizo" va como una tarjeta/aviso aparte, para que
-          // la voz pueda leerlo siempre (independiente del consejo).
-          if (advice?.summary) {
-            ctx.store.addMessage(sessionId, {
-              role: 'assistant',
-              name: 'advisor',
-              content: advice.summary,
-              mode: 'summary',
-            });
-            ctx.runs.emit(sessionId, 'advice', {
-              text: advice.summary,
-              kind: 'summary',
-              say: advice.summary,
-            });
-            ctx.hooks?.dispatch({ type: 'advice', sessionId, text: advice.summary, kind: 'summary' });
           }
         }
       } catch (error) {

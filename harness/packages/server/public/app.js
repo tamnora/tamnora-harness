@@ -465,7 +465,9 @@ async function loadModes() {
 async function setMode(id, { persist = true } = {}) {
   if (![...modeSelect.options].some((o) => o.value === id)) return;
   modeSelect.value = id;
-  if (persist) await api('/api/settings', { method: 'PUT', body: { mode: id } }).catch(() => null);
+  if (persist) await persistAgent({ mode: id });
+  // Modo Voz = manos libres (conversación); al salir, se apaga.
+  setHandsFree(id === 'voice');
   updateStatus();
 }
 
@@ -499,16 +501,26 @@ function renderCwdPill() {
   if (cwdPill) cwdPill.title = state.cwd || 'sin carpeta de trabajo';
 }
 
-// El pill de permisos resume modo + auto-aprobación en uno de tres niveles
-// estilo Codex: Read Only, Workspace Write y Full access.
+// El pill de permisos resume modo + auto-aprobación en un control estilo Codex:
+// Read Only, Workspace Write, Full access y Voz (notas .md/.json).
 function renderModePill() {
   const plan = modeSelect.value === 'plan';
-  const full = !plan && Boolean(yesInput?.checked);
-  if (modePillLabel) modePillLabel.textContent = plan ? 'Read Only' : full ? 'Full access' : 'Workspace Write';
+  const voice = modeSelect.value === 'voice';
+  const full = !plan && !voice && Boolean(yesInput?.checked);
+  if (modePillLabel) {
+    modePillLabel.textContent = voice ? 'Voz' : plan ? 'Read Only' : full ? 'Full access' : 'Workspace Write';
+  }
   if (!modeMenu) return;
   for (const item of modeMenu.querySelectorAll('.ctrl-menu-item')) {
     const kind = item.dataset.kind;
-    const active = kind === 'read' ? plan : kind === 'full' ? full : !plan && !full;
+    const active =
+      kind === 'read'
+        ? plan
+        : kind === 'voice'
+          ? voice
+          : kind === 'full'
+            ? full
+            : !plan && !voice && !full;
     item.classList.toggle('active', active);
     item.setAttribute('aria-checked', active ? 'true' : 'false');
   }
@@ -516,8 +528,11 @@ function renderModePill() {
 
 function renderModelPill() {
   if (!modelPillLabel) return;
-  modelPillLabel.textContent = state.active.model || 'elegí un modelo';
-  if (modelPill) modelPill.title = `${state.active.provider || '—'} / ${state.active.model || '—'}`;
+  const record = state.panes.get(state.sessionId);
+  const provider = record?.provider || state.active.provider;
+  const model = record?.model || state.active.model;
+  modelPillLabel.textContent = model || 'elegí un modelo';
+  if (modelPill) modelPill.title = `${provider || '—'} / ${model || '—'}`;
 }
 
 function closeModeMenu() {
@@ -543,7 +558,7 @@ modeMenu?.addEventListener('click', async (event) => {
     if (yesInput) yesInput.checked = true;
   } else {
     if (yesInput) yesInput.checked = false;
-    await setMode(kind === 'read' ? 'plan' : 'agent');
+    await setMode(kind === 'read' ? 'plan' : kind === 'voice' ? 'voice' : 'agent');
   }
   renderModePill();
 });
@@ -773,7 +788,45 @@ async function saveSettings(patch) {
   updateStatus();
 }
 
-async function loadModels({ save = false } = {}) {
+/**
+ * Persiste el tipo de agente elegido. Con una sesion abierta, ese tipo es de la
+ * sesion (asi dos pestañas pueden correr con proveedor/modelo/modo distintos);
+ * ademas se actualiza el default global para que las sesiones nuevas hereden.
+ */
+async function persistAgent(patch) {
+  const record = state.panes.get(state.sessionId);
+  if (record) {
+    if (patch.provider) record.provider = patch.provider;
+    if (patch.model) record.model = patch.model;
+    if (patch.mode) record.mode = patch.mode;
+    api(`/api/sessions/${record.id}`, { method: 'PUT', body: patch }).catch(() => null);
+  }
+  await saveSettings(patch);
+}
+
+/** Aplica a los controles compartidos el tipo de agente guardado en una sesion. */
+async function applySessionAgent(record) {
+  if (!record) return;
+  const id = record.id;
+  const provider = record.provider || state.active.provider;
+  if (provider && [...providerSelect.options].some((o) => o.value === provider)) {
+    providerSelect.value = provider;
+  }
+  await loadModels({ prefer: record.model || null });
+  if (state.sessionId !== id) return;
+  const model = record.model || state.active.model;
+  if (model && [...modelSelect.options].some((o) => o.value === model)) modelSelect.value = model;
+  const mode = record.mode || modeSelect.value || 'agent';
+  if ([...modeSelect.options].some((o) => o.value === mode)) modeSelect.value = mode;
+  // No auto-encendemos manos libres al abrir (evita pedir el micro al recargar);
+  // si la sesión no es de voz, sí apagamos.
+  if (mode !== 'voice') setHandsFree(false);
+  updateStatus();
+  renderModePill();
+  renderModelPill();
+}
+
+async function loadModels({ save = false, prefer = null } = {}) {
   const provider = providerSelect.value;
   modelSelect.disabled = true;
   const data = await api(`/api/models?provider=${encodeURIComponent(provider)}`).catch((error) => ({
@@ -801,8 +854,9 @@ async function loadModels({ save = false } = {}) {
     if (model.context) option.dataset.context = String(model.context);
     modelSelect.appendChild(option);
   }
-  if (state.active.model && models.some((m) => m.id === state.active.model)) {
-    modelSelect.value = state.active.model;
+  const wanted = prefer || state.active.model;
+  if (wanted && models.some((m) => m.id === wanted)) {
+    modelSelect.value = wanted;
   } else {
     modelSelect.value = models[0].id;
     if (save) await saveSettings({ model: modelSelect.value });
@@ -813,10 +867,10 @@ async function loadModels({ save = false } = {}) {
 }
 
 providerSelect.addEventListener('change', async () => {
-  await saveSettings({ provider: providerSelect.value });
-  await loadModels({ save: true });
+  await loadModels({ save: false });
+  await persistAgent({ provider: providerSelect.value, model: modelSelect.value || undefined });
 });
-modelSelect.addEventListener('change', () => saveSettings({ model: modelSelect.value }));
+modelSelect.addEventListener('change', () => persistAgent({ model: modelSelect.value }));
 
 /* --- chat ---------------------------------------------------------------- */
 
@@ -1091,6 +1145,7 @@ async function deleteFrom(message) {
 const ACTIVITY = {
   thinking: { cls: 'loader-thinking', label: 'pensando…' },
   working: { cls: 'loader-working', label: 'trabajando…' },
+  listening: { cls: 'loader-working', label: 'escuchando…' },
   reconnecting: { cls: 'loader-working', label: 'reconectando…' },
   stopping: { cls: 'loader-working', label: 'deteniendo…' },
 };
@@ -1974,6 +2029,11 @@ function registerSession(session, messages = [], tokens = { in: 0, out: 0 }, run
     el: pane,
     title: session.title || '(sin título)',
     cwd: session.cwd || '',
+    // Tipo de agente de la sesion: se aplica a los controles al abrirla y se
+    // persiste al cambiarlos. Cada pestaña puede correr con uno distinto.
+    provider: session.provider || '',
+    model: session.model || '',
+    mode: session.mode || '',
     working: false,
     tokens,
     lastTurn: { prompt: 0, completion: 0 },
@@ -2067,6 +2127,7 @@ function activateSession(id) {
   auditStatus(record);
   updateStatus();
   renderTokens();
+  applySessionAgent(record);
   renderQueue(id);
   renderTabs();
   refreshSessions();
@@ -2629,6 +2690,9 @@ async function startTurn(sessionKey, pane, input, images, opts = {}) {
   controllers.set(sessionKey, controller);
   setWorking(sessionKey, true);
 
+  // El tipo de agente lo manda la sesion (no los controles globales): asi dos
+  // pestañas con modelos distintos no se pisan.
+  const owner = state.panes.get(sessionKey);
   try {
     await streamPost(
       '/api/chat',
@@ -2636,9 +2700,9 @@ async function startTurn(sessionKey, pane, input, images, opts = {}) {
         input: input || '(imagen adjunta)',
         images: images.length ? images : undefined,
         sessionId: sessionKey,
-        provider: providerSelect.value || undefined,
-        model: modelSelect.value || undefined,
-        mode: modeSelect.value || undefined,
+        provider: owner?.provider || providerSelect.value || undefined,
+        model: owner?.model || modelSelect.value || undefined,
+        mode: owner?.mode || modeSelect.value || undefined,
         yes: yesInput.checked ? true : undefined,
         contextTokens: contextTokensForRequest(),
         interrupt: opts.interrupt ? true : undefined,
@@ -3003,7 +3067,7 @@ function encodeWav(samples, rate = 16000) {
  * `stop()` espera la cola antes de cortar. La usan el micrófono del chat y el
  * "probar" de Ajustes.
  */
-function createRecording() {
+function createRecording({ silenceMs = 0, noSpeechMs = 0, maxMs = 0, speechThreshold = 0.02 } = {}) {
   let resolveBlob;
   const done = new Promise((resolve) => {
     resolveBlob = resolve;
@@ -3015,9 +3079,15 @@ function createRecording() {
   let sink = null;
   let stopping = false;
   let started = false;
+  let startedAt = 0;
+  let hasSpeech = false;
+  let lastLoudAt = 0;
+  let watchdog = null;
   const chunks = [];
 
   async function cleanup() {
+    if (watchdog) clearInterval(watchdog);
+    watchdog = null;
     try {
       processor?.disconnect();
     } catch {
@@ -3041,6 +3111,37 @@ function createRecording() {
     stream?.getTracks?.().forEach((track) => track.stop());
   }
 
+  function stopRecording() {
+    if (stopping || !started) return;
+    stopping = true;
+    if (watchdog) clearInterval(watchdog);
+    watchdog = null;
+    setTimeout(async () => {
+      const rate = audioCtx?.sampleRate || 48000;
+      const merged = mergeFloat32(chunks);
+      await cleanup();
+      const resampled = await resampleTo16k(merged, rate);
+      resolveBlob(encodeWav(resampled, 16000));
+    }, REC_TAIL_MS);
+  }
+
+  // Manos libres: corta solo por silencio (tras haber hablado), si no hubo voz en
+  // `noSpeechMs` o al llegar a `maxMs`. Sin estas opciones no interviene.
+  function startWatchdog() {
+    if (!silenceMs && !noSpeechMs && !maxMs) return;
+    watchdog = setInterval(() => {
+      if (stopping || !started) return;
+      const now = Date.now();
+      if (maxMs && now - startedAt >= maxMs) return stopRecording();
+      if (!silenceMs) return;
+      if (!hasSpeech) {
+        if (noSpeechMs && now - startedAt >= noSpeechMs) stopRecording();
+        return;
+      }
+      if (now - lastLoudAt >= silenceMs) stopRecording();
+    }, 150);
+  }
+
   return {
     async start() {
       const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -3053,7 +3154,16 @@ function createRecording() {
       source = audioCtx.createMediaStreamSource(stream);
       processor = audioCtx.createScriptProcessor(4096, 1, 1);
       processor.onaudioprocess = (event) => {
-        chunks.push(new Float32Array(event.inputBuffer.getChannelData(0)));
+        const frame = event.inputBuffer.getChannelData(0);
+        chunks.push(new Float32Array(frame));
+        if (!silenceMs) return;
+        let sum = 0;
+        for (let i = 0; i < frame.length; i += 2) sum += frame[i] * frame[i];
+        const rms = Math.sqrt(sum / (frame.length / 2));
+        if (rms >= speechThreshold) {
+          hasSpeech = true;
+          lastLoudAt = Date.now();
+        }
       };
       // El procesador solo corre si llega al destination: un gain en 0 evita el eco.
       sink = audioCtx.createGain();
@@ -3062,21 +3172,13 @@ function createRecording() {
       processor.connect(sink);
       sink.connect(audioCtx.destination);
       started = true;
+      startedAt = Date.now();
+      startWatchdog();
     },
     get stopping() {
       return stopping;
     },
-    stop() {
-      if (stopping || !started) return;
-      stopping = true;
-      setTimeout(async () => {
-        const rate = audioCtx?.sampleRate || 48000;
-        const merged = mergeFloat32(chunks);
-        await cleanup();
-        const resampled = await resampleTo16k(merged, rate);
-        resolveBlob(encodeWav(resampled, 16000));
-      }, REC_TAIL_MS);
-    },
+    stop: stopRecording,
     done,
   };
 }
@@ -3199,6 +3301,8 @@ function startBrowserMic() {
 
 async function toggleMic() {
   if (!micBtn) return;
+  // Con manos libres el micro lo maneja el loop: no dejamos que se pisen.
+  if (handsFree.active) return;
   if (browserDictation) {
     browserDictation.stop();
     return;
@@ -3247,6 +3351,155 @@ async function toggleMic() {
 }
 
 micBtn?.addEventListener('click', toggleMic);
+
+/* --- manos libres: conversación por voz ----------------------------------- */
+
+const HANDS_FREE_SILENCE_MS = 1400; // silencio que cierra tu turno
+const HANDS_FREE_NOSPEECH_MS = 8000; // si no hablás, vuelve a intentar
+const HANDS_FREE_MAX_MS = 45000; // tope duro de una intervención
+
+const handsFreeBtn = $('#hands-free-btn');
+const handsFree = { active: false, phase: 'idle', token: 0 };
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function renderHandsFree() {
+  if (handsFreeBtn) {
+    handsFreeBtn.classList.toggle('hands-free-active', handsFree.active);
+    handsFreeBtn.classList.toggle('listening', handsFree.active && handsFree.phase === 'listening');
+    handsFreeBtn.setAttribute('aria-pressed', handsFree.active ? 'true' : 'false');
+    handsFreeBtn.title = handsFree.active
+      ? 'manos libres: activado (tocá para desactivar)'
+      : 'manos libres: conversación por voz';
+  }
+  if (handsFree.active && handsFree.phase === 'listening') renderFooterActivity('listening');
+  else if (handsFree.active && handsFree.phase === 'thinking') renderFooterActivity('thinking');
+  else if (handsFree.active) renderFooterActivity(null);
+}
+
+function setHandsFreePhase(phase) {
+  handsFree.phase = phase;
+  renderHandsFree();
+}
+
+function setHandsFree(on) {
+  const next = Boolean(on);
+  if (handsFree.active === next) return;
+  handsFree.active = next;
+  handsFree.token += 1;
+  if (next) {
+    // Cortamos un dictado manual en curso para no pisarlo.
+    composerRecording?.stop();
+    setHandsFreePhase('idle');
+    renderHandsFree();
+    runHandsFree(handsFree.token).catch(() => {});
+  } else {
+    // Cortamos lo que esté grabando para no dejar el micro abierto.
+    handsFree.recording?.stop();
+    handsFree.recording = null;
+    browserDictation?.stop();
+    setHandsFreePhase('idle');
+    renderHandsFree();
+  }
+}
+
+function toggleHandsFree() {
+  setHandsFree(!handsFree.active);
+}
+
+handsFreeBtn?.addEventListener('click', toggleHandsFree);
+
+/** Una escucha de manos libres: graba hasta el silencio y devuelve el texto. */
+async function handsFreeListen(token) {
+  if (transcribeConfig.mode === 'browser') {
+    const text = await new Promise((resolve, reject) => {
+      let combined = '';
+      let dictation;
+      const finish = () => {
+        if (browserDictation === dictation) browserDictation = null;
+        resolve(combined.trim());
+      };
+      try {
+        dictation = createBrowserDictation({
+          language: transcribeConfig.language,
+          onText: (_final, all) => {
+            combined = all;
+          },
+          onEnd: finish,
+          onError: reject,
+        });
+      } catch (error) {
+        reject(error);
+        return;
+      }
+      browserDictation = dictation;
+      dictation.start();
+      setTimeout(() => {
+        if (browserDictation === dictation) dictation.stop();
+      }, HANDS_FREE_MAX_MS);
+    });
+    return token === handsFree.token ? text : '';
+  }
+
+  const rec = createRecording({
+    silenceMs: HANDS_FREE_SILENCE_MS,
+    noSpeechMs: HANDS_FREE_NOSPEECH_MS,
+    maxMs: HANDS_FREE_MAX_MS,
+  });
+  await rec.start();
+  if (token !== handsFree.token) {
+    rec.stop();
+    return '';
+  }
+  handsFree.recording = rec;
+  setHandsFreePhase('listening');
+  const blob = await rec.done;
+  handsFree.recording = null;
+  if (token !== handsFree.token || !blob.size) return '';
+  setHandsFreePhase('thinking');
+  try {
+    return await transcribirBlob(blob);
+  } catch (error) {
+    toast(`No pude transcribir: ${error.message}`);
+    return '';
+  }
+}
+
+/** Loop conversacional: escuchar → enviar → esperar la voz → repetir. */
+async function runHandsFree(token) {
+  while (handsFree.active && token === handsFree.token) {
+    if (!state.sessionId) {
+      toast('Manos libres necesita una sesión abierta.');
+      setHandsFree(false);
+      return;
+    }
+    if (state.panes.get(state.sessionId)?.working) {
+      await sleep(400);
+      continue;
+    }
+
+    let text = '';
+    try {
+      text = await handsFreeListen(token);
+    } catch (error) {
+      if (token !== handsFree.token) return;
+      toast(`Manos libres: ${error.message}`);
+      setHandsFree(false);
+      return;
+    }
+    if (!handsFree.active || token !== handsFree.token) return;
+    if (!text) continue; // silencio o no se entendió: otra vuelta
+
+    chatInput.value = text;
+    onChatInputChanged();
+    setHandsFreePhase('thinking');
+    await sendMessage();
+    if (!handsFree.active || token !== handsFree.token) return;
+    // Esperamos a que termine de hablar antes de volver a escuchar (evita el eco).
+    await whenAudioIdle();
+    await sleep(250);
+  }
+}
 
 /* --- image attachments ---------------------------------------------------- */
 
@@ -3760,7 +4013,17 @@ async function loadFolders(target = '') {
 }
 
 async function createSessionIn(cwd, { title = 'Nueva sesión' } = {}) {
-  const created = await api('/api/sessions', { method: 'POST', body: { title, cwd } }).catch((error) => ({
+  const current = state.panes.get(state.sessionId);
+  const created = await api('/api/sessions', {
+    method: 'POST',
+    body: {
+      title,
+      cwd,
+      provider: current?.provider || providerSelect.value || undefined,
+      model: current?.model || modelSelect.value || undefined,
+      mode: current?.mode || modeSelect.value || undefined,
+    },
+  }).catch((error) => ({
     error: error.message,
   }));
   if (created?.error) return created;
@@ -3890,6 +4153,8 @@ async function refreshProviders() {
   state.active = data.active;
   syncTopbar();
   renderProviderList();
+  const record = state.panes.get(state.sessionId);
+  if (record) await applySessionAgent(record);
 }
 
 function isConfigured(p) {
@@ -3905,7 +4170,8 @@ function syncTopbar() {
     option.textContent = p.label && p.label !== p.id ? `${p.label} (${p.id})` : p.id;
     providerSelect.appendChild(option);
   }
-  const active = state.active.provider;
+  const record = state.panes.get(state.sessionId);
+  const active = record?.provider || state.active.provider;
   if (active && !configured.some((p) => p.id === active)) {
     const current = state.providers.find((p) => p.id === active);
     const option = document.createElement('option');
@@ -3954,8 +4220,9 @@ function renderProviderList() {
 }
 
 async function useProvider(id) {
-  await saveSettings({ provider: id });
-  await loadModels({ save: true });
+  providerSelect.value = id;
+  await loadModels({ save: false });
+  await persistAgent({ provider: id, model: modelSelect.value || undefined });
   await refreshProviders();
 }
 
@@ -4685,6 +4952,18 @@ const voz = {
  */
 const ap = { el: $('#audio-player'), audio: new Audio(), queue: [], current: null, ready: false };
 
+// Avisa cuando el reproductor queda en silencio (cola vacia). Lo usa manos libres
+// para saber cuando el asistente termino de hablar y volver a escuchar.
+const audioIdleWaiters = [];
+function whenAudioIdle() {
+  if (!ap.current && !ap.queue.length) return Promise.resolve();
+  return new Promise((resolve) => audioIdleWaiters.push(resolve));
+}
+function notifyAudioIdle() {
+  if (ap.current || ap.queue.length) return;
+  for (const resolve of audioIdleWaiters.splice(0)) resolve();
+}
+
 function ensurePlayer() {
   if (!ap.el || ap.ready) return;
   ap.ready = true;
@@ -4774,6 +5053,7 @@ function playNextAudio() {
   if (!item) {
     ap.current = null;
     renderAudio();
+    notifyAudioIdle();
     return;
   }
   if (item.maxAgeMs && Date.now() - item.createdAt > item.maxAgeMs) {
@@ -4820,6 +5100,7 @@ function stopAudio() {
   ap.audio.load();
   if (ap.barEl) ap.barEl.style.width = '0%';
   renderAudio();
+  notifyAudioIdle();
 }
 
 function renderAudio() {
@@ -4845,16 +5126,32 @@ function reproducirVoz(frase, { voice, rate, pitch, label, maxAgeMs } = {}) {
  * Narra una frase del turno. Si el turno tarda y la frase quedó vieja en la
  * cola, se descarta al llegar su turno (`maxAgeMs`): narrar el pasado no informa.
  */
-function hablar(texto, { label = 'narrando', maxAgeMs = 45000 } = {}) {
+function hablar(texto, { label = 'narrando', maxAgeMs = 45000, force = false } = {}) {
   const frase = String(texto ?? '').trim();
-  if (!frase || !voz.settings.enabled) return;
+  if (!frase || (!voz.settings.enabled && !force)) return;
   reproducirVoz(frase, { label, maxAgeMs }).catch(() => {});
 }
 
 /** Habla el progreso de un turno EN VIVO: el replay de una reconexion no habla. */
 function narrar(event, data, turn) {
   if (!turn?.live) return;
+  const handsFreeOn = handsFree.active;
   const { enabled, announce } = voz.settings;
+  if (!enabled && !handsFreeOn) return;
+  // Manos libres: conversacion, sin narracion de arranque/herramientas; lee la
+  // respuesta final (y el asesor) aunque la narracion este apagada en Ajustes.
+  if (handsFreeOn) {
+    if (event === 'advice') {
+      if (data?.say) hablar(data.say, { label: 'asesor', maxAgeMs: 0, force: true });
+    } else if (event === 'done') {
+      const spoken = speechText(data?.content);
+      if (spoken) hablar(spoken, { label: 'respuesta', maxAgeMs: 0, force: true });
+      else if (data?.say) hablar(data.say, { maxAgeMs: 0, force: true });
+    } else if ((event === 'aborted' || event === 'error') && data?.say) {
+      hablar(data.say, { maxAgeMs: 0, force: true });
+    }
+    return;
+  }
   if (!enabled) return;
   if (event === 'start' && announce.start) hablar(data?.say);
   else if (event === 'tool_call' && announce.tools) hablar(data?.say);
@@ -5186,8 +5483,7 @@ async function testAsesor() {
   setStatus('#asesor-msg', 'consultando…');
   const data = await api('/api/advisor/test', { method: 'POST' }).catch((e) => ({ error: e.message }));
   if (data?.error) return setStatus('#asesor-msg', data.error, 'err');
-  const partes = [data.speak ? data.text : '', data.summary ? `resumen: ${data.summary}` : ''].filter(Boolean);
-  setStatus('#asesor-msg', partes.length ? partes.join(' · ') : '(no diría nada en este caso)', 'ok');
+  setStatus('#asesor-msg', data?.speak && data.text ? data.text : '(no diría nada en este caso)', 'ok');
 }
 
 /* --- ajustes: perfil del usuario ------------------------------------------ */

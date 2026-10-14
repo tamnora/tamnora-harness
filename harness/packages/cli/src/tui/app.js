@@ -86,7 +86,8 @@ export function runTui({
       draw();
     });
 
-  const buildTools = () => createTools({ ...toolOptions, enabled: modeEnabled, onAsk });
+  const buildTools = () =>
+    createTools({ ...toolOptions, enabled: modeEnabled, writeExtensions: activeMode.writeExtensions, onAsk });
   let toolset = buildTools();
 
   function setMode(id) {

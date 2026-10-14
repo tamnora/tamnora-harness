@@ -61,9 +61,10 @@
               <h4>En esta guía</h4>
               <a href="#inicio-rapido" class="is-active">Inicio rápido</a>
               <a href="#configuracion">Configuración</a>
-              <a href="#agente">Agente autónomo</a>
-              <a href="#voz">Voz</a>
-              <a href="#asesor">Asesor</a>
+                  <a href="#agente">Agente autónomo</a>
+                  <a href="#modos">Modos de agente</a>
+                  <a href="#voz">Voz</a>
+                  <a href="#asesor">Asesor</a>
               <a href="#memoria">Memoria y reglas</a>
               <a href="#automatizacion">Tareas y deshacer</a>
               <a href="#contexto">Contexto y costo</a>
@@ -182,6 +183,27 @@ tamnora user --name ana --password ****   # login local</code></pre>
                 </p>
               </section>
 
+              <!-- Modos -->
+              <section class="doc-section" id="modos">
+                <h2>Modos de agente</h2>
+                <p>
+                  El modo define qué tools puede usar el agente y con qué instrucciones. Se elige
+                  en el pill del composer (Read Only / Workspace Write / Full access /
+                  <strong>Voz</strong>), en Ajustes → Agente, con <code class="inline">--mode</code>
+                  en la CLI o desde <code class="inline">PUT /api/settings</code>.
+                </p>
+                <ul class="checklist">
+                  <li><code class="inline">agent</code> (Build): todo el toolset; lee, escribe y ejecuta comandos.</li>
+                  <li><code class="inline">plan</code> (Plan): solo lectura; investiga y propone un plan sin modificar nada.</li>
+                  <li><code class="inline">voice</code> (Voz): como <em>plan</em> pero con <code class="inline">write</code>/<code class="inline">edit</code> <strong>solo para <code class="inline">.md</code> y <code class="inline">.json</code></strong>; pensado para conversar por voz y tomar notas.</li>
+                </ul>
+                <p>
+                  La restricción por extensión se aplica en el motor de tools: aunque el permiso del
+                  usuario sea <code class="inline">allow</code>, crear o editar otro tipo de archivo
+                  (o sin extensión) se rechaza.
+                </p>
+              </section>
+
               <!-- Voz -->
               <section class="doc-section" id="voz">
                 <h2>Voz</h2>
@@ -194,6 +216,7 @@ tamnora user --name ana --password ****   # login local</code></pre>
                 <ul class="checklist">
                   <li>Anunciá o silenciá el arranque, las herramientas y el cierre, y la lectura de la respuesta final (Ajustes → Voz).</li>
                   <li>Tool <code class="inline">speak</code> para pedir audio bajo demanda y <code class="inline">/audioresumen</code> en Telegram.</li>
+                  <li><strong>Manos libres</strong> (modo Voz): un loop <strong>escucha → envía → espera la voz → vuelve a escuchar</strong>. Se corta tu turno por silencio y no vuelve a escuchar hasta que el asistente termina de hablar (evita el eco).</li>
                   <li><strong>Un único reproductor</strong> encola la narración, el <code class="inline">speak</code>, la respuesta y los consejos del asesor, y reproduce de a uno con pausa y detener.</li>
                   <li>Voz y velocidad configurables; en Telegram, el cierre del turno no manda audio (solo cuando lo pedís).</li>
                 </ul>
@@ -215,7 +238,8 @@ tamnora user --name ana --password ****   # login local</code></pre>
                 </p>
                 <ul class="checklist">
                   <li>Alerta <strong>problemas reales en el código</strong>, explica un proceso o da un <strong>consejo</strong>, según lo que actives.</li>
-                  <li>El consejo queda como <strong>tarjeta</strong> en el chat y, si querés, se lee en <strong>voz</strong>.</li>
+                  <li><strong>Un solo mensaje</strong> estilo Jarvis: con el resumen activo, arranca con un resumen breve de lo hecho y sigue con la alerta o el consejo (o solo el resumen).</li>
+                  <li>La tarjeta queda en el chat y, si querés, se lee en <strong>voz</strong> (una sola locución).</li>
                   <li>Se configura en Ajustes → Asesor (<code class="inline">app.json</code> → <code class="inline">advisor</code>): qué aporta, largo máximo (<code class="inline">maxWords</code>) e instrucciones propias.</li>
                   <li>Usa el proveedor y modelo activos; corre al cerrar el turno y, si no hay nada relevante, se queda callado.</li>
                 </ul>

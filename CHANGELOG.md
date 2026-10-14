@@ -5,6 +5,30 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Agregado
+
+- **Modo Voz** (`voice`): como Plan (solo lectura) pero con `write`/`edit`
+  **limitados a `.md` y `.json`**. La restricción por extensión se aplica en el
+  motor de tools (`writeExtensions`), aunque el permiso del usuario sea `allow`, y
+  se propaga a la consola, Telegram, subagentes, scheduler y la CLI/TUI.
+- **Manos libres** en la consola: loop conversacional
+  (escuchar → enviar → esperar la voz → volver a escuchar), con corte por silencio,
+  lectura forzada de la respuesta final y **auto-activación en modo Voz**.
+- **Asesor de un solo mensaje** (estilo Jarvis): el resumen breve y la
+  alerta/consejo viajan en un mismo texto, con **una** tarjeta y **una** locución.
+- **Tipo de agente por sesión**: cada sesión guarda su proveedor/modelo/modo y la
+  consola aplica y persiste ese tipo al abrirla.
+
+### Corregido
+
+- **Razonamiento y tokens con MiniMax/DeepSeek**: el pensamiento en línea
+  (`<think>`) y `reasoning_content` se separan del texto, y el streaming pide
+  `usage` (`stream_options`/`include_usage`) para que la consola muestre tokens y
+  contexto.
+- **Compactar** ya no pierde el historial previo al resumen.
+
 ## [0.19.0] - 2026-10-12
 
 ### Cambios

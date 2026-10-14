@@ -11,6 +11,7 @@ export function sessionView(session) {
     title: session.title,
     provider: session.provider,
     model: session.model,
+    mode: session.meta?.mode ?? null,
     cwd: session.cwd,
     goal: session.meta?.goal ?? null,
     hasSummary: Boolean(session.meta?.summary),
