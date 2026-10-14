@@ -1,4 +1,5 @@
-import { MODES, MODE_IDS, resolveMode, PROVIDER_META, testProviderConnection } from '../lib/core.js';
+import { MODES, MODE_IDS, resolveMode, PROVIDER_META, testProviderConnection, readApp, writeApp } from '../lib/core.js';
+import { resolveAppearance, sanitizeAppearance } from '../lib/appearance.js';
 import { readJson, sendJson, sendError } from '../lib/http.js';
 
 const ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,39}$/i;
@@ -80,6 +81,7 @@ export function registerProviders(route, ctx) {
     strictScope: ctx.effectiveStrictScope(),
     mcpMode: ctx.effectiveMcpMode(),
     mcpPinned: ctx.effectiveMcpPinned(),
+    appearance: resolveAppearance(ctx.app),
   });
 
   route('GET', '/api/settings', ({ res }) => {
@@ -107,6 +109,12 @@ export function registerProviders(route, ctx) {
       if (body[key] === undefined) continue;
       const value = Number(body[key]);
       ctx.store.setSetting(key, Number.isFinite(value) && value > 0 ? Math.round(value) : 0);
+    }
+    if (body.appearance !== undefined) {
+      const app = readApp();
+      app.appearance = sanitizeAppearance(body.appearance, resolveAppearance(app));
+      writeApp(app);
+      ctx.app = app;
     }
     sendJson(res, 200, { settings: settingsView() });
   });

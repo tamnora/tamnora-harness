@@ -10,16 +10,20 @@
     <meta name="theme-color" content="#231a17" />
     <script>
       (function () {
+        var THEMES = ['paper', 'dark', 'midnight', 'nord', 'dracula', 'solarized', 'solarized-dark', 'bosque', 'vino', 'vercel', 'dark-plus', 'github', 'github-dark'];
+        var DARK = ['dark', 'midnight', 'nord', 'dracula', 'solarized-dark', 'vercel', 'dark-plus', 'github-dark'];
         var theme = null;
         try {
           theme = localStorage.getItem('tamnora-console-theme');
         } catch {
           theme = null;
         }
-        if (theme !== 'dark' && theme !== 'paper') {
+        if (theme === 'light') theme = 'paper';
+        if (THEMES.indexOf(theme) < 0) {
           theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'paper';
         }
         document.documentElement.dataset.theme = theme;
+        document.documentElement.dataset.scheme = DARK.indexOf(theme) >= 0 ? 'dark' : 'light';
       })();
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -86,6 +90,314 @@
         --page-outer: #12130e;
         --page-bg: linear-gradient(90deg, rgba(18, 19, 14, 0.82) 0%, rgba(18, 19, 14, 0.6) 43%, rgba(18, 19, 14, 0.32) 100%), url("/img/fondo-agentes.webp") center/cover fixed no-repeat;
         --page-tint: linear-gradient(180deg, rgba(18, 19, 14, 0.32), rgba(24, 25, 20, 0.32));
+      }
+
+      html[data-theme='midnight'] {
+        color-scheme: dark;
+        --paper: #0f1729;
+        --paper-2: #16203a;
+        --ink: #e2e8f0;
+        --muted: #94a3b8;
+        --line: rgba(226, 232, 240, 0.14);
+        --border-strong: rgba(226, 232, 240, 0.28);
+        --accent: #5b8def;
+        --accent-dark: #82a8f4;
+        --glass: rgba(15, 23, 41, 0.8);
+        --nav: #cdd7e6;
+        --copy: #b3c0d4;
+        --hint: #94a3b8;
+        --label: #aab8cc;
+        --kicker: #a0aec2;
+        --surface: rgba(226, 232, 240, 0.07);
+        --surface-strong: rgba(226, 232, 240, 0.15);
+        --field-bg: rgba(226, 232, 240, 0.06);
+        --btn-bg: var(--accent);
+        --btn-fg: #f8fafc;
+        --btn-hover: #82a8f4;
+        --footer: rgba(226, 232, 240, 0.5);
+        --page-outer: #0b1220;
+        --page-bg: linear-gradient(90deg, rgba(11, 18, 32, 0.85) 0%, rgba(11, 18, 32, 0.62) 43%, rgba(11, 18, 32, 0.34) 100%), url("/img/fondo-agentes.webp") center/cover fixed no-repeat;
+        --page-tint: linear-gradient(180deg, rgba(11, 18, 32, 0.34), rgba(15, 23, 41, 0.34));
+      }
+
+      html[data-theme='nord'] {
+        color-scheme: dark;
+        --paper: #353b48;
+        --paper-2: #3f4654;
+        --ink: #eceff4;
+        --muted: #9aa5b5;
+        --line: rgba(216, 222, 233, 0.16);
+        --border-strong: rgba(216, 222, 233, 0.3);
+        --accent: #88c0d0;
+        --accent-dark: #9fd0de;
+        --glass: rgba(46, 52, 64, 0.8);
+        --nav: #d6dde8;
+        --copy: #bcc6d4;
+        --hint: #9aa5b5;
+        --label: #b6c0cf;
+        --kicker: #aab5c4;
+        --surface: rgba(216, 222, 233, 0.07);
+        --surface-strong: rgba(216, 222, 233, 0.15);
+        --field-bg: rgba(216, 222, 233, 0.06);
+        --btn-bg: var(--accent);
+        --btn-fg: #2e3440;
+        --btn-hover: #9fd0de;
+        --footer: rgba(216, 222, 233, 0.5);
+        --page-outer: #272c36;
+        --page-bg: linear-gradient(90deg, rgba(39, 44, 54, 0.85) 0%, rgba(39, 44, 54, 0.62) 43%, rgba(39, 44, 54, 0.34) 100%), url("/img/fondo-agentes.webp") center/cover fixed no-repeat;
+        --page-tint: linear-gradient(180deg, rgba(39, 44, 54, 0.34), rgba(53, 59, 72, 0.34));
+      }
+
+      html[data-theme='dracula'] {
+        color-scheme: dark;
+        --paper: #2f3140;
+        --paper-2: #383a4c;
+        --ink: #f8f8f2;
+        --muted: #a7a9be;
+        --line: rgba(248, 248, 242, 0.14);
+        --border-strong: rgba(248, 248, 242, 0.28);
+        --accent: #bd93f9;
+        --accent-dark: #cba9fb;
+        --glass: rgba(40, 42, 54, 0.82);
+        --nav: #e4e4f0;
+        --copy: #c8c8de;
+        --hint: #a7a9be;
+        --label: #bfc0d6;
+        --kicker: #b0b2c8;
+        --surface: rgba(248, 248, 242, 0.07);
+        --surface-strong: rgba(248, 248, 242, 0.15);
+        --field-bg: rgba(248, 248, 242, 0.06);
+        --btn-bg: var(--accent);
+        --btn-fg: #21222c;
+        --btn-hover: #cba9fb;
+        --footer: rgba(248, 248, 242, 0.5);
+        --page-outer: #21222c;
+        --page-bg: linear-gradient(90deg, rgba(33, 34, 44, 0.85) 0%, rgba(33, 34, 44, 0.62) 43%, rgba(33, 34, 44, 0.34) 100%), url("/img/fondo-agentes.webp") center/cover fixed no-repeat;
+        --page-tint: linear-gradient(180deg, rgba(33, 34, 44, 0.34), rgba(47, 49, 64, 0.34));
+      }
+
+      html[data-theme='solarized'] {
+        color-scheme: light;
+        --paper: #fdf6e3;
+        --paper-2: #f5edd6;
+        --ink: #073642;
+        --muted: #657b83;
+        --line: rgba(7, 54, 66, 0.18);
+        --border-strong: rgba(7, 54, 66, 0.36);
+        --accent: #b58900;
+        --accent-dark: #cb4b16;
+        --glass: rgba(253, 246, 227, 0.75);
+        --nav: #4b5f66;
+        --copy: #5a6f75;
+        --hint: #657b83;
+        --label: #5f7379;
+        --kicker: #6a7d82;
+        --surface: rgba(238, 232, 213, 0.6);
+        --surface-strong: rgba(238, 232, 213, 0.85);
+        --field-bg: rgba(255, 252, 240, 0.72);
+        --btn-bg: var(--ink);
+        --btn-fg: #fdf6e3;
+        --btn-hover: #0a4650;
+        --footer: rgba(101, 123, 131, 0.62);
+        --page-outer: #eee8d5;
+        --page-bg: linear-gradient(90deg, rgba(253, 246, 227, 0.78) 0%, rgba(253, 246, 227, 0.46) 43%, rgba(253, 246, 227, 0.16) 100%), url("/img/fondo-agentes.webp") center/cover fixed no-repeat;
+        --page-tint: linear-gradient(180deg, rgba(253, 246, 227, 0.24), rgba(238, 232, 213, 0.24));
+      }
+
+      html[data-theme='solarized-dark'] {
+        color-scheme: dark;
+        --paper: #073642;
+        --paper-2: #0b3f4c;
+        --ink: #eee8d5;
+        --muted: #93a1a1;
+        --line: rgba(238, 232, 213, 0.16);
+        --border-strong: rgba(238, 232, 213, 0.3);
+        --accent: #b58900;
+        --accent-dark: #d3a012;
+        --glass: rgba(0, 43, 54, 0.8);
+        --nav: #d5cfbd;
+        --copy: #c2bcab;
+        --hint: #93a1a1;
+        --label: #b8b2a1;
+        --kicker: #a7a999;
+        --surface: rgba(238, 232, 213, 0.07);
+        --surface-strong: rgba(238, 232, 213, 0.15);
+        --field-bg: rgba(238, 232, 213, 0.06);
+        --btn-bg: var(--accent);
+        --btn-fg: #002b36;
+        --btn-hover: #d3a012;
+        --footer: rgba(238, 232, 213, 0.5);
+        --page-outer: #002b36;
+        --page-bg: linear-gradient(90deg, rgba(0, 43, 54, 0.85) 0%, rgba(0, 43, 54, 0.62) 43%, rgba(0, 43, 54, 0.34) 100%), url("/img/fondo-agentes.webp") center/cover fixed no-repeat;
+        --page-tint: linear-gradient(180deg, rgba(0, 43, 54, 0.34), rgba(7, 54, 66, 0.34));
+      }
+
+      html[data-theme='bosque'] {
+        color-scheme: light;
+        --paper: #f2f4ec;
+        --paper-2: #e8ecdf;
+        --ink: #1e241c;
+        --muted: #5f6b59;
+        --line: rgba(30, 36, 28, 0.16);
+        --border-strong: rgba(30, 36, 28, 0.34);
+        --accent: #4f8a4a;
+        --accent-dark: #3d6f39;
+        --glass: rgba(244, 246, 238, 0.75);
+        --nav: #3f4a39;
+        --copy: #4f5a49;
+        --hint: #5f6b59;
+        --label: #55614f;
+        --kicker: #616b5b;
+        --surface: rgba(231, 235, 223, 0.6);
+        --surface-strong: rgba(231, 235, 223, 0.85);
+        --field-bg: rgba(248, 250, 244, 0.72);
+        --btn-bg: var(--ink);
+        --btn-fg: #f8faf4;
+        --btn-hover: #2b3327;
+        --footer: rgba(95, 107, 89, 0.62);
+        --page-outer: #dfe4d5;
+        --page-bg: linear-gradient(90deg, rgba(242, 244, 236, 0.78) 0%, rgba(242, 244, 236, 0.46) 43%, rgba(242, 244, 236, 0.16) 100%), url("/img/fondo-agentes.webp") center/cover fixed no-repeat;
+        --page-tint: linear-gradient(180deg, rgba(242, 244, 236, 0.24), rgba(231, 235, 223, 0.24));
+      }
+
+      html[data-theme='vino'] {
+        color-scheme: light;
+        --paper: #f7eeee;
+        --paper-2: #efe0e1;
+        --ink: #26181a;
+        --muted: #6d5a5d;
+        --line: rgba(38, 24, 26, 0.16);
+        --border-strong: rgba(38, 24, 26, 0.34);
+        --accent: #a3344a;
+        --accent-dark: #82273a;
+        --glass: rgba(248, 240, 240, 0.75);
+        --nav: #4a383a;
+        --copy: #5a4649;
+        --hint: #6d5a5d;
+        --label: #614d50;
+        --kicker: #6b585b;
+        --surface: rgba(238, 223, 223, 0.6);
+        --surface-strong: rgba(238, 223, 223, 0.85);
+        --field-bg: rgba(252, 246, 246, 0.72);
+        --btn-bg: var(--ink);
+        --btn-fg: #fbf5f5;
+        --btn-hover: #3a2528;
+        --footer: rgba(109, 90, 93, 0.62);
+        --page-outer: #e5d4d5;
+        --page-bg: linear-gradient(90deg, rgba(247, 238, 238, 0.78) 0%, rgba(247, 238, 238, 0.46) 43%, rgba(247, 238, 238, 0.16) 100%), url("/img/fondo-agentes.webp") center/cover fixed no-repeat;
+        --page-tint: linear-gradient(180deg, rgba(247, 238, 238, 0.24), rgba(238, 223, 223, 0.24));
+      }
+
+      html[data-theme='vercel'] {
+        color-scheme: dark;
+        --paper: #0a0a0a;
+        --paper-2: #111111;
+        --ink: #ededed;
+        --muted: #8f8f8f;
+        --line: rgba(255, 255, 255, 0.14);
+        --border-strong: rgba(255, 255, 255, 0.28);
+        --accent: #0070f3;
+        --accent-dark: #3291ff;
+        --glass: rgba(0, 0, 0, 0.8);
+        --nav: #cfcfcf;
+        --copy: #b5b5b5;
+        --hint: #8f8f8f;
+        --label: #a8a8a8;
+        --kicker: #9a9a9a;
+        --surface: rgba(255, 255, 255, 0.06);
+        --surface-strong: rgba(255, 255, 255, 0.12);
+        --field-bg: rgba(255, 255, 255, 0.05);
+        --btn-bg: var(--accent);
+        --btn-fg: #ffffff;
+        --btn-hover: #3291ff;
+        --footer: rgba(255, 255, 255, 0.5);
+        --page-outer: #000000;
+        --page-bg: linear-gradient(90deg, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.62) 43%, rgba(0, 0, 0, 0.34) 100%), url("/img/fondo-agentes.webp") center/cover fixed no-repeat;
+        --page-tint: linear-gradient(180deg, rgba(0, 0, 0, 0.4), rgba(10, 10, 10, 0.4));
+      }
+
+      html[data-theme='dark-plus'] {
+        color-scheme: dark;
+        --paper: #252526;
+        --paper-2: #2d2d2d;
+        --ink: #d4d4d4;
+        --muted: #9a9a9a;
+        --line: rgba(255, 255, 255, 0.12);
+        --border-strong: rgba(255, 255, 255, 0.26);
+        --accent: #0e639c;
+        --accent-dark: #1177bb;
+        --glass: rgba(30, 30, 30, 0.82);
+        --nav: #c5c5c5;
+        --copy: #b0b0b0;
+        --hint: #9a9a9a;
+        --label: #ababab;
+        --kicker: #a0a0a0;
+        --surface: rgba(255, 255, 255, 0.06);
+        --surface-strong: rgba(255, 255, 255, 0.12);
+        --field-bg: rgba(255, 255, 255, 0.05);
+        --btn-bg: var(--accent);
+        --btn-fg: #ffffff;
+        --btn-hover: #1177bb;
+        --footer: rgba(212, 212, 212, 0.5);
+        --page-outer: #1e1e1e;
+        --page-bg: linear-gradient(90deg, rgba(30, 30, 30, 0.85) 0%, rgba(30, 30, 30, 0.62) 43%, rgba(30, 30, 30, 0.34) 100%), url("/img/fondo-agentes.webp") center/cover fixed no-repeat;
+        --page-tint: linear-gradient(180deg, rgba(30, 30, 30, 0.4), rgba(37, 37, 38, 0.4));
+      }
+
+      html[data-theme='github'] {
+        color-scheme: light;
+        --paper: #ffffff;
+        --paper-2: #f6f8fa;
+        --ink: #1f2328;
+        --muted: #656d76;
+        --line: rgba(31, 35, 40, 0.16);
+        --border-strong: rgba(31, 35, 40, 0.34);
+        --accent: #0969da;
+        --accent-dark: #0757ba;
+        --glass: rgba(255, 255, 255, 0.78);
+        --nav: #424a53;
+        --copy: #57606a;
+        --hint: #656d76;
+        --label: #59616b;
+        --kicker: #646c76;
+        --surface: rgba(246, 248, 250, 0.6);
+        --surface-strong: rgba(246, 248, 250, 0.9);
+        --field-bg: rgba(255, 255, 255, 0.8);
+        --btn-bg: var(--ink);
+        --btn-fg: #ffffff;
+        --btn-hover: #32383f;
+        --footer: rgba(101, 109, 118, 0.62);
+        --page-outer: #eaeef2;
+        --page-bg: linear-gradient(90deg, rgba(255, 255, 255, 0.8) 0%, rgba(255, 255, 255, 0.5) 43%, rgba(255, 255, 255, 0.2) 100%), url("/img/fondo-agentes.webp") center/cover fixed no-repeat;
+        --page-tint: linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(246, 248, 250, 0.3));
+      }
+
+      html[data-theme='github-dark'] {
+        color-scheme: dark;
+        --paper: #161b22;
+        --paper-2: #1c2128;
+        --ink: #e6edf3;
+        --muted: #8b949e;
+        --line: rgba(240, 246, 252, 0.14);
+        --border-strong: rgba(240, 246, 252, 0.28);
+        --accent: #58a6ff;
+        --accent-dark: #79c0ff;
+        --glass: rgba(13, 17, 23, 0.85);
+        --nav: #cdd7e0;
+        --copy: #b6c0ca;
+        --hint: #8b949e;
+        --label: #a8b2bd;
+        --kicker: #9ba6b1;
+        --surface: rgba(240, 246, 252, 0.06);
+        --surface-strong: rgba(240, 246, 252, 0.12);
+        --field-bg: rgba(240, 246, 252, 0.05);
+        --btn-bg: var(--accent);
+        --btn-fg: #0d1117;
+        --btn-hover: #79c0ff;
+        --footer: rgba(230, 237, 243, 0.5);
+        --page-outer: #0d1117;
+        --page-bg: linear-gradient(90deg, rgba(13, 17, 23, 0.85) 0%, rgba(13, 17, 23, 0.62) 43%, rgba(13, 17, 23, 0.34) 100%), url("/img/fondo-agentes.webp") center/cover fixed no-repeat;
+        --page-tint: linear-gradient(180deg, rgba(13, 17, 23, 0.4), rgba(22, 27, 34, 0.4));
       }
 
       * { box-sizing: border-box; }
@@ -186,8 +498,8 @@
       /* El icono muestra el tema al que se va a cambiar: claro -> luna, oscuro -> sol. */
       #theme-toggle .ico-sun { display: none; }
       #theme-toggle .ico-moon { display: block; }
-      html[data-theme='dark'] #theme-toggle .ico-sun { display: block; }
-      html[data-theme='dark'] #theme-toggle .ico-moon { display: none; }
+      html[data-scheme='dark'] #theme-toggle .ico-sun { display: block; }
+      html[data-scheme='dark'] #theme-toggle .ico-moon { display: none; }
 
       .hero {
         width: min(1180px, calc(100% - 48px));
@@ -346,14 +658,13 @@
         border-radius: 11px;
         padding: 14px;
         background: var(--accent);
-        color: #fff;
+        color: var(--btn-fg);
         font-weight: 800;
         font-size: 13px;
         cursor: pointer;
         box-shadow: 0 12px 22px rgba(189, 84, 47, 0.18);
       }
       .login-btn:hover { background: var(--accent-dark); }
-      html[data-theme='dark'] .login-btn { color: #fff7ef; }
 
       .divider {
         display: flex;

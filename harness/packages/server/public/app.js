@@ -3,6 +3,17 @@
 import { renderMarkdown, speechText, highlight } from './markdown.js';
 import { streamSse, followRun } from './runStream.js';
 import { diffState, pollDelayMs, localState, summarizeArgs } from './reconcile.js';
+import {
+  THEMES,
+  FONT_PRESETS,
+  DEFAULTS,
+  normalizeAppearance,
+  nextTheme,
+  readLocalAppearance,
+  applyAppearance,
+  clampChatFont,
+  clampScale,
+} from './appearance.js';
 
 const $ = (sel) => document.querySelector(sel);
 let csrfToken = '';
@@ -297,7 +308,8 @@ const PALETTE_COMMANDS = [
   { id: 'ajustes', label: 'MCP y Skills (ajustes)', run: () => activateTab('ajustes') },
   { id: 'explorer', label: 'Mostrar u ocultar archivos', run: () => setExplorerOpen(!state.explorerOpen) },
   { id: 'sidebar', label: 'Mostrar u ocultar sesiones', run: () => setSidebarOpen(!state.sidebarOpen) },
-  { id: 'theme', label: 'Cambiar tema', run: () => applyTheme(document.documentElement.dataset.theme === 'paper' ? 'dark' : 'paper') },
+  { id: 'theme', label: 'Cambiar tema', run: () => cycleTheme() },
+  { id: 'apariencia', label: 'Apariencia (tema, tipografía, tamaño)', run: () => openAppearance() },
 ];
 
 const palette = {
@@ -459,6 +471,11 @@ async function loadModes() {
     if (legacy) writeDefaultCwd(legacy);
   }
   syncDefaultCwd();
+  if (settings?.settings?.appearance) {
+    appearance = normalizeAppearance(settings.settings.appearance);
+    applyAppearance(appearance, { persist: true });
+    renderAppearanceControls();
+  }
   updateStatus();
 }
 
@@ -582,16 +599,110 @@ function updateStatus(extra = {}) {
   if (extra.running) $('#sb-rounds').textContent = 'pensando…';
 }
 
+/* --- apariencia (tema, tipografía, tamaño) -------------------------------- */
+
+let appearance = normalizeAppearance(readLocalAppearance());
 const themeToggle = $('#theme-toggle');
-function applyTheme(theme) {
-  document.documentElement.dataset.theme = theme;
-  themeToggle.title = theme === 'paper' ? 'cambiar a oscuro' : 'cambiar a papel';
-  storage.set('tamnora-console-theme', theme);
+const themeGrid = $('#apariencia-themes');
+const fontSelect = $('#apariencia-font');
+const chatFontRange = $('#apariencia-chat-font');
+const chatFontOut = $('#apariencia-chat-font-out');
+const scaleRange = $('#apariencia-scale');
+const scaleOut = $('#apariencia-scale-out');
+
+function renderAppearanceControls() {
+  if (themeGrid) {
+    themeGrid
+      .querySelectorAll('.theme-swatch')
+      .forEach((btn) => btn.classList.toggle('active', btn.dataset.themePick === appearance.theme));
+  }
+  if (fontSelect) fontSelect.value = appearance.font;
+  if (chatFontRange) chatFontRange.value = appearance.chatFont;
+  if (chatFontOut) chatFontOut.textContent = `${appearance.chatFont}px`;
+  if (scaleRange) scaleRange.value = Math.round(appearance.scale * 100);
+  if (scaleOut) scaleOut.textContent = `${Math.round(appearance.scale * 100)}%`;
+  if (themeToggle) {
+    const label = THEMES.find((t) => t.id === appearance.theme)?.label ?? appearance.theme;
+    themeToggle.title = `tema: ${label}`;
+  }
 }
-themeToggle.addEventListener('click', () =>
-  applyTheme(document.documentElement.dataset.theme === 'paper' ? 'dark' : 'paper')
-);
-applyTheme(document.documentElement.dataset.theme || 'paper');
+
+function persistAppearance() {
+  applyAppearance(appearance, { persist: true });
+  renderAppearanceControls();
+  api('/api/settings', { method: 'PUT', body: { appearance } }).catch(() => null);
+}
+
+function buildAppearanceControls() {
+  if (themeGrid) {
+    themeGrid.replaceChildren();
+    for (const theme of THEMES) {
+      const swatch = document.createElement('button');
+      swatch.type = 'button';
+      swatch.className = 'theme-swatch';
+      swatch.dataset.themePick = theme.id;
+      swatch.title = theme.label;
+      swatch.setAttribute('aria-label', `tema ${theme.label}`);
+      const dot = document.createElement('span');
+      dot.className = 'theme-swatch-dot';
+      dot.style.background = theme.metaColor;
+      const label = document.createElement('span');
+      label.className = 'theme-swatch-label';
+      label.textContent = theme.label;
+      swatch.append(dot, label);
+      swatch.addEventListener('click', () => {
+        appearance.theme = theme.id;
+        persistAppearance();
+      });
+      themeGrid.appendChild(swatch);
+    }
+  }
+  if (fontSelect) {
+    fontSelect.replaceChildren();
+    for (const font of FONT_PRESETS) {
+      const option = document.createElement('option');
+      option.value = font.id;
+      option.textContent = font.label;
+      fontSelect.appendChild(option);
+    }
+    fontSelect.addEventListener('change', () => {
+      appearance.font = fontSelect.value;
+      persistAppearance();
+    });
+  }
+  chatFontRange?.addEventListener('input', () => {
+    appearance.chatFont = clampChatFont(Number(chatFontRange.value));
+    applyAppearance(appearance, { persist: false });
+    if (chatFontOut) chatFontOut.textContent = `${appearance.chatFont}px`;
+  });
+  chatFontRange?.addEventListener('change', persistAppearance);
+  scaleRange?.addEventListener('input', () => {
+    appearance.scale = clampScale(Number(scaleRange.value) / 100);
+    applyAppearance(appearance, { persist: false });
+    if (scaleOut) scaleOut.textContent = `${Math.round(appearance.scale * 100)}%`;
+  });
+  scaleRange?.addEventListener('change', persistAppearance);
+  $('#apariencia-reset')?.addEventListener('click', () => {
+    appearance = normalizeAppearance(DEFAULTS);
+    persistAppearance();
+    setStatus('#apariencia-msg', 'restablecido', 'ok');
+  });
+  renderAppearanceControls();
+}
+
+function cycleTheme() {
+  appearance.theme = nextTheme(appearance.theme);
+  persistAppearance();
+}
+
+function openAppearance() {
+  activateTab('ajustes');
+  activateAjustesPanel('apariencia');
+}
+
+themeToggle?.addEventListener('click', cycleTheme);
+appearance = applyAppearance(appearance, { persist: false });
+buildAppearanceControls();
 
 const logout = $('#logout');
 if (logout) {
@@ -3379,7 +3490,7 @@ function renderHandsFree() {
   }
   if (handsFree.active && handsFree.phase === 'listening') renderFooterActivity('listening');
   else if (handsFree.active && handsFree.phase === 'thinking') renderFooterActivity('thinking');
-  else if (handsFree.active) renderFooterActivity(null);
+  else renderFooterActivity(null);
 }
 
 function setHandsFreePhase(phase) {

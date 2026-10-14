@@ -10,14 +10,51 @@
     <meta name="theme-color" content="#231a17" />
     <script>
       (function () {
-        var theme = null;
+        var root = document.documentElement;
+        var THEMES = ['paper', 'dark', 'midnight', 'nord', 'dracula', 'solarized', 'solarized-dark', 'bosque', 'vino', 'vercel', 'dark-plus', 'github', 'github-dark'];
+        var DARK = ['dark', 'midnight', 'nord', 'dracula', 'solarized-dark', 'vercel', 'dark-plus', 'github-dark'];
+        var appearance = null;
         try {
-          theme = localStorage.getItem('tamnora-console-theme');
+          appearance = JSON.parse(localStorage.getItem('tamnora-console-appearance') || 'null');
         } catch {
-          theme = null;
+          appearance = null;
+        }
+        var theme = appearance && appearance.theme;
+        if (!theme) {
+          try {
+            theme = localStorage.getItem('tamnora-console-theme');
+          } catch {
+            theme = null;
+          }
         }
         if (theme === 'light') theme = 'paper';
-        document.documentElement.dataset.theme = theme === 'dark' ? 'dark' : 'paper';
+        if (THEMES.indexOf(theme) < 0) {
+          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'paper';
+        }
+        root.dataset.theme = theme;
+        root.dataset.scheme = DARK.indexOf(theme) >= 0 ? 'dark' : 'light';
+        if (!appearance) return;
+        if (appearance.fontCss) {
+          root.style.setProperty('--sans', appearance.fontCss.sans);
+          root.style.setProperty('--serif', appearance.fontCss.serif);
+          root.style.setProperty('--mono', appearance.fontCss.mono);
+          root.style.setProperty('--font', 'var(--sans)');
+        }
+        var href = appearance.google ? 'https://fonts.googleapis.com/css2?' + appearance.google + '&display=swap' : null;
+        var flink = document.getElementById('tamnora-fonts');
+        if (!href) {
+          if (flink) flink.remove();
+        } else if (!flink) {
+          flink = document.createElement('link');
+          flink.rel = 'stylesheet';
+          flink.id = 'tamnora-fonts';
+          flink.href = href;
+          document.head.appendChild(flink);
+        } else if (flink.getAttribute('href') !== href) {
+          flink.setAttribute('href', href);
+        }
+        if (appearance.chatFont) root.style.setProperty('--chat-font', appearance.chatFont + 'px');
+        if (appearance.scale) root.style.zoom = String(appearance.scale);
       })();
       (function () {
         // La consola resuelve el acceso con /api/auth/me; mientras tanto, oculta.
@@ -30,6 +67,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
+      id="tamnora-fonts"
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Libre+Baskerville:wght@400;700&family=Manrope:wght@400;500;600;700&display=swap"
     />
@@ -490,6 +528,7 @@
           <button type="button" class="ajustes-tab" data-panel="asesor" role="tab">Asesor</button>
           <button type="button" class="ajustes-tab" data-panel="transcripcion" role="tab">Transcripción</button>
             <button type="button" class="ajustes-tab" data-panel="limites" role="tab">Límites</button>
+            <button type="button" class="ajustes-tab" data-panel="apariencia" role="tab">Apariencia</button>
           </nav>
 
         <div class="panel ajustes-panel active" data-panel="agente">
@@ -918,6 +957,40 @@
           <div class="row">
             <button id="limits-save" class="btn primary" type="button">guardar</button>
             <span id="limits-msg" class="summary"></span>
+          </div>
+        </div>
+
+        <div class="panel ajustes-panel" data-panel="apariencia">
+          <div class="row between">
+            <h2>Apariencia</h2>
+          </div>
+          <p class="muted verify-line">
+            Tema, tipografía y tamaño de la consola. Se guardan en tu casa y te siguen entre
+            dispositivos.
+          </p>
+          <label class="field"><span>tema</span></label>
+          <div id="apariencia-themes" class="theme-grid"></div>
+          <label class="field"><span>tipografía</span>
+            <select id="apariencia-font"></select>
+          </label>
+          <div id="apariencia-preview" class="apariencia-preview">
+            <strong>Tamnora Harness</strong>
+            <span>El veloz murciélago hindú comía feliz cardillo y kiwi.</span>
+            <code>const saludo = 'hola';</code>
+          </div>
+          <div class="voz-range">
+            <span class="muted">tamaño del chat</span>
+            <input id="apariencia-chat-font" type="range" min="12" max="20" step="0.5" />
+            <output id="apariencia-chat-font-out">14.5px</output>
+          </div>
+          <div class="voz-range">
+            <span class="muted">escala de la interfaz</span>
+            <input id="apariencia-scale" type="range" min="80" max="130" step="5" />
+            <output id="apariencia-scale-out">100%</output>
+          </div>
+          <div class="row">
+            <button id="apariencia-reset" class="btn" type="button">restablecer</button>
+            <span id="apariencia-msg" class="summary"></span>
           </div>
         </div>
         </div>
