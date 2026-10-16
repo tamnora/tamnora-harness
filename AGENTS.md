@@ -7,7 +7,7 @@
 `harness/packages/cli`; el server HTTP y la consola web en `harness/packages/server`.
 
 - `core/` — engine Node: agente, providers, tools, MCP, config, storage (SQLite), eval.
-- `cli/` — bin `tamnora` (run | eval | mcp | serve | init | REPL | TUI).
+- `cli/` — bin `tamnora` (run | eval | mcp | serve | init | config | REPL | TUI).
 - `server/` — HTTP + SSE sin dependencias + consola web (`public/`).
 - Acceso remoto: `tamnora bridge` usa **tailscale** (`tailscale serve`; entra por
   loopback y `tunnelState()` lo ignora, asi que los guards locales siguen
@@ -26,7 +26,7 @@ Usar **pnpm** (hay `pnpm-lock.yaml`; no usar npm ni yarn para desarrollar). Todo
 corre **desde la raiz**:
 
 ```bash
-pnpm tamnora <cmd>  # CLI/TUI del harness (run | eval | mcp | serve | init | REPL · sin args = TUI)
+pnpm tamnora <cmd>  # CLI/TUI del harness (run | eval | mcp | serve | init | config | REPL · sin args = TUI)
 pnpm serve          # consola web del harness en localhost
 pnpm mock           # proveedor local de prueba (OpenAI-compatible + Ollama)
 pnpm test           # tests (node:test)
@@ -835,6 +835,13 @@ y `<cwd>/.tamnora/skills/`; las habilitadas se inyectan al system prompt (índic
 
 - Estado en la base global de la casa (SQLite), fuera del repo.
 - No introducir librerias de estado global.
+- **Export/import de configuracion** (`tamnora config`): `core/src/config/portable.js`
+  arma un JSON con `app.json` + proveedores + ajustes (`exportConfig`) y lo aplica
+  sobre otra instalacion (`importConfig`). Los secretos (API keys, `user`,
+  `authSecret`, token de Telegram) se **enmascaran** (`MASKED`) salvo `--with-secrets`;
+  al importar, los enmascarados se **saltan** y se conserva lo existente. No incluye
+  sesiones/historial, MCP servers ni tareas programadas. `tamnora config path` muestra
+  donde vive la casa. Aplica con el server detenido (lo frena el comando).
 
 ## Git
 

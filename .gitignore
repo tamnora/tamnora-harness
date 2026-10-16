@@ -52,3 +52,7 @@ tamnora.json
 *.zip
 coverage/
 backups/
+
+# Exports de configuracion del harness (pueden contener secretos)
+tamnora-config.json
+backup*.json

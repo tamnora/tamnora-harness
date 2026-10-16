@@ -70,6 +70,7 @@ export {
   migrateLegacyDb,
 } from './config/home.js';
 export { DEFAULT_APP, readApp, writeApp, ensureApp, randomToken } from './config/app.js';
+export { exportConfig, importConfig, CONFIG_KIND, CONFIG_VERSION, MASKED } from './config/portable.js';
 export { hashPassword, verifyPassword, userValidName, makeUser } from './config/identity.js';
 export { composeProviderSettings } from './config/providers.js';
 export {

@@ -10,6 +10,7 @@ import { bridgeCommand } from './commands/bridge.js';
 import { updateCommand } from './commands/update.js';
 import { autostartCommand } from './commands/autostart.js';
 import { doctorCommand } from './commands/doctor.js';
+import { configCommand } from './commands/config.js';
 import { tuiCommand } from './commands/tui.js';
 import { ensureUtf8Console } from './lib/util.js';
 import { readPackageVersion } from './lib/core.js';
@@ -29,6 +30,7 @@ const COMMANDS = {
   update: updateCommand,
   autostart: autostartCommand,
   doctor: doctorCommand,
+  config: configCommand,
 };
 
 function readVersion() {
@@ -76,6 +78,7 @@ Uso:
   tamnora autostart install|remove    Arranque automatico del server
   tamnora serve                   Consola web local (primer plano)
   tamnora doctor                  Verificar Node, casa, puerto y base
+  tamnora config export|import    Exportar/importar la configuracion (proveedores + ajustes)
   tamnora update                  Buscar/instalar una version nueva
   tamnora init                    Crear tamnora.json
 
