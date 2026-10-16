@@ -5,6 +5,12 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [0.21.1] - 2026-10-16
+
+### Cambios
+
+- feat(config): export/import de la configuracion de la casa
+
 ## [0.21.0] - 2026-10-14
 
 ### Cambios
