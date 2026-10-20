@@ -7,6 +7,7 @@ import { diffLines } from './diff.js';
 import { captureScreenshot, readConsole } from '../browser/index.js';
 import { screenshotsDir } from '../config/home.js';
 import { scrubEnv } from '../redact.js';
+import { checkHttpUrl, isBlockedHost, normalizeHost } from '../net/hosts.js';
 
 const MAX_READ_LINES = 2000;
 const MAX_LIST = 500;
@@ -16,6 +17,8 @@ const MAX_GREP_FILE_BYTES = 2_000_000;
 const MAX_BASH_OUTPUT = 100_000;
 const FETCH_TIMEOUT_MS = 20000;
 const MAX_FETCH_CHARS = 200_000;
+const MAX_REDIRECTS = 5;
+const REDIRECT_STATUS = new Set([301, 302, 303, 307, 308]);
 
 const NAMED_ENTITIES = {
   amp: '&',
@@ -34,23 +37,6 @@ const NAMED_ENTITIES = {
   reg: '\u00ae',
   trade: '\u2122',
 };
-
-function isBlockedHost(hostname) {
-  const h = String(hostname ?? '')
-    .toLowerCase()
-    .replace(/^\[|\]$/g, '');
-  if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local')) return true;
-  if (h === '::1' || h === '0.0.0.0') return true;
-  const m = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (!m) return false;
-  const a = Number(m[1]);
-  const b = Number(m[2]);
-  if (a === 127 || a === 10 || a === 0) return true;
-  if (a === 169 && b === 254) return true;
-  if (a === 192 && b === 168) return true;
-  if (a === 172 && b >= 16 && b <= 31) return true;
-  return false;
-}
 
 function isTextualType(type) {
   const t = String(type || '').toLowerCase();
@@ -112,27 +98,47 @@ function formatBody(head, text, limit) {
 }
 
 export async function fetchUrlTool(_root, { url, maxLength, raw } = {}) {
-  let target;
-  try {
-    target = new URL(String(url ?? ''));
-  } catch {
-    return 'Error: URL inválida.';
-  }
-  if (!/^https?:$/.test(target.protocol)) return 'Error: solo se permite http/https.';
-  if (isBlockedHost(target.hostname)) return `Error: host bloqueado (${target.hostname}).`;
+  const checked = checkHttpUrl(url);
+  if (checked.error) return `Error: ${checked.error}`;
+  let target = checked.parsed;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    const res = await fetch(target.toString(), {
-      redirect: 'follow',
-      signal: controller.signal,
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (compatible; tamnora-harness; +https://github.com/tamnora/tamnora-harness)',
-        Accept: 'text/html,application/xhtml+xml,application/json,text/plain;q=0.9,*/*;q=0.5',
-        'Accept-Language': 'es,en;q=0.8',
-      },
-    });
+    let res;
+    for (let hop = 0; ; hop++) {
+      res = await fetch(target.toString(), {
+        redirect: 'manual',
+        signal: controller.signal,
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (compatible; tamnora-harness; +https://github.com/tamnora/tamnora-harness)',
+          Accept: 'text/html,application/xhtml+xml,application/json,text/plain;q=0.9,*/*;q=0.5',
+          'Accept-Language': 'es,en;q=0.8',
+        },
+      });
+      if (!REDIRECT_STATUS.has(res.status)) break;
+      const location = res.headers.get('location');
+      if (!location) break;
+      if (hop >= MAX_REDIRECTS) return `Error: demasiadas redirecciones (${MAX_REDIRECTS}).`;
+      let next;
+      try {
+        next = new URL(location, target);
+      } catch {
+        return `Error: redirección inválida (${location}).`;
+      }
+      if (next.protocol !== 'http:' && next.protocol !== 'https:') {
+        return `Error: redirección a un protocolo no permitido (${next.protocol}).`;
+      }
+      if (isBlockedHost(next.hostname)) {
+        return `Error: host bloqueado (${normalizeHost(next.hostname)}).`;
+      }
+      try {
+        await res.body?.cancel();
+      } catch {
+        /* el cuerpo del redirect no importa */
+      }
+      target = next;
+    }
     const type = res.headers.get('content-type') || '';
     const limit = Math.min(Math.max(Number(maxLength) || 20000, 500), MAX_FETCH_CHARS);
     const full = await res.text();
@@ -552,7 +558,7 @@ export function showPlanTool(_root, { title, steps } = {}) {
  * muestre y Telegram la mande como foto.
  */
 export async function screenshotTool(_root, { url, fullPage, width, height } = {}) {
-  const parsed = normalizeHttpUrl(url);
+  const parsed = checkHttpUrl(url);
   if (parsed.error) return `Error: ${parsed.error}`;
   const size = {
     width: clampInt(width, 1280, 320, 3840),
@@ -589,7 +595,7 @@ export async function screenshotTool(_root, { url, fullPage, width, height } = {
 
 /** Errores y mensajes de consola de una pagina (ejecutando su JS). */
 export async function consoleTool(_root, { url, waitMs } = {}) {
-  const parsed = normalizeHttpUrl(url);
+  const parsed = checkHttpUrl(url);
   if (parsed.error) return `Error: ${parsed.error}`;
 
   let result;

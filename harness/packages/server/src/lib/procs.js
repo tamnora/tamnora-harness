@@ -4,6 +4,25 @@ import path from 'node:path';
 import { DEFAULT_PROCESS_ALLOW, killPidTree } from './core.js';
 
 const MAX_LOG_LINES = 400;
+const MAX_ARGS = 32;
+const MAX_ARG_LENGTH = 1000;
+// Con `shell: true` (Windows y comando sin ruta) Node pega los args sin
+// escapar: cualquier metacaracter del shell permitiria inyectar comandos.
+const SAFE_SHELL_ARG = /^[^&|<>^%!"\r\n]+$/;
+
+function normalizeArgs(args) {
+  if (args === undefined || args === null) return [];
+  if (!Array.isArray(args)) throw new Error('"args" debe ser una lista de strings.');
+  if (args.length > MAX_ARGS) throw new Error(`Demasiados argumentos (máximo ${MAX_ARGS}).`);
+  return args.map((arg) => {
+    const value = String(arg);
+    if (value.length > MAX_ARG_LENGTH) {
+      throw new Error(`Un argumento supera los ${MAX_ARG_LENGTH} caracteres.`);
+    }
+    if (/[\0\r\n]/.test(value)) throw new Error('Argumento inválido.');
+    return value;
+  });
+}
 
 function killTree(child) {
   if (!child || child.killed) return;
@@ -49,18 +68,26 @@ export function createProcManager({ allow } = {}) {
     if (!allows(bin)) {
       throw new Error(`Comando no permitido: ${bin}. Agregalo a processes.allow en tamnora.json.`);
     }
-    const child = spawn(bin, args.map(String), {
+    const list = normalizeArgs(args);
+    const shell = process.platform === 'win32' && !path.isAbsolute(bin);
+    if (shell) {
+      const bad = list.find((arg) => !SAFE_SHELL_ARG.test(arg));
+      if (bad !== undefined) {
+        throw new Error(`Argumento no permitido con shell en Windows: "${bad}".`);
+      }
+    }
+    const child = spawn(bin, list, {
       cwd,
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
-      shell: process.platform === 'win32' && !path.isAbsolute(bin),
+      shell,
       detached: process.platform !== 'win32',
     });
     const id = randomUUID().slice(0, 8);
     const record = {
       id,
       command: bin,
-      args: args.map(String),
+      args: list,
       cwd,
       port: port ? Number(port) : null,
       pid: child.pid,

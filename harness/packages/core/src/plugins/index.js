@@ -1,7 +1,8 @@
 // Plugins locales: modulos `.mjs` que exportan `{ name?, tools: [...] }` para
 // agregar herramientas propias al agente. Se cargan con `import()` dinamico,
-// opt-in por presencia. Cada tool: `{ name, description, parameters?, required?,
-// handler(args, ctx) }`.
+// **opt-in explicito**: solo los patrones declarados en `config.plugins[]`; la
+// presencia de archivos en el cwd no ejecuta nada. Cada tool:
+// `{ name, description, parameters?, required?, handler(args, ctx) }`.
 
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -19,9 +20,10 @@ export function normalizePlugin(mod, id = '') {
   return { id: value.name || id, tools: valid };
 }
 
-/** Carga los plugins de `patterns` + `.tamnora/plugins/*.mjs`. */
+/** Carga los plugins de los `patterns` explicitos (relativos a `cwd`). */
 export async function loadPlugins(cwd, patterns = []) {
-  const list = [...new Set([...(patterns ?? []), ...DEFAULT_PLUGIN_PATTERNS])];
+  const list = [...new Set(patterns ?? [])];
+  if (!list.length) return [];
   const plugins = [];
   for (const rel of await globFiles(cwd, list)) {
     try {

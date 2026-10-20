@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { isBlockedHost, normalizeHost } from '../net/hosts.js';
 
 const LAUNCH_TIMEOUT_MS = 15000;
 
@@ -50,6 +51,31 @@ export function findBrowserPath() {
 
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function assertAllowedUrl(raw) {
+  let parsed;
+  try {
+    parsed = new URL(String(raw));
+  } catch {
+    throw new Error(`URL inválida: ${raw}`);
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error(`Solo se admite http(s): ${raw}`);
+  }
+  if (isBlockedHost(parsed.hostname)) {
+    throw new Error(`host bloqueado (${normalizeHost(parsed.hostname)}).`);
+  }
+}
+
+function isBlockedNavigation(raw) {
+  try {
+    const parsed = new URL(String(raw));
+    if (!parsed.hostname) return parsed.protocol === 'file:';
+    return isBlockedHost(parsed.hostname);
+  } catch {
+    return false;
+  }
 }
 
 function launchBrowser(bin) {
@@ -209,8 +235,35 @@ async function openPage(wsUrl, url, { timeoutMs = 20000, collectMessages = true 
       }
     });
   });
-  await cdp.send('Page.navigate', { url }, sessionId);
-  await Promise.race([loaded, delay(timeoutMs)]);
+  let blockedUrl = '';
+  const offNav = cdp.on((message) => {
+    if (message.method !== 'Page.frameNavigated' || message.sessionId !== sessionId) return;
+    const frame = message.params?.frame;
+    if (!frame || frame.parentId || !frame.url || frame.url === 'about:blank') return;
+    if (isBlockedNavigation(frame.url)) blockedUrl = frame.url;
+  });
+  try {
+    await cdp.send('Page.navigate', { url }, sessionId);
+    await Promise.race([loaded, delay(timeoutMs)]);
+  } finally {
+    offNav();
+  }
+  if (!blockedUrl) {
+    try {
+      const { result } = await cdp.send(
+        'Runtime.evaluate',
+        { expression: 'location.href', returnByValue: true },
+        sessionId
+      );
+      const finalUrl = String(result?.value ?? '');
+      if (finalUrl && isBlockedNavigation(finalUrl)) blockedUrl = finalUrl;
+    } catch {
+      /* sin runtime disponible: nos quedamos con los eventos de navegacion */
+    }
+  }
+  if (blockedUrl) {
+    throw new Error(`host bloqueado (${normalizeHost(new URL(blockedUrl).hostname)}).`);
+  }
 
   return { cdp, sessionId, targetId, messages };
 }
@@ -234,6 +287,7 @@ function killBrowser(child) {
 }
 
 async function withBrowser(url, options, run) {
+  assertAllowedUrl(url);
   const bin = findBrowserPath();
   if (!bin) {
     throw new Error('no encontré Chrome/Edge/Chromium; definí TAMNORA_BROWSER con la ruta al ejecutable');

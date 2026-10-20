@@ -1,7 +1,9 @@
 // Hooks locales: modulos `.mjs` que observan el ciclo de vida del agente
-// (cargados con `import()` dinamico, opt-in por presencia y aislados de errores).
-// Un hook exporta por default un objeto `{ name?, events: { '<tipo>': fn } }` o
-// una funcion (se llama para todos los eventos).
+// (cargados con `import()` dinamico). Es **opt-in explicito**: solo se cargan
+// los patrones declarados en `config.hooks[]`; la mera presencia de archivos en
+// el cwd no ejecuta nada. Un hook exporta por default un objeto
+// `{ name?, events: { '<tipo>': fn } }` o una funcion (se llama para todos los
+// eventos).
 
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -23,11 +25,13 @@ export function normalizeHookModule(mod, id = '') {
 }
 
 /**
- * Carga los hooks de `patterns` + `.tamnora/hooks/*.mjs` (relativos a `cwd`).
+ * Carga los hooks de los `patterns` explicitos (relativos a `cwd`). Sin
+ * patrones no se importa nada: abrir un proyecto no ejecuta codigo por si solo.
  * Un modulo roto se ignora.
  */
 export async function loadHooks(cwd, patterns = []) {
-  const list = [...new Set([...(patterns ?? []), ...DEFAULT_HOOK_PATTERNS])];
+  const list = [...new Set(patterns ?? [])];
+  if (!list.length) return [];
   const hooks = [];
   for (const rel of await globFiles(cwd, list)) {
     try {

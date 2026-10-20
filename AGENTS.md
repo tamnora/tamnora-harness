@@ -124,10 +124,10 @@ de rutas (`resolveInRoot`) y permisos:
 | `read` / `list` / `glob` / `grep` | explorar y leer el workspace |
 | `write` / `edit` | crear/sobrescribir y reemplazo exacto (`replaceAll` opcional); devuelven un **diff** (`tools/diff.js`) que la consola colorea |
 | `bash` | comando en el root del workspace (timeout, cap de output) |
-| `fetch_url` | GET http(s) y devuelve el contenido (HTML→texto); bloquea hosts privados; `raw` para el cuerpo crudo |
+| `fetch_url` | GET http(s) y devuelve el contenido (HTML→texto); bloquea hosts privados **y revalida en cada redirect** (IPv4/IPv6, CGNAT); `raw` para el cuerpo crudo |
 | `speak` | pedir leer un texto en voz alta (resumen en audio): la consola lo reproduce y Telegram lo manda como nota de voz (`allow`) |
-| `screenshot` | captura PNG de una URL con el navegador headless (ejecuta JS); devuelve tambien los errores de consola (`allow`) |
-| `console_errors` | abre una URL con el navegador headless y devuelve los mensajes/errores de consola (`allow`) |
+| `screenshot` | captura PNG de una URL con el navegador headless (ejecuta JS), con guarda de host también en redirects; devuelve tambien los errores de consola (`allow`) |
+| `console_errors` | abre una URL con el navegador headless (con guarda de host) y devuelve los mensajes/errores de consola (`allow`) |
 | `preview_url` | pedir abrir una URL en el panel de vista previa de la consola (entrega por cliente, como `speak`; `allow`) |
 | `ask_user` | pedir al usuario un **formulario** interactivo (preguntas con `text`/`textarea`/`select`/`confirm`); la consola lo renderiza y el submit devuelve las respuestas al modelo (`allow`) |
 | `offer_choices` | ofrecer opciones como **botones** tappables; al tocar una se manda como mensaje del usuario (entrega por cliente; `allow`) |
@@ -501,6 +501,11 @@ pnpm tamnora doctor            # verifica Node, casa, puerto, base y version nue
 - **Puertos**: `GET /api/ports/:port` (estado + PIDs) y `POST /api/ports/kill`
   matan el proceso que escucha; en la consola son `/port <puerto>` y
   `/portkill <puerto>` (`/kill` queda como alias).
+- **Arranque endurecido**: `POST /api/procs/start` y `.../:id/stop` exigen
+  **conexión local** aunque haya usuario configurado, y `args` se valida (lista,
+  máximo 32, 1000 chars, sin NUL/saltos). En Windows, cuando el comando se lanza
+  con shell, se rechazan los metacaracteres (`&`, `|`, `<`, `>`, `^`, `%`, `!` y
+  comillas dobles), que era el vector de inyección.
 
 ### Preview remoto (vista previa)
 
@@ -550,17 +555,21 @@ tailscale), ese loopback apunta al dispositivo, así que hay que publicar el pue
 ### Hooks y plugins
 
 - **Hooks** (`core/src/hooks/index.js` + `server/src/lib/hooks.js`): módulos `.mjs`
-  en `.tamnora/hooks/*.mjs` (o `config.hooks[]`) que observan el ciclo de vida.
-  Exportan `{ name?, events: { '<tipo>': fn } }` o una función (wildcard `*`).
-  Eventos: `run.start`/`run.end`, `tool.before`/`tool.after`,
+  que observan el ciclo de vida. Solo se cargan los **patrones declarados en
+  `config.hooks[]`** (p. ej. `"hooks": [".tamnora/hooks/*.mjs"]`); la mera
+  presencia de archivos en el `cwd` **no ejecuta nada**, así que abrir un repo de
+  terceros es seguro. Exportan `{ name?, events: { '<tipo>': fn } }` o una función
+  (wildcard `*`). Eventos: `run.start`/`run.end`, `tool.before`/`tool.after`,
   `session.compacting`/`session.compacted` y `advice`. `ctx.hooks.dispatch(event)`
   los corre **aislados** (uno que tira no rompe el run) y con los datos redactados
-  (`redactDeep`). Es **opt-in**: sin archivos, no se ejecuta código. `GET /api/hooks`.
+  (`redactDeep`). `GET /api/hooks`.
 - **Plugins** (`core/src/plugins/index.js` + `server/src/lib/plugins.js`): módulos
-  `.mjs` en `.tamnora/plugins/*.mjs` (o `config.plugins[]`) que exportan
+  `.mjs` que exportan
   `{ name, tools: [{ name, description, parameters, required, handler(args, ctx) }] }`.
-  Se exponen como `plugin__<plugin>__<tool>` (solo en modo agente) y pasan por
-  permisos (`permissions[<tool>]`, default `ask`). `GET /api/plugins`.
+  Igual que los hooks, solo se cargan desde `config.plugins[]` (p. ej.
+  `"plugins": [".tamnora/plugins/*.mjs"]`), nunca por presencia. Se exponen como
+  `plugin__<plugin>__<tool>` (solo en modo agente) y pasan por permisos
+  (`permissions[<tool>]`, default `ask`). `GET /api/plugins`.
 - **Asesor**: `app.json -> advisor` puede fijar `provider`/`model` propios; si están
   vacíos usa el proveedor/modelo activos.
 

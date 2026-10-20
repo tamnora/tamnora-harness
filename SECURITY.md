@@ -35,6 +35,19 @@ asi que se lo debe tratar como codigo con acceso a tu usuario.
   servidores de confianza. Un tool tipo `get-env` no puede leer tus secretos del
   shell, y los resultados MCP se **redactan** (`redactSecrets`) por si devuelven un
   token. No pases credenciales en los argumentos de las tools: van por `env`.
+- **Hooks y plugins**: son **opt-in explicito**. Solo se ejecutan los modulos
+  `.mjs` cuyos patrones declares en `hooks[]`/`plugins[]` de `tamnora.json`; la
+  presencia de `.tamnora/hooks` o `.tamnora/plugins` en un proyecto **no** ejecuta
+  nada. Aun asi, un hook/plugin corre con tus privilegios: revisalo antes de
+  declararlo.
+- **Salidas HTTP**: `fetch_url`, `screenshot` y `console_errors` bloquean loopback,
+  redes privadas, link-local, CGNAT y rangos IPv6 internos (incluido
+  IPv4-mapped), y **revalidan el host en cada redirect**. `preview_url` es la
+  excepcion a proposito: abre URLs locales en el panel de vista previa de la
+  consola.
+- **Procesos de dev**: `POST /api/procs/start` solo acepta conexiones locales,
+  pasa por la allowlist `processes.allow` y valida los argumentos; en Windows no
+  se permiten metacaracteres del shell.
 - **Tools locales y `bash`**: `bash` corre en tu maquina como tu usuario, asi que
   hay un piso de seguridad que **no se puede saltear** ni con `bash: "allow"` ni
   con `--yes`: los comandos catastroficos (`rm -rf /`/`~`, fork bomb, `mkfs`,

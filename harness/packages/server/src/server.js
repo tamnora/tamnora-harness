@@ -254,11 +254,18 @@ export async function createTamnoraServer({
   ctx.systemPrompt = (await ctx.systemPromptFor(cwd)) || DEFAULT_SYSTEM_PROMPT;
   ctx.agentTools = createAgentTools(ctx);
 
-  // Hooks locales (opt-in: solo si hay archivos). Observan el ciclo de vida.
+  // Hooks locales (opt-in explicito: solo los patrones de `config.hooks[]`).
+  // Observan el ciclo de vida.
   ctx.hooks = await createHookRunner(ctx, config.hooks ?? []);
+  if (ctx.hooks.count) {
+    process.stderr.write(`tamnora: ${ctx.hooks.count} hook(s) cargados desde config.hooks\n`);
+  }
 
-  // Plugins locales: tools propias del usuario (`.tamnora/plugins/*.mjs`).
+  // Plugins locales: tools propias del usuario (solo `config.plugins[]`).
   ctx.plugins = await createPlugins(ctx, config.plugins ?? []);
+  if (ctx.plugins.count) {
+    process.stderr.write(`tamnora: ${ctx.plugins.count} tool(s) de plugin cargadas desde config.plugins\n`);
+  }
 
   // Canales de mensajeria (Telegram via long polling) si hay token.
   const channels = createChannelsManager(ctx, {

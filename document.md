@@ -1367,8 +1367,8 @@ Claves de `localStorage`: `tamnora-console-theme`, `tamnora-open-tabs`,
   "compact": { "enabled": true, "threshold": 0.75, "keepLast": 8 },
   "rules": [".tamnora/rules/*.md"],  // reglas por path (frontmatter paths:)
   "memory": { "enabled": true },     // inyecta la memoria del proyecto en el prompt
-  "hooks": [],                       // .mjs (además de .tamnora/hooks/*.mjs)
-  "plugins": [],                     // .mjs (además de .tamnora/plugins/*.mjs)
+  "hooks": [],                       // patrones .mjs; sin esto no se ejecuta nada
+  "plugins": [],                     // patrones .mjs; sin esto no se ejecuta nada
   "tools": [],                       // [] = todas
   "permissions": {},                 // allow|ask|deny o mapa de patrones
   "mcp": [],

@@ -1892,18 +1892,39 @@ function addAdvisorCard(container, { text, kind } = {}) {
  * el resumen que pasa a ser el contexto del modelo. Lo de arriba sigue visible
  * como histórico; al modelo solo le llega lo de abajo (más los mensajes nuevos).
  */
-function addCompactCard(container, { text, label = 'contexto compactado' } = {}) {
+function addCompactCard(container, { text, label, running = false } = {}) {
   if (!container) return null;
-  const card = el('div', 'compact-card');
-  card.append(el('div', 'compact-rule', label));
+  const card = el('div', `compact-card${running ? ' running' : ''}`);
+  const rule = el('div', 'compact-rule', label ?? (running ? 'compactando…' : 'contexto compactado'));
+  card.append(rule);
+  if (running) {
+    // La compactación puede tardar (el modelo resume el historial): mostramos el
+    // corte con un loader animado hasta que el resumen llegue.
+    rule.append(el('span', 'loader loader-thinking'));
+  } else {
+    const clean = String(text ?? '').trim();
+    if (clean) {
+      const body = el('div', 'compact-text text');
+      body.innerHTML = renderMarkdown(clean);
+      card.append(body);
+    }
+  }
+  container.appendChild(card);
+  return card;
+}
+
+/** Completa la tarjeta de compactación en curso con el resumen del modelo. */
+function finishCompactCard(card, text) {
+  if (!card) return;
+  card.classList.remove('running');
+  const rule = card.querySelector('.compact-rule');
+  if (rule) rule.textContent = 'contexto compactado';
   const clean = String(text ?? '').trim();
-  if (clean) {
+  if (clean && !card.querySelector('.compact-text')) {
     const body = el('div', 'compact-text text');
     body.innerHTML = renderMarkdown(clean);
     card.append(body);
   }
-  container.appendChild(card);
-  return card;
 }
 
 function renderStored(message, pane) {
@@ -3853,17 +3874,21 @@ async function runCommand(name, arg) {
     }
     case 'compact': {
       if (!state.sessionId) return needSession();
-      toast('Compactando la conversación…');
+      // Animación en el pane: el corte queda a la vista con un loader mientras
+      // el modelo resume (puede tardar), y se completa con el resumen.
+      const card = addCompactCard(activePane, { running: true });
+      scrollMessages();
       const out = await api(`/api/sessions/${state.sessionId}/compact`, { method: 'POST' }).catch((error) => ({
         error: error.message,
       }));
       if (out.error) {
+        card?.remove();
         notify(`No se pudo compactar: ${out.error}`, 'notice err');
         return { handled: true };
       }
       // No borramos el pane: el historial queda a la vista y marcamos el corte
       // con la línea + el resumen que ahora ve el modelo.
-      addCompactCard(activePane, { text: out.summary });
+      finishCompactCard(card, out.summary);
       scrollMessages();
       refreshSessions();
       return { handled: true };

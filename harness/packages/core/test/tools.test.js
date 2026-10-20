@@ -133,7 +133,7 @@ test('permission "ask" is denied by default and allowed with yes', async () => {
 test('fetchUrlTool rejects invalid URLs and private hosts', async () => {
   const root = await makeWorkspace();
   assert.match(await fetchUrlTool(root, { url: 'not-a-url' }), /URL inválida/);
-  assert.match(await fetchUrlTool(root, { url: 'ftp://example.com' }), /http\/https/);
+  assert.match(await fetchUrlTool(root, { url: 'ftp://example.com' }), /http\(s\)/);
   assert.match(await fetchUrlTool(root, { url: 'http://127.0.0.1:9/' }), /host bloqueado/);
   assert.match(await fetchUrlTool(root, { url: 'http://192.168.1.10/' }), /host bloqueado/);
   assert.match(await fetchUrlTool(root, { url: 'http://169.254.169.254/' }), /host bloqueado/);
@@ -190,6 +190,55 @@ test('fetchUrlTool raw returns the original body', async () => {
     () => fetchUrlTool(null, { url: 'https://example.com/', raw: true })
   );
   assert.match(out, /<p>hola<\/p>/);
+});
+
+test('fetchUrlTool revalida el host en cada redirect', async () => {
+  let calls = 0;
+  const out = await withFetch(
+    async () => {
+      calls++;
+      return new Response(null, { status: 302, headers: { location: 'http://127.0.0.1:9/admin' } });
+    },
+    () => fetchUrlTool(null, { url: 'https://example.com/' })
+  );
+  assert.match(out, /host bloqueado/);
+  assert.equal(calls, 1, 'no debe pedir el destino bloqueado');
+});
+
+test('fetchUrlTool bloquea redirects a IPv6 internos y protocolos no http', async () => {
+  const mapped = await withFetch(
+    async () => new Response(null, { status: 301, headers: { location: 'http://[::ffff:127.0.0.1]/' } }),
+    () => fetchUrlTool(null, { url: 'https://example.com/' })
+  );
+  assert.match(mapped, /host bloqueado/);
+
+  const file = await withFetch(
+    async () => new Response(null, { status: 302, headers: { location: 'file:///etc/passwd' } }),
+    () => fetchUrlTool(null, { url: 'https://example.com/' })
+  );
+  assert.match(file, /protocolo no permitido/);
+});
+
+test('fetchUrlTool sigue redirects a hosts publicos', async () => {
+  const out = await withFetch(
+    async (url) => {
+      if (String(url) === 'https://example.com/') {
+        return new Response(null, { status: 301, headers: { location: 'https://example.org/final' } });
+      }
+      return new Response('ok', { status: 200, headers: { 'content-type': 'text/plain' } });
+    },
+    () => fetchUrlTool(null, { url: 'https://example.com/' })
+  );
+  assert.match(out, /200 .*example\.org\/final/);
+  assert.match(out, /ok/);
+});
+
+test('fetchUrlTool corta cadenas de redirects demasiado largas', async () => {
+  const out = await withFetch(
+    async () => new Response(null, { status: 302, headers: { location: 'https://example.com/loop' } }),
+    () => fetchUrlTool(null, { url: 'https://example.com/' })
+  );
+  assert.match(out, /demasiadas redirecciones/);
 });
 
 test('createTools combines local and MCP tool routing', async () => {
@@ -265,10 +314,14 @@ test('la tool speak valida el texto y la recorta', async () => {
 
 test('screenshot, console_errors y preview_url validan la URL sin lanzar el navegador', async () => {
   assert.match(previewUrlTool(null, { url: 'https://example.com/x' }), /example\.com/);
+  assert.match(previewUrlTool(null, { url: 'http://127.0.0.1:5173/' }), /127\.0\.0\.1/, 'preview permite loopback');
   assert.match(previewUrlTool(null, {}), /falta "url"/);
   assert.match(await screenshotTool(null, { url: 'ftp://x' }), /Solo se admite http/);
   assert.match(await screenshotTool(null, {}), /falta "url"/);
+  assert.match(await screenshotTool(null, { url: 'http://127.0.0.1:4517/' }), /host bloqueado/);
+  assert.match(await screenshotTool(null, { url: 'http://[fd00::1]/' }), /host bloqueado/);
   assert.match(await consoleTool(null, { url: 'no-url' }), /URL inválida/);
+  assert.match(await consoleTool(null, { url: 'http://localhost:4517/' }), /host bloqueado/);
   assert.equal(evaluatePermission('screenshot', {}, {}), 'allow');
   assert.equal(evaluatePermission('console_errors', {}, {}), 'allow');
   assert.equal(evaluatePermission('preview_url', {}, {}), 'allow');

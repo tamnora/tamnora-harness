@@ -16,9 +16,7 @@ export function registerProcs(route, ctx) {
   });
 
   route('POST', '/api/procs/start', async ({ req, res }) => {
-    if (!ctx.authEnabled && !requireLocal(req, res, 'Iniciar procesos solo está disponible en conexiones locales.')) {
-      return;
-    }
+    if (!requireLocal(req, res, 'Iniciar procesos solo está disponible en conexiones locales.')) return;
     if (!ctx.procsEnabled) return sendError(res, 403, 'Los procesos están deshabilitados (processes.enabled = false).');
     const body = await readJson(req);
     const dir = resolveDirOr400(res, body.cwd, ctx.cwd);
@@ -38,9 +36,7 @@ export function registerProcs(route, ctx) {
   });
 
   route('POST', '/api/procs/:id/stop', ({ req, res, params }) => {
-    if (!ctx.authEnabled && !requireLocal(req, res, 'Detener procesos solo está disponible en conexiones locales.')) {
-      return;
-    }
+    if (!requireLocal(req, res, 'Detener procesos solo está disponible en conexiones locales.')) return;
     if (!ctx.procs.stop(params.id)) return sendError(res, 404, 'Proceso no encontrado.');
     sendJson(res, 200, { ok: true });
   });

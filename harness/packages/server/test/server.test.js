@@ -1578,7 +1578,14 @@ test('hooks observe tool events and plugins add custom tools', async () => {
     path.join(cwd, '.tamnora', 'plugins', 'demo.mjs'),
     "export default { name: 'demo', tools: [{ name: 'saludar', description: 'saluda', parameters: { quien: { type: 'string' } }, handler: (args) => `Hola ${args.quien}` }] };\n"
   );
-  await writeFile(path.join(cwd, 'tamnora.json'), JSON.stringify({ permissions: { plugin__demo__saludar: 'allow' } }));
+  await writeFile(
+    path.join(cwd, 'tamnora.json'),
+    JSON.stringify({
+      hooks: ['.tamnora/hooks/*.mjs'],
+      plugins: ['.tamnora/plugins/*.mjs'],
+      permissions: { plugin__demo__saludar: 'allow' },
+    })
+  );
 
   let captured = null;
   const provider = {

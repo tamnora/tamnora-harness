@@ -29,7 +29,8 @@ con TUI, consola web, tools locales, MCP y evaluacion de modelos.
 - **UI interactiva**: el agente pide un **formulario** (`ask_user`), ofrece
   **botones** (`offer_choices`) o muestra un **checklist** (`show_plan`); la
   consola los renderiza.
-- **Plataforma**: hooks y plugins locales (`.tamnora/hooks`, `.tamnora/plugins`).
+- **Plataforma**: hooks y plugins locales declarados en `tamnora.json`
+  (`.tamnora/hooks`, `.tamnora/plugins`; nunca se cargan por presencia).
 
 ## Instalacion
 
@@ -186,11 +187,14 @@ Los tres se renderizan en vivo y se reconstruyen al recargar la consola.
 
 ### Hooks y plugins
 
-- **Hooks** (`.tamnora/hooks/*.mjs` o `hooks[]`): observan el ciclo de vida
-  (`run.start/end`, `tool.before/after`, `session.compacting/compacted`, `advice`).
-  Corren aislados y con los datos redactados; son opt-in.
-- **Plugins** (`.tamnora/plugins/*.mjs` o `plugins[]`): agregan **tools propias**
-  al agente (expuestas como `plugin__<plugin>__<tool>`, con permisos).
+- **Hooks** (`hooks[]` en `tamnora.json`, p. ej. `[".tamnora/hooks/*.mjs"]`):
+  observan el ciclo de vida (`run.start/end`, `tool.before/after`,
+  `session.compacting/compacted`, `advice`). Corren aislados y con los datos
+  redactados. Es **opt-in explícito**: la presencia de archivos en el proyecto no
+  ejecuta nada.
+- **Plugins** (`plugins[]`, p. ej. `[".tamnora/plugins/*.mjs"]`): agregan **tools
+  propias** al agente (expuestas como `plugin__<plugin>__<tool>`, con permisos).
+  Igual que los hooks, solo se cargan desde la config.
 
 ### Preview
 

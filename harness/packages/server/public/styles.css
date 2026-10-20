@@ -2505,6 +2505,10 @@ dialog.modal::backdrop { background: rgba(24, 22, 16, 0.55); backdrop-filter: bl
 }
 .compact-rule::before,
 .compact-rule::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+.compact-card.running .compact-rule { color: var(--accent); }
+.compact-card.running .compact-rule::before,
+.compact-card.running .compact-rule::after { background: var(--accent-soft); }
+.compact-rule .loader-thinking { width: 22px; height: 6px; }
 .compact-text {
   margin-top: 10px;
   padding-left: 12px;
