@@ -5,6 +5,15 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [0.22.0] - 2026-10-22
+
+### Cambios
+
+- docs: AGENTS.md al dia con la auditoria, los modulos de la consola y el preview opt-in
+- refactor(test): parte server.test.js en archivos por dominio
+- refactor(consola): parte app.js en modulos y pule la UX
+- fix: cierra los hallazgos de seguridad de la auditoria y agrega regresiones
+
 ## [0.21.2] - 2026-10-20
 
 ### Cambios
