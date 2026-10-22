@@ -31,20 +31,24 @@ export function registerAuth(route, ctx) {
     const password = String(body.password ?? '');
     const user = ctx.app.user;
 
-    const left = loginLockRemaining(req, name);
+    const left = loginLockRemaining(req);
     if (left > 0) {
       sendError(res, 429, `Demasiados intentos. Espera ${left}s.`);
       return;
     }
 
-    const ok = name.toLowerCase() === String(user.name).toLowerCase() && verifyPassword(password, user.password);
+    // Ambas verificaciones corren SIEMPRE: con `name === ... && verify(...)`
+    // el cortocircuito delataba por timing si el usuario existia.
+    const nameOk = name.toLowerCase() === String(user.name).toLowerCase();
+    const passOk = verifyPassword(password, user.password);
+    const ok = nameOk && passOk;
     if (!ok) {
-      loginRecordFailure(req, name);
+      loginRecordFailure(req);
       sendError(res, 401, 'Usuario o contrasena incorrectos');
       return;
     }
 
-    loginClear(req, name);
+    loginClear(req);
     const csrf = startSession(ctx.app, req, res);
     sendJson(res, 200, { ok: true, enabled: true, user: { name: user.name }, csrf });
   });

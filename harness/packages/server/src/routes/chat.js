@@ -6,7 +6,7 @@ import {
   MAX_TOOL_ROUNDS,
 } from '../lib/core.js';
 import { openSse, readJson, sendJson, sendError } from '../lib/http.js';
-import { workspaceForRequest, resolveExistingDir } from '../lib/workspace.js';
+import { workspaceForRequest, resolveExistingDir, localOk } from '../lib/workspace.js';
 import { createSubagentTool } from '../lib/tasks.js';
 import {
   combineToolset,
@@ -197,7 +197,11 @@ export function registerChat(route, ctx) {
     // Desconectar no cancela: el run sigue y los eventos quedan persistidos.
     req.on('close', () => unsubscribe());
 
-    const autoApprove = body.yes ?? ctx.yes;
+    // `yes`/`baseUrl` del cuerpo solo valen en conexiones locales: remoto,
+    // auto-aprobar permisos o redirigir el proveedor (con la API key) a un
+    // baseUrl ajeno seria una puerta abierta.
+    const autoApprove = Boolean(localOk(req) ? (body.yes ?? ctx.yes) : ctx.yes);
+    const baseUrlOverride = localOk(req) ? String(body.baseUrl || '') : '';
     const asked = new Set();
 
     ctx.runs.emit(sessionId, 'start', {
@@ -217,7 +221,12 @@ export function registerChat(route, ctx) {
       ctx.runs.emit(sessionId, 'warning', { message: `MCP: ${error?.message ?? error}` });
     }
 
-    const enabled = Array.isArray(body.tools) && body.tools.length ? body.tools : mode.tools ?? undefined;
+    // `body.tools` acota pero nunca amplia: se intersecta con las tools del modo
+    // (un request no puede pedir `bash` en modo Plan).
+    let enabled = mode.tools ?? undefined;
+    if (Array.isArray(body.tools) && body.tools.length) {
+      enabled = enabled ? body.tools.filter((t) => enabled.includes(t)) : body.tools;
+    }
     const onAsk = autoApprove
       ? undefined
       : async (name, args) => {
@@ -261,6 +270,7 @@ export function registerChat(route, ctx) {
       cwd: sessionCwd,
       providerId,
       model,
+      parentMode: mode,
       permissions: ctx.config.permissions,
       mcp,
       mcpMode: ctx.effectiveMcpMode(),
@@ -280,7 +290,7 @@ export function registerChat(route, ctx) {
     });
 
     const { provider, config } = resolveProviderFor(ctx, providerId, {
-      baseUrl: body.baseUrl || ctx.providerSettings(providerId).baseUrl,
+      baseUrl: baseUrlOverride || ctx.providerSettings(providerId).baseUrl,
     });
 
     const userMessage = buildUserMessage(input, images);
@@ -330,6 +340,7 @@ export function registerChat(route, ctx) {
           execute,
           toolContext: { cwd: sessionCwd, sessionId },
           onLifecycle: onLifecycle ?? undefined,
+          redactExtra: ctx.secretExtra?.() ?? [],
           signal: ctx.runs.signal(sessionId),
           maxRounds: Number(body.maxRounds) || ctx.effectiveMaxRounds?.() || MAX_TOOL_ROUNDS,
           maxTokens: Number(body.maxTokens) || ctx.effectiveMaxTokens?.() || 0,

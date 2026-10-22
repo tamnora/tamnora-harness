@@ -125,17 +125,19 @@ export function requireCsrf(app, req, res) {
 // ---------------------------------------------------------------------------
 // Bloqueo por intentos fallidos (en memoria: el server es un proceso).
 // ---------------------------------------------------------------------------
-// La clave usa remoteAddress: X-Forwarded-For lo controla el cliente y con un
-// header falsificado se rotaba de IP y se esquivaba el bloqueo.
+// La clave es solo la IP: con `ip|usuario` cada intento con un nombre distinto
+// tenia su propio contador y el bloqueo se esquivaba rotando el username. Y el
+// usuario se ignora a proposito: X-Forwarded-For lo controla el cliente y con
+// un header falsificado se rotaba de IP y se esquivaba el bloqueo.
 const MAX_ATTEMPTS = 5;
 const WINDOW_MS = 15 * 60 * 1000;
 const LOCK_MS = 15 * 60 * 1000;
 const MAX_KEYS = 256;
 const attempts = new Map();
 
-function clientKey(req, user) {
+function clientKey(req) {
   const ip = (req.socket && req.socket.remoteAddress) || 'desconocido';
-  return `${ip}|${String(user || '').trim().toLowerCase()}`;
+  return String(ip);
 }
 
 function sweepStale(now) {
@@ -146,18 +148,18 @@ function sweepStale(now) {
   }
 }
 
-export function loginLockRemaining(req, user) {
+export function loginLockRemaining(req) {
   const now = Date.now();
-  const st = attempts.get(clientKey(req, user));
+  const st = attempts.get(clientKey(req));
   if (!st || !st.lockUntil) return 0;
   const left = st.lockUntil - now;
   return left > 0 ? Math.ceil(left / 1000) : 0;
 }
 
-export function loginRecordFailure(req, user) {
+export function loginRecordFailure(req) {
   const now = Date.now();
   sweepStale(now);
-  const key = clientKey(req, user);
+  const key = clientKey(req);
   let st = attempts.get(key);
   if (!st || (!st.lockUntil && now - st.first > WINDOW_MS)) st = { count: 0, first: now, lockUntil: 0 };
   st.count += 1;
@@ -165,6 +167,6 @@ export function loginRecordFailure(req, user) {
   attempts.set(key, st);
 }
 
-export function loginClear(req, user) {
-  attempts.delete(clientKey(req, user));
+export function loginClear(req) {
+  attempts.delete(clientKey(req));
 }

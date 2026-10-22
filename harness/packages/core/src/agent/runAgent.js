@@ -1,4 +1,5 @@
 import { withRetry, isRetryableError } from '../providers/resilience.js';
+import { redactSecrets, redactDeep } from '../redact.js';
 import { trimContext, estimateTokens } from './context.js';
 
 // 0 = sin limite de rondas: el loop sigue hasta que el modelo deja de pedir
@@ -66,6 +67,7 @@ export async function runAgent({
   retryDelayMs = 500,
   contextTokens = 0,
   onLifecycle,
+  redactExtra = [],
 }) {
   const working = [...messages];
   // Mensajes efimeros (p. ej. reglas por path inyectadas en runtime): entran al
@@ -234,7 +236,7 @@ export async function runAgent({
         }
       }
 
-      const normalized = normalizeToolOutput(output);
+      const normalized = normalizeToolOutput(output, { extra: redactExtra });
       onEvent?.({
         type: 'tool_result',
         id: call.id,
@@ -357,14 +359,16 @@ function createStallGuard(onEvent, stallWarnMs) {
  * Normaliza el resultado de un tool a `{ content, meta }`. Un executor puede
  * devolver un string (lo normal) o `{ content, meta }` cuando necesita mandar
  * metadata al cliente sin ensuciar lo que ve el modelo (p. ej. una captura).
+ * El contenido va redactado (`redactSecrets`): un tool result que pegue una
+ * API key no puede llegar al historial, la UI ni los canales.
  */
-export function normalizeToolOutput(output) {
-  if (typeof output === 'string') return { content: output };
+export function normalizeToolOutput(output, opts = {}) {
+  if (typeof output === 'string') return { content: redactSecrets(output, opts) };
   if (output && typeof output === 'object' && typeof output.content === 'string') {
-    return { content: output.content, meta: output.meta };
+    return { content: redactSecrets(output.content, opts), meta: redactDeep(output.meta, opts) };
   }
   if (output == null) return { content: '' };
-  return { content: JSON.stringify(output) };
+  return { content: redactSecrets(JSON.stringify(output), opts) };
 }
 
 async function defaultExecute(name) {

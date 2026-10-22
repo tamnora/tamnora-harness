@@ -26,6 +26,20 @@ function shouldUseShell(server, command) {
   return true;
 }
 
+// Con `shell: true` Node concatena los args sin escapar: un arg con
+// metacaracteres (`&`, `|`, `<`, `>`, `^`, `%`, `!`) inyectaria comandos. Misma
+// regla que `lib/procs.js` del server.
+const SAFE_SHELL_ARG = /^[^&|<>^%!"\r\n]+$/;
+
+function assertSafeShellArgs(server, command, args = []) {
+  if (!shouldUseShell(server, command)) return;
+  for (const arg of args) {
+    if (!SAFE_SHELL_ARG.test(String(arg))) {
+      throw new Error(`MCP stdio: argumento no permitido con shell en Windows: "${arg}".`);
+    }
+  }
+}
+
 // Variables minimas para que un proceso hijo comun (node, npx, uvx) arranque.
 const BASE_ENV_KEYS = [
   'PATH',
@@ -73,6 +87,7 @@ export function childEnv(server = {}) {
 export async function connectMcpStdioServer(server, { signal, timeout = 30000 } = {}) {
   const command = server.command;
   if (!command) throw new Error(`MCP stdio: falta "command" en el servidor ${server.id ?? ''}`);
+  assertSafeShellArgs(server, command, server.args ?? []);
 
   const child = spawn(command, server.args ?? [], {
     cwd: server.cwd,

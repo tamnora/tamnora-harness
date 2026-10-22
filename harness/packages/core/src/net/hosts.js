@@ -3,6 +3,7 @@
 // `fetch_url` (tambien en cada redirect) y el navegador headless.
 
 import net from 'node:net';
+import { lookup } from 'node:dns/promises';
 
 const BLOCKED_SUFFIXES = ['.localhost', '.local', '.internal', '.intranet', '.lan', '.home.arpa'];
 
@@ -108,4 +109,73 @@ export function checkHttpUrl(value) {
     return { error: `host bloqueado (${normalizeHost(parsed.hostname)}).` };
   }
   return { url: parsed.toString(), parsed };
+}
+
+/**
+ * Validacion para `preview_url`: la vista previa embebe un dev server, que casi
+ * siempre es local (127.0.0.1, LAN), asi que NO aplica la guarda de hosts
+ * privados de `checkHttpUrl`. Se bloquean igual los hosts de metadatos de la
+ * nube y las direcciones link-local/multicast.
+ */
+export function checkPreviewUrl(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw) return { error: 'falta "url".' };
+  let parsed;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return { error: `URL inválida: "${raw}".` };
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return { error: 'Solo se admite http(s).' };
+  }
+  const host = normalizeHost(parsed.hostname);
+  if (!host) return { error: 'URL inválida (sin host).' };
+  if (host === 'metadata' || host.endsWith('.internal')) {
+    return { error: `host bloqueado (${host}).` };
+  }
+  if (net.isIP(host) && isLinkLocalOrReserved(host)) {
+    return { error: `host bloqueado (${host}).` };
+  }
+  return { url: parsed.toString(), parsed };
+}
+
+function isLinkLocalOrReserved(address) {
+  const value = normalizeHost(address);
+  const family = net.isIP(value);
+  if (family === 4) {
+    const [a, b] = parseV4(value) ?? [];
+    return a === 0 || (a === 169 && b === 254) || a >= 224;
+  }
+  if (family === 6) {
+    const groups = parseV6(value) ?? [];
+    const [g0] = groups;
+    return groups.every((g) => g === 0) || (g0 & 0xffc0) === 0xfe80 || (g0 & 0xff00) === 0xff00;
+  }
+  return true;
+}
+
+/**
+ * Como `checkHttpUrl`, pero ademas resuelve el hostname y valida las IPs: un
+ * dominio publico que resuelva a una IP interna (DNS rebinding) no pasa. Vale
+ * para la URL inicial y para cada redirect.
+ */
+export async function checkHttpUrlResolved(value) {
+  const checked = checkHttpUrl(value);
+  if (checked.error) return checked;
+  const host = normalizeHost(checked.parsed.hostname);
+  if (net.isIP(host)) return checked;
+  let addresses;
+  try {
+    addresses = await lookup(host, { all: true });
+  } catch {
+    return { error: `No pude resolver el host "${host}".` };
+  }
+  if (!addresses.length) return { error: `No pude resolver el host "${host}".` };
+  for (const { address } of addresses) {
+    if (isBlockedAddress(address)) {
+      return { error: `host bloqueado (${host} resuelve a ${normalizeHost(address)}).` };
+    }
+  }
+  return checked;
 }

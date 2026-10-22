@@ -17,6 +17,8 @@ const SECRET_PATTERNS = [
   /AIza[0-9A-Za-z_-]{30,}/g,
   /xox[baprs]-[A-Za-z0-9-]{10,}/g,
   /ya29\.[A-Za-z0-9_-]{20,}/g,
+  /gsk_[A-Za-z0-9]{20,}/g, // Groq
+  /\b\d{8,10}:[A-Za-z0-9_-]{30,}\b/g, // token de bot de Telegram
   /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
 ];
 

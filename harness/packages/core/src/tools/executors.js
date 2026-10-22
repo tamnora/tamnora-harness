@@ -7,7 +7,7 @@ import { diffLines } from './diff.js';
 import { captureScreenshot, readConsole } from '../browser/index.js';
 import { screenshotsDir } from '../config/home.js';
 import { scrubEnv } from '../redact.js';
-import { checkHttpUrl, isBlockedHost, normalizeHost } from '../net/hosts.js';
+import { checkHttpUrlResolved, checkPreviewUrl } from '../net/hosts.js';
 
 const MAX_READ_LINES = 2000;
 const MAX_LIST = 500;
@@ -98,7 +98,7 @@ function formatBody(head, text, limit) {
 }
 
 export async function fetchUrlTool(_root, { url, maxLength, raw } = {}) {
-  const checked = checkHttpUrl(url);
+  const checked = await checkHttpUrlResolved(url);
   if (checked.error) return `Error: ${checked.error}`;
   let target = checked.parsed;
 
@@ -129,9 +129,8 @@ export async function fetchUrlTool(_root, { url, maxLength, raw } = {}) {
       if (next.protocol !== 'http:' && next.protocol !== 'https:') {
         return `Error: redirección a un protocolo no permitido (${next.protocol}).`;
       }
-      if (isBlockedHost(next.hostname)) {
-        return `Error: host bloqueado (${normalizeHost(next.hostname)}).`;
-      }
+      const recheck = await checkHttpUrlResolved(next.toString());
+      if (recheck.error) return `Error: ${recheck.error}`;
       try {
         await res.body?.cancel();
       } catch {
@@ -331,7 +330,8 @@ export function bashTool(root, { command, timeout } = {}, { signal } = {}) {
     let settled = false;
     let timer = null;
     const append = (chunk) => {
-      if (output.length < MAX_BASH_OUTPUT) output += chunk.toString();
+      const room = MAX_BASH_OUTPUT - output.length;
+      if (room > 0) output += chunk.toString().slice(0, room);
     };
 
     const finish = (text) => {
@@ -374,7 +374,8 @@ function runGit(root, args) {
     let output = '';
     let settled = false;
     const append = (chunk) => {
-      if (output.length < MAX_BASH_OUTPUT) output += chunk.toString();
+      const room = MAX_BASH_OUTPUT - output.length;
+      if (room > 0) output += chunk.toString().slice(0, room);
     };
     child.stdout?.on('data', append);
     child.stderr?.on('data', append);
@@ -399,7 +400,14 @@ export function gitStatusTool(root) {
 export function gitDiffTool(root, { path: p, staged, ref } = {}) {
   const args = ['diff', '--no-color'];
   if (staged) args.push('--staged');
-  if (ref) args.push(String(ref));
+  if (ref) {
+    // Un "ref" que empieza con '-' no es un ref: git lo tomaria como opcion
+    // (`--output=`, `--ext-diff`) y escribiria/ejecutaria cosas, siendo
+    // `git_diff` una tool de solo lectura con permiso `allow`.
+    const value = String(ref);
+    if (value.startsWith('-')) return 'Error: "ref" inválido (no puede empezar con "-").';
+    args.push(value);
+  }
   if (p) args.push('--', String(p));
   return runGit(root, args);
 }
@@ -436,19 +444,6 @@ export function speakTool(_root, { texto, voice, rate, pitch } = {}) {
   return `Audio pedido${opciones ? ` (${opciones})` : ''}: "${recortado}". El cliente lo reproduce o lo envía como nota de voz.`;
 }
 
-function normalizeHttpUrl(value) {
-  const raw = String(value ?? '').trim();
-  if (!raw) return { error: 'falta "url".' };
-  let parsed;
-  try {
-    parsed = new URL(raw);
-  } catch {
-    return { error: `URL inválida: "${raw}".` };
-  }
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return { error: 'Solo se admite http(s).' };
-  return { url: parsed.toString() };
-}
-
 function clampInt(value, fallback, min, max) {
   const n = Math.round(Number(value));
   if (!Number.isFinite(n)) return fallback;
@@ -460,7 +455,7 @@ function clampInt(value, fallback, min, max) {
  * del cliente (igual que `speak`): aca solo se valida la URL.
  */
 export function previewUrlTool(_root, { url } = {}) {
-  const parsed = normalizeHttpUrl(url);
+  const parsed = checkPreviewUrl(url);
   if (parsed.error) return `Error: ${parsed.error}`;
   return `Vista previa pedida: ${parsed.url}. La consola la abre en el panel de vista previa.`;
 }
@@ -558,7 +553,7 @@ export function showPlanTool(_root, { title, steps } = {}) {
  * muestre y Telegram la mande como foto.
  */
 export async function screenshotTool(_root, { url, fullPage, width, height } = {}) {
-  const parsed = checkHttpUrl(url);
+  const parsed = await checkHttpUrlResolved(url);
   if (parsed.error) return `Error: ${parsed.error}`;
   const size = {
     width: clampInt(width, 1280, 320, 3840),
@@ -595,7 +590,7 @@ export async function screenshotTool(_root, { url, fullPage, width, height } = {
 
 /** Errores y mensajes de consola de una pagina (ejecutando su JS). */
 export async function consoleTool(_root, { url, waitMs } = {}) {
-  const parsed = checkHttpUrl(url);
+  const parsed = await checkHttpUrlResolved(url);
   if (parsed.error) return `Error: ${parsed.error}`;
 
   let result;

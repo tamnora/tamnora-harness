@@ -1,14 +1,17 @@
-import { MODES, MODE_IDS, resolveMode, PROVIDER_META, testProviderConnection, readApp, writeApp } from '../lib/core.js';
+import {
+  MODES,
+  MODE_IDS,
+  resolveMode,
+  PROVIDER_META,
+  testProviderConnection,
+  readApp,
+  writeApp,
+  maskSecret,
+} from '../lib/core.js';
 import { resolveAppearance, sanitizeAppearance } from '../lib/appearance.js';
 import { readJson, sendJson, sendError } from '../lib/http.js';
 
 const ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,39}$/i;
-
-function hint(apiKey) {
-  if (!apiKey) return '';
-  if (apiKey.startsWith('env:')) return apiKey;
-  return apiKey.length <= 4 ? '••••' : `••••${apiKey.slice(-4)}`;
-}
 
 /** Merge built-in metadata with stored overrides into the provider view. */
 export function providerList(ctx) {
@@ -27,7 +30,7 @@ export function providerList(ctx) {
       builtin: true,
       stored: Boolean(row),
       hasKey: Boolean(row?.apiKey),
-      apiKeyHint: hint(row?.apiKey),
+      apiKeyHint: maskSecret(row?.apiKey),
       models: row?.models ?? [],
     });
   }
@@ -44,7 +47,7 @@ export function providerList(ctx) {
         builtin: false,
         stored: true,
         hasKey: Boolean(row.apiKey),
-        apiKeyHint: hint(row.apiKey),
+        apiKeyHint: maskSecret(row.apiKey),
         models: row.models,
       });
     }

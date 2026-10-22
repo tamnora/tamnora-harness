@@ -1,7 +1,9 @@
 import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
 import { sendError } from './http.js';
-import { tunnelState } from './core.js';
+import { tunnelState, realpathDeep } from './core.js';
 
 /** True for 127.x / ::1 / ::ffff:127.x addresses. */
 export function isLoopback(address) {
@@ -24,6 +26,84 @@ export function localOk(req) {
 export function requireLocal(req, res, mensaje = 'Solo disponible en conexiones locales.') {
   if (localOk(req)) return true;
   sendError(res, 403, tunnelState() ? `${mensaje} Hay un túnel público activo.` : mensaje);
+  return false;
+}
+
+// ---------------------------------------------------------------------------
+// Guardas de request: DNS-rebinding (Host) y CSRF (Origin). Aplican SIEMPRE,
+// con o sin autenticacion: una web maliciosa que abra el navegador de la
+// victima contra 127.0.0.1 no puede ejecutar nada.
+// ---------------------------------------------------------------------------
+
+const TRUSTED_HOST_SUFFIXES = ['.ts.net', '.tunnelmole.net', '.localhost'];
+
+/** Hostname (sin puerto, sin brackets de IPv6) del header `Host`. */
+export function hostNameOf(hostHeader) {
+  const raw = String(hostHeader ?? '').trim().toLowerCase();
+  if (!raw) return '';
+  if (raw.startsWith('[')) {
+    const end = raw.indexOf(']');
+    return end > 0 ? raw.slice(1, end) : raw;
+  }
+  const colon = raw.lastIndexOf(':');
+  const maybePort = colon >= 0 ? raw.slice(colon + 1) : '';
+  return /^\d+$/.test(maybePort) ? raw.slice(0, colon) : raw;
+}
+
+function normalizeHost(host) {
+  return String(host ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/:80$/, '')
+    .replace(/:443$/, '');
+}
+
+/**
+ * Guarda DNS-rebinding: el `Host` debe ser un nombre que controlamos — una IP
+ * literal, localhost, el hostname de la maquina, un dominio de tailscale o del
+ * tunel, o una lista explicita (`config.server.allowedHosts`). Una pagina que
+ * rebindee su dominio hacia 127.0.0.1 llega con `Host: <su dominio>` y cae aca.
+ */
+export function trustedHost(req, allowed = []) {
+  const host = hostNameOf(req?.headers?.host);
+  if (!host) return true;
+  if (net.isIP(host)) return true;
+  if (host === 'localhost') return true;
+  if (host === String(os.hostname() ?? '').toLowerCase()) return true;
+  if (TRUSTED_HOST_SUFFIXES.some((s) => host.endsWith(s))) return true;
+  return (allowed ?? []).some((h) => hostNameOf(h) === host);
+}
+
+/** `trustedHost` o 403. Devuelve true si la request puede seguir. */
+export function requireTrustedHost(req, res, allowed = []) {
+  if (trustedHost(req, allowed)) return true;
+  sendError(res, 403, 'Host no reconocido.');
+  return false;
+}
+
+/**
+ * Guarda CSRF: si el navegador manda `Origin`, debe ser el propio server (mismo
+ * host:puerto). Los clientes que no son un navegador no mandan `Origin` y se
+ * aceptan; las webs, incluso las de "simple request" (text/plain), siempre lo
+ * mandan en un POST. `Origin: null` (iframe sandbox, file:) se rechaza.
+ */
+export function sameOrigin(req) {
+  const origin = String(req?.headers?.origin ?? '').trim();
+  if (!origin) return true;
+  if (origin === 'null') return false;
+  let parsed;
+  try {
+    parsed = new URL(origin);
+  } catch {
+    return false;
+  }
+  return normalizeHost(parsed.host) === normalizeHost(req?.headers?.host);
+}
+
+/** `sameOrigin` o 403. Devuelve true si la mutacion puede seguir. */
+export function requireSameOrigin(req, res) {
+  if (sameOrigin(req)) return true;
+  sendError(res, 403, 'Origen de la petición no válido.');
   return false;
 }
 
@@ -71,9 +151,17 @@ export function resolveDirOr400(res, raw, fallback) {
 }
 
 /** True si `target` es `root` o vive dentro de el (sin salirse por `..`). */
-export function isInside(root, target) {
+function insideLexical(root, target) {
   const rel = path.relative(root, target);
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+/**
+ * Como el chequeo lexico, pero sobre `fs.realpath`: un symlink dentro del
+ * workspace puede apuntar afuera y el lexico no lo ve.
+ */
+export function isInside(root, target) {
+  return insideLexical(root, target) && insideLexical(realpathDeep(root), realpathDeep(target));
 }
 
 /**

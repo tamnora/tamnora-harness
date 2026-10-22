@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, writeFile, mkdir } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile, mkdir, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { resolveInRoot, toRel } from '../src/tools/paths.js';
@@ -8,6 +8,7 @@ import { evaluatePermission, bashGuard } from '../src/tools/permissions.js';
 import { createTools, createToolRegistry } from '../src/tools/index.js';
 import {
   fetchUrlTool,
+  gitDiffTool,
   previewUrlTool,
   screenshotTool,
   consoleTool,
@@ -59,6 +60,48 @@ test('bashGuard marca comandos peligrosos (piso de seguridad)', () => {
   assert.equal(evaluatePermission('bash', { command: 'rm -rf /' }, { bash: 'allow' }), 'deny');
   assert.equal(evaluatePermission('bash', { command: 'git push -f' }, { bash: 'allow' }), 'ask');
   assert.equal(evaluatePermission('bash', { command: 'rm -rf ./dist' }, { bash: 'allow' }), 'allow');
+});
+
+test('bashGuard tolera grafías alternativas de flags en rm', () => {
+  assert.equal(bashGuard('rm --recursive --force /'), 'deny');
+  assert.equal(bashGuard('rm -r -f /'), 'deny');
+  assert.equal(bashGuard('rm -fr /'), 'deny');
+  assert.equal(bashGuard('rm -r -f ~'), 'deny');
+  assert.equal(bashGuard('rm --recursive --force *'), 'ask');
+  assert.equal(bashGuard('rm -r -f .'), 'ask');
+  assert.equal(bashGuard('rm -rf ./build'), null);
+  assert.equal(bashGuard('rm archivo.txt'), null);
+});
+
+test('el tier ask del piso de seguridad no se autoaprueba con yes', async () => {
+  const root = await makeWorkspace();
+  const auto = createToolRegistry({ root, permissions: { bash: 'allow' }, yes: true });
+  assert.equal(await auto.authorize('bash', { command: 'rm -rf *' }), 'deny', 'yes no saltea la guarda');
+
+  const interactive = createToolRegistry({ root, permissions: { bash: 'allow' }, onAsk: async () => true });
+  assert.equal(await interactive.authorize('bash', { command: 'rm -rf *' }), 'allow', 'onAsk si puede aprobar');
+
+  // Con `yes`, un ask normal (sin guarda) sigue autoaprobando.
+  assert.equal(await auto.authorize('write', { path: 'x.txt' }), 'allow');
+});
+
+test('git_diff rechaza refs que parecen opciones', async () => {
+  const root = await makeWorkspace();
+  const result = await gitDiffTool(root, { ref: '--output=/tmp/inyectado' });
+  assert.match(result, /ref.*inválido/i);
+});
+
+test('resolveInRoot no deja escapar por symlink', async () => {
+  const root = await makeWorkspace();
+  const outside = await mkdtemp(path.join(tmpdir(), 'tamnora-fuera-'));
+  await writeFile(path.join(outside, 'secreto.txt'), 'no tocar');
+  try {
+    await symlink(outside, path.join(root, 'link'), 'junction');
+  } catch {
+    return; // el fs no permite crear symlinks: nada que probar
+  }
+  assert.throws(() => resolveInRoot(root, 'link/secreto.txt'), /fuera del workspace/);
+  assert.equal(toRel(root, resolveInRoot(root, 'src/a.js')), 'src/a.js');
 });
 
 test('local tools read, write, list, glob, grep and edit', async () => {

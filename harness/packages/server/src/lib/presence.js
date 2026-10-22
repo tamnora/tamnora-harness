@@ -6,6 +6,7 @@
 // cada entrada vence por TTL y el cliente la refresca con un latido.
 
 const DEFAULT_TTL_MS = 90000;
+const MAX_IDS = 256;
 
 /** Tracker en memoria: sessionId -> último latido. */
 export function createPresence({ ttlMs = DEFAULT_TTL_MS, now = Date.now } = {}) {
@@ -13,11 +14,21 @@ export function createPresence({ ttlMs = DEFAULT_TTL_MS, now = Date.now } = {}) 
 
   const alive = (ts) => now() - ts <= ttlMs;
 
+  const prune = () => {
+    for (const [id, ts] of seen) if (!alive(ts)) seen.delete(id);
+  };
+
   return {
     /** Marca como abiertas (vistas recién) esas sesiones. */
     touch(ids = []) {
       const ts = now();
-      for (const id of ids) if (id) seen.set(String(id), ts);
+      if (seen.size >= MAX_IDS) prune();
+      // Los ids vienen del body: se acotan y se limita el lote, que un cliente
+      // no pueda hacer crecer el Map sin techo.
+      for (const id of [].concat(ids).slice(0, MAX_IDS)) {
+        const key = String(id ?? '').slice(0, 64);
+        if (key) seen.set(key, ts);
+      }
       return this;
     },
     /** Marca como cerradas (quita la sesión sin esperar el TTL). */

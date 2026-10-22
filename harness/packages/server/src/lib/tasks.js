@@ -21,6 +21,20 @@ function definition(name, description, parameters, required = []) {
 }
 
 /**
+ * El modo del subagente nunca amplia el del padre: Plan solo puede delegar en
+ * solo-lectura y Voz hereda su restriccion de extensiones, aunque el modelo
+ * pida `mode: 'agent'`.
+ */
+function clampMode(requested, parentMode) {
+  const parentTools = Array.isArray(parentMode?.tools) ? parentMode.tools : null;
+  const tools = parentTools
+    ? (requested.tools ?? [...parentTools]).filter((t) => parentTools.includes(t))
+    : (requested.tools ?? null);
+  const writeExtensions = parentMode?.writeExtensions ?? requested.writeExtensions;
+  return { id: requested.id, tools, writeExtensions };
+}
+
+/**
  * Crea la tool `task` para una sesión/run y la función `execute`.
  * `emit(type, data, agentId)` persiste y difunde el evento (via RunManager).
  */
@@ -37,6 +51,7 @@ export function createSubagentTool(ctx, options) {
     signal,
     exclude = [],
     emit,
+    parentMode = null,
   } = options;
 
   const definitions = [
@@ -62,13 +77,14 @@ export function createSubagentTool(ctx, options) {
     if (!prompt) return 'La subtarea necesita "prompt".';
 
     const agentId = ctx.store.createAgent({ sessionId, kind: 'task', title: description, model });
-    const mode = resolveMode(args.mode ?? 'plan');
+    const mode = clampMode(resolveMode(args.mode ?? 'plan'), parentMode);
     emit('agent_start', { agentId, description, mode: mode.id, model }, agentId);
 
-    const enabled =
+    const requested =
       Array.isArray(args.tools) && args.tools.length
         ? args.tools.filter((tool) => !exclude.includes(tool))
-        : mode.tools ?? undefined;
+        : (mode.tools ?? undefined);
+    const enabled = mode.tools ? requested.filter((tool) => mode.tools.includes(tool)) : requested;
     const local = createTools({
       root: cwd,
       enabled,
@@ -98,6 +114,7 @@ export function createSubagentTool(ctx, options) {
         messages,
         tools: local.definitions,
         execute: local.execute,
+        redactExtra: ctx.secretExtra?.() ?? [],
         signal,
         maxRounds: ctx.config.agents?.maxRounds ?? 6,
         maxOutputTokens: ctx.config.agents?.maxOutputTokens ?? ctx.config.maxOutputTokens ?? 0,

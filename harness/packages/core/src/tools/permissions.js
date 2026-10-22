@@ -58,7 +58,6 @@ function subjectFor(name, args) {
 // `ask` = nunca se autoaprueba (siempre consulta, aunque bash sea `allow`).
 const BASH_DENY = [
   /:\s*\(\s*\)\s*\{[\s\S]*\}\s*;?\s*:/, // fork bomb :(){ :|:& };:
-  /\brm\s+(-[a-z]*r[a-z]*f|-[a-z]*f[a-z]*r)(\s+--?[\w-]+)*\s+(\/|~|\$HOME|\/\*)(\s|$)/i,
   /\bmkfs(\.|\s|$)/i,
   /\bdd\b[^\n]*\bof=\/dev\//i,
   />\s*\/dev\/(sd|nvme|disk)/i,
@@ -67,11 +66,46 @@ const BASH_DENY = [
   /\b(?:remove-item|del|rd|rmdir|format)\b[^\n]*(?:-recurse|-r\b)[^\n]*\b[a-z]:\\?\s*$/i,
 ];
 const BASH_ASK = [
-  /\brm\s+(-[a-z]*r[a-z]*f|-[a-z]*f[a-z]*r)(\s+--?[\w-]+)*\s+(\*|\.|\.\/)(\s|$)/i, // rm -rf * | . (workspace)
   /\bgit\s+push\b[^\n]*(\s-f\b|\s--force\b)/i,
   /\bgit\s+reset\s+--hard\b/i,
   /\bgit\s+clean\s+-[a-z]*f/i,
 ];
+
+// `rm` con flags peligrosos: se parsean los tokens en vez de mirar la grafia,
+// porque `rm --recursive --force /`, `rm -r -f /` y `rm -rf /` son lo mismo y
+// las regex de un solo cluster de flags solo cazaban la ultima.
+const RM_DEADLY_TARGETS = /^(\/|\/\*|\/\.\.|~|\$HOME|\$\{HOME\}|[a-z]:\\?(\*)?)$/i;
+const RM_WORKSPACE_TARGETS = /^(\*|\.{1,2}|\.\/?)$/i;
+
+/** Invocaciones de `rm` del comando: flags normalizados + primer argumento. */
+function rmInvocations(command) {
+  const out = [];
+  for (const segment of String(command).split(/[;&|\n]/)) {
+    const m = /(?:^|\s)(?:sudo\s+)?rm\s+(.*)$/i.exec(segment);
+    if (!m) continue;
+    let recursive = false;
+    let force = false;
+    let target = '';
+    for (const token of m[1].trim().split(/\s+/).filter(Boolean)) {
+      if (token === '--') continue;
+      if (token.startsWith('--')) {
+        if (/^--(recursive|no-preserve-root)$/i.test(token)) recursive = true;
+        if (/^--force$/i.test(token)) force = true;
+        continue;
+      }
+      if (token.startsWith('-')) {
+        const letters = token.slice(1);
+        if (/[rR]/.test(letters)) recursive = true;
+        if (/f/.test(letters)) force = true;
+        continue;
+      }
+      target = token.replace(/^["']|["']$/g, '');
+      break;
+    }
+    out.push({ recursive, force, target });
+  }
+  return out;
+}
 
 /** Devuelve `'deny'`/`'ask'` si el comando es peligroso, o `null`. */
 export function bashGuard(command) {
@@ -79,6 +113,11 @@ export function bashGuard(command) {
   if (!text.trim()) return null;
   for (const re of BASH_DENY) if (re.test(text)) return 'deny';
   for (const re of BASH_ASK) if (re.test(text)) return 'ask';
+  for (const rm of rmInvocations(text)) {
+    if (!rm.recursive) continue;
+    if (RM_DEADLY_TARGETS.test(rm.target)) return 'deny';
+    if (rm.force && RM_WORKSPACE_TARGETS.test(rm.target)) return 'ask';
+  }
   return null;
 }
 

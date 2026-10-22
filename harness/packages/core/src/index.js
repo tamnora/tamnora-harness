@@ -83,6 +83,7 @@ export {
   bashGuard,
   resolveInRoot,
   toRel,
+  realpathDeep,
   MCP_ROUTER_NAME,
   MCP_AUTO_THRESHOLD,
   useLazyMcp,

@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { bridgeStatePath } from './config/home.js';
 import { pidAlive, killPidTree } from './pid.js';
 
@@ -18,9 +18,10 @@ function killTree(child) {
  * Estado del bridge (escrito por `tamnora bridge`), si el supervisor sigue
  * vivo. Lo consulta el server para saber que hay un tunel publico activo y
  * ajustar el modelo de confianza (guards locales, cookie Secure).
- * Cache de 1 s: se lee en cada request sensible y el pid no cambia tan rapido.
+ * Cache de 1 s + invalidacion por mtime del archivo: se lee en cada request
+ * sensible, pero un bridge.json nuevo (o borrado) se ve al instante.
  */
-let tunnelCache = { key: null, at: 0, state: null };
+let tunnelCache = { key: null, mtime: null, at: 0, state: null };
 export function tunnelState() {
   let statePath;
   try {
@@ -29,7 +30,16 @@ export function tunnelState() {
     return null;
   }
   const now = Date.now();
-  if (tunnelCache.key === statePath && now - tunnelCache.at < 1000) return tunnelCache.state;
+  let mtime = null;
+  try {
+    mtime = statSync(statePath).mtimeMs;
+  } catch {
+    tunnelCache = { key: statePath, mtime: null, at: now, state: null };
+    return null;
+  }
+  if (tunnelCache.key === statePath && tunnelCache.mtime === mtime && now - tunnelCache.at < 1000) {
+    return tunnelCache.state;
+  }
   let state = null;
   try {
     const parsed = JSON.parse(readFileSync(statePath, 'utf8'));
@@ -39,7 +49,7 @@ export function tunnelState() {
   } catch {
     /* sin bridge */
   }
-  tunnelCache = { key: statePath, at: now, state };
+  tunnelCache = { key: statePath, mtime, at: now, state };
   return state;
 }
 

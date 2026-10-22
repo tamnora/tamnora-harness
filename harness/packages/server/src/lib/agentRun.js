@@ -49,7 +49,12 @@ export function combineLifecycle(handlers = []) {
     for (const handler of active) {
       const out = await Promise.resolve()
         .then(() => handler(event))
-        .catch(() => undefined);
+        .catch((error) => {
+          // El run no se corta por un handler, pero el fallo no puede ser
+          // invisible: sin esto un hook/regla roto desaparece sin rastro.
+          process.stderr.write(`tamnora: handler de ciclo de vida falló: ${error?.message ?? error}\n`);
+          return undefined;
+        });
       if (out && typeof out === 'object' && typeof out.inject === 'string' && out.inject.trim()) {
         injects.push(out.inject);
       }

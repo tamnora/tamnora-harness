@@ -520,6 +520,7 @@ export function startTelegramChannel(
         execute,
         toolContext: { cwd, sessionId },
         onLifecycle: createRulesInjector({ cwd, patterns: ctx.config.rules ?? [] }) ?? undefined,
+        redactExtra: ctx.secretExtra?.() ?? [],
         signal: controller.signal,
         maxRounds: ctx.effectiveMaxRounds?.() ?? ctx.config.maxRounds,
         maxTokens: ctx.effectiveMaxTokens?.() ?? 0,

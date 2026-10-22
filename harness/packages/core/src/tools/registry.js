@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { TOOL_DEFINITIONS, TOOL_NAMES } from './schema.js';
 import { EXECUTORS } from './executors.js';
-import { evaluatePermission } from './permissions.js';
+import { evaluatePermission, bashGuard } from './permissions.js';
 
 const WRITE_TOOLS = new Set(['write', 'edit']);
 
@@ -24,7 +24,9 @@ function extensionOf(p) {
  * @param {AbortSignal} [opts.signal] - cancela las tools de larga duracion (bash, git)
  */
 export function createToolRegistry({ root, enabled, permissions = {}, onAsk, onQuestion, yes = false, signal, writeExtensions } = {}) {
-  const names = new Set(enabled?.length ? enabled : TOOL_NAMES);
+  // `enabled` undefined = todas; una lista se respeta tal cual (vacía = ninguna,
+  // no "todas": un modo restringido no puede quedar sin tools por un filtro).
+  const names = new Set(Array.isArray(enabled) ? enabled : TOOL_NAMES);
   const definitions = TOOL_DEFINITIONS.filter((d) => names.has(d.function.name));
   const allowedWrite = Array.isArray(writeExtensions) && writeExtensions.length
     ? new Set(writeExtensions.map((ext) => String(ext).toLowerCase()))
@@ -38,8 +40,11 @@ export function createToolRegistry({ root, enabled, permissions = {}, onAsk, onQ
     if (!writeAllowed(name, args)) return 'deny';
     let decision = evaluatePermission(name, args, permissions);
     if (decision === 'ask') {
+      // Un `ask` del piso de seguridad (bashGuard) nunca se autoaprueba con
+      // `yes`: sin UI que pregunte (onAsk) queda denegado.
+      const guarded = name === 'bash' && bashGuard(args?.command) === 'ask';
       if (onAsk) decision = (await onAsk(name, args)) ? 'allow' : 'deny';
-      else decision = yes ? 'allow' : 'deny';
+      else decision = !guarded && yes ? 'allow' : 'deny';
     }
     return decision;
   }

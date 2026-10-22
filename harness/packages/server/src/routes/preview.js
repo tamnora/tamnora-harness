@@ -49,14 +49,22 @@ export function registerPreview(route, ctx) {
     try {
       started = await startTunnel(port, provider, { preview: true, httpsPort });
     } catch (error) {
-      if (provider !== 'tunnelmole' && preview.fallback !== false) {
+      // El fallback a tunnelmole es un tunel PUBLICO: solo con consentimiento
+      // explicito (`allowPublic` o `preview.fallback: true`). Quien pidio un
+      // tunel privado no puede quedar expuesto sin saberlo.
+      const allowPublic = body.allowPublic === true || preview.fallback === true;
+      if (provider !== 'tunnelmole' && allowPublic) {
         try {
           started = await startTunnel(port, 'tunnelmole');
         } catch (fallbackError) {
           return sendError(res, 502, `No se pudo abrir el túnel: ${fallbackError.message}`);
         }
       } else {
-        return sendError(res, 502, `No se pudo abrir el túnel: ${error.message}`);
+        return sendError(
+          res,
+          502,
+          `No se pudo abrir el túnel: ${error.message}. Si querés exponerlo con tunnelmole (público), reintentá con ese proveedor.`
+        );
       }
     }
     tunnel = { url: started.url, port, provider: started.provider, stop: started.stop };

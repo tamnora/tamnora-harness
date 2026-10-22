@@ -41,7 +41,8 @@ async function runAgentSchedule(ctx, schedule) {
   let mcp = null;
   try {
     mcp = await ctx.getMcp();
-  } catch {
+  } catch (error) {
+    process.stderr.write(`tamnora: MCP no disponible en la tarea programada: ${error?.message ?? error}\n`);
     mcp = null;
   }
 
@@ -72,6 +73,7 @@ async function runAgentSchedule(ctx, schedule) {
     cwd,
     providerId,
     model,
+    parentMode: mode,
     permissions: ctx.config.permissions,
     mcp,
     mcpMode: ctx.effectiveMcpMode(),
@@ -100,6 +102,7 @@ async function runAgentSchedule(ctx, schedule) {
       execute,
       toolContext: { cwd, sessionId },
       onLifecycle: createRulesInjector({ cwd, patterns: ctx.config.rules ?? [] }) ?? undefined,
+      redactExtra: ctx.secretExtra?.() ?? [],
       signal,
       maxRounds: ctx.effectiveMaxRounds?.() || MAX_TOOL_ROUNDS,
       maxTokens: ctx.effectiveMaxTokens?.() || 0,
@@ -189,7 +192,13 @@ export function createScheduler(ctx, { intervalMs = 30000, log = () => {} } = {}
 
   function start() {
     if (timer) return;
-    timer = setInterval(() => tick().catch(() => {}), intervalMs);
+    timer = setInterval(
+      () =>
+        tick().catch((error) => {
+          process.stderr.write(`tamnora: tick del planificador falló: ${error?.message ?? error}\n`);
+        }),
+      intervalMs
+    );
     timer.unref?.();
   }
 
