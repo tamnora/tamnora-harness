@@ -253,7 +253,7 @@
                 </svg>
               </button>
               <input id="image-input" type="file" accept="image/*" multiple hidden />
-              <textarea id="chat-input" rows="1" placeholder="escribí un mensaje…" title="Enter envía · Shift+Enter salto" spellcheck="false"></textarea>
+              <textarea id="chat-input" rows="1" placeholder="escribí un mensaje…" title="Enter envía · Shift+Enter salto" aria-label="mensaje para el asistente" spellcheck="false"></textarea>
               <button type="button" id="model-pill" class="ctrl-pill model-pill" title="proveedor y modelo activos">
                 <span id="model-pill-label">—</span>
                 <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
@@ -312,7 +312,7 @@
           <div id="xp-files" class="xp-pane">
             <div id="explorer-root" class="explorer-cwd" title=""></div>
             <div class="explorer-filter">
-              <input id="explorer-filter" placeholder="filtrar por nombre…" spellcheck="false" />
+              <input id="explorer-filter" placeholder="filtrar por nombre…" aria-label="filtrar archivos por nombre" spellcheck="false" />
             </div>
             <ul id="explorer-tree" class="tree"></ul>
             <div id="explorer-status" class="explorer-status"></div>
@@ -320,7 +320,7 @@
 
           <div id="xp-preview" class="xp-pane" hidden>
             <div class="xp-bar">
-              <input id="preview-url" placeholder="http://127.0.0.1:5173" spellcheck="false" />
+              <input id="preview-url" placeholder="http://127.0.0.1:5173" aria-label="URL de la vista previa" spellcheck="false" />
               <button id="preview-open" class="btn" type="button">abrir</button>
               <select id="preview-provider" title="cómo exponer el puerto para acceso remoto" aria-label="proveedor de acceso remoto">
                 <option value="tailscale">tailscale</option>
@@ -366,7 +366,7 @@
               <span id="git-sync" class="muted grow"></span>
             </div>
             <div class="explorer-filter">
-              <input id="git-filter" placeholder="filtrar por nombre…" spellcheck="false" />
+              <input id="git-filter" aria-label="filtrar archivos por nombre" placeholder="filtrar por nombre…" spellcheck="false" />
             </div>
             <ul id="git-list" class="git-list"></ul>
             <div id="git-status" class="explorer-status"></div>
@@ -486,10 +486,10 @@
             <textarea id="eval-tasks" rows="8" spellcheck="false" placeholder='{"id":"t1","input":"¿2+2?","expect":{"equals":"4"}}'></textarea>
           </label>
           <div class="row">
-            <input id="eval-models" placeholder="modelos separados por coma" spellcheck="false" />
-            <input id="eval-trials" type="number" min="1" value="1" title="trials" />
-            <input id="eval-concurrency" type="number" min="1" value="2" title="concurrencia" />
-            <input id="eval-judge" placeholder="judge-model (opcional)" spellcheck="false" />
+            <input id="eval-models" aria-label="modelos para evaluar (separados por coma)" placeholder="modelos separados por coma" spellcheck="false" />
+            <input id="eval-trials" aria-label="trials por tarea" type="number" min="1" value="1" title="trials" />
+            <input id="eval-concurrency" aria-label="concurrencia" type="number" min="1" value="2" title="concurrencia" />
+            <input id="eval-judge" aria-label="judge-model (opcional)" placeholder="judge-model (opcional)" spellcheck="false" />
             <button id="eval-run" class="btn primary">correr</button>
           </div>
           <div id="eval-summary" class="summary"></div>
@@ -633,15 +633,15 @@
             <span id="mcp-count" class="muted"></span>
           </div>
           <div class="import-bar">
-            <input id="mcp-pinned" placeholder="tools/servidores fijos (coma), ej. mcp__postgres__query" spellcheck="false" />
+            <input id="mcp-pinned" aria-label="tools/servidores MCP fijados" placeholder="tools/servidores fijos (coma), ej. mcp__postgres__query" spellcheck="false" />
             <button id="mcp-pinned-save" class="btn" type="button">fijar</button>
           </div>
           <div class="import-bar">
-            <input id="mcp-import" placeholder="nombre del registro oficial, URL o JSON (bloque mcpServers)" spellcheck="false" />
+            <input id="mcp-import" aria-label="importar servidor MCP" placeholder="nombre del registro oficial, URL o JSON (bloque mcpServers)" spellcheck="false" />
             <button id="mcp-import-btn" class="btn" type="button">importar</button>
           </div>
           <div class="import-bar">
-            <input id="mcp-search" placeholder="buscar en el registro oficial (ej. github, postgres)" spellcheck="false" />
+            <input id="mcp-search" aria-label="buscar en el registro de MCP" placeholder="buscar en el registro oficial (ej. github, postgres)" spellcheck="false" />
             <button id="mcp-search-btn" class="btn" type="button">buscar</button>
           </div>
           <div id="mcp-import-status" class="summary"></div>
@@ -663,11 +663,11 @@
             Instrucciones especializadas en la casa de Tamnora (<code>skills/</code>). Las habilitadas se inyectan al system prompt.
           </p>
           <div class="import-bar">
-            <input id="skill-import" placeholder="https://skills.sh/owner/repo/skill" spellcheck="false" />
+            <input id="skill-import" aria-label="importar skill" placeholder="https://skills.sh/owner/repo/skill" spellcheck="false" />
             <button id="skill-import-btn" class="btn" type="button">importar</button>
           </div>
           <div class="import-bar">
-            <input id="skill-search" placeholder="buscar skills en GitHub (ej. testing, react)" spellcheck="false" />
+            <input id="skill-search" aria-label="buscar skills en GitHub" placeholder="buscar skills en GitHub (ej. testing, react)" spellcheck="false" />
             <button id="skill-search-btn" class="btn" type="button">buscar</button>
           </div>
           <div id="skill-import-status" class="summary"></div>
@@ -980,12 +980,12 @@
           </div>
           <div class="voz-range">
             <span class="muted">tamaño del chat</span>
-            <input id="apariencia-chat-font" type="range" min="12" max="20" step="0.5" />
+            <input id="apariencia-chat-font" aria-label="tamano del texto del chat" type="range" min="12" max="20" step="0.5" />
             <output id="apariencia-chat-font-out">14.5px</output>
           </div>
           <div class="voz-range">
             <span class="muted">escala de la interfaz</span>
-            <input id="apariencia-scale" type="range" min="80" max="130" step="5" />
+            <input id="apariencia-scale" aria-label="escala general de la interfaz" type="range" min="80" max="130" step="5" />
             <output id="apariencia-scale-out">100%</output>
           </div>
           <div class="row">
@@ -1034,11 +1034,11 @@
             <nav id="folder-crumbs" class="crumbs" aria-label="ruta actual"></nav>
           </div>
           <div class="folder-search">
-            <input id="folder-goto" spellcheck="false" placeholder="filtrar carpetas, o pegá una ruta y Enter" />
+            <input id="folder-goto" aria-label="ir a una ruta o filtrar carpetas" spellcheck="false" placeholder="filtrar carpetas, o pegá una ruta y Enter" />
             <button type="button" id="folder-go" class="btn">ir</button>
           </div>
           <div id="folder-create" class="folder-create" hidden>
-            <input id="folder-new-name" spellcheck="false" placeholder="nombre de la nueva carpeta" />
+            <input id="folder-new-name" aria-label="nombre de la nueva carpeta" spellcheck="false" placeholder="nombre de la nueva carpeta" />
             <button type="button" id="folder-new-create" class="btn primary">crear</button>
             <button type="button" id="folder-new-cancel" class="btn">cancelar</button>
           </div>
@@ -1222,7 +1222,7 @@
             <circle cx="11" cy="11" r="8" />
             <path d="m21 21-4.3-4.3" />
           </svg>
-          <input id="palette-input" type="text" placeholder="buscar sesiones y mensajes, o escribí un comando…" spellcheck="false" autocomplete="off" />
+          <input id="palette-input" aria-label="buscar sesiones, mensajes y comandos" type="text" placeholder="buscar sesiones y mensajes, o escribí un comando…" spellcheck="false" autocomplete="off" />
           <span class="palette-hint">esc</span>
         </div>
         <ul id="palette-list" class="palette-list"></ul>
