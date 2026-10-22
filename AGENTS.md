@@ -117,7 +117,8 @@ Los proveedores y la seleccion activa viven en **SQLite** (tablas `providers` y
 ### Tools locales
 
 Tools confinadas al **workspace** (`harness/packages/core/src/tools/`), con guarda
-de rutas (`resolveInRoot`) y permisos:
+de rutas (`resolveInRoot`: lexica **y** sobre `fs.realpath`, asi un symlink del
+workspace no puede apuntar afuera) y permisos:
 
 | Tool | Que hace |
 |---|---|
@@ -143,7 +144,11 @@ de rutas (`resolveInRoot`) y permisos:
   seguridad `bashGuard(command)` no se puede saltear ni con `bash: "allow"` ni con
   `--yes`: comandos catastroficos (`rm -rf /`/`~`, fork bomb, `mkfs`, `dd of=/dev/`,
   formatear/borrar una unidad) quedan `deny`, y los irreversibles (`rm -rf *`/`.`,
-  `git push --force`, `git reset --hard`, `git clean -f`) al menos `ask`. Ademas el
+  `git push --force`, `git reset --hard`, `git clean -f`) al menos `ask`. El tier
+  `ask` del piso **nunca se autoaprueba** (`--yes`, `body.yes` o auto-approve de
+  sesion): sin UI que pregunte (`onAsk`) queda denegado. La deteccion de `rm` es
+  tolerante a la grafia de los flags (`rm -r -f /`, `rm --recursive --force /` son
+  lo mismo que `rm -rf /`). Ademas el
   shell **no hereda el entorno completo**: `scrubEnv` quita las variables con nombre
   de credencial (`*_API_KEY`, `*_TOKEN`, `*PASSWORD`, ...) antes de `spawn`, asi que
   `env`/`printenv` no filtran las claves del proceso (conserva `PATH`/`HOME`/
@@ -170,6 +175,10 @@ de rutas (`resolveInRoot`) y permisos:
   permiso del usuario sea `allow`. Sin `writeExtensions`, el modo no restringe.
 - Se propaga a todos los canales que arman tools: chat HTTP, subagentes
   (`lib/tasks.js`), scheduler (`lib/scheduler.js`) y TUI/`run`/`repl` del CLI.
+- **El subagente (`task`) nunca amplia el modo del padre** (`clampMode` en
+  `lib/tasks.js`): aunque el modelo pida `mode: 'agent'`, sus tools se
+  intersectan con las del modo padre y hereda su `writeExtensions`. Plan no
+  puede delegar en un agente con escritura, ni Voz saltar su restriccion.
 - En la consola el modo se elige en el pill del composer (Read Only / Workspace
   Write / Full access / **Voz**) o en Ajustes → Agente; `/api/modes` lista los
   modos, asi que un modo nuevo aparece solo.
@@ -268,7 +277,18 @@ pnpm tamnora doctor            # verifica Node, casa, puerto, base y version nue
   firmada (HMAC, HttpOnly), CSRF (`x-csrf`), lockout por intentos y `isSecure`
   detras del tunel. Si hay usuario en `app.json`, **toda** `/api/*` pide sesion
   salvo `/api/health`, `/api/auth/me` y `/api/auth/login`. El usuario se maneja
-  por CLI: `tamnora user --name <n> --password <p>` (hash scrypt + `pv`).
+  por CLI: `tamnora user --name <n> --password <p>` (hash scrypt + `pv`). El
+  lockout es **por IP** (rotar el `username` no lo esquiva) y el login corre las
+  dos verificaciones siempre (sin cortocircuito de timing).
+- **Guardas de request, siempre activas** (`lib/workspace.js`, con o sin auth):
+  las mutaciones de `/api/*` rechazan un `Origin` que no sea el propio server
+  (cierra el CSRF drive-by desde una web ajena) y todo `/api/*` valida el `Host`
+  contra nombres de confianza (IP literal, `localhost`, hostname de la maquina,
+  `*.ts.net`, `*.tunnelmole.net` o `config.server.allowedHosts`) contra el DNS
+  rebinding. `body.yes` y `body.baseUrl` solo valen en conexiones **locales**
+  (con el bridge de tailscale siguen valiendo: entra por loopback), y
+  `body.tools` se **intersecta** con las tools del modo (un request no puede
+  ampliar el toolset de Plan).
 
 | Endpoint | Que hace |
 |---|---|
@@ -344,6 +364,19 @@ pnpm tamnora doctor            # verifica Node, casa, puerto, base y version nue
   alineación y escape de celdas) además del resto del Markdown; los paneles de
   chat muestran **saltos de scroll** flotantes (`#scroll-nav`, `scheduleScrollNav`
   con `requestAnimationFrame`) cuando hay contenido para desplazar.
+- **Módulos de la consola** (`public/`): `app.js` es solo el **entry** (imports +
+  top-level wiring + `boot()`); la lógica vive en `core.js` (DOM/HTTP/`state`),
+  `chrome.js`, `chat.js`, `sessions.js`, `commands.js`, `voice.js`, `settings.js`,
+  `explorer.js` y `system.js`. `core.js` no importa de los demás (a través de él
+  `$`, `api`, `setCsrfToken`); los ciclos restantes se cruzan solo dentro de
+  funciones, nunca en tiempo de evaluación.
+- **UX de la consola**: las acciones destructivas (deshacer, borrar mensajes,
+  eliminar entidades, actualizar) usan el modal de confirmación accesible
+  `showConfirm` (`core.js`, `<dialog>` con Escape y foco inicial), no
+  `window.confirm`. Un `401` (cookie vencida) redirige al login (`/landing`) en
+  vez de llenar la UI de toasts; los inputs tienen `aria-label`, el foco de
+  teclado es visible (`:focus-visible`) y `body` reserva el safe-area del notch
+  (`env(safe-area-inset-bottom)`).
 - **Actividad de tools colapsable**: las tarjetas de tools de lectura
   (`read/list/glob/grep/fetch_url/git_*`) salen **colapsadas** (y `task`); al hacer
   click se despliega args + resultado. El SSE manda un `preview` (no el volcado
@@ -515,7 +548,9 @@ tailscale), ese loopback apunta al dispositivo, así que hay que publicar el pue
 
 - **Provider** (`tamnora.json` -> `preview`): `tailscale` (default; privado, la
   recomendacion), `tunnelmole` (tunel publico, se conserva solo aca) o `none`. Si
-  tailscale falla y `preview.fallback !== false`, cae a `tunnelmole`.
+  tailscale falla, el fallback a `tunnelmole` es **opt-in**: solo con
+  `preview.fallback: true` o `allowPublic: true` en el body. Quien pidio un tunel
+  privado nunca queda expuesto en uno publico sin saberlo.
 - **Tailscale** (`startTailscalePreview`, `core/src/tunnel.js`): corre
   `tailscale serve --bg --https=<preview.tailscalePort>` (default **8443**) al
   puerto de dev y devuelve `https://<dns>:8443`. Usa un **puerto propio** para no
@@ -765,7 +800,12 @@ HTTP y stdio. `connectMcpServer` elige el transporte (`mcpTransport`): `{ "url":
   los argumentos de cada llamada.
 - **Redaccion**: los resultados MCP pasan por `redactSecrets` (`core/src/redact.js`),
   que tapa valores de variables sensibles y patrones de tokens (`npm_…`, `sk-…`,
-  `ghp_…`, ...). `/api/mcp` devuelve el `env` **enmascarado** (`maskEnv`).
+  `ghp_…`, `gsk_…`, token de Telegram, ...). `/api/mcp` devuelve el `env`
+  **enmascarado** (`maskEnv`). La redaccion no es solo MCP: **todo tool result**
+  pasa por `redactSecrets` al salir del executor (`normalizeToolOutput` en
+  `runAgent`, con los secretos conocidos via `ctx.secretExtra()`: API keys
+  guardadas, `authSecret`, token de Telegram), asi una clave que aparezca en un
+  `read`/`bash` no llega al historial, la UI ni los canales.
 - Las tools se exponen como `mcp__<servidor>__<tool>` (sanitizado, max. 64 chars) y se
   combinan con las locales en `createTools({ mcp })`.
 - **Recursos y prompts**: al conectar, si el server los anuncia se listan y se
@@ -775,7 +815,9 @@ HTTP y stdio. `connectMcpServer` elige el transporte (`mcpTransport`): `{ "url":
   vez si el proceso murio. `tamnora mcp [--json]` (que combina `tamnora.json` + la
   base de la consola, solo los habilitados) y `/api/mcp?connect=1` los muestran.
 - En Windows, comandos "pelados" (`npx`, `uvx`) se lanzan con shell; rutas absolutas sin
-  shell (`server.shell` lo fuerza).
+  shell (`server.shell` lo fuerza). Con `shell: true` los `args` se validan contra
+  metacaracteres (`SAFE_SHELL_ARG`, igual que `lib/procs.js`), porque Node los
+  concatena sin escapar y un arg con `&`/`|` inyectaria comandos.
 - **Webs con JavaScript/Cloudflare**: `fetch_url` es un GET crudo y no las puede
   leer, pero las tools `screenshot` / `console_errors` si (navegador headless). Para
   automatizacion de navegador mas completa, registrar un MCP (Playwright) desde

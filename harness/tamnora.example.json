@@ -53,7 +53,7 @@
     "enabled": true,
     "allow": ["npm", "node", "npx", "pnpm", "yarn", "bun", "php", "python", "composer"]
   },
-  "preview": { "provider": "tailscale", "tailscalePort": 8443, "fallback": true },
+  "preview": { "provider": "tailscale", "tailscalePort": 8443, "fallback": false },
   "telegram": { "token": "", "allowedChatIds": [], "transcribeModel": "whisper-1" },
   "agents": { "maxRounds": 6 }
 }
