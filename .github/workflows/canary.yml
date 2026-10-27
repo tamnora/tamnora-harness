@@ -1,0 +1,24 @@
+name: Canary
+
+# Los servicios no oficiales (TTS de Edge, STT de Google) no tienen contrato:
+# cambian de protocolo o de clave sin aviso y la suite normal no se entera porque
+# usa mocks. Este canary los toca de verdad y avisa temprano (en vez de que se
+# entere un usuario que leyo "no me habla").
+on:
+  schedule:
+    - cron: '0 7 * * *'
+  workflow_dispatch:
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm canary

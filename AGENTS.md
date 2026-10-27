@@ -29,6 +29,7 @@ corre **desde la raiz**:
 pnpm tamnora <cmd>  # CLI/TUI del harness (run | eval | mcp | serve | init | config | REPL · sin args = TUI)
 pnpm serve          # consola web del harness en localhost
 pnpm mock           # proveedor local de prueba (OpenAI-compatible + Ollama)
+pnpm canary         # prueba los servicios vivos (TTS de Edge, STT de Google) contra la red real
 pnpm test           # tests (node:test)
 pnpm lint           # ESLint
 ```
@@ -255,7 +256,7 @@ engine del core. `createTamnoraServer({ cwd, dbPath, ... })` no escucha hasta ll
 pnpm serve                     # consola en http://127.0.0.1:4517 (bin tamnora-server, primer plano)
 pnpm tamnora server --init     # daemon: crea la casa y arranca en segundo plano
 pnpm tamnora server --status   # estado   ·   --stop   ·   --reload   ·   --logs --follow
-pnpm tamnora doctor            # verifica Node, casa, puerto, base y version nueva
+pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nueva y el servicio de voz
 ```
 
 - **Abre el navegador**: al quedar escuchando, `tamnora server` abre la consola en
@@ -742,6 +743,21 @@ las frases son cortas y el MP3 ronda los 50-150 KB.
   (Edge 155) con el token como `Ocp-Apim-Subscription-Key`; el host viejo
   (`speech.platform.bing.com/edge/v1`) responde 403. La **lista de voces** sigue
   en el host viejo. Tope de texto por sintesis: `MAX_TEXTO` (2000).
+- **Reintento y rate-limit**: `sintetizar` reintenta **una** vez un fallo de
+  transporte antes de recibir audio (`opciones.reintentos`/`pausaReintentoMs`).
+  Un corte a mitad de stream no se reintenta (seria audio truncado) ni un rechazo
+  con la conexion abierta (el servicio decidio). El servicio se **queja si se le
+  abren conexiones seguidas** (fallo de handshake): entre sintesis hay que esperar
+  (~3 s), y por eso el canary y `doctor --voz` esperan antes de cada intento. Los
+  formatos `riff-*`/`raw-*` ya **no sirven** (cierra sin mandar audio): solo MP3.
+- **Canary de servicios vivos**: `pnpm canary` corre `core/test/servicios-vivos.test.js`
+  con `TAMNORA_LIVE=1` y toca los servicios de verdad (sintesis real, catalogo de
+  voces e ida y vuelta TTS->STT con ffmpeg en el medio). Sin `TAMNORA_LIVE` esos
+  tests quedan *skipped*. Lo agenda el workflow `.github/workflows/canary.yml` (cron
+  diario + `workflow_dispatch`) para enterarse de un cambio de protocolo antes que
+  un usuario. `tamnora doctor --voz` es la version local: sintetiza con la voz
+  configurada y, si falla, con la default para distinguir "servicio caido" de
+  "esa voz ya no existe".
 - Voz default `es-AR-ElenaNeural` (`VOZ_POR_DEFECTO`), configurable desde la
   pestaña Voz o `PUT /api/tts/settings`.
 
