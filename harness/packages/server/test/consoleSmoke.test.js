@@ -18,8 +18,11 @@ test('la consola carga sin errores de consola', { skip: HAY_NAVEGADOR ? false : 
   const { instance, base } = await startServer();
   try {
     const { errors } = await readConsole(base, { waitMs: 2500, timeoutMs: 30000, allowPrivate: true });
-    // El favicon 404 no es un fallo de la consola.
-    const reales = errors.filter((e) => !/favicon/i.test(String(e?.text ?? e?.message ?? e)));
+    // Solo importan los errores de la consola. El favicon y el ruido de red (la
+    // consola pide fuentes a Google) no son fallos del codigo: sin conexion el
+    // test fallaria por algo que no controlamos.
+    const ruido = /favicon|ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|ERR_CONNECTION|ERR_NETWORK|Failed to load resource/i;
+    const reales = errors.filter((e) => !ruido.test(String(e?.text ?? e?.message ?? e)));
     assert.deepEqual(
       reales.map((e) => e?.text ?? e?.message ?? String(e)),
       [],

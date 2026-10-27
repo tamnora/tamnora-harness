@@ -317,11 +317,23 @@ async function withBrowser(url, options, run) {
 /**
  * Captura PNG de una URL. Devuelve `{ buffer, width, height, consoleErrors }`.
  */
-export async function captureScreenshot(url, { fullPage = false, width = 1280, height = 720, waitMs = 800, timeoutMs, allowPrivate = false } = {}) {
+export async function captureScreenshot(url, { fullPage = false, width = 1280, height = 720, waitMs = 800, timeoutMs, allowPrivate = false, preScript = '', colorScheme = '' } = {}) {
   return withBrowser(url, { timeoutMs, collectMessages: true, allowPrivate }, async ({ cdp, sessionId, messages }) => {
     await cdp
       .send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, sessionId)
       .catch(() => {});
+    // Para paginas que se tematizan con `prefers-color-scheme` (el sitio, no la
+    // consola): emula el esquema del sistema.
+    if (colorScheme) {
+      await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: colorScheme }] }, sessionId).catch(() => {});
+    }
+    let preScriptResult = null;
+    if (preScript) {
+      const evaluado = await cdp
+        .send('Runtime.evaluate', { expression: preScript, returnByValue: true, awaitPromise: true }, sessionId)
+        .catch(() => null);
+      preScriptResult = evaluado?.result?.value ?? evaluado?.value ?? null;
+    }
     if (waitMs > 0) await delay(waitMs);
     const shot = await cdp.send(
       'Page.captureScreenshot',
@@ -329,7 +341,7 @@ export async function captureScreenshot(url, { fullPage = false, width = 1280, h
       sessionId
     );
     const errors = messages.filter((m) => m.level === 'error');
-    return { buffer: Buffer.from(shot.data, 'base64'), width, height, consoleErrors: errors };
+    return { buffer: Buffer.from(shot.data, 'base64'), width, height, consoleErrors: errors, preScriptResult };
   });
 }
 
