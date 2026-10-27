@@ -367,10 +367,14 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
   con `requestAnimationFrame`) cuando hay contenido para desplazar.
 - **Módulos de la consola** (`public/`): `app.js` es solo el **entry** (imports +
   top-level wiring + `boot()`); la lógica vive en `core.js` (DOM/HTTP/`state`),
-  `chrome.js`, `chat.js`, `sessions.js`, `commands.js`, `voice.js`, `settings.js`,
-  `explorer.js` y `system.js`. `core.js` no importa de los demás (a través de él
-  `$`, `api`, `setCsrfToken`); los ciclos restantes se cruzan solo dentro de
-  funciones, nunca en tiempo de evaluación.
+  `chrome.js`, `chat.js`, `cards.js` (tarjetas de tools/permisos/preguntas/plan/
+  asesor), `chatFormat.js` (formato puro, testeado), `sessions.js`, `commands.js`,
+  `voice.js`, `settings.js`, `explorer.js` y `system.js`. `core.js` no importa de
+  los demás (a través de él `$`, `api`, `setCsrfToken`); los ciclos restantes se
+  cruzan solo dentro de funciones, nunca en tiempo de evaluación.
+  `test/consoleModules.test.js` valida el grafo (cada import resuelve, y ningún
+  ciclo se usa al cargar) y `test/consoleSmoke.test.js` abre la consola en el
+  navegador headless y exige cero errores de consola.
 - **UX de la consola**: las acciones destructivas (deshacer, borrar mensajes,
   eliminar entidades, actualizar) usan el modal de confirmación accesible
   `showConfirm` (`core.js`, `<dialog>` con Escape y foco inicial), no
