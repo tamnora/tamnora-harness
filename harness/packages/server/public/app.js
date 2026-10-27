@@ -201,9 +201,6 @@ import {
   trTestBtn,
 } from './voice.js';
 
-document.querySelectorAll('.tab[data-tab]').forEach((t) =>
-  t.addEventListener('click', () => activateTab(t.dataset.tab))
-);
 moreTab.addEventListener('click', (event) => {
   event.stopPropagation();
   const open = moreMenu.hidden;

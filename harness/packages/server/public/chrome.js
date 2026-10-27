@@ -43,23 +43,24 @@ export function setCwd(value) {
 
 export const moreTab = $('#more-tab');
 export const moreMenu = $('#more-menu');
-export const moreTabLabel = $('#more-tab-label');
 export const topbarSection = $('#topbar-section');
 
 export const TAB_LABELS = { chat: 'chat', providers: 'proveedores', ajustes: 'ajustes', eval: 'eval', runs: 'runs' };
 
 export function hideMoreMenu() {
+  if (moreMenu.hidden) return;
+  const hadFocus = moreMenu.contains(document.activeElement);
   moreMenu.hidden = true;
   moreTab.setAttribute('aria-expanded', 'false');
+  if (hadFocus) moreTab.focus();
 }
 
 export function activateTab(name) {
   document
-    .querySelectorAll('.tab[data-tab], #more-menu button[data-tab]')
+    .querySelectorAll('#more-menu button[data-tab]')
     .forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
-  if (moreTabLabel) moreTabLabel.textContent = TAB_LABELS[name] || name;
   if (topbarSection) topbarSection.textContent = TAB_LABELS[name] || name;
-  moreTab.classList.toggle('active', name === 'eval' || name === 'runs');
+  moreTab.classList.toggle('active', name !== 'chat');
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
   hideMoreMenu();
   if (name === 'runs') refreshRuns();
