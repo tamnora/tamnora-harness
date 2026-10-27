@@ -124,6 +124,30 @@ function marcaDeTiempo(ahora = new Date()) {
  * @returns {Promise<Buffer>} MP3.
  */
 export function sintetizar(texto, opciones = {}) {
+  // Estas validaciones fallan sin abrir socket, asi que las decide el llamador
+  // (y se propagan igual que siempre: en seco, no como promesa rechazada).
+  const contenido = String(texto ?? '').slice(0, MAX_TEXTO).trim();
+  if (!contenido) throw new Error('El texto está vacío: no hay nada que sintetizar.');
+  if (opciones?.signal?.aborted) throw new Error('La síntesis se canceló antes de empezar.');
+  return reintentar(() => sintetizarUnaVez(texto, opciones), opciones);
+}
+
+/** Reintenta mientras el fallo sea del transporte y no haya llegado audio. */
+function reintentar(intento, opciones) {
+  const reintentos = Math.max(0, Number(opciones?.reintentos ?? 1));
+  const pausaMs = Math.max(0, Number(opciones?.pausaReintentoMs ?? 500));
+  return new Promise((resolve, reject) => {
+    const correr = (restante) => {
+      intento().then(resolve, (error) => {
+        if (!restante || !error?.reintento) return reject(error);
+        setTimeout(() => correr(restante - 1), pausaMs);
+      });
+    };
+    correr(reintentos);
+  });
+}
+
+function sintetizarUnaVez(texto, opciones = {}) {
   const {
     voice: voz = VOZ_POR_DEFECTO,
     rate = '+0%',
@@ -135,14 +159,13 @@ export function sintetizar(texto, opciones = {}) {
   } = opciones;
 
   const contenido = String(texto ?? '').slice(0, MAX_TEXTO).trim();
-  if (!contenido) throw new Error('El texto está vacío: no hay nada que sintetizar.');
-  if (signal?.aborted) throw new Error('La síntesis se canceló antes de empezar.');
   if (typeof WebSocket === 'undefined') {
     throw new Error('Este Node no trae WebSocket global (se necesita Node 22+).');
   }
 
   return new Promise((resolve, reject) => {
     const chunks = [];
+    let abrio = false;
     const ws = new WebSocket(urlSintesis(), {
       origin: ORIGEN_EDGE,
       headers: {
@@ -168,6 +191,10 @@ export function sintetizar(texto, opciones = {}) {
       } catch {
         // ya cerrado
       }
+      // Reintenta solo si el fallo fue del transporte antes de llegar audio: un
+      // corte a mitad de stream seria un audio truncado, y el servicio que
+      // rechaza un formato lo va a volver a rechazar.
+      if (!abrio && chunks.length === 0 && !signal?.aborted) error.reintento = true;
       reject(error);
     };
 
@@ -182,6 +209,7 @@ export function sintetizar(texto, opciones = {}) {
     vigilar();
 
     ws.addEventListener('open', () => {
+      abrio = true;
       ws.send(
         `X-Timestamp:${marcaDeTiempo()}\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n` +
           JSON.stringify({

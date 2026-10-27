@@ -39,3 +39,84 @@ test('sintetizar recorta el texto al tope del servicio', () => {
   const largo = 'x'.repeat(MAX_TEXTO + 100);
   assert.throws(() => sintetizar(largo, { signal: controller.signal }), /cancel/);
 });
+
+/** WebSocket falso: `guion` dice que hace cada intento ('error' o 'audio'). */
+function mockWebSocket(guion) {
+  const original = globalThis.WebSocket;
+  let intentos = 0;
+  globalThis.WebSocket = class {
+    constructor() {
+      this.listeners = new Map();
+      this.binaryType = 'arraybuffer';
+      const paso = guion[Math.min(intentos, guion.length - 1)];
+      intentos += 1;
+      setTimeout(() => {
+        // 'fallo' nunca llega a abrirse (fallo de transporte); 'error' abre la
+        // conexion y recien ahi falla (el servicio rechaza algo).
+        if (paso !== 'fallo') this.fire('open', {});
+        if (paso === 'error' || paso === 'fallo') {
+          this.fire('error', {});
+          return;
+        }
+        this.fire('message', new TextEncoder().encode('Path:audio\r\nFRAME').buffer);
+        this.fire('message', 'X-RequestId:1\r\nPath:turn.end\r\n');
+      }, 0);
+    }
+    addEventListener(type, fn) {
+      if (!this.listeners.has(type)) this.listeners.set(type, new Set());
+      this.listeners.get(type).add(fn);
+    }
+    removeEventListener() {}
+    send() {}
+    close() {
+      this.fire('close', {});
+    }
+    fire(type, arg) {
+      for (const fn of this.listeners.get(type) ?? []) fn({ data: arg, message: 'fake' });
+    }
+  };
+  return {
+    get intentos() {
+      return intentos;
+    },
+    restaurar: () => {
+      globalThis.WebSocket = original;
+    },
+  };
+}
+
+test('sintetizar reintenta un fallo de conexion y devuelve el audio', async () => {
+  const mock = mockWebSocket(['fallo', 'audio']);
+  try {
+    const mp3 = await sintetizar('hola', { pausaReintentoMs: 5 });
+    assert.equal(mp3.toString(), 'FRAME');
+    assert.equal(mock.intentos, 2);
+  } finally {
+    mock.restaurar();
+  }
+});
+
+test('sintetizar no reintenta cuando el fallo es del propio servicio', async () => {
+  // Con la conexion abierta el servicio ya decidio: volver a conectar sirve
+  // para un corte de red, no para un rechazo.
+  const mock = mockWebSocket(['error']);
+  try {
+    await assert.rejects(() => sintetizar('hola', { reintentos: 5, pausaReintentoMs: 5 }), /WebSocket/);
+    assert.equal(mock.intentos, 1);
+  } finally {
+    mock.restaurar();
+  }
+});
+
+test('sintetizar no reintenta si el usuario cancela', async () => {
+  const mock = mockWebSocket(['fallo']);
+  const controller = new AbortController();
+  try {
+    const enCurso = sintetizar('hola', { reintentos: 5, pausaReintentoMs: 5, signal: controller.signal });
+    controller.abort();
+    await assert.rejects(() => enCurso, /cancel/);
+    assert.ok(mock.intentos <= 1, `intentos: ${mock.intentos}`);
+  } finally {
+    mock.restaurar();
+  }
+});
