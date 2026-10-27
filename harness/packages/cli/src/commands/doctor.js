@@ -10,16 +10,21 @@ import {
   readPackageVersion,
   compareVersions,
   fetchLatestVersion,
+  sintetizar,
 } from '../../../core/src/index.js';
 import { parse } from '../lib/util.js';
 import { pidAlive, readRuntime } from '../lib/daemon.js';
 
-const OPTIONS = { home: { type: 'string' }, help: { type: 'boolean', short: 'h' } };
+const OPTIONS = {
+  home: { type: 'string' },
+  voz: { type: 'boolean' },
+  help: { type: 'boolean', short: 'h' },
+};
 
 export async function doctorCommand(argv) {
   const { values } = parse(argv, OPTIONS);
   if (values.help) {
-    console.log('Uso: tamnora doctor [--home <path>]\n\nVerifica Node, la casa, el puerto y la base.');
+    console.log('Uso: tamnora doctor [--home <path>] [--voz]\n\nVerifica Node, la casa, el puerto y la base. Con --voz prueba tambien el servicio de voz.');
     return 0;
   }
 
@@ -69,6 +74,10 @@ export async function doctorCommand(argv) {
   if (serverLive) checks.push([`server (pid ${rt.pid})`, true, rt.url || '']);
   checks.push([`logs`, true, serverLogPath()]);
 
+  // El servicio de voz es un servicio externo sin contrato: se prueba solo si se
+  // pide, porque toca la red y tarda un par de segundos.
+  if (values.voz) checks.push(await checkVoz());
+
   let ok = true;
   for (const [name, pass, hint] of checks) {
     console.log(`${pass ? '  OK  ' : ' FALTA'}  ${name}${hint ? `  ->  ${hint}` : ''}`);
@@ -84,4 +93,33 @@ function isPortFree(port, host) {
     server.once('listening', () => server.close(() => resolve(true)));
     server.listen(port, host);
   });
+}
+
+/**
+ * Prueba el servicio de voz sintetizando una frase. Si la voz configurada no
+ * responde, se prueba la voz por defecto: asi se distingue "el servicio esta
+ * caido" de "esta voz ya no existe".
+ *
+ * Entre intentos hay que esperar: el servicio se queja (fallo de handshake) si
+ * se le abren varias conexiones seguidas, y sin la pausa un fallo transitorio
+ * hace parecer que la voz no existe.
+ */
+async function checkVoz() {
+  const voz = readApp()?.tts?.voice || '';
+  const etiqueta = voz ? `voz (${voz})` : 'voz';
+  const esperar = () => new Promise((resolve) => setTimeout(resolve, 3000));
+  try {
+    const mp3 = await sintetizar('prueba de voz', voz ? { voice: voz } : {});
+    return [etiqueta, true, `${mp3.length} bytes`];
+  } catch (error) {
+    const detalle = error?.message ?? error;
+    if (!voz) return [etiqueta, false, `el servicio no responde: ${detalle}`];
+    await esperar();
+    try {
+      await sintetizar('prueba de voz');
+      return [etiqueta, false, `esa voz no responde (${detalle}); la voz por defecto si: cambia la voz en Ajustes`];
+    } catch {
+      return [etiqueta, false, `el servicio no responde: ${detalle}`];
+    }
+  }
 }
