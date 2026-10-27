@@ -53,7 +53,7 @@ function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function assertAllowedUrl(raw) {
+function assertAllowedUrl(raw, allowPrivate = false) {
   let parsed;
   try {
     parsed = new URL(String(raw));
@@ -63,16 +63,18 @@ function assertAllowedUrl(raw) {
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     throw new Error(`Solo se admite http(s): ${raw}`);
   }
-  if (isBlockedHost(parsed.hostname)) {
+  // `allowPrivate` es para abrir nuestro **propio** server local (el smoke test
+  // de la consola). Las tools no lo usan: ahi la guarda anti-SSRF es total.
+  if (!allowPrivate && isBlockedHost(parsed.hostname)) {
     throw new Error(`host bloqueado (${normalizeHost(parsed.hostname)}).`);
   }
 }
 
-function isBlockedNavigation(raw) {
+function isBlockedNavigation(raw, allowPrivate = false) {
   try {
     const parsed = new URL(String(raw));
     if (!parsed.hostname) return parsed.protocol === 'file:';
-    return isBlockedHost(parsed.hostname);
+    return !allowPrivate && isBlockedHost(parsed.hostname);
   } catch {
     return false;
   }
@@ -196,7 +198,7 @@ function describeArg(arg) {
   return String(arg.type ?? '');
 }
 
-async function openPage(wsUrl, url, { timeoutMs = 20000, collectMessages = true } = {}) {
+async function openPage(wsUrl, url, { timeoutMs = 20000, collectMessages = true, allowPrivate = false } = {}) {
   const cdp = new CdpConnection(new WebSocket(wsUrl));
   await cdp.open();
   const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' });
@@ -240,7 +242,7 @@ async function openPage(wsUrl, url, { timeoutMs = 20000, collectMessages = true 
     if (message.method !== 'Page.frameNavigated' || message.sessionId !== sessionId) return;
     const frame = message.params?.frame;
     if (!frame || frame.parentId || !frame.url || frame.url === 'about:blank') return;
-    if (isBlockedNavigation(frame.url)) blockedUrl = frame.url;
+    if (isBlockedNavigation(frame.url, allowPrivate)) blockedUrl = frame.url;
   });
   try {
     await cdp.send('Page.navigate', { url }, sessionId);
@@ -256,7 +258,7 @@ async function openPage(wsUrl, url, { timeoutMs = 20000, collectMessages = true 
         sessionId
       );
       const finalUrl = String(result?.value ?? '');
-      if (finalUrl && isBlockedNavigation(finalUrl)) blockedUrl = finalUrl;
+      if (finalUrl && isBlockedNavigation(finalUrl, allowPrivate)) blockedUrl = finalUrl;
     } catch {
       /* sin runtime disponible: nos quedamos con los eventos de navegacion */
     }
@@ -287,7 +289,7 @@ function killBrowser(child) {
 }
 
 async function withBrowser(url, options, run) {
-  assertAllowedUrl(url);
+  assertAllowedUrl(url, options.allowPrivate === true);
   const bin = findBrowserPath();
   if (!bin) {
     throw new Error('no encontré Chrome/Edge/Chromium; definí TAMNORA_BROWSER con la ruta al ejecutable');
@@ -315,8 +317,8 @@ async function withBrowser(url, options, run) {
 /**
  * Captura PNG de una URL. Devuelve `{ buffer, width, height, consoleErrors }`.
  */
-export async function captureScreenshot(url, { fullPage = false, width = 1280, height = 720, waitMs = 800, timeoutMs } = {}) {
-  return withBrowser(url, { timeoutMs, collectMessages: true }, async ({ cdp, sessionId, messages }) => {
+export async function captureScreenshot(url, { fullPage = false, width = 1280, height = 720, waitMs = 800, timeoutMs, allowPrivate = false } = {}) {
+  return withBrowser(url, { timeoutMs, collectMessages: true, allowPrivate }, async ({ cdp, sessionId, messages }) => {
     await cdp
       .send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, sessionId)
       .catch(() => {});
@@ -334,8 +336,8 @@ export async function captureScreenshot(url, { fullPage = false, width = 1280, h
 /**
  * Abre una URL y devuelve los mensajes de consola. `{ messages, errors }`.
  */
-export async function readConsole(url, { waitMs = 1500, timeoutMs } = {}) {
-  return withBrowser(url, { timeoutMs, collectMessages: true }, async ({ messages }) => {
+export async function readConsole(url, { waitMs = 1500, timeoutMs, allowPrivate = false } = {}) {
+  return withBrowser(url, { timeoutMs, collectMessages: true, allowPrivate }, async ({ messages }) => {
     if (waitMs > 0) await delay(waitMs);
     const errors = messages.filter((m) => m.level === 'error');
     return { messages, errors };
