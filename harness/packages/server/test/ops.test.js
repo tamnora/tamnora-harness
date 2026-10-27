@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createTamnoraServer } from '../src/index.js';
 import { setHome, ensureApp, readApp, writeApp, makeUser, screenshotsDir } from '../../core/src/index.js';
-import { fakeProvider, startServer, HAS_GIT, gitInit } from './helpers.js';
+import { fakeProvider, startServer, HAS_GIT, gitInit, waitFor } from './helpers.js';
 
 test('serves health, providers and the console', async () => {
   const { instance, base } = await startServer();
@@ -147,10 +147,14 @@ test('detects, runs and stops dev processes', async () => {
       })
     ).json();
     assert.ok(started.proc.id);
-    await new Promise((resolve) => setTimeout(resolve, 500));
-
-    const logs = await (await fetch(`${base}/api/procs/${started.proc.id}/logs`)).json();
-    assert.match(logs.logs.map((l) => l.text).join(''), /42/);
+    // El proceso es rapido, pero arrancarlo no lo es: se espera la condicion, no
+    // un tiempo fijo (con la maquina cargada el sleep se quedaba corto y el test
+    // fallaba a veces).
+    const logs = async () => {
+      const data = await (await fetch(`${base}/api/procs/${started.proc.id}/logs`)).json();
+      return data.logs.map((l) => l.text).join('');
+    };
+    assert.ok(await waitFor(async () => /42/.test(await logs()), 10000), `no llego la salida a los logs: "${await logs()}"`);
 
     const stopped = await fetch(`${base}/api/procs/${started.proc.id}/stop`, { method: 'POST' });
     assert.equal(stopped.status, 200);

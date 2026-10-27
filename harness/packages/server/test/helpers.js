@@ -79,6 +79,20 @@ async function readSse(url, options, until, timeoutMs = 5000) {
   return frames;
 }
 
+/**
+ * Espera una condicion (no un tiempo fijo): los procesos y los servicios tardan
+ * lo que tardan, y una espera fija solo hace flaky al test cuando la maquina
+ * esta cargada.
+ */
+async function waitFor(cond, timeoutMs = 5000, stepMs = 50) {
+  const start = Date.now();
+  for (;;) {
+    if (await cond()) return true;
+    if (Date.now() - start >= timeoutMs) return false;
+    await new Promise((resolve) => setTimeout(resolve, stepMs));
+  }
+}
+
 async function waitIdle(base, id, attempts = 60) {
   for (let i = 0; i < attempts; i += 1) {
     const detail = await (await fetch(`${base}/api/sessions/${id}`)).json();
@@ -104,4 +118,4 @@ async function readEvents(res, onFrame) {
   return buffer;
 }
 
-export { fakeProvider, startServer, HAS_GIT, gitInit, readSse, waitIdle, readEvents };
+export { fakeProvider, startServer, HAS_GIT, gitInit, readSse, waitFor, waitIdle, readEvents };
