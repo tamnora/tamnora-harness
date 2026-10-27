@@ -24,9 +24,9 @@ export async function doctorCommand(argv) {
   }
 
   const [maj, min] = process.versions.node.split('.').map((n) => parseInt(n, 10));
-  const nodeOk = maj > 22 || (maj === 22 && min >= 5);
+  const nodeOk = maj > 22 || (maj === 22 && min >= 13);
   const checks = [
-    [`Node ${process.versions.node}`, nodeOk, nodeOk ? '' : 'requiere Node >= 22.5 (node:sqlite)'],
+    [`Node ${process.versions.node}`, nodeOk, nodeOk ? '' : 'requiere Node >= 22.13 (node:sqlite)'],
   ];
 
   const cfgOk = homeExists();

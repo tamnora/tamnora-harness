@@ -31,7 +31,7 @@
     "tamnora-server": "harness/packages/server/bin/tamnora-server.mjs"
   },
   "engines": {
-    "node": ">=22.5"
+    "node": ">=22.13"
   },
   "files": [
     "bin",

@@ -1,5 +1,11 @@
 #!/usr/bin/env node
-import { runCli } from '../src/cli.js';
+// node:sqlite sigue siendo "experimental" en Node 22, que avisa aunque ande. El
+// aviso no le aporta nada al usuario, asi que se filtra aca (lo que no sea un
+// warning de Node se imprime igual).
+process.on('warning', (warning) => {
+  if (warning.name !== 'ExperimentalWarning') console.warn(warning.stack ?? warning);
+});
+const { runCli } = await import('../src/cli.js');
 
 runCli(process.argv.slice(2))
   .then((code) => {

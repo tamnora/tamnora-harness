@@ -59,7 +59,7 @@ asi que se lo debe tratar como codigo con acceso a tu usuario.
 
 ## Buenas practicas
 
-- Mantene Node actualizado (`node:sqlite` requiere Node >= 22.5).
+- Mantene Node actualizado (`node:sqlite` requiere Node >= 22.13).
 - No commitees `.env`, `tamnora.json`, bases `.db` ni `.npmrc`; estan en
   `.gitignore`.
 - Rota cualquier credencial que se haya compartido en texto plano.

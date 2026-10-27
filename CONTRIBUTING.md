@@ -2,7 +2,7 @@
 
 ## Requisitos
 
-- Node.js >= 22.5 (por `node:sqlite`).
+- Node.js >= 22.13 (por `node:sqlite`).
 - pnpm (hay `pnpm-lock.yaml`; no usar npm ni yarn para desarrollar).
 
 ## Puesta en marcha

@@ -40,7 +40,7 @@ npx @danieltmn/tamnora --help
 npm i -g @danieltmn/tamnora
 ```
 
-Requiere **Node.js >= 22.5** (por `node:sqlite`).
+Requiere **Node.js >= 22.13** (por `node:sqlite`).
 
 ## Uso rapido
 
