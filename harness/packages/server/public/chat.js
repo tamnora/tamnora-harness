@@ -12,6 +12,36 @@ import {
   yesInput,
 } from './chrome.js';
 import { hideSlashMenu, notify, onChatInputChanged, runCommand, toast } from './commands.js';
+export {
+  ADVISOR_KINDS,
+  READ_ONLY_TOOLS,
+  advisorMeta,
+  basename,
+  formatDuration,
+  isFailedToolText,
+  isReadOnlyTool,
+  parseToolArgs,
+  previewText,
+  screenshotName,
+  toolSummary,
+  userImages,
+  userText,
+} from './chatFormat.js';
+import {
+  ADVISOR_KINDS,
+  advisorMeta,
+  basename,
+  formatDuration,
+  isFailedToolText,
+  isReadOnlyTool,
+  parseToolArgs,
+  previewText,
+  screenshotName,
+  toolSummary,
+  userImages,
+  userText,
+} from './chatFormat.js';
+
 import { $, api, button, clear, el, icon, openStream, showConfirm, state, storage, streamPost } from './core.js';
 import { isLocalHost, loadPreview, localPortOf, openRemoteTunnel, setExplorerMode } from './explorer.js';
 import { renderMarkdown } from './markdown.js';
@@ -368,107 +398,7 @@ export function renderToolOut(node, text) {
   }
 }
 
-export const READ_ONLY_TOOLS = new Set([
-  'read',
-  'list',
-  'glob',
-  'grep',
-  'fetch_url',
-  'git_status',
-  'git_diff',
-  'git_log',
-  'task',
-  'spawn_agent',
-]);
 export const toolCardIndex = new Map();
-
-export function isReadOnlyTool(name) {
-  const value = String(name ?? '');
-  if (READ_ONLY_TOOLS.has(value)) return true;
-  return /^mcp__.+__(read|list|search|get|fetch|query)/i.test(value);
-}
-
-export function shortText(value, max = 80) {
-  const raw = String(value ?? '').replace(/\s+/g, ' ').trim();
-  return raw.length > max ? `${raw.slice(0, max - 1)}…` : raw;
-}
-
-export function toolSummary(name, args) {
-  const a = args && typeof args === 'object' ? args : {};
-  switch (name) {
-    case 'read': {
-      const base = a.path ? shortText(a.path, 60) : '.';
-      const offset = Number(a.offset) || 0;
-      const limit = Number(a.limit) || 0;
-      if (offset && limit) return `${base}:${offset}-${offset + limit - 1}`;
-      if (offset) return `${base}:${offset}+`;
-      return base;
-    }
-    case 'write':
-    case 'edit':
-      return a.path ? shortText(a.path, 60) : 'archivo';
-    case 'list':
-      return a.path ? shortText(a.path, 60) : '.';
-    case 'glob':
-      return [a.pattern ? `"${shortText(a.pattern, 50)}"` : '', a.path ? `en ${shortText(a.path, 40)}` : '']
-        .filter(Boolean)
-        .join(' ');
-    case 'grep':
-      return [
-        a.pattern ? `"${shortText(a.pattern, 50)}"` : '',
-        a.include ? shortText(a.include, 30) : '',
-        a.path ? `en ${shortText(a.path, 40)}` : '',
-      ]
-        .filter(Boolean)
-        .join(' ');
-    case 'bash':
-      return shortText(String(a.command ?? '').split('\n')[0], 90);
-    case 'fetch_url':
-      return shortText(a.url, 90);
-    case 'speak':
-      return shortText(a.texto, 90);
-    case 'screenshot':
-    case 'console_errors':
-    case 'preview_url':
-      return shortText(a.url, 90);
-    case 'git_diff':
-      return [a.ref ? `vs ${shortText(a.ref, 30)}` : a.staged ? 'staged' : 'unstaged', a.path ? shortText(a.path, 40) : '']
-        .filter(Boolean)
-        .join(' ');
-    case 'git_log':
-      return a.limit ? `${a.limit} commits` : '';
-    case 'git_commit':
-      return shortText(a.message, 70);
-    case 'task':
-    case 'spawn_agent':
-      return shortText(a.description || a.prompt, 80);
-    default:
-      return '';
-  }
-}
-
-export function parseToolArgs(call) {
-  const raw = call?.function?.arguments ?? call?.arguments;
-  if (raw && typeof raw === 'object') return raw;
-  if (typeof raw !== 'string') return {};
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return {};
-  }
-}
-
-export function isFailedToolText(text) {
-  return /^Error|^Permiso denegado/i.test(String(text ?? ''));
-}
-
-/** Nombre de archivo de una captura, del meta o del texto del resultado. */
-export function screenshotName(data, text) {
-  const fromMeta = data?.meta?.screenshot?.name;
-  if (fromMeta) return String(fromMeta);
-  const match = /capturas\/([a-z0-9][a-z0-9-]*\.png)/i.exec(String(text ?? ''));
-  return match ? match[1] : null;
-}
 
 /** Muestra la captura del tool `screenshot` en su tarjeta (clic para ampliar). */
 export function showScreenshot(entry, name) {
@@ -497,18 +427,6 @@ export function finishToolCard(entry, data) {
     entry.more.hidden = false;
   }
   if (!failed) showScreenshot(entry, screenshotName(data, preview));
-}
-
-export function previewText(value, maxLines = 24, maxChars = 4000) {
-  const content = typeof value === 'string' ? value : JSON.stringify(value ?? '', null, 2) ?? '';
-  const lines = content.split('\n');
-  let preview = lines.slice(0, maxLines).join('\n');
-  let truncated = lines.length > maxLines;
-  if (preview.length > maxChars) {
-    preview = preview.slice(0, maxChars);
-    truncated = true;
-  }
-  return { preview, truncated };
 }
 
 export function ensureToolsToggle(message) {
@@ -857,37 +775,6 @@ export function addPlanCard(container, { title, steps } = {}) {
   return card;
 }
 
-export function userText(content) {
-  if (typeof content === 'string') return content;
-  if (Array.isArray(content)) {
-    return content
-      .filter((part) => part?.type === 'text')
-      .map((part) => part.text)
-      .join('\n');
-  }
-  return content == null ? '' : JSON.stringify(content);
-}
-
-export function userImages(content) {
-  if (!Array.isArray(content)) return [];
-  return content
-    .filter((part) => part?.type === 'image_url')
-    .map((part) => part.image_url?.url)
-    .filter(Boolean);
-}
-
-export const ADVISOR_KINDS = {
-  code: { label: 'Cuidado!', glyph: '⚠' },
-  explain: { label: 'Importante!', glyph: 'ℹ' },
-  advice: { label: 'Consejo', glyph: '✦' },
-  summary: { label: 'Resumen', glyph: '✎' },
-};
-
-export function advisorMeta(kind) {
-  return ADVISOR_KINDS[kind] || { label: 'Asesor', glyph: '✦' };
-}
-
-/** Tarjeta del asesor: una capa de comentario, no un mensaje del agente. */
 export function addAdvisorCard(container, { text, kind } = {}) {
   const clean = String(text ?? '').trim();
   if (!clean || !container) return null;
@@ -998,13 +885,6 @@ export function renderStoredMessages(messages, pane) {
   for (const message of messages) renderStored(message, pane);
 }
 
-export function basename(p) {
-  const text = String(p ?? '').replace(/[\\/]+$/, '');
-  return text.split(/[\\/]/).pop() || text;
-}
-
-// Pestañas cerradas desde el último reporte: para que el server las olvide ya,
-// sin esperar el TTL de presencia.
 export const presenceClosed = new Set();
 
 /** Reporta al server qué pestañas están abiertas (proyectos "habilitados"). */
@@ -1276,11 +1156,6 @@ export function handleAgentEvent(event, data, turn) {
   return true;
 }
 
-export function formatDuration(ms) {
-  const value = Number(ms) || 0;
-  if (value <= 0) return '';
-  return value >= 1000 ? `${(value / 1000).toFixed(1)}s` : `${value}ms`;
-}
 
 /** Cierre del turno: siempre deja un resumen visible (rondas, tools, tiempo). */
 export function renderCompletion(message, data) {
