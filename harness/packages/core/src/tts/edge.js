@@ -18,8 +18,10 @@ import { createHash, randomBytes } from 'node:crypto';
 /** Token publico del cliente de Edge (via en el codigo del navegador). */
 export const TRUSTED_CLIENT_TOKEN = '6A5AA1D4EAFF4E9FB37E23D68491D6F4';
 
-/** Version de Edge que declaramos. Si el servicio empieza a rechazar, subirla. */
-export const EDGE_VERSION = process.env.TTS_EDGE_VERSION ?? '143.0.3650.75';
+/** Version de Edge que declaramos (UA + `Sec-MS-GEC-Version`). Tiene que acompanar
+ * al endpoint que se use: el de `api.msedgeservices.com` espera un Edge moderno.
+ * Si el servicio empieza a rechazar, subirla o pisarla con `TTS_EDGE_VERSION`. */
+export const EDGE_VERSION = process.env.TTS_EDGE_VERSION ?? '155.0.3000.102';
 
 /** Formato por defecto: MP3 a 24 kHz, 48 kbps, mono (CBR). */
 export const FORMATO_POR_DEFECTO = 'audio-24khz-48kbitrate-mono-mp3';
