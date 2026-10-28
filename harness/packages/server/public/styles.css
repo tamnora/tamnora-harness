@@ -571,6 +571,27 @@ html[data-scheme='light'] .brand .logo img { content: url('/icons/logo_light.png
   letter-spacing: 0.08em;
   white-space: nowrap;
 }
+/* Botón para volver al chat desde las demás páginas (proveedores, ajustes, eval, runs). */
+.back-chat {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 24px;
+  padding: 0 9px 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--theirs);
+  color: var(--muted);
+  cursor: pointer;
+  font: 700 10px var(--sans);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  transition: 0.15s ease;
+}
+.back-chat[hidden] { display: none; }
+.back-chat:hover { border-color: var(--accent); color: var(--accent); }
+.back-chat svg { width: 15px; height: 15px; display: block; flex: 0 0 auto; }
 .menu { position: relative; display: block; }
 
 /* El icono muestra el tema al que se va a cambiar: claro -> luna, oscuro -> sol. */

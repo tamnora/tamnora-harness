@@ -45,6 +45,7 @@ export function setCwd(value) {
 export const moreTab = $('#more-tab');
 export const moreMenu = $('#more-menu');
 export const topbarSection = $('#topbar-section');
+export const backChat = $('#back-chat');
 
 export const TAB_LABELS = { chat: 'chat', providers: 'proveedores', ajustes: 'ajustes', eval: 'eval', runs: 'runs' };
 
@@ -61,6 +62,7 @@ export function activateTab(name) {
     .querySelectorAll('#more-menu button[data-tab]')
     .forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
   if (topbarSection) topbarSection.textContent = TAB_LABELS[name] || name;
+  if (backChat) backChat.hidden = name === 'chat';
   moreTab.classList.toggle('active', name !== 'chat');
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
   hideMoreMenu();

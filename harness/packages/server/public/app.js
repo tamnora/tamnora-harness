@@ -220,6 +220,8 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !moreMenu.hidden) hideMoreMenu();
 });
 
+$('#back-chat')?.addEventListener('click', () => activateTab('chat'));
+
 if (settingsModal) {
   $('#settings-toggle')?.addEventListener('click', openSettingsModal);
   $('#settings-close')?.addEventListener('click', closeSettingsModal);
