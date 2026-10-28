@@ -5,6 +5,12 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [0.24.0] - 2026-10-28
+
+### Cambios
+
+- feat(modelos): catalogo completo de OpenRouter con busqueda y seleccion de modelos
+
 ## [0.23.1] - 2026-10-28
 
 ### Cambios
