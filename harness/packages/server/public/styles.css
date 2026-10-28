@@ -2427,6 +2427,55 @@ dialog.modal::backdrop { background: rgba(24, 22, 16, 0.55); backdrop-filter: bl
 .modal-card { display: flex; flex-direction: column; gap: 12px; padding: 20px; }
 .modal-card h3 { margin: 0; font: 700 17px var(--serif); letter-spacing: -0.02em; }
 .confirm-modal .modal-card { max-width: min(420px, 92vw); }
+
+/* --- selector de modelos (busqueda + seleccion) -------------------------- */
+.model-row { display: flex; align-items: center; gap: 6px; }
+.model-row select { flex: 1; min-width: 0; }
+.model-modal { width: min(680px, calc(100vw - 40px)); }
+.model-search input {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--theirs);
+  color: var(--text);
+  font: 500 13px var(--sans);
+}
+.model-actions { display: flex; align-items: center; gap: 7px; }
+.model-list {
+  list-style: none;
+  margin: 0;
+  padding: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: min(52vh, 420px);
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--panel);
+}
+.model-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.model-item:hover { background: var(--theirs); }
+.model-item input { flex: 0 0 auto; }
+.model-item-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.model-item-id { color: var(--muted); font: 500 11px var(--mono); flex: 0 0 auto; }
+.model-item-price { color: var(--muted); font: 500 11px var(--mono); flex: 0 0 auto; }
+.model-item-free { color: var(--ok); font: 600 10px var(--sans); flex: 0 0 auto; }
+.model-empty { padding: 16px; color: var(--muted); text-align: center; }
 .confirm-text { margin: 0; color: var(--muted, inherit); line-height: 1.5; }
 .confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .row .spacer { flex: 1; }

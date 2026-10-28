@@ -105,6 +105,7 @@ CREATE TABLE IF NOT EXISTS providers (
   base_url TEXT,
   api_key TEXT,
   models TEXT,
+  visible_models TEXT,
   requires_key INTEGER,
   custom INTEGER,
   enabled INTEGER,
@@ -145,9 +146,12 @@ export function openDatabase(file) {
 }
 
 function migrate(db) {
-  const columns = db.prepare('PRAGMA table_info(messages)').all().map((c) => c.name);
-  if (!columns.includes('mode')) db.exec('ALTER TABLE messages ADD COLUMN mode TEXT');
-  if (!columns.includes('agent_id')) db.exec('ALTER TABLE messages ADD COLUMN agent_id TEXT');
+  const messages = db.prepare('PRAGMA table_info(messages)').all().map((c) => c.name);
+  if (!messages.includes('mode')) db.exec('ALTER TABLE messages ADD COLUMN mode TEXT');
+  if (!messages.includes('agent_id')) db.exec('ALTER TABLE messages ADD COLUMN agent_id TEXT');
+
+  const providers = db.prepare('PRAGMA table_info(providers)').all().map((c) => c.name);
+  if (!providers.includes('visible_models')) db.exec('ALTER TABLE providers ADD COLUMN visible_models TEXT');
 }
 
 const now = () => Date.now();
@@ -523,11 +527,11 @@ export class Store {
   saveProvider(provider) {
     this.db
       .prepare(
-        `INSERT INTO providers (id, label, base_url, api_key, models, requires_key, custom, enabled, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO providers (id, label, base_url, api_key, models, visible_models, requires_key, custom, enabled, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            label = excluded.label, base_url = excluded.base_url, api_key = excluded.api_key,
-           models = excluded.models, requires_key = excluded.requires_key,
+           models = excluded.models, visible_models = excluded.visible_models, requires_key = excluded.requires_key,
            custom = excluded.custom, enabled = excluded.enabled, updated_at = excluded.updated_at`
       )
       .run(
@@ -536,6 +540,7 @@ export class Store {
         provider.baseUrl ?? null,
         provider.apiKey ?? null,
         json(provider.models ?? []),
+        json(provider.visibleModels ?? []),
         provider.requiresKey === undefined ? null : provider.requiresKey ? 1 : 0,
         provider.custom ? 1 : 0,
         provider.enabled === false ? 0 : 1,
@@ -676,6 +681,7 @@ function toProvider(row) {
     baseUrl: row.base_url ?? '',
     apiKey: row.api_key ?? '',
     models: parseJson(row.models) ?? [],
+    visibleModels: parseJson(row.visible_models) ?? [],
     requiresKey: row.requires_key === null ? undefined : Boolean(row.requires_key),
     custom: Boolean(row.custom),
     enabled: row.enabled === 0 ? false : true,

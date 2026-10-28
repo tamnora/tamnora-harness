@@ -83,6 +83,18 @@ function manualModel(model) {
   return { id, label: model.label ?? id, vision: Boolean(model.vision) };
 }
 
+/**
+ * Acota un catalogo a la seleccion del usuario. `visible` vacio o ausente
+ * significa "sin seleccion": se muestra todo. Es solo de presentacion, no
+ * cambia la resolucion del provider.
+ */
+export function selectVisibleModels(models = [], visible = null) {
+  if (!Array.isArray(models) || !models.length) return [];
+  if (!Array.isArray(visible) || !visible.length) return models;
+  const wanted = new Set(visible.map(String));
+  return models.filter((m) => wanted.has(String(m?.id)));
+}
+
 export async function listProviderModels(settings = {}) {
   const { provider, config } = resolveProviderRuntime(settings);
   const manual = settings.providerModels?.[provider.id];

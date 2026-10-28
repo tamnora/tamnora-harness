@@ -32,6 +32,7 @@ export function providerList(ctx) {
       hasKey: Boolean(row?.apiKey),
       apiKeyHint: maskSecret(row?.apiKey),
       models: row?.models ?? [],
+      visibleModels: row?.visibleModels ?? [],
     });
   }
 
@@ -49,6 +50,7 @@ export function providerList(ctx) {
         hasKey: Boolean(row.apiKey),
         apiKeyHint: maskSecret(row.apiKey),
         models: row.models,
+        visibleModels: row.visibleModels ?? [],
       });
     }
   }
@@ -140,6 +142,9 @@ export function registerProviders(route, ctx) {
       models: Array.isArray(body.models)
         ? body.models.map((m) => String(m).trim()).filter(Boolean)
         : existing.models ?? [],
+      visibleModels: Array.isArray(body.visibleModels)
+        ? body.visibleModels.map((m) => String(m).trim()).filter(Boolean)
+        : existing.visibleModels ?? [],
       requiresKey: body.requiresKey ?? existing.requiresKey ?? builtin?.requiresKey,
       custom: builtin ? Boolean(body.custom ?? existing.custom ?? false) : true,
       enabled: body.enabled ?? existing.enabled ?? true,

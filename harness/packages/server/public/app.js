@@ -110,6 +110,7 @@ import {
   syncPreviewTunnel,
 } from './explorer.js';
 import { renderMarkdown } from './markdown.js';
+import { wireModelPicker } from './models.js';
 import { restoreTabs, startNewSession } from './sessions.js';
 import {
   activateAjustesPanel,
@@ -796,6 +797,7 @@ if (brandVerEl) {
 /* --- boot ---------------------------------------------------------------- */
 
 async function boot() {
+  wireModelPicker();
   const auth = await api('/api/auth/me').catch(() => null);
   if (auth?.enabled && !auth.authenticated) {
     location.replace('/landing');

@@ -91,6 +91,12 @@ export async function providerError(response, { providerLabel, model, hasTools }
   return new Error(`${providerLabel} error ${response.status}${suffix}`);
 }
 
+/** USD por 1M de tokens, que es como se comparan los modelos. */
+const perMillion = (value) => {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.round(n * 1e6 * 1e4) / 1e4 : null;
+};
+
 export function normalizeModel(model) {
   const id = model.id ?? model.name ?? model.model ?? '';
   const label = model.name ?? model.label ?? model.model ?? id;
@@ -107,7 +113,10 @@ export function normalizeModel(model) {
         model.context ??
         0
     ) || null;
-  return { id, label, vision, context };
+  const prompt = perMillion(model.pricing?.prompt);
+  const completion = perMillion(model.pricing?.completion);
+  const free = id.endsWith(':free') || (prompt === 0 && completion === 0);
+  return { id, label, vision, context, free, pricing: { prompt, completion } };
 }
 
 export function sortModels(models) {

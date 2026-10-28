@@ -538,7 +538,10 @@
               <label for="provider">Proveedor</label>
               <select id="provider" title="proveedor"></select>
               <label for="model">Modelo</label>
-              <select id="model" title="modelo"></select>
+              <div class="model-row">
+                <select id="model" title="modelo"></select>
+                <button type="button" id="model-pick" class="btn" title="elegir qué modelos mostrar">elegir</button>
+              </div>
               <label class="check" title="aprobar automáticamente tools con permiso ask">
                 <input id="yes" type="checkbox" /> Aprobar automáticamente las tools (auto)
               </label>
@@ -1228,6 +1231,36 @@
       </div>
     </dialog>
 
-      <script type="module" src="app.js"></script>
+      <dialog id="model-modal" class="modal model-modal">
+  <div class="modal-card">
+    <div class="row between">
+      <h3>elegir modelos</h3>
+      <button type="button" id="model-close" class="btn icon" title="cerrar" aria-label="cerrar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+    <div class="model-search">
+      <input id="model-query" aria-label="buscar modelos" type="text" placeholder="buscar por nombre o id…" spellcheck="false" autocomplete="off" />
+    </div>
+    <div class="model-actions">
+      <button type="button" id="model-all" class="btn">todos</button>
+      <button type="button" id="model-none" class="btn">ninguno</button>
+      <button type="button" id="model-free" class="btn">solo gratis</button>
+      <span class="spacer"></span>
+      <span id="model-count" class="summary"></span>
+    </div>
+    <ul id="model-list" class="model-list"></ul>
+    <div class="row between settings-actions">
+      <span id="model-status" class="summary"></span>
+      <span class="spacer"></span>
+      <button type="button" id="model-cancel" class="btn">cancelar</button>
+      <button type="button" id="model-save" class="btn primary">guardar</button>
+    </div>
+  </div>
+</dialog>
+
+<script type="module" src="app.js"></script>
   </body>
 </html>

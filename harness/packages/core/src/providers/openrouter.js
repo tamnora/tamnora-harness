@@ -14,8 +14,10 @@ function openrouterHeaders({ apiKey, siteUrl, siteName, headers = {} }) {
 }
 
 /**
- * OpenRouter adapter. Only exposes free models, matching the app's original
- * behavior (`:free` suffix or zero prompt/completion pricing).
+ * OpenRouter adapter. Expone el catalogo completo (pagos y gratis), sin los
+ * alias `~familia-latest` ni las variantes `:batch` (mismo modelo, cola
+ * diferida), que son ruido de seleccion. Los gratis salen primero para que el
+ * modelo por defecto siga siendo uno sin costo.
  */
 export const openrouterProvider = {
   id: 'openrouter',
@@ -33,14 +35,10 @@ export const openrouterProvider = {
     const { data } = await res.json();
     return sortModels(
       (data ?? [])
-        .filter(
-          (m) =>
-            m.id?.endsWith(':free') ||
-            (m.pricing?.prompt === '0' && m.pricing?.completion === '0')
-        )
+        .filter((m) => !m.id?.startsWith('~') && !m.id?.endsWith(':batch'))
         .map(normalizeModel)
         .filter((m) => m.id)
-    );
+    ).sort((a, b) => Number(b.free) - Number(a.free));
   },
 
   async streamChat(ctx, { model, messages, tools, signal, onEvent, maxOutputTokens, promptCaching }) {

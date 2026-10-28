@@ -538,7 +538,10 @@ export async function loadModels({ save = false, prefer = null } = {}) {
     models: [],
     error: error.message,
   }));
-  const models = data?.models ?? [];
+  const catalog = data?.models ?? [];
+  const models = data?.visible ?? catalog;
+  state.modelCatalog = catalog;
+  state.visibleModels = data?.visibleModels ?? [];
   clear(modelSelect);
 
   if (!models.length) {
@@ -551,7 +554,12 @@ export async function loadModels({ save = false, prefer = null } = {}) {
     return;
   }
 
-  for (const model of models) {
+  const activeModel = prefer || state.active.model;
+  // Si el modelo activo quedó fuera de la selección, lo mostramos igual para no
+  // cambiarlo en silencio: sigue siendo el usado aunque no esté tildado.
+  const hidden = activeModel && catalog.some((m) => m.id === activeModel) && !models.some((m) => m.id === activeModel);
+  const shown = hidden ? [catalog.find((m) => m.id === activeModel), ...models] : models;
+  for (const model of shown) {
     const option = document.createElement('option');
     option.value = model.id;
     option.textContent = model.label && model.label !== model.id ? model.label : model.id;
@@ -560,7 +568,7 @@ export async function loadModels({ save = false, prefer = null } = {}) {
     modelSelect.appendChild(option);
   }
   const wanted = prefer || state.active.model;
-  if (wanted && models.some((m) => m.id === wanted)) {
+  if (wanted && shown.some((m) => m.id === wanted)) {
     modelSelect.value = wanted;
   } else {
     modelSelect.value = models[0].id;

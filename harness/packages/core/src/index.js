@@ -28,6 +28,7 @@ export {
   createCustomProvider,
   resolveProviderRuntime,
   listProviderModels,
+  selectVisibleModels,
   testProviderConnection,
   streamChat,
 } from './providers/index.js';
