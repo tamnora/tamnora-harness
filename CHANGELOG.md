@@ -5,6 +5,25 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [0.23.0] - 2026-10-28
+
+### Cambios
+
+- feat(ajustes): expone maxOutputTokens y promptCaching en la pestana Limites
+- feat(consola): el logo acompana el esquema del tema, y el browser puede emular color y correr un pre-script
+- refactor(consola): extrae las tarjetas de chat.js a cards.js
+- test(consola): valida el grafo de modulos y la carga real en navegador headless
+- feat: canary de servicios vivos en pnpm y en cron de GitHub
+- feat(doctor): --voz prueba el servicio de voz y distingue voz rota de servicio caido
+- fix(voz): reintenta un fallo de conexion de la sintesis, sin reintentar rechazos
+- fix(test): el arranque de procs espera la condicion, no un tiempo fijo
+- refactor(consola): extrae el formato puro de chat.js a chatFormat.js, con tests
+- refactor(telegram): parte el canal en api, text, permissions, media, projects, run y commands
+- fix(voz): EDGE_VERSION acompana al endpoint nuevo y agrega un canary de servicios vivos
+- chore: quita document.md desactualizado (decia 0.11.3) y normaliza los fin de linea
+- fix: node:sqlite necesita Node >= 22.13 y el warning experimental se filtra en los bins
+- refactor(consola): unifica la navegacion en el menu mas y devuelve el foco al cerrarlo
+
 ## [0.22.0] - 2026-10-22
 
 ### Cambios
