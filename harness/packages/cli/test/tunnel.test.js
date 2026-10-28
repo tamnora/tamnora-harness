@@ -1,7 +1,25 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseTunnelmoleUrls, parseTailscaleStatus, startTunnel, tailscalePreviewUrl } from '../src/lib/tunnel.js';
+import { EventEmitter } from 'node:events';
+import {
+  parseTunnelmoleUrls,
+  parseTailscaleStatus,
+  startTunnel,
+  startTunnelmole,
+  stopTailscaleServe,
+  tailscalePreviewUrl,
+} from '../src/lib/tunnel.js';
 import { qrTerminal } from '../src/lib/qr.js';
+
+function fakeChild(exitCode = 0) {
+  const child = new EventEmitter();
+  child.stdout = new EventEmitter();
+  child.stderr = new EventEmitter();
+  child.pid = 0;
+  child.killed = false;
+  setImmediate(() => child.emit('exit', exitCode));
+  return child;
+}
 
 test('parseTunnelmoleUrls extracts the https URL', () => {
   const out = parseTunnelmoleUrls('Listening at https://abc-123.tunnelmole.net (forwarding to 4517)');
@@ -37,6 +55,36 @@ test('startTunnel con provider none no abre nada', async () => {
   assert.equal(tun.provider, 'none');
   assert.equal(tun.url, '');
 });
+
+test('stopTailscaleServe apaga solo el handler 443 y lanza tailscale sin shell', async () => {
+  const calls = [];
+  const spawnImpl = (cmd, args, options) => {
+    calls.push({ cmd, args, options });
+    return fakeChild();
+  };
+  await stopTailscaleServe({ spawnImpl });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].cmd, 'tailscale');
+  assert.deepEqual(calls[0].args, ['serve', '--https=443', 'off']);
+  assert.equal(calls[0].options.shell, undefined);
+});
+
+test(
+  'startTunnelmole con shell manda un unico comando (Node no concatena args)',
+  { skip: process.platform !== 'win32' },
+  async () => {
+    const calls = [];
+    const spawnImpl = (cmd, args, options) => {
+      calls.push({ cmd, args, options });
+      return fakeChild(1);
+    };
+    await assert.rejects(() => startTunnelmole(4517, { spawnImpl }), /termino/);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].cmd, 'npx --yes tunnelmole 4517');
+    assert.deepEqual(calls[0].args, []);
+    assert.equal(calls[0].options.shell, true);
+  }
+);
 
 test('tailscalePreviewUrl usa el 8443 y omite el 443', () => {
   assert.equal(tailscalePreviewUrl('pc.tailnet.ts.net'), 'https://pc.tailnet.ts.net:8443');

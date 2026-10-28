@@ -150,7 +150,7 @@ export {
   parseTunnelmoleUrls,
   parseTailscaleStatus,
   probeTailscale,
-  resetTailscaleServe,
+  stopTailscaleServe,
   startTailscaleServe,
   startTailscalePreview,
   startTunnelmole,

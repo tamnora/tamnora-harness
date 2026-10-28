@@ -77,8 +77,11 @@ async function waitDead(p, ms = 15000) {
   return true;
 }
 
+// Con `shell: true` (npm.cmd en Windows) Node concatena los args sin escapar
+// (warning DEP0190): se manda un unico comando con args internos.
 function runNpm(args) {
-  return spawnSync(NPM, args, { encoding: 'utf8', windowsHide: true, shell: IS_WIN, timeout: 180000 });
+  const [cmd, cmdArgs] = IS_WIN ? [[NPM, ...args].join(' '), []] : [NPM, args];
+  return spawnSync(cmd, cmdArgs, { encoding: 'utf8', windowsHide: true, shell: IS_WIN, timeout: 180000 });
 }
 
 async function main() {

@@ -76,7 +76,10 @@ export function createProcManager({ allow } = {}) {
         throw new Error(`Argumento no permitido con shell en Windows: "${bad}".`);
       }
     }
-    const child = spawn(bin, list, {
+    // Con `shell: true` y array de args Node concatena sin escapar (warning
+    // DEP0190): se manda un unico comando (los args ya pasaron SAFE_SHELL_ARG).
+    const [cmd, cmdArgs] = shell ? [`${bin} ${list.join(' ')}`, []] : [bin, list];
+    const child = spawn(cmd, cmdArgs, {
       cwd,
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,

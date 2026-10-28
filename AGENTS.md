@@ -562,8 +562,10 @@ tailscale), ese loopback apunta al dispositivo, así que hay que publicar el pue
   puerto de dev y devuelve `https://<dns>:8443`. Usa un **puerto propio** para no
   pisar el `serve` de la consola en 443, y el `stop` es **puntual**
   (`tailscale serve --https=8443 off`): un `serve reset` borraria tambien el
-  bridge. El provider tailscale entra por loopback, asi que los guards locales
-  (`localOk`) siguen confiando.
+  bridge. Ningun stop usa `serve reset`: `tamnora bridge --stop` apaga solo el
+  handler de la consola (`stopTailscaleServe` → `tailscale serve --https=443 off`)
+  y deja el preview vivo. El provider tailscale entra por loopback, asi que los
+  guards locales (`localOk`) siguen confiando.
 - **Endpoints** (`server/src/routes/preview.js`): `GET /api/preview` (tunel
   activo), `POST /api/preview/tunnel { port, provider }` y `DELETE
   /api/preview/tunnel`. La ruta guarda el tunel en memoria y lo expone en el

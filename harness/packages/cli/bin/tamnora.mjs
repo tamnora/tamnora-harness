@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // node:sqlite sigue siendo "experimental" en Node 22, que avisa aunque ande. El
-// aviso no le aporta nada al usuario, asi que se filtra aca (lo que no sea un
-// warning de Node se imprime igual).
+// aviso no le aporta nada al usuario, asi que se filtra aca. Se quita el
+// impresor default de Node para que lo que si se imprime (lo que no sea
+// ExperimentalWarning) salga una sola vez, no dos.
+process.removeAllListeners('warning');
 process.on('warning', (warning) => {
   if (warning.name !== 'ExperimentalWarning') console.warn(warning.stack ?? warning);
 });

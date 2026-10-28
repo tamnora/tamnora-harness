@@ -29,6 +29,23 @@ test('en Windows los args no admiten metacaracteres del shell', { skip: process.
   }
 });
 
+test('un comando bare con args no dispara el warning DEP0190 de Node', { skip: process.platform !== 'win32' }, async () => {
+  const cwd = await workspace();
+  const procs = createProcManager({ allow: ['node'] });
+  const warnings = [];
+  const onWarn = (warning) => warnings.push(warning);
+  process.on('warning', onWarn);
+  let proc;
+  try {
+    proc = procs.start({ cwd, command: 'node', args: ['-e', 'process.exit(0)'] });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  } finally {
+    process.removeListener('warning', onWarn);
+    if (proc) procs.stop(proc.id);
+  }
+  assert.deepEqual(warnings.filter((w) => w.code === 'DEP0190'), []);
+});
+
 test('procs arranca y detiene un proceso permitido', async () => {
   const cwd = await workspace();
   const procs = createProcManager({ allow: ['node'] });

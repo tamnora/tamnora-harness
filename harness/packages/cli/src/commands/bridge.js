@@ -11,7 +11,7 @@ import {
   tailLines,
   bridgeLogPath,
 } from '../lib/daemon.js';
-import { startTunnel, probeTailscale, resetTailscaleServe } from '../lib/tunnel.js';
+import { startTunnel, probeTailscale, stopTailscaleServe } from '../lib/tunnel.js';
 import { qrTerminal } from '../lib/qr.js';
 
 const OPTIONS = {
@@ -193,10 +193,10 @@ async function cmdStop() {
     return 0;
   }
   try {
-    await resetTailscaleServe();
+    await stopTailscaleServe();
     stopped.push('tailscale serve');
   } catch (error) {
-    console.log(`No pude ejecutar tailscale serve reset: ${error.message}`);
+    console.log(`No pude detener tailscale serve: ${error.message}`);
   }
   // Mata el supervisor si quedo vivo.
   if (state.pid && pidAlive(state.pid)) {

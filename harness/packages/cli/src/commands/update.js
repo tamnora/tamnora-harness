@@ -16,8 +16,15 @@ const OPTIONS = {
   help: { type: 'boolean', short: 'h' },
 };
 
+// Con `shell: true` (npm.cmd en Windows) Node concatena los args sin escapar
+// (warning DEP0190): se manda un unico comando con args internos ya validados.
+function npmSpawn(args, extra = {}) {
+  const [cmd, cmdArgs] = IS_WIN ? [[NPM, ...args].join(' '), []] : [NPM, args];
+  return spawnSync(cmd, cmdArgs, { windowsHide: true, shell: IS_WIN, timeout: 180000, ...extra });
+}
+
 function npm(args) {
-  return spawnSync(NPM, args, { encoding: 'utf8', windowsHide: true, shell: IS_WIN, timeout: 180000 });
+  return npmSpawn(args, { encoding: 'utf8' });
 }
 
 /** Version del paquete instalado globalmente (la que resuelve `npm ls -g`). */
@@ -78,6 +85,10 @@ export async function updateCommand(argv) {
   }
 
   const tag = typeof values.tag === 'string' && values.tag ? values.tag : 'latest';
+  if (!/^[\w.-]+$/.test(tag)) {
+    console.error(`Tag invalido: ${tag}`);
+    return 1;
+  }
   const spec = `${PACKAGE}@${tag}`;
   const version = readPackageVersion();
   console.log(`Version actual: ${version}`);
@@ -115,7 +126,7 @@ export async function updateCommand(argv) {
   }
 
   console.log(`Actualizando a ${spec}...`);
-  const result = spawnSync(NPM, ['i', '-g', spec], { stdio: 'inherit', windowsHide: true, shell: IS_WIN });
+  const result = npmSpawn(['i', '-g', spec], { stdio: 'inherit' });
   if (result.status !== 0) {
     console.error(`La actualizacion fallo. Proba a mano: npm i -g ${spec}`);
     if (wasRunning) restartServer(wasRunning);

@@ -71,14 +71,19 @@ function spawnTunnel(bin, args, opts = {}) {
   const parse = opts.parse || (() => ({ https: '', http: '' }));
   const timeoutMs = opts.timeoutMs || 90000;
   const label = opts.label || bin;
+  const useShell = process.platform === 'win32';
   return new Promise((resolve, reject) => {
     let child;
     try {
-      child = spawn(bin, args, {
+      // En Windows `npx` es un shim .cmd y exige shell; ahi se manda un unico
+      // comando (ver shellCommandLine): con array de args Node concatena sin
+      // escapar y emite el warning DEP0190.
+      const [cmd, cmdArgs] = useShell ? [shellCommandLine(bin, args), []] : [bin, args];
+      child = (opts.spawnImpl || spawn)(cmd, cmdArgs, {
         stdio: ['ignore', 'pipe', 'pipe'],
         windowsHide: true,
-        shell: process.platform === 'win32',
-        detached: process.platform !== 'win32',
+        shell: useShell,
+        detached: !useShell,
       });
     } catch (err) {
       reject(new Error(`no se pudo iniciar ${label}: ${err.message}`));
@@ -138,15 +143,29 @@ export function startTunnelmole(port, opts = {}) {
  * tailnet reenviando a loopback, asi que no hay exposicion publica y las
  * peticiones siguen siendo "locales" para el server. Proveedor recomendado.
  */
+// Con `shell: true` Node concatena los args sin escapar (warning DEP0190): se
+// arma un unico comando con args validados contra metacaracteres del shell.
+const SAFE_SHELL_ARG = /^[^&|<>^%!"\r\n]+$/;
+
+function shellCommandLine(bin, args) {
+  for (const arg of args) {
+    if (!SAFE_SHELL_ARG.test(String(arg))) {
+      throw new Error(`argumento no permitido para ${bin}: "${arg}"`);
+    }
+  }
+  return [bin, ...args].join(' ');
+}
+
 function runTailscale(args, opts = {}) {
   const timeoutMs = opts.timeoutMs || 15000;
   return new Promise((resolve, reject) => {
     let child;
     try {
-      child = spawn('tailscale', args, {
+      // `tailscale` es un ejecutable real (.exe en Windows): resuelve por PATH
+      // sin shell, que ademas evita el warning DEP0190 de Node.
+      child = (opts.spawnImpl || spawn)('tailscale', args, {
         stdio: ['ignore', 'pipe', 'pipe'],
         windowsHide: true,
-        shell: process.platform === 'win32',
       });
     } catch (err) {
       reject(err);
@@ -241,7 +260,7 @@ export async function startTailscaleServe(port, opts = {}) {
     pid: 0,
     child: null,
     probeUrl: `${url}/api/health`,
-    stop: () => runTailscale(['serve', 'reset']).catch(() => {}),
+    stop: () => stopTailscaleServe().catch(() => {}),
   };
 }
 
@@ -279,9 +298,13 @@ export async function probeTailscale() {
   return parseTailscaleStatus(stdout);
 }
 
-/** Quita toda la configuracion de `tailscale serve` de este nodo. */
-export function resetTailscaleServe() {
-  return runTailscale(['serve', 'reset'], { timeoutMs: 30000 });
+/**
+ * Apaga el handler `serve` de la consola (https 443) de forma puntual: un
+ * `serve reset` borraria tambien los otros handlers (p.ej. el preview en 8443).
+ */
+export function stopTailscaleServe(opts = {}) {
+  const httpsPort = Number(opts.httpsPort) || 443;
+  return runTailscale(['serve', `--https=${httpsPort}`, 'off'], { timeoutMs: 30000, spawnImpl: opts.spawnImpl });
 }
 
 /**
