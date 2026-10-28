@@ -108,6 +108,7 @@ async function runAgentSchedule(ctx, schedule) {
       maxTokens: ctx.effectiveMaxTokens?.() || 0,
       maxDurationMs: ctx.effectiveMaxDurationMs?.() || 0,
       maxOutputTokens: ctx.effectiveMaxOutputTokens?.() || 0,
+      promptCaching: ctx.effectivePromptCaching?.() ?? ctx.config.promptCaching === true,
       onEvent(event) {
         if (event.type === 'text') emit('text', { full: event.full });
         else if (event.type === 'reasoning') emit('reasoning', { full: event.full });

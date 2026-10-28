@@ -376,6 +376,24 @@ test('runAgent propaga maxOutputTokens al proveedor', async () => {
   assert.deepEqual(seen, [1234]);
 });
 
+test('runAgent propaga promptCaching al proveedor', async () => {
+  const seen = [];
+  const provider = {
+    async streamChat(_config, params) {
+      seen.push(params.promptCaching);
+      return { content: 'ok', reasoning: '', toolCalls: [] };
+    },
+  };
+  await runAgent({
+    provider,
+    config: {},
+    model: 'm',
+    messages: [{ role: 'user', content: 'x' }],
+    promptCaching: true,
+  });
+  assert.deepEqual(seen, [true]);
+});
+
 test('runAgent emite el ciclo de vida (run.start/end, tool.before/after)', async () => {
   const life = [];
   const provider = {

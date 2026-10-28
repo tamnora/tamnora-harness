@@ -181,6 +181,11 @@ export async function createTamnoraServer({
   const effectiveMaxDurationMs = () => settingNumber('maxDurationMs', config.maxDurationMs);
   const effectiveMaxOutputTokens = () => settingNumber('maxOutputTokens', config.maxOutputTokens);
   const effectiveStrictScope = () => store.getSetting('strictScope') === true;
+  const effectivePromptCaching = () => {
+    const stored = store.getSetting('promptCaching');
+    if (stored === null || stored === undefined) return config.promptCaching === true;
+    return stored === true;
+  };
   const MCP_MODES = new Set(['auto', 'eager', 'lazy']);
   const effectiveMcpMode = () => {
     const value = String(store.getSetting('mcpMode') ?? config.mcpMode ?? 'auto');
@@ -221,6 +226,7 @@ export async function createTamnoraServer({
     effectiveMaxDurationMs,
     effectiveMaxOutputTokens,
     effectiveStrictScope,
+    effectivePromptCaching,
     effectiveMcpMode,
     effectiveMcpPinned,
     mcpText,

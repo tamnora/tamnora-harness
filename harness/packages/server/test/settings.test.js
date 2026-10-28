@@ -199,15 +199,32 @@ test('guarda los límites del agente desde Ajustes', async () => {
     const res = await fetch(`${base}/api/settings`, {
       method: 'PUT',
       headers: json,
-      body: JSON.stringify({ maxRounds: 20, maxTokens: 50000, maxDurationMs: 600000 }),
+      body: JSON.stringify({
+        maxRounds: 20,
+        maxTokens: 50000,
+        maxDurationMs: 600000,
+        maxOutputTokens: 2048,
+        promptCaching: true,
+      }),
     });
     const data = await res.json();
     assert.equal(data.settings.maxRounds, 20);
     assert.equal(data.settings.maxTokens, 50000);
     assert.equal(data.settings.maxDurationMs, 600000);
+    assert.equal(data.settings.maxOutputTokens, 2048);
+    assert.equal(data.settings.promptCaching, true);
 
     const again = await (await fetch(`${base}/api/settings`)).json();
     assert.equal(again.settings.maxRounds, 20);
+    assert.equal(again.settings.maxOutputTokens, 2048);
+    assert.equal(again.settings.promptCaching, true);
+
+    const off = await fetch(`${base}/api/settings`, {
+      method: 'PUT',
+      headers: json,
+      body: JSON.stringify({ promptCaching: false }),
+    });
+    assert.equal((await off.json()).settings.promptCaching, false);
   } finally {
     await instance.close();
   }

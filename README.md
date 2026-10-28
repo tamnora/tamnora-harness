@@ -184,6 +184,8 @@ Los tres se renderizan en vivo y se reconstruyen al recargar la consola.
   server resume lo viejo y sigue con el resumen + lo reciente, sin borrar nada.
 - **`max_tokens` por ronda** (`maxOutputTokens`) y **prompt caching** opt-in
   (`promptCaching`, `cache_control` en Anthropic y `prompt_cache_key` en OpenAI).
+  Ambos se ajustan en la pestaña **Límites** de la consola o con `PUT /api/settings`
+  (no solo por `tamnora.json`).
 
 ### Hooks y plugins
 

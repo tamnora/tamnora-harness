@@ -117,7 +117,10 @@ pura en `core` para poder reusarla luego en CLI/TUI.
 - **Roadmap completo.**
 
 Pendiente menor de Fase 1: exponer `maxOutputTokens` y `promptCaching` en la
-pestaña *Límites* de la consola (hoy se setean por `tamnora.json`).
+pestaña *Límites* de la consola (hoy se setean por `tamnora.json`). — **resuelto**:
+ambos viven en la pestaña *Límites* (input numérico + checkbox) y en
+`PUT /api/settings`; `promptCaching` además se propaga a todos los canales (chat,
+Telegram, scheduler, subagentes) y al CLI.
 
 ---
 

@@ -122,7 +122,9 @@ import {
   closeSkillForm,
   importMcp,
   importSkill,
+  limitsCachingEl,
   limitsDurationEl,
+  limitsOutputEl,
   limitsRoundsEl,
   limitsTokensEl,
   mcpForm,
@@ -535,6 +537,8 @@ $('#limits-save')?.addEventListener('click', async () => {
     maxRounds: Math.max(0, Number(limitsRoundsEl?.value) || 0),
     maxTokens: Math.max(0, Number(limitsTokensEl?.value) || 0),
     maxDurationMs: Math.max(0, Math.round((Number(limitsDurationEl?.value) || 0) * 1000)),
+    maxOutputTokens: Math.max(0, Number(limitsOutputEl?.value) || 0),
+    promptCaching: Boolean(limitsCachingEl?.checked),
   };
   try {
     await api('/api/settings', { method: 'PUT', body });

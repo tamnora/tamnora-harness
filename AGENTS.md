@@ -295,7 +295,7 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
 |---|---|
 | `GET /api/health`, `GET /api/providers`, `GET /api/models?provider=` | estado, proveedores y modelos |
 | `PUT /api/providers/:id`, `DELETE`, `POST /api/providers/:id/test` | alta/baja/edicion y prueba |
-| `GET/PUT /api/settings` | provider/model activos y límites (`maxRounds`/`maxTokens`/`maxDurationMs`) |
+| `GET/PUT /api/settings` | provider/model activos y límites (`maxRounds`/`maxTokens`/`maxDurationMs`/`maxOutputTokens`) y `promptCaching` |
 | `GET/POST /api/sessions`, `GET/DELETE /api/sessions/:id` | sesiones + mensajes (`POST` acepta `cwd`) |
 | `POST /api/sessions/:id/truncate` | borra desde `fromId` (editar/regenerar/borrar en la consola) |
 | `POST /api/sessions/:id/summary` | resumen en texto **sin** tocar el historial (`/resumen`; `/audioresumen` lo reproduce) |
@@ -491,8 +491,9 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
   `maxDurationMs` (`stopReason: 'budget'`). Al cortar, una **ronda final** sin tools
   pide un resumen (`wrappedUp: true`) para no quedar sin respuesta. La consola ofrece
   el boton **Continuar** (`continuable` en el evento `done`); en TUI/Telegram se
-  responde "continua". `maxRounds`/`maxTokens`/`maxDurationMs` se pueden fijar en
-  `tamnora.json` o persistir desde `PUT /api/settings`.
+  responde "continua". `maxRounds`/`maxTokens`/`maxDurationMs`/`maxOutputTokens` se
+  pueden fijar en `tamnora.json` o persistir desde `PUT /api/settings` (pestaña
+  **Límites** de la consola, donde también vive `promptCaching`).
 
 ### Memoria y reglas por path
 

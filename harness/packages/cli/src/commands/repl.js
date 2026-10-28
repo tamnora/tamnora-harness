@@ -166,6 +166,7 @@ export async function replCommand(argv) {
         maxTokens: config.maxTokens,
         maxDurationMs: config.maxDurationMs,
         maxOutputTokens: config.maxOutputTokens,
+        promptCaching: config.promptCaching === true,
         tools: toolDefs,
         execute,
         onEvent: printer.onEvent,

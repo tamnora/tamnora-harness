@@ -119,6 +119,7 @@ export async function runCommand(argv) {
       maxTokens: config.maxTokens,
       maxDurationMs: config.maxDurationMs,
       maxOutputTokens: config.maxOutputTokens,
+      promptCaching: config.promptCaching === true,
       signal: controller.signal,
       tools: toolDefs,
       execute,

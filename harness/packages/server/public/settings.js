@@ -241,6 +241,8 @@ export function activateAjustesPanel(name) {
 export const limitsRoundsEl = $('#limits-rounds');
 export const limitsTokensEl = $('#limits-tokens');
 export const limitsDurationEl = $('#limits-duration');
+export const limitsOutputEl = $('#limits-output');
+export const limitsCachingEl = $('#limits-caching');
 
 export async function refreshLimits() {
   const data = await api('/api/settings').catch(() => null);
@@ -249,6 +251,8 @@ export async function refreshLimits() {
   if (limitsRoundsEl) limitsRoundsEl.value = settings.maxRounds ?? 0;
   if (limitsTokensEl) limitsTokensEl.value = settings.maxTokens ?? 0;
   if (limitsDurationEl) limitsDurationEl.value = Math.round((settings.maxDurationMs ?? 0) / 1000);
+  if (limitsOutputEl) limitsOutputEl.value = settings.maxOutputTokens ?? 0;
+  if (limitsCachingEl) limitsCachingEl.checked = settings.promptCaching === true;
 }
 
 export function setStatus(node, text, cls = '') {

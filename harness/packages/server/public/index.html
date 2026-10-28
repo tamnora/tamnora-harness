@@ -947,6 +947,12 @@
           <label class="field"><span>presupuesto de tiempo en segundos (0 = sin límite)</span>
             <input id="limits-duration" type="number" min="0" step="1" placeholder="0" />
           </label>
+          <label class="field"><span>máximo de tokens de salida por respuesta (0 = default del proveedor)</span>
+            <input id="limits-output" type="number" min="0" step="256" placeholder="0" />
+          </label>
+          <label class="check" title="reusa el prompt procesado entre rondas: ahorra costo y latencia en conversaciones largas (según el proveedor)">
+            <input id="limits-caching" type="checkbox" /> prompt caching
+          </label>
           <div class="row">
             <button id="limits-save" class="btn primary" type="button">guardar</button>
             <span id="limits-msg" class="summary"></span>

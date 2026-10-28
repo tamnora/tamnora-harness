@@ -321,6 +321,12 @@ daily 09:00       # todos los días a las 9
                   <li><strong><code class="inline">max_tokens</code> por ronda</strong> (<code class="inline">maxOutputTokens</code>): limitá la salida de cada respuesta.</li>
                   <li><strong>Prompt caching</strong> opt-in (<code class="inline">promptCaching</code>): <code class="inline">cache_control</code> en Anthropic y <code class="inline">prompt_cache_key</code> en OpenAI.</li>
                 </ul>
+                <p>
+                  Los topes (<code class="inline">maxRounds</code>, <code class="inline">maxTokens</code>,
+                  <code class="inline">maxDurationMs</code>, <code class="inline">maxOutputTokens</code>) y el
+                  prompt caching se ajustan en la pestaña <strong>Límites</strong> de la consola o con
+                  <code class="inline">PUT /api/settings</code>; el config de arriba es el default.
+                </p>
                 <pre class="code"><code data-lang="json">{
   "skills": { "mode": "lazy" },
   "compact": { "enabled": true, "threshold": 0.75, "keepLast": 8 },

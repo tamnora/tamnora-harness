@@ -118,6 +118,7 @@ export function createSubagentTool(ctx, options) {
         signal,
         maxRounds: ctx.config.agents?.maxRounds ?? 6,
         maxOutputTokens: ctx.config.agents?.maxOutputTokens ?? ctx.config.maxOutputTokens ?? 0,
+        promptCaching: ctx.effectivePromptCaching?.() ?? ctx.config.promptCaching === true,
         onEvent(event) {
           if (event.type === 'text') emit('text', { full: event.full, agentId }, agentId);
           else if (event.type === 'reasoning') emit('reasoning', { full: event.full, agentId }, agentId);

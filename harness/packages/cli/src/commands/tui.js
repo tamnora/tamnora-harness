@@ -101,6 +101,7 @@ export async function tuiCommand(argv) {
     maxTokens: config.maxTokens,
     maxDurationMs: config.maxDurationMs,
     maxOutputTokens: config.maxOutputTokens,
+    promptCaching: config.promptCaching === true,
     toolOptions: {
       root: cwd,
       enabled: enabledFor(mode),
