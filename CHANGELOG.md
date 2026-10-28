@@ -5,6 +5,12 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [0.23.1] - 2026-10-28
+
+### Cambios
+
+- fix(spawn): evita el warning DEP0190 y hace puntual el stop del bridge
+
 ## [0.23.0] - 2026-10-28
 
 ### Cambios
