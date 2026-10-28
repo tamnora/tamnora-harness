@@ -18,3 +18,15 @@ export function matchModel(query, model) {
 export function filterModels(query, models) {
   return Array.isArray(models) ? models.filter((m) => matchModel(query, m)) : [];
 }
+
+/**
+ * Aplica la seleccion guardada a un catalogo. Sin seleccion devuelve todo.
+ * Espeja `selectVisibleModels` del core para poder recalcular en el cliente sin
+ * volver a pedir el catalogo (591 KB) cada vez que cambia de pestaña.
+ */
+export function pickVisible(catalog, selected) {
+  if (!Array.isArray(catalog) || !catalog.length) return [];
+  if (!Array.isArray(selected) || !selected.length) return catalog;
+  const wanted = new Set(selected.map(String));
+  return catalog.filter((m) => wanted.has(String(m?.id)));
+}

@@ -14,6 +14,13 @@ export const state = {
   streaming: false,
   providers: [],
   active: { provider: '', model: '' },
+  // Catalogo de modelos del proveedor y su seleccion. Se cachea porque el
+  // catalogo son cientos de modelos (~591 KB) y `loadModels` corre en cada
+  // cambio de pestana: refetchearlo hacia parpadear la consola.
+  modelCatalog: [],
+  modelCatalogProvider: null,
+  modelSignature: null,
+  visibleModels: [],
   pendingInput: null,
   permissionCards: new Map(),
   questionCards: new Map(),

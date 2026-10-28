@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { matchModel, filterModels } from '../public/modelsQuery.js';
+import { matchModel, filterModels, pickVisible } from '../public/modelsQuery.js';
 
 const CATALOG = [
   { id: 'z-ai/glm-5.3', label: 'Z.ai: GLM 5.3' },
@@ -54,4 +54,23 @@ test('filterModels: no-array o ausente → []', () => {
   assert.deepEqual(filterModels('x', null), []);
   assert.deepEqual(filterModels('x', undefined), []);
   assert.deepEqual(filterModels('x', 'no soy una lista'), []);
+});
+
+test('pickVisible: sin seleccion devuelve el catalogo entero', () => {
+  assert.deepEqual(pickVisible(CATALOG, []), CATALOG);
+  assert.deepEqual(pickVisible(CATALOG, null), CATALOG);
+  assert.deepEqual(pickVisible(CATALOG, undefined), CATALOG);
+});
+
+test('pickVisible: acota a los ids seleccionados, en orden del catalogo', () => {
+  const ids = pickVisible(CATALOG, ['anthropic/claude-haiku-5.5', 'z-ai/glm-5.3']).map((m) => m.id);
+  assert.deepEqual(ids, ['z-ai/glm-5.3', 'anthropic/claude-haiku-5.5']);
+  // ids que ya no estan en el catalogo se ignoran sin romper
+  assert.deepEqual(pickVisible(CATALOG, ['z-ai/glm-5.3', 'no/existe']).map((m) => m.id), ['z-ai/glm-5.3']);
+});
+
+test('pickVisible: catalogo vacio o no-array → []', () => {
+  assert.deepEqual(pickVisible([], ['a']), []);
+  assert.deepEqual(pickVisible(null, ['a']), []);
+  assert.deepEqual(pickVisible(undefined, ['a']), []);
 });

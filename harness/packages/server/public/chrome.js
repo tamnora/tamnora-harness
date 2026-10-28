@@ -12,6 +12,7 @@ import {
 import { basename, chatInput, scheduleScrollNav, sendMessage } from './chat.js';
 import { $, api, clear, el, state, storage } from './core.js';
 import { refreshExplorerMode } from './explorer.js';
+import { pickVisible } from './modelsQuery.js';
 import { activateSession, registerSession } from './sessions.js';
 import {
   activateAjustesPanel,
@@ -531,52 +532,83 @@ export async function applySessionAgent(record) {
   renderModelPill();
 }
 
-export async function loadModels({ save = false, prefer = null } = {}) {
+/** Firma de la lista dibujada: si no cambia, no hay que repintar el select. */
+function modelsSignature(shown) {
+  return shown.map((m) => `${m.id}\u0000${m.label ?? ''}\u0000${m.vision ? 1 : 0}\u0000${m.context ?? ''}`).join('\u0001');
+}
+
+/**
+ * Carga el catalogo del proveedor y dibuja el select.
+ *
+ * `force` vuelve a pedirlo al server; sin el se reusa el de `state` (son ~374
+ * modelos / 591 KB, y esto corre en cada cambio de pestana: refetchearlo hacia
+ * parpadear la consola).
+ */
+export async function loadModels({ save = false, prefer = null, force = false } = {}) {
   const provider = providerSelect.value;
+  const cached = !force && state.modelCatalogProvider === provider && state.modelCatalog?.length;
   modelSelect.disabled = true;
-  const data = await api(`/api/models?provider=${encodeURIComponent(provider)}`).catch((error) => ({
-    models: [],
-    error: error.message,
-  }));
-  const catalog = data?.models ?? [];
-  const models = data?.visible ?? catalog;
-  state.modelCatalog = catalog;
-  state.visibleModels = data?.visibleModels ?? [];
-  clear(modelSelect);
+  try {
+    if (!cached) {
+      const data = await api(`/api/models?provider=${encodeURIComponent(provider)}`).catch((error) => ({
+        models: [],
+        error: error.message,
+      }));
+      state.modelCatalog = data?.models ?? [];
+      state.visibleModels = data?.visibleModels ?? [];
+      state.modelCatalogProvider = provider;
+      if (!state.modelCatalog.length) {
+        clear(modelSelect);
+        const option = document.createElement('option');
+        option.value = '';
+        option.textContent = data?.error ? `sin modelos - ${data.error}` : 'sin modelos (configura el proveedor)';
+        modelSelect.appendChild(option);
+        return;
+      }
+    }
 
-  if (!models.length) {
-    const option = document.createElement('option');
-    option.value = '';
-    option.textContent = data?.error ? `sin modelos — ${data.error}` : 'sin modelos (configurá el proveedor)';
-    modelSelect.appendChild(option);
-    updateStatus();
-    renderTokens();
-    return;
-  }
+    const catalog = state.modelCatalog;
+    const models = pickVisible(catalog, state.visibleModels);
+    const activeModel = prefer || state.active.model;
+    // Si el modelo activo quedo fuera de la seleccion, lo mostramos igual para no
+    // cambiarlo en silencio: sigue siendo el usado aunque no este tildado.
+    const hidden = activeModel && catalog.some((m) => m.id === activeModel) && !models.some((m) => m.id === activeModel);
+    const shown = hidden ? [catalog.find((m) => m.id === activeModel), ...models] : models;
+    if (!shown.length) {
+      clear(modelSelect);
+      const option = document.createElement('option');
+      option.value = '';
+      option.textContent = 'sin modelos (configura el proveedor)';
+      modelSelect.appendChild(option);
+      return;
+    }
 
-  const activeModel = prefer || state.active.model;
-  // Si el modelo activo quedó fuera de la selección, lo mostramos igual para no
-  // cambiarlo en silencio: sigue siendo el usado aunque no esté tildado.
-  const hidden = activeModel && catalog.some((m) => m.id === activeModel) && !models.some((m) => m.id === activeModel);
-  const shown = hidden ? [catalog.find((m) => m.id === activeModel), ...models] : models;
-  for (const model of shown) {
-    const option = document.createElement('option');
-    option.value = model.id;
-    option.textContent = model.label && model.label !== model.id ? model.label : model.id;
-    if (model.vision) option.textContent += ' · visión';
-    if (model.context) option.dataset.context = String(model.context);
-    modelSelect.appendChild(option);
+    // Repintar el select con cientos de opciones es lo que se ve como parpadeo:
+    // solo se hace cuando la lista realmente cambio.
+    const signature = modelsSignature(shown);
+    if (signature !== state.modelSignature) {
+      state.modelSignature = signature;
+      clear(modelSelect);
+      for (const model of shown) {
+        const option = document.createElement('option');
+        option.value = model.id;
+        option.textContent = model.label && model.label !== model.id ? model.label : model.id;
+        if (model.vision) option.textContent += ' - vision';
+        if (model.context) option.dataset.context = String(model.context);
+        modelSelect.appendChild(option);
+      }
+    }
+
+    const wanted = prefer || state.active.model;
+    if (wanted && shown.some((m) => m.id === wanted)) {
+      modelSelect.value = wanted;
+    } else {
+      modelSelect.value = models[0].id;
+      if (save) await saveSettings({ model: modelSelect.value });
+    }
+  } finally {
+    modelSelect.disabled = false;
   }
-  const wanted = prefer || state.active.model;
-  if (wanted && shown.some((m) => m.id === wanted)) {
-    modelSelect.value = wanted;
-  } else {
-    modelSelect.value = models[0].id;
-    if (save) await saveSettings({ model: modelSelect.value });
-  }
-  modelSelect.disabled = false;
-  updateStatus();
-  renderTokens();
 }
 
 /* --- folder picker -------------------------------------------------------- */

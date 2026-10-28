@@ -93,7 +93,7 @@ export function renderProviderList() {
 
 export async function useProvider(id) {
   providerSelect.value = id;
-  await loadModels({ save: false });
+  await loadModels({ save: false, force: true });
   await persistAgent({ provider: id, model: modelSelect.value || undefined });
   await refreshProviders();
 }
@@ -135,7 +135,7 @@ export async function submitProvider(event) {
     await api(`/api/providers/${encodeURIComponent(id)}`, { method: 'PUT', body });
     closeProviderForm();
     await refreshProviders();
-    await loadModels();
+    await loadModels({ force: true });
   } catch (error) {
     setProviderStatus(error.message, 'err');
   }
@@ -144,7 +144,7 @@ export async function submitProvider(event) {
 export async function removeProvider(id) {
   await deleteEntity(`/api/providers/${encodeURIComponent(id)}`, {
     confirmText: `¿Borrar la configuración de "${id}"?`,
-    after: loadModels,
+    after: () => loadModels({ force: true }),
     refresh: refreshProviders,
   });
 }
@@ -165,7 +165,7 @@ export async function testProvider() {
     $('#pf-models').value = ids.join(', ');
     note = ' · modelos autocompletados';
   }
-  if (id === state.active.provider) await loadModels();
+  if (id === state.active.provider) await loadModels({ force: true });
   setProviderStatus(`ok · ${out.count} modelos (${out.source})${note}`, 'ok');
 }
 

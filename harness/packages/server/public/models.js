@@ -121,6 +121,9 @@ export async function saveModelPicker() {
     await api(`/api/providers/${encodeURIComponent(provider)}`, { method: 'PUT', body: { visibleModels } });
     setModelStatus('guardado', 'ok');
     $('#model-modal')?.close();
+    // La seleccion ya la tenemos aca: se aplica al estado y se repinta sin
+    // volver a pedir el catalogo (591 KB) al server.
+    state.visibleModels = visibleModels;
     await loadModels();
   } catch (error) {
     setModelStatus(error?.message ?? 'no se pudo guardar', 'err');
