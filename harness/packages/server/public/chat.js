@@ -103,6 +103,16 @@ export const panesEl = $('#panes');
 export const tabbarEl = $('#tabbar');
 export const chatForm = $('#chat-form');
 export const chatInput = $('#chat-input');
+
+/**
+ * Ajusta el alto del textarea al contenido: crece hacia arriba a medida que se
+ * escribe, hasta el `max-height` del CSS (donde pasa a scrollear por dentro).
+ * Hay que llamarlo tambien al vaciarlo por codigo, o quedaria alto y vacio.
+ */
+export function autoGrowChatInput() {
+  chatInput.style.height = 'auto';
+  chatInput.style.height = `${chatInput.scrollHeight}px`;
+}
 export const submitBtn = chatForm.querySelector('button[type="submit"]');
 export const stopBtn = $('#stop-btn');
 export const interruptBtn = $('#interrupt-btn');
@@ -305,6 +315,7 @@ export async function regenerate(message) {
   await api(`/api/sessions/${id}/truncate`, { method: 'POST', body: { fromId: lastUser.id } }).catch(() => {});
   await reloadPane(id);
   chatInput.value = userText(lastUser.content);
+  autoGrowChatInput();
   await sendMessage();
 }
 
@@ -338,6 +349,7 @@ export async function undoTurn(message) {
 
 export function editMessage(message) {  const id = messageId(message);
   chatInput.value = message.textEl.textContent;
+  autoGrowChatInput();
   chatInput.focus();
   state.pendingEdit = id ? { fromId: id } : null;
 }
@@ -753,6 +765,7 @@ export function addContinueButton(turn, data) {
   btn.addEventListener('click', () => {
     if (state.panes.get(turn.sessionKey)?.working) return;
     chatInput.value = 'Continuá donde quedaste.';
+    autoGrowChatInput();
     sendMessage();
   });
   turn.assistant().tools.appendChild(btn);
@@ -1195,6 +1208,7 @@ export async function sendMessage() {
     chatInput.value = '';
     state.attachments = [];
     renderAttachments();
+    autoGrowChatInput();
     if (command) runShell(command);
     return;
   }
@@ -1224,6 +1238,7 @@ export async function sendMessage() {
     chatInput.value = '';
     state.attachments = [];
     renderAttachments();
+    autoGrowChatInput();
     syncInterruptBtn();
     return;
   }
@@ -1240,6 +1255,7 @@ export async function sendMessage() {
   chatInput.value = '';
   state.attachments = [];
   renderAttachments();
+  autoGrowChatInput();
   await startTurn(state.sessionId, activePane, input, images);
 }
 
@@ -1275,6 +1291,7 @@ export function sendInterrupt() {
   chatInput.value = '';
   state.attachments = [];
   renderAttachments();
+  autoGrowChatInput();
   syncInterruptBtn();
   interruptAndSend(state.sessionId, input, images);
 }

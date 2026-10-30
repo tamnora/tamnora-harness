@@ -3,6 +3,7 @@ import {
   activePane,
   addCompactCard,
   addMessage,
+  autoGrowChatInput,
   basename,
   chatInput,
   finishCompactCard,
@@ -398,6 +399,7 @@ export function handleSlashKey(event) {
 export function onChatInputChanged() {
   slashIndex = 0;
   updateSlashMenu();
+  autoGrowChatInput();
   syncInterruptBtn();
 }
 
