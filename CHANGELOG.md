@@ -5,6 +5,13 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [0.24.2] - 2026-10-30
+
+### Cambios
+
+- feat(consola): el input del chat crece hacia arriba al escribir
+- feat: botón para volver al chat desde las demás páginas
+
 ## [0.24.1] - 2026-10-28
 
 ### Cambios
