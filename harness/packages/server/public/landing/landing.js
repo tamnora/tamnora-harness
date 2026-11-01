@@ -11,15 +11,17 @@ const forgot = document.getElementById('forgot');
 const enterDirect = document.getElementById('enter-direct');
 const themeToggle = document.getElementById('theme-toggle');
 
-themeToggle.addEventListener('click', () => {
-  const next = nextTheme(document.documentElement.dataset.theme);
-  document.documentElement.dataset.theme = next;
-  try {
-    localStorage.setItem('tamnora-console-theme', next);
-  } catch {
-    // storage unavailable
-  }
-});
+if (themeToggle) {
+  themeToggle.addEventListener('click', () => {
+    const next = nextTheme(document.documentElement.dataset.theme);
+    document.documentElement.dataset.theme = next;
+    try {
+      localStorage.setItem('tamnora-console-theme', next);
+    } catch {
+      // storage unavailable
+    }
+  });
+}
 
 function showToast(text) {
   toast.textContent = text;
