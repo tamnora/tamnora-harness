@@ -12,10 +12,14 @@ export const THEMES = [
   { id: 'solarized-dark', label: 'Solarized oscuro', scheme: 'dark', metaColor: '#002b36' },
   { id: 'bosque', label: 'Bosque', scheme: 'light', metaColor: '#f2f4ec' },
   { id: 'vino', label: 'Vino', scheme: 'light', metaColor: '#f7eeee' },
+  { id: 'arena', label: 'Arena', scheme: 'light', metaColor: '#f6efdd' },
+  { id: 'hielo', label: 'Hielo', scheme: 'light', metaColor: '#edf3f7' },
   { id: 'vercel', label: 'Vercel', scheme: 'dark', metaColor: '#000000' },
   { id: 'dark-plus', label: 'Dark+', scheme: 'dark', metaColor: '#1e1e1e' },
   { id: 'github', label: 'GitHub', scheme: 'light', metaColor: '#ffffff' },
   { id: 'github-dark', label: 'GitHub oscuro', scheme: 'dark', metaColor: '#0d1117' },
+  { id: 'mocha', label: 'Mocha', scheme: 'dark', metaColor: '#211912' },
+  { id: 'ebano', label: 'Ébano', scheme: 'dark', metaColor: '#14191f' },
 ];
 
 export const FONT_PRESETS = [

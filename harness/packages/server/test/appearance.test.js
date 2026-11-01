@@ -79,10 +79,14 @@ test('la validacion del server coincide con el registro del cliente', () => {
       'solarized-dark',
       'bosque',
       'vino',
+      'arena',
+      'hielo',
       'vercel',
       'dark-plus',
       'github',
       'github-dark',
+      'mocha',
+      'ebano',
     ].sort()
   );
   assert.equal(resolveThemeId('solarized-dark'), 'solarized-dark');

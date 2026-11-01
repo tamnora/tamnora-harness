@@ -11,10 +11,14 @@ export const THEME_IDS = [
   'solarized-dark',
   'bosque',
   'vino',
+  'arena',
+  'hielo',
   'vercel',
   'dark-plus',
   'github',
   'github-dark',
+  'mocha',
+  'ebano',
 ];
 
 export const FONT_IDS = ['clasico', 'sistema', 'plex', 'inter', 'jetbrains', 'fira', 'source'];

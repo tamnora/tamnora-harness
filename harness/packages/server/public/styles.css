@@ -490,6 +490,154 @@ html[data-theme='github-dark'] {
   --tok-punct: #c9d1d9;
 }
 
+html[data-theme='arena'] {
+  color-scheme: light;
+  --bg: #f6efdd;
+  --panel: rgba(250, 245, 232, 0.78);
+  --rail: rgba(238, 229, 209, 0.72);
+  --theirs: #ebe1c8;
+  --mine: #9c5c22;
+  --mine-soft: rgba(156, 92, 34, 0.12);
+  --text: #2c2419;
+  --muted: #6b5c42;
+  --border: rgba(44, 36, 25, 0.16);
+  --danger: #a2351f;
+  --accent: #9c5c22;
+  --accent-dark: #7e4718;
+  --accent-soft: rgba(156, 92, 34, 0.12);
+  --ok: #4f6b3e;
+  --warn: #8a5a00;
+  --info: #35608f;
+  --live: #2b8a55;
+  --danger-soft: rgba(162, 53, 31, 0.12);
+  --ok-soft: rgba(79, 107, 62, 0.14);
+  --warn-soft: rgba(138, 90, 0, 0.12);
+  --info-soft: rgba(53, 96, 143, 0.12);
+  --muted-soft: rgba(107, 92, 66, 0.12);
+  --solid: #fbf6e8;
+  --primary-fg: #fdf8ec;
+  --page-bg: #f6efdd;
+  --tok-comment: #77684c;
+  --tok-string: #7a4a2c;
+  --tok-number: #8a5a00;
+  --tok-keyword: #a3341f;
+  --tok-tag: #a3341f;
+  --tok-attr: #4f6b46;
+  --tok-selector: #8a5a00;
+  --tok-punct: #77684c;
+}
+
+html[data-theme='hielo'] {
+  color-scheme: light;
+  --bg: #edf3f7;
+  --panel: rgba(240, 246, 250, 0.78);
+  --rail: rgba(222, 232, 240, 0.72);
+  --theirs: #dae6ee;
+  --mine: #2b6a8c;
+  --mine-soft: rgba(43, 106, 140, 0.12);
+  --text: #1c2a35;
+  --muted: #51626e;
+  --border: rgba(28, 42, 53, 0.16);
+  --danger: #a2352f;
+  --accent: #2b6a8c;
+  --accent-dark: #1f5470;
+  --accent-soft: rgba(43, 106, 140, 0.12);
+  --ok: #3f6b4a;
+  --warn: #856100;
+  --info: #2f5f9e;
+  --live: #1f8a63;
+  --danger-soft: rgba(162, 53, 47, 0.12);
+  --ok-soft: rgba(63, 107, 74, 0.14);
+  --warn-soft: rgba(133, 97, 0, 0.12);
+  --info-soft: rgba(47, 95, 158, 0.12);
+  --muted-soft: rgba(81, 98, 110, 0.12);
+  --solid: #f4f9fc;
+  --primary-fg: #f2f8fc;
+  --page-bg: #edf3f7;
+  --tok-comment: #5b6c78;
+  --tok-string: #2e6b52;
+  --tok-number: #8a5f1e;
+  --tok-keyword: #a33f2c;
+  --tok-tag: #a33f2c;
+  --tok-attr: #35658f;
+  --tok-selector: #7a5c00;
+  --tok-punct: #5b6c78;
+}
+
+html[data-theme='mocha'] {
+  color-scheme: dark;
+  --bg: #211912;
+  --panel: rgba(36, 28, 19, 0.88);
+  --rail: rgba(28, 22, 14, 0.85);
+  --theirs: #2d2318;
+  --mine: #e0a878;
+  --mine-soft: rgba(224, 168, 120, 0.14);
+  --text: #f0e5d2;
+  --muted: #b3a288;
+  --border: rgba(240, 229, 210, 0.14);
+  --danger: #e58268;
+  --accent: #e0a878;
+  --accent-dark: #c98d5f;
+  --accent-soft: rgba(224, 168, 120, 0.18);
+  --ok: #9dbb7d;
+  --warn: #d9a441;
+  --info: #7fa8dc;
+  --live: #3fbd85;
+  --danger-soft: rgba(229, 130, 104, 0.16);
+  --ok-soft: rgba(157, 187, 125, 0.16);
+  --warn-soft: rgba(217, 164, 65, 0.16);
+  --info-soft: rgba(127, 168, 220, 0.16);
+  --muted-soft: rgba(179, 162, 136, 0.14);
+  --solid: #2a2014;
+  --primary-fg: #211912;
+  --page-bg: #211912;
+  --tok-comment: #9c8a70;
+  --tok-string: #c9a87a;
+  --tok-number: #e0a05c;
+  --tok-keyword: #e0895f;
+  --tok-tag: #e0895f;
+  --tok-attr: #a3b981;
+  --tok-selector: #d9a441;
+  --tok-punct: #a8977c;
+}
+
+html[data-theme='ebano'] {
+  color-scheme: dark;
+  --bg: #14191f;
+  --panel: rgba(21, 27, 34, 0.88);
+  --rail: rgba(16, 21, 27, 0.85);
+  --theirs: #1c242c;
+  --mine: #6fa8c9;
+  --mine-soft: rgba(111, 168, 201, 0.14);
+  --text: #e3ebf2;
+  --muted: #93a2ae;
+  --border: rgba(227, 235, 242, 0.14);
+  --danger: #e0736c;
+  --accent: #6fa8c9;
+  --accent-dark: #5489a7;
+  --accent-soft: rgba(111, 168, 201, 0.18);
+  --ok: #85bd8c;
+  --warn: #d6ac5c;
+  --info: #7fa9e0;
+  --live: #3cbf8f;
+  --danger-soft: rgba(224, 115, 108, 0.16);
+  --ok-soft: rgba(133, 189, 140, 0.16);
+  --warn-soft: rgba(214, 172, 92, 0.16);
+  --info-soft: rgba(127, 169, 224, 0.16);
+  --muted-soft: rgba(147, 162, 174, 0.14);
+  --solid: #1a2129;
+  --primary-fg: #10161c;
+  --page-bg: #14191f;
+  --tok-comment: #8c98a3;
+  --tok-string: #8fbf9e;
+  --tok-number: #d6b072;
+  --tok-keyword: #e08573;
+  --tok-tag: #e08573;
+  --tok-attr: #77b39a;
+  --tok-selector: #d6ac5c;
+  --tok-punct: #8c98a3;
+}
+
 /* ajustes: apariencia (tema + tipografía + tamaño) ------------------------ */
 .theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
 .theme-swatch {
