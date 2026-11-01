@@ -5,6 +5,20 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [0.25.0] - 2026-11-01
+
+### Cambios
+
+- chore: logo oscuro ajustado
+- feat(server): comandos /serverreload y /bridgereload
+- feat(temas): Arena, Hielo, Mocha y Ebano, y boton de tema en el login
+- feat(consola): pie mas claro: controles a la derecha y statusbar con jerarquia
+- fix(landing): el login se rompia al faltar el boton de tema
+- feat: ajustar estilos de logo y eliminar elementos innecesarios en la landing
+- feat: seguridad, ajustes, temas y accesibilidad de la consola
+- feat: iconos y logos nuevos de la consola
+- fix(test): el parser de ciclos de la consola entiende templates anidados
+
 ## [0.24.2] - 2026-10-30
 
 ### Cambios
