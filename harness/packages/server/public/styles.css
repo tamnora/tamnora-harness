@@ -567,8 +567,8 @@ pre, code, kbd, samp { font-family: var(--mono); }
   gap: 9px;
 }
 .brand .logo {
-  width: 26px;
-  height: 26px;
+  width: 36px;
+  height: 36px;
   border-radius: 7px;
   display: flex;
   align-items: center;
@@ -1446,6 +1446,7 @@ details.reasoning .body { color: var(--muted); white-space: pre-wrap; margin-top
 .composer.dragging { outline: 1px dashed var(--accent); outline-offset: -4px; }
 .composer-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .composer-row { display: flex; align-items: flex-end; gap: 8px; }
+.composer-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 .ctrl-wrap { position: relative; display: inline-flex; }
 .ctrl-pill {
   display: inline-flex;
@@ -2341,19 +2342,43 @@ dialog.file-modal.preview-maximized {
     border: 1px solid var(--accent);
     box-shadow: 0 0 0 4px var(--accent-soft);
   }
-  .ctrl-pill {
+  /* Carpeta y modo comparten una sola fila: se ajustan y truncan con elipsis
+     en vez de apilarse y comerse dos renglones del chat. */
+  .composer-top {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .composer-top .ctrl-wrap,
+  .composer-top .ctrl-pill {
+    flex: 0 1 auto;
+    min-width: 0;
     max-width: 46vw;
+  }
+  .composer-top .ctrl-wrap > .ctrl-pill {
+    flex: 1 1 auto;
+    max-width: 100%;
   }
   .model-pill {
+    min-width: 0;
     max-width: 46vw;
+    margin-left: 0;
+  }
+  /* Enviar/detener quedan pegados a la derecha aunque la fila haga wrap. */
+  .composer-actions {
     margin-left: auto;
   }
+  .ctrl-pill { min-height: 40px; }
+  .add-btn, .send-btn, .btn.icon { min-width: 40px; min-height: 40px; }
   .composer-status {
     flex-wrap: wrap;
     gap: 4px 10px;
   }
   .composer-status .spacer {
     display: none;
+  }
+  /* Sin el spacer el medidor de contexto se pegaba al estado del run. */
+  #sb-context {
+    margin-left: auto;
   }
   /* MCP / skills / proveedores / procesos: el titulo se apretaba contra los
      botones y la descripcion quedaba cortada. Pasamos las acciones a su propia

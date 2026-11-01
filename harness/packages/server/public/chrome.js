@@ -453,7 +453,7 @@ export function renderTokens() {
     node.textContent = `contexto ${pct}% · ${formatK(used)}/${formatK(context)}`;
     if (wrap) wrap.className = `ctx ${tone}`;
   } else if (context) {
-    node.textContent = `contexto — · ${formatK(context)}`;
+    node.textContent = `contexto —/${formatK(context)}`;
     if (wrap) wrap.className = 'ctx muted';
   } else {
     node.textContent = `tokens ${formatK(total)}`;
