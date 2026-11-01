@@ -422,10 +422,10 @@
       .logo { display: flex; align-items: center; gap: 13px; text-decoration: none; color: var(--ink); }
 
       .logo-mark {
-        width: 39px;
-        height: 39px;
-        border: 1px solid var(--border-strong);
-        border-radius: 11px;
+        width: 45px;
+        height: 45px;
+        /* border: 1px solid var(--border-strong); */
+        /* border-radius: 11px; */
         display: grid;
         place-items: center;
         overflow: hidden;
@@ -445,7 +445,8 @@
       .logo-text small {
         display: block;
         margin-top: 2px;
-        font: 500 8px var(--mono);
+        padding-left: 5px;
+        font: 500 9px var(--mono);
         letter-spacing: 0.24em;
         color: var(--hint);
         text-transform: uppercase;
@@ -492,7 +493,7 @@
         grid-template-columns: 1.08fr 0.92fr;
         align-items: center;
         gap: 70px;
-        padding: 42px 0 80px;
+        padding: 42px 0 40px;
       }
 
       .kicker {
@@ -727,25 +728,12 @@
           </div>
         </a>
 
-        <nav>
-          <a href="#inicio">Inicio</a>
-          <a href="#caracteristicas">Características</a>
-          <button type="button" id="theme-toggle" class="nav-icon" title="cambiar tema" aria-label="cambiar tema">
-            <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="4" />
-              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-            </svg>
-            <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-            </svg>
-          </button>
-          <a href="#acceso" class="nav-login">Ingresar</a>
-        </nav>
+      
       </header>
 
       <main class="hero" id="inicio">
         <section>
-          <div class="kicker">Harness de agentes IA</div>
+          <!-- <div class="kicker">Harness de agentes IA</div> -->
 
           <h1>Tamnora<br /><span>Harness</span></h1>
 
@@ -755,37 +743,8 @@
             navegador headless, narra su progreso y hace trazable cada corrida.
           </p>
 
-          <div class="actions">
-            <a href="#acceso" class="btn btn-primary">Ingresar al sistema</a>
-            <a href="#caracteristicas" class="btn btn-secondary">Conocer más</a>
-          </div>
-
-          <div class="features" id="caracteristicas">
-            <div class="feature">
-              <div class="feature-icon">◈</div>
-              <div><b>Local</b><span>Corre en tu máquina; el estado vive en tu casa.</span></div>
-            </div>
-            <div class="feature">
-              <div class="feature-icon">↗</div>
-              <div><b>Accesible</b><span>Consola web, TUI y Telegram; túnel con QR.</span></div>
-            </div>
-            <div class="feature">
-              <div class="feature-icon">✓</div>
-              <div><b>Control</b><span>Permisos allow/ask/deny y runs trazables.</span></div>
-            </div>
-            <div class="feature">
-              <div class="feature-icon">◎</div>
-              <div><b>Navegador</b><span>Screenshot y errores de consola de una página.</span></div>
-            </div>
-            <div class="feature">
-              <div class="feature-icon">♪</div>
-              <div><b>Voz</b><span>Narra el progreso y manda audio bajo pedido.</span></div>
-            </div>
-            <div class="feature">
-              <div class="feature-icon">⌘</div>
-              <div><b>Multi-modelo</b><span>OpenRouter, OpenAI, Claude, Gemini y Ollama.</span></div>
-            </div>
-          </div>
+         
+ 
         </section>
 
         <section class="login-wrap" id="acceso">
