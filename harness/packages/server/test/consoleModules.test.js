@@ -54,33 +54,146 @@ const exportsPorModulo = new Map(modulos.map((m) => [m, exportsDe(m)]));
 const importsPorModulo = new Map(modulos.map((m) => [m, importsDe(m)]));
 
 /**
+ * Copia del source con cadenas, comentarios y literales regex **vaciados**
+ * (mismos largos y saltos de linea). Contar llaves/parentesis o buscar llamadas
+ * sobre esta copia no se confunde con un `}` de un string, un `(` de un
+ * comentario ni con los grupos de un regex. Los templates se vacian enteros
+ * salvo sus interpolaciones (`${...}`, que es codigo real): un barrido naive
+ * cierra en el backtick del template anidado (`${x.map((v) => `${v}`)}`) y
+ * desbalancea todo lo que viene despues.
+ */
+function sinCadenas(src) {
+  const out = [...src];
+  const vaciar = (i) => {
+    if (out[i] !== '\n') out[i] = ' ';
+    return i + 1;
+  };
+  // Un `/` abre regex salvo que venga de un valor (division): `a / b` vs
+  // `return /re/`, `if (/re/)`, `x = /re/`.
+  const TRAS_REGEX = new Set(['return', 'typeof', 'instanceof', 'in', 'of', 'delete', 'void', 'new', 'do', 'else', 'yield', 'await', 'case']);
+  const PUNCT_REGEX = new Set(['(', '[', '{', '=', ':', ',', ';', '!', '?', '&', '|', '+', '-', '*', '%', '^', '~', '<', '>', '']);
+  let ultimaPalabra = '';
+  let ultimoChar = '';
+
+  function plantilla(i) {
+    while (i < src.length) {
+      const c = src[i];
+      if (c === '\\') i = vaciar(vaciar(i));
+      else if (c === '`') return vaciar(i);
+      else if (c === '$' && src[i + 1] === '{') {
+        i = vaciar(vaciar(i));
+        i = codigo(i, true);
+        if (i < src.length) i = vaciar(i);
+      } else i = vaciar(i);
+    }
+    return i;
+  }
+
+  function literarRegex(i) {
+    let enClase = false;
+    i = vaciar(i);
+    while (i < src.length && src[i] !== '\n') {
+      const c = src[i];
+      if (c === '\\') {
+        i = vaciar(vaciar(i));
+        continue;
+      }
+      if (c === '[') enClase = true;
+      else if (c === ']') enClase = false;
+      else if (c === '/' && !enClase) return vaciar(i) + saltarFlags(i + 1);
+      i = vaciar(i);
+    }
+    return i + saltarFlags(i);
+  }
+
+  function saltarFlags(i) {
+    let j = i;
+    while (j < src.length && /[a-z]/i.test(src[j])) j = vaciar(j);
+    return j - i;
+  }
+
+  function codigo(i, cierraInterp) {
+    let prof = 0;
+    while (i < src.length) {
+      const c = src[i];
+      const dos = src[i + 1];
+      if (c === '/' && dos === '/') {
+        while (i < src.length && src[i] !== '\n') i = vaciar(i);
+        continue;
+      }
+      if (c === '/' && dos === '*') {
+        i = vaciar(vaciar(i));
+        while (i < src.length && !(src[i] === '*' && src[i + 1] === '/')) i = vaciar(i);
+        if (i < src.length) i = vaciar(vaciar(i));
+        continue;
+      }
+      if (c === '"' || c === "'") {
+        i = vaciar(i);
+        while (i < src.length && src[i] !== c) i = src[i] === '\\' ? vaciar(vaciar(i)) : vaciar(i);
+        if (i < src.length) i = vaciar(i);
+        ultimaPalabra = '';
+        ultimoChar = ')';
+        continue;
+      }
+      if (c === '`') {
+        i = plantilla(vaciar(i));
+        ultimaPalabra = '';
+        ultimoChar = ')';
+        continue;
+      }
+      const trasPalabra = ultimaPalabra && ultimoChar === ultimaPalabra[ultimaPalabra.length - 1];
+      const abreRegex = trasPalabra ? TRAS_REGEX.has(ultimaPalabra) : PUNCT_REGEX.has(ultimoChar);
+      if (c === '/' && abreRegex) {
+        i = literarRegex(i);
+        ultimaPalabra = '';
+        ultimoChar = ')';
+        continue;
+      }
+      if (cierraInterp) {
+        if (c === '{') prof += 1;
+        else if (c === '}') {
+          if (prof === 0) return i; // el `}` de cierre lo vacia el llamador
+          prof -= 1;
+        }
+      }
+      if (/[A-Za-z0-9_$]/.test(c)) {
+        ultimaPalabra += c;
+        ultimoChar = c;
+      } else if (!/\s/.test(c)) {
+        ultimaPalabra = '';
+        ultimoChar = c;
+      }
+      i += 1;
+    }
+    return i;
+  }
+
+  codigo(0, false);
+  return out.join('');
+}
+
+/**
  * Statements de nivel superior de un modulo, agrupando por balance de llaves y
  * parentesis. Asi `const x = f();` sale como un statement, y un
- * `addEventListener(...)` con un callback multilinea tambien.
+ * `addEventListener(...)` con un callback multilinea tambien. El texto se
+ * devuelve crudo (para los mensajes de error) pero el balance se cuenta sobre
+ * `sinCadenas`, que preserva largos y offsets.
  */
 function statementsTopLevel(src) {
+  const limpio = sinCadenas(src);
   const stmts = [];
   let actual = '';
   let inicio = 0;
   let llaves = 0;
   let corchetes = 0;
   let parentesis = 0;
-  let enCadena = '';
   let pos = 0;
-  for (const linea of src.split(/\r?\n/)) {
+  for (const linea of src.matchAll(/[^\n]*(?:\r?\n|$)/g)) {
+    if (!linea[0]) continue; // match vacio al final
+    const texto = linea[0].replace(/\r?\n$/, '');
     if (!actual) inicio = pos;
-    actual += `${actual ? '\n' : ''}${linea}`;
-    for (let i = 0; i < linea.length; i += 1) {
-      const c = linea[i];
-      const previo = linea[i - 1];
-      if (enCadena) {
-        if (c === enCadena && previo !== '\\') enCadena = '';
-        continue;
-      }
-      if (c === '"' || c === "'" || c === '`') {
-        enCadena = c;
-        continue;
-      }
+    actual += `${actual ? '\n' : ''}${texto}`;
+    for (const c of limpio.slice(pos, pos + texto.length)) {
       if (c === '{') llaves += 1;
       else if (c === '}') llaves -= 1;
       else if (c === '[') corchetes += 1;
@@ -88,7 +201,7 @@ function statementsTopLevel(src) {
       else if (c === '(') parentesis += 1;
       else if (c === ')') parentesis -= 1;
     }
-    pos += linea.length + 1;
+    pos += linea[0].length;
     if (llaves <= 0 && corchetes <= 0 && parentesis <= 0) {
       if (actual.trim()) stmts.push({ texto: actual, inicio });
       actual = '';
@@ -106,54 +219,28 @@ function statementsTopLevel(src) {
  * callbacks (`=> {...}`, `=> expr`, `function () {...}`) y literales de datos
  * (`= [...]`, `= {...}`), que a lo sumo guardan referencias. Lo que queda es lo
  * que se evalua al cargar el modulo.
- *
- * Recorre con estado de cadenas: un `=>` dentro de un template no es un arrow.
  */
 function sinDiferidos(stmt) {
-  const s = stmt.replace(/\r?\n/g, ' ');
+  const s = sinCadenas(stmt).replace(/\r?\n/g, ' ');
   let out = '';
   let i = 0;
-  let cadena = '';
   const cortarBloque = (desde) => {
     // Corta hasta el cierre balanceado de `{`/`[` abierto en `desde - 1`.
     let prof = 1;
     let j = desde;
-    let cad = '';
-    for (; j < s.length; j += 1) {
+    while (j < s.length) {
       const c = s[j];
-      const previo = s[j - 1];
-      if (cad) {
-        if (c === cad && previo !== '\\') cad = '';
-        continue;
-      }
-      if (c === '"' || c === "'" || c === '`') {
-        cad = c;
-        continue;
-      }
       if (c === '{' || c === '[') prof += 1;
       else if (c === '}' || c === ']') {
         prof -= 1;
         if (prof === 0) return j + 1;
       }
+      j += 1;
     }
     return j;
   };
-
   while (i < s.length) {
     const c = s[i];
-    const previo = s[i - 1];
-    if (cadena) {
-      out += c;
-      if (c === cadena && previo !== '\\') cadena = '';
-      i += 1;
-      continue;
-    }
-    if (c === '"' || c === "'" || c === '`') {
-      cadena = c;
-      out += c;
-      i += 1;
-      continue;
-    }
     const resto = s.slice(i);
     if (c === '=' && s[i + 1] === '>') {
       const despues = s.slice(i + 2).match(/^\s*([[{])/);
@@ -186,18 +273,7 @@ function sinDiferidos(stmt) {
 /** Profundidad de llaves antes del caracter `hasta` (para saber si es nivel 0). */
 function profundidadEn(src, hasta) {
   let prof = 0;
-  let cadena = '';
-  for (let i = 0; i < hasta; i += 1) {
-    const c = src[i];
-    const previo = src[i - 1];
-    if (cadena) {
-      if (c === cadena && previo !== '\\') cadena = '';
-      continue;
-    }
-    if (c === '"' || c === "'" || c === '`') {
-      cadena = c;
-      continue;
-    }
+  for (const c of sinCadenas(src).slice(0, hasta)) {
     if (c === '{') prof += 1;
     else if (c === '}') prof -= 1;
   }
