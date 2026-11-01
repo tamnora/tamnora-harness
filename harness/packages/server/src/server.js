@@ -48,6 +48,7 @@ import { registerProfile } from './routes/profile.js';
 import { registerTts } from './routes/tts.js';
 import { registerTranscribe } from './routes/transcribe.js';
 import { registerUpdate } from './routes/update.js';
+import { registerReload } from './routes/reload.js';
 import { registerAdvisor } from './routes/advisor.js';
 import { registerProcs } from './routes/procs.js';
 import { registerShell } from './routes/shell.js';
@@ -332,6 +333,7 @@ export async function createTamnoraServer({
   registerTranscribe(route, ctx);
   registerAdvisor(route, ctx);
   registerUpdate(route, ctx);
+  registerReload(route, ctx);
   registerProcs(route, ctx);
   registerShell(route, ctx);
   const preview = registerPreview(route, ctx);

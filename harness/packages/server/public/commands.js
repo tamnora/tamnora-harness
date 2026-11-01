@@ -21,11 +21,12 @@ import {
   setSidebarOpen,
   toggleMode,
 } from './chrome.js';
-import { $, api, clear, el, state } from './core.js';
+import { $, api, clear, el, showConfirm, state } from './core.js';
 import { setExplorerOpen } from './explorer.js';
 import { renderMarkdown } from './markdown.js';
 import { openTab, syncInterruptBtn } from './sessions.js';
 import { filterSettings } from './settingsNav.js';
+import { waitServerVersion } from './system.js';
 import { reproducirVoz } from './voice.js';
 
 /* --- command palette (Ctrl/Cmd+K) ----------------------------------------- */
@@ -44,6 +45,8 @@ export const PALETTE_COMMANDS = [
   { id: 'explorer', label: 'Mostrar u ocultar archivos', run: () => setExplorerOpen(!state.explorerOpen) },
   { id: 'sidebar', label: 'Mostrar u ocultar sesiones', run: () => setSidebarOpen(!state.sidebarOpen) },
   { id: 'theme', label: 'Cambiar tema', run: () => cycleTheme() },
+  { id: 'serverreload', label: 'Reiniciar el servidor', hint: '/serverreload', run: () => runSlash('serverreload') },
+  { id: 'bridgereload', label: 'Abrir el puente remoto', hint: '/bridgereload', run: () => runSlash('bridgereload') },
 ];
 
 export const palette = {
@@ -151,6 +154,8 @@ export const COMMANDS = [
   ['/cwd', 'mostrar la carpeta de trabajo'],
   ['/port <puerto>', 'ver si un puerto está activo (y qué PID lo usa)'],
   ['/portkill <puerto>', 'matar el proceso que escucha en un puerto'],
+  ['/serverreload', 'reiniciar el servidor (la consola se reconecta sola)'],
+  ['/bridgereload', 'abrir o reiniciar el puente remoto (tailscale)'],
   ['/help', 'mostrar esta ayuda'],
 ];
 
@@ -305,6 +310,38 @@ export async function runCommand(name, arg) {
       finishCompactCard(card, out.summary);
       scrollMessages();
       refreshSessions();
+      return { handled: true };
+    }
+    case 'serverreload':
+    case 'servereload':
+    case 'restart':
+    case 'reiniciar': {
+      if (
+        !(await showConfirm('¿Reiniciar el servidor? La consola se reconecta sola en unos segundos.', {
+          title: 'Reiniciar servidor',
+          confirmLabel: 'reiniciar',
+          danger: true,
+        }))
+      ) {
+        return { handled: true };
+      }
+      notify('Reiniciando el servidor…');
+      const out = await api('/api/server/restart', { method: 'POST' }).catch((error) => ({ error: error.message }));
+      if (out.error) {
+        notify(`No se pudo reiniciar: ${out.error}`, 'notice err');
+        return { handled: true };
+      }
+      const version = await waitServerVersion();
+      if (version) location.reload();
+      else notify('No pude confirmar el reinicio. Recargá la página en unos segundos.', 'notice err');
+      return { handled: true };
+    }
+    case 'bridgereload':
+    case 'bridge': {
+      notify('Abriendo el puente remoto (tailscale)…');
+      const out = await api('/api/bridge/reload', { method: 'POST' }).catch((error) => ({ error: error.message }));
+      if (out.error) notify(`No pude abrir el puente: ${out.error}`, 'notice err');
+      else notify(`Puente activo: **${out.url}**`);
       return { handled: true };
     }
     default:
