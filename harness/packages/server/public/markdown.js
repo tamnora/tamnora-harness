@@ -110,7 +110,7 @@ export function highlight(code, lang) {
 }
 
 function inline(text) {
-  let out = escapeHtml(text);
+  let out = escapeHtml(text).replace(/\uE000/g, '');
   const codes = [];
   out = out.replace(/`([^`]+)`/g, (_, code) => {
     codes.push(code);

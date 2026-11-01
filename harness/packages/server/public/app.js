@@ -82,7 +82,7 @@ import {
   setPaletteIndex,
   toast,
 } from './commands.js';
-import { $, api, setCsrfToken, state, storage } from './core.js';
+import { $, api, scrollBehavior, setCsrfToken, state, storage } from './core.js';
 import {
   PREVIEW_DEVICE_KEY,
   PREVIEW_URL_KEY,
@@ -113,9 +113,7 @@ import { renderMarkdown } from './markdown.js';
 import { wireModelPicker } from './models.js';
 import { restoreTabs, startNewSession } from './sessions.js';
 import {
-  activateAjustesPanel,
   addPerfilFieldRow,
-  ajustesTabs,
   closeMcpForm,
   closeMemoryForm,
   closeProviderForm,
@@ -171,6 +169,7 @@ import {
   testProvider,
   vozPitchEl,
   vozRateEl,
+  wireAjustesNav,
 } from './settings.js';
 import {
   brandVerEl,
@@ -367,9 +366,9 @@ modelSelect.addEventListener('change', () => persistAgent({ model: modelSelect.v
 
 export let restorePreviewMax = null;
 
-scrollTopBtn.addEventListener('click', () => activePane?.scrollTo({ top: 0, behavior: 'smooth' }));
+scrollTopBtn.addEventListener('click', () => activePane?.scrollTo({ top: 0, behavior: scrollBehavior() }));
 scrollDownBtn.addEventListener('click', () =>
-  activePane?.scrollTo({ top: activePane.scrollHeight, behavior: 'smooth' })
+  activePane?.scrollTo({ top: activePane.scrollHeight, behavior: scrollBehavior() })
 );
 // `scroll` no burbujea: se escucha en captura desde el contenedor de los panes.
 panesEl.addEventListener('scroll', scheduleScrollNav, true);
@@ -531,9 +530,7 @@ providerModal.addEventListener('click', (event) => {
   if (event.target === providerModal) closeProviderForm();
 });
 
-ajustesTabs.forEach((tab) =>
-  tab.addEventListener('click', () => activateAjustesPanel(tab.dataset.panel))
-);
+wireAjustesNav();
 
 $('#limits-save')?.addEventListener('click', async () => {
   const body = {

@@ -15,9 +15,9 @@ import {
   activateTab,
   createSessionIn,
   cycleTheme,
-  openAppearance,
   openFolderPicker,
   openSettingsModal,
+  openSettingsPanel,
   setSidebarOpen,
   toggleMode,
 } from './chrome.js';
@@ -25,6 +25,7 @@ import { $, api, clear, el, state } from './core.js';
 import { setExplorerOpen } from './explorer.js';
 import { renderMarkdown } from './markdown.js';
 import { openTab, syncInterruptBtn } from './sessions.js';
+import { filterSettings } from './settingsNav.js';
 import { reproducirVoz } from './voice.js';
 
 /* --- command palette (Ctrl/Cmd+K) ----------------------------------------- */
@@ -37,13 +38,12 @@ export const PALETTE_COMMANDS = [
   { id: 'compact', label: 'Compactar la conversación', hint: '/compact', run: () => runSlash('compact') },
   { id: 'clear', label: 'Limpiar la conversación', hint: '/clear', run: () => runSlash('clear') },
   { id: 'mode', label: 'Cambiar Plan / Build', hint: 'Ctrl+.', run: () => toggleMode() },
-  { id: 'settings', label: 'Ajustes del agente (modelo, modo, auto)', run: () => openSettingsModal() },
+  { id: 'settings', label: 'Modelo, modo y auto (ventana rápida)', run: () => openSettingsModal() },
   { id: 'providers', label: 'Gestionar proveedores', run: () => activateTab('providers') },
-  { id: 'ajustes', label: 'MCP y Skills (ajustes)', run: () => activateTab('ajustes') },
+  { id: 'ajustes', label: 'Abrir ajustes', run: () => activateTab('ajustes') },
   { id: 'explorer', label: 'Mostrar u ocultar archivos', run: () => setExplorerOpen(!state.explorerOpen) },
   { id: 'sidebar', label: 'Mostrar u ocultar sesiones', run: () => setSidebarOpen(!state.sidebarOpen) },
   { id: 'theme', label: 'Cambiar tema', run: () => cycleTheme() },
-  { id: 'apariencia', label: 'Apariencia (tema, tipografía, tamaño)', run: () => openAppearance() },
 ];
 
 export const palette = {
@@ -66,6 +66,12 @@ export function paletteItems(query) {
   const items = PALETTE_COMMANDS.filter(
     (c) => !q || c.label.toLowerCase().includes(q) || c.id.includes(q) || (c.hint ?? '').toLowerCase().includes(q)
   ).map((c) => ({ label: c.label, hint: c.hint || 'comando', run: c.run }));
+
+  if (q) {
+    for (const section of filterSettings(q).slice(0, 6)) {
+      items.push({ label: `Ajustes · ${section.label}`, hint: section.groupLabel, run: () => openSettingsPanel(section.id) });
+    }
+  }
 
   for (const session of palette.results.sessions) {
     items.push({

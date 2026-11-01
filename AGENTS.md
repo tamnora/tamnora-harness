@@ -290,22 +290,41 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
   (con el bridge de tailscale siguen valiendo: entra por loopback), y
   `body.tools` se **intersecta** con las tools del modo (un request no puede
   ampliar el toolset de Plan).
+- **Cabeceras de seguridad** (`server/src/lib/securityHeaders.js`): toda respuesta
+  lleva `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options` y
+  `Permissions-Policy`, y el HTML (consola + landing) sale con **CSP estricta**
+  (`script-src 'self'`: los unicos scripts son los modulos propios; lo que era
+  inline en `index.html`/`landing/index.html` ahora vive en `public/boot.js` y
+  `public/landing/boot.js`, que aplican tema/fuentes antes del primer paint). La
+  CSP **no** va en `/api/*` (no protege un JSON). Salida de emergencia si algo la
+  bloquea: `server.csp` en `tamnora.json` → `enforce` (default) | `report-only` |
+  `off`. La cubren `test/securityHeaders.test.js` y `test/markdownSecurity.test.js`
+  (regresion XSS del renderer de markdown: escape de etiquetas, `javascript:` en
+  enlaces y los marcadores internos `\uE000`, que ya no se pueden forjar desde el
+  texto).
 
 | Endpoint | Que hace |
 |---|---|
 | `GET /api/health`, `GET /api/providers`, `GET /api/models?provider=` | estado, proveedores y modelos |
 | `PUT /api/providers/:id`, `DELETE`, `POST /api/providers/:id/test` | alta/baja/edicion y prueba |
 | `GET/PUT /api/settings` | provider/model activos y límites (`maxRounds`/`maxTokens`/`maxDurationMs`/`maxOutputTokens`) y `promptCaching` |
+| `GET /api/auth/me`, `POST /api/auth/login`, `POST /api/auth/logout` | sesión de la consola (cookie firmada; `/api/auth/me` la consulta) |
 | `GET/POST /api/sessions`, `GET/DELETE /api/sessions/:id` | sesiones + mensajes (`POST` acepta `cwd`) |
 | `POST /api/sessions/:id/truncate` | borra desde `fromId` (editar/regenerar/borrar en la consola) |
 | `POST /api/sessions/:id/summary` | resumen en texto **sin** tocar el historial (`/resumen`; `/audioresumen` lo reproduce) |
 | `POST /api/sessions/:id/compact` | resumen + borra el historial y lo guarda como `summary` de la sesion |
 | `GET /api/sessions/:id/checkpoints`, `POST /api/sessions/:id/rewind` | turnos con checkpoint y deshacer (restaura archivos + trunca) |
-| `GET/POST /api/schedules`, `PUT/DELETE`, `POST .../:id/toggle`, `.../run` | tareas programadas (CRUD + correr ahora) |
+| `DELETE /api/sessions/:id/messages` | limpia el historial de la sesión (guarda un resumen antes) |
+| `GET /api/projects`, `DELETE /api/projects?cwd=` | proyectos recientes y borrado de todas las sesiones de uno |
+| `GET/POST /api/schedules`, `PUT/DELETE /api/schedules/:id`, `POST /api/schedules/:id/toggle`, `POST /api/schedules/:id/run` | tareas programadas (CRUD + on/off + correr ahora) |
+| `GET/PUT /api/memory`, `GET/PUT/DELETE /api/memory/:name` | memoria durable del proyecto (índice + un tema por archivo) |
+| `GET/POST /api/skills`, `GET/PUT/DELETE /api/skills/:id`, `POST /api/skills/:id/toggle`, `POST /api/skills/import` | skills (CRUD, on/off, importar por ref/URL de skills.sh) |
+| `GET /api/mcp`, `PUT/DELETE /api/mcp/servers/:id`, `POST /api/mcp/reload` | servidores MCP guardados (editar/borrar y recargar) |
 | `GET /api/hooks`, `GET /api/plugins` | hooks y plugins locales cargados (solo lectura) |
 | `GET /api/search?q=` | busca en titulos de sesion y contenido de mensajes (para la command palette) |
 | `GET /api/folders` / `POST /api/folders` | navegador y creacion de carpetas (solo loopback) |
 | `GET /api/files`, `GET /api/files/content` | explorador de archivos del workspace (solo lectura) |
+| `POST /api/files/preview` | prepara la vista previa de un archivo (arranca el dev server si hace falta; solo loopback) |
 | `GET /api/screenshots/:name` | captura PNG del tool `screenshot` (vive en la casa, no en el workspace) |
 | `GET /api/git/status`, `GET /api/git/diff?path=&staged=` | estado del arbol git y diff por archivo (solo loopback, solo lectura) |
 | `POST /api/shell` | comando de shell directo en el workspace (comando `!` de la consola; solo loopback) |
@@ -327,18 +346,25 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
 | `GET/PUT /api/profile` | perfil del usuario (`app.json` -> `profile`); se inyecta en el prompt |
 | `GET/PUT /api/advisor/settings`, `POST /api/advisor/test` | ajustes del asesor (Jarvis) y una prueba real |
 | `POST /api/presence` | pestañas abiertas de la consola (habilita los avisos de Telegram) |
+| `GET /api/channels`, `PUT /api/channels/telegram`, `POST /api/channels/telegram/test` | canales de mensajería (estado, ajustes de Telegram y prueba del token) |
 | `POST /api/eval`, `GET /api/runs`, `GET /api/runs/:id` | evaluacion (SSE) e historial |
 | `GET /api/update` / `POST /api/update` | version nueva (cache) y actualizar con un click (`POST` solo loopback, reinicia el server) |
 | `GET /` | consola web (vanilla JS, sin build) |
 
 - El chat usa `POST` + `fetch` con `ReadableStream` (no `EventSource`). El cliente
   parsea frames `event:`/`data:`/`id:`.
-- **Ajustes y accesos de la consola**: el panel *ajustes* usa **pestañas**
-  (Agente · Perfil · Sesiones · MCP · Skills · Telegram · Voz · Asesor · Transcripción · Límites) con ancho acotado; el
-  bloque modo/proveedor/modelo/auto se comparte (se muda de slot) entre la
-  pestaña Agente y el modal. El footer `#statusbar` abre ese modal al hacer
-  click, y el input del chat muestra un menú de comandos `/` al escribir `/`
-  (flechas + Enter; los comandos sin argumento se ejecutan al elegir). El
+- **Ajustes y accesos de la consola**: el panel *ajustes* usa una **navegación
+  agrupada** (Trabajo · Contexto · Voz y canales · Interfaz) con **buscador**
+  (Enter abre el primer resultado, Escape lo limpia) en vez de 13 pestañas
+  seguidas; en móvil son dos pantallas (lista → detalle, con *volver*). El mapa
+  de secciones/grupos vive en `public/settingsNav.js` (puro, testeado por
+  `test/settingsNav.test.js`, que lo cruza contra `index.html`) y lo comparten el
+  panel y la **palette** (Ctrl+K lista las secciones de ajustes y salta directo).
+  Los 13 paneles conservan su `data-panel`, así `activateAjustesPanel` sigue
+  sirviendo de API. El bloque modo/proveedor/modelo/auto se comparte (se muda de
+  slot) entre la pestaña Agente y el modal. El footer `#statusbar` abre ese modal
+  al hacer click, y el input del chat muestra un menú de comandos `/` al escribir
+  `/` (flechas + Enter; los comandos sin argumento se ejecutan al elegir). El
   indicador de "pensando/trabajando" vive en el footer (`#sb-activity`, solo la
   sesión activa), el medidor de contexto usa el **uso de la ultima ronda**
   (evento `usage`) y las acciones del mensaje (copiar/regenerar/editar/borrar) se
@@ -369,19 +395,39 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
   top-level wiring + `boot()`); la lógica vive en `core.js` (DOM/HTTP/`state`),
   `chrome.js`, `chat.js`, `cards.js` (tarjetas de tools/permisos/preguntas/plan/
   asesor), `chatFormat.js` (formato puro, testeado), `sessions.js`, `commands.js`,
-  `voice.js`, `settings.js`, `explorer.js` y `system.js`. `core.js` no importa de
+  `voice.js`, `settings.js`, `settingsNav.js` (mapa de secciones de ajustes, puro),
+  `explorer.js` y `system.js`; `boot.js` (y `landing/boot.js`) aplican tema/fuentes
+  antes del primer paint. `core.js` no importa de
   los demás (a través de él `$`, `api`, `setCsrfToken`); los ciclos restantes se
   cruzan solo dentro de funciones, nunca en tiempo de evaluación.
   `test/consoleModules.test.js` valida el grafo (cada import resuelve, y ningún
-  ciclo se usa al cargar) y `test/consoleSmoke.test.js` abre la consola en el
-  navegador headless y exige cero errores de consola.
+  ciclo se usa al cargar), `test/consoleSmoke.test.js` abre la consola en el
+  navegador headless y exige cero errores de consola, y `test/consoleTabs.test.js`
+  la recorre en **4 anchos** (1280/820/390/360): cada vista y panel se muestra,
+  sin scroll horizontal, con la navegación de ajustes funcionando (buscador,
+  Enter, Escape, volver, palette) y ningún control táctil bajo de 28 px.
+- **Temas y CSS** (`public/styles.css`): los 13 temas declaran las mismas
+  variables; la sintaxis usa `--tok-*` (ocho tokens) y el estado de
+  grabación/manos libres `--live`, todos por tema. `test/themes.test.js` +
+  `test/themeCss.js` verifican completitud de variables y **pisos de contraste
+  WCAG** (texto principal 7:1, texto de UI y estados 4.5:1, sintaxis y `--live`
+  3:1) sobre el CSS real; los valores se ajustan conservando tono/saturación
+  (HSL). El HTML de la consola no debe traer scripts/handlers inline (la CSP los
+  bloquearía). Los estilos nuevos van con los bloques táctil
+  (`min-height/min-width` 40 px, inputs a 16 px para que iOS no haga zoom) y
+  `prefers-reduced-motion` (apaga pulsos y transiciones; los loaders de progreso
+  quedan).
 - **UX de la consola**: las acciones destructivas (deshacer, borrar mensajes,
   eliminar entidades, actualizar) usan el modal de confirmación accesible
   `showConfirm` (`core.js`, `<dialog>` con Escape y foco inicial), no
   `window.confirm`. Un `401` (cookie vencida) redirige al login (`/landing`) en
   vez de llenar la UI de toasts; los inputs tienen `aria-label`, el foco de
-  teclado es visible (`:focus-visible`) y `body` reserva el safe-area del notch
-  (`env(safe-area-inset-bottom)`).
+  teclado es visible (`:focus-visible`), `body` reserva el safe-area del notch
+  (`env(safe-area-inset-bottom)`), las regiones que cambian solas son
+  `aria-live`/`role="status"` y el scroll animado pasa por `scrollBehavior()`
+  (`core.js`), que respeta `prefers-reduced-motion`
+  (`test/accessibility.test.js`). Los listados vacíos dicen qué hacer
+  (`emptyState` en `core.js`), no solo "sin datos".
 - **Actividad de tools colapsable**: las tarjetas de tools de lectura
   (`read/list/glob/grep/fetch_url/git_*`) salen **colapsadas** (y `task`); al hacer
   click se despliega args + resultado. El SSE manda un `preview` (no el volcado
@@ -899,6 +945,10 @@ y `<cwd>/.tamnora/skills/`; las habilitadas se inyectan al system prompt (índic
   una decision de producto: justificarla y evitar hacerlo salvo que aporte un salto claro.
 - No agregar comentarios salvo que aporten contexto no obvio.
 - Mantener la logica de negocio fuera de las capas de UI.
+- **La doc es este archivo y se mantiene al dia**: toda ruta nueva de `/api/*` se
+  agrega a la tabla de endpoints (y una ruta que se borra se saca de la doc).
+  `test/docsSync.test.js` cruza las rutas registradas en el server con los
+  `/api/...` que menciona AGENTS.md y falla ante cualquier deriva.
 
 ## Entorno
 

@@ -9,6 +9,11 @@ export function setCsrfToken(token) {
 
 export const $ = (sel) => document.querySelector(sel);
 
+/** `smooth` salvo que el sistema pida movimiento reducido. */
+export function scrollBehavior() {
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+}
+
 export const state = {
   sessionId: null,
   streaming: false,
@@ -55,6 +60,14 @@ export function el(tag, className = '', text = '') {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text) node.textContent = text;
+  return node;
+}
+
+/** Item de lista vacia que dice que paso y que hacer, en vez de una linea gris suelta. */
+export function emptyState(title, hint = '') {
+  const node = el('li', 'empty-state');
+  node.appendChild(el('strong', '', title));
+  if (hint) node.appendChild(el('span', 'muted', hint));
   return node;
 }
 

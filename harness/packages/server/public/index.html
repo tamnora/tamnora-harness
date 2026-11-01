@@ -8,62 +8,7 @@
     <link rel="apple-touch-icon" href="/icons/icon-192x192.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#231a17" />
-    <script>
-      (function () {
-        var root = document.documentElement;
-        var THEMES = ['paper', 'dark', 'midnight', 'nord', 'dracula', 'solarized', 'solarized-dark', 'bosque', 'vino', 'vercel', 'dark-plus', 'github', 'github-dark'];
-        var DARK = ['dark', 'midnight', 'nord', 'dracula', 'solarized-dark', 'vercel', 'dark-plus', 'github-dark'];
-        var appearance = null;
-        try {
-          appearance = JSON.parse(localStorage.getItem('tamnora-console-appearance') || 'null');
-        } catch {
-          appearance = null;
-        }
-        var theme = appearance && appearance.theme;
-        if (!theme) {
-          try {
-            theme = localStorage.getItem('tamnora-console-theme');
-          } catch {
-            theme = null;
-          }
-        }
-        if (theme === 'light') theme = 'paper';
-        if (THEMES.indexOf(theme) < 0) {
-          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'paper';
-        }
-        root.dataset.theme = theme;
-        root.dataset.scheme = DARK.indexOf(theme) >= 0 ? 'dark' : 'light';
-        if (!appearance) return;
-        if (appearance.fontCss) {
-          root.style.setProperty('--sans', appearance.fontCss.sans);
-          root.style.setProperty('--serif', appearance.fontCss.serif);
-          root.style.setProperty('--mono', appearance.fontCss.mono);
-          root.style.setProperty('--font', 'var(--sans)');
-        }
-        var href = appearance.google ? 'https://fonts.googleapis.com/css2?' + appearance.google + '&display=swap' : null;
-        var flink = document.getElementById('tamnora-fonts');
-        if (!href) {
-          if (flink) flink.remove();
-        } else if (!flink) {
-          flink = document.createElement('link');
-          flink.rel = 'stylesheet';
-          flink.id = 'tamnora-fonts';
-          flink.href = href;
-          document.head.appendChild(flink);
-        } else if (flink.getAttribute('href') !== href) {
-          flink.setAttribute('href', href);
-        }
-        if (appearance.chatFont) root.style.setProperty('--chat-font', appearance.chatFont + 'px');
-        if (appearance.scale) root.style.zoom = String(appearance.scale);
-      })();
-      (function () {
-        // La consola resuelve el acceso con /api/auth/me; mientras tanto, oculta.
-        var style = document.createElement('style');
-        style.textContent = "html[data-auth='pending'] body { visibility: hidden }";
-        document.head.appendChild(style);
-        document.documentElement.dataset.auth = 'pending';
-      })();
-    </script>
+    <script src="/boot.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -90,9 +35,11 @@
           </svg>
         </button>
         <div class="menu">
-          <button id="more-tab" type="button" class="btn icon" title="herramientas" aria-haspopup="menu" aria-controls="more-menu" aria-expanded="false" aria-label="herramientas">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+          <button id="more-tab" type="button" class="btn icon" title="más opciones" aria-haspopup="menu" aria-controls="more-menu" aria-expanded="false" aria-label="más opciones">
+            <svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true">
+              <circle cx="12" cy="5" r="1.7" />
+              <circle cx="12" cy="12" r="1.7" />
+              <circle cx="12" cy="19" r="1.7" />
             </svg>
           </button>
           <div id="more-menu" class="menu-pop" role="menu" hidden>
@@ -104,7 +51,7 @@
             <button type="button" data-tab="runs" role="menuitem">runs</button>
           </div>
         </div>
-        <button id="settings-toggle" type="button" class="btn icon" title="modelo, modo y auto" aria-label="ajustes del agente">
+        <button id="settings-toggle" type="button" class="btn icon" title="modelo, modo y auto (ventana rápida)" aria-label="modelo y modo del agente">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3" />
             <path d="M14 2v4M8 10v4M16 18v4" />
@@ -263,7 +210,7 @@
             </div>
 
             <div id="statusbar" class="composer-status" title="estado del run" role="button" tabindex="0">
-              <span id="sb-activity" class="sb-activity" hidden></span>
+              <span id="sb-activity" class="sb-activity" role="status" hidden></span>
               <span id="sb-sync" class="sb-channel retrying" hidden title="sin sincronía con el server"></span>
               <span id="sb-channel" class="sb-channel" hidden title="canal de eventos entre dispositivos"></span>
               <span id="sb-rounds">listo</span>
@@ -507,24 +454,45 @@
       </section>
 
       <section id="view-ajustes" class="view">
-        <div class="ajustes-wrap">
-          <nav class="ajustes-tabs" role="tablist" aria-label="secciones de ajustes">
-            <button type="button" class="ajustes-tab active" data-panel="agente" role="tab">Agente</button>
-            <button type="button" class="ajustes-tab" data-panel="perfil" role="tab">Perfil</button>
-            <button type="button" class="ajustes-tab" data-panel="sesiones" role="tab">Sesiones</button>
-            <button type="button" class="ajustes-tab" data-panel="mcp" role="tab">MCP</button>
-            <button type="button" class="ajustes-tab" data-panel="skills" role="tab">Skills</button>
-            <button type="button" class="ajustes-tab" data-panel="memoria" role="tab">Memoria</button>
-            <button type="button" class="ajustes-tab" data-panel="tareas" role="tab">Tareas</button>
-            <button type="button" class="ajustes-tab" data-panel="telegram" role="tab">Telegram</button>
-          <button type="button" class="ajustes-tab" data-panel="voz" role="tab">Voz</button>
-          <button type="button" class="ajustes-tab" data-panel="asesor" role="tab">Asesor</button>
-          <button type="button" class="ajustes-tab" data-panel="transcripcion" role="tab">Transcripción</button>
-            <button type="button" class="ajustes-tab" data-panel="limites" role="tab">Límites</button>
-            <button type="button" class="ajustes-tab" data-panel="apariencia" role="tab">Apariencia</button>
-          </nav>
+        <div class="ajustes-wrap" data-level="list">
+          <aside class="ajustes-side">
+            <input id="ajustes-search" class="ajustes-search" type="search" placeholder="buscar en ajustes…" aria-label="buscar en ajustes" autocomplete="off" spellcheck="false" />
+            <nav class="ajustes-tabs" role="tablist" aria-orientation="vertical" aria-label="secciones de ajustes">
+            <div class="ajustes-group" data-group="trabajo" role="presentation">
+              <span class="ajustes-group-title" aria-hidden="true">Trabajo</span>
+              <button type="button" class="ajustes-tab active" id="ajustes-tab-agente" data-panel="agente" role="tab" aria-selected="true" aria-controls="ajustes-panel-agente">Agente</button>
+              <button type="button" class="ajustes-tab" id="ajustes-tab-sesiones" data-panel="sesiones" role="tab" aria-selected="false" aria-controls="ajustes-panel-sesiones">Sesiones</button>
+              <button type="button" class="ajustes-tab" id="ajustes-tab-tareas" data-panel="tareas" role="tab" aria-selected="false" aria-controls="ajustes-panel-tareas">Tareas</button>
+              <button type="button" class="ajustes-tab" id="ajustes-tab-limites" data-panel="limites" role="tab" aria-selected="false" aria-controls="ajustes-panel-limites">Límites</button>
+            </div>
+            <div class="ajustes-group" data-group="contexto" role="presentation">
+              <span class="ajustes-group-title" aria-hidden="true">Contexto</span>
+              <button type="button" class="ajustes-tab" id="ajustes-tab-perfil" data-panel="perfil" role="tab" aria-selected="false" aria-controls="ajustes-panel-perfil">Perfil</button>
+              <button type="button" class="ajustes-tab" id="ajustes-tab-memoria" data-panel="memoria" role="tab" aria-selected="false" aria-controls="ajustes-panel-memoria">Memoria</button>
+              <button type="button" class="ajustes-tab" id="ajustes-tab-skills" data-panel="skills" role="tab" aria-selected="false" aria-controls="ajustes-panel-skills">Skills</button>
+              <button type="button" class="ajustes-tab" id="ajustes-tab-mcp" data-panel="mcp" role="tab" aria-selected="false" aria-controls="ajustes-panel-mcp">MCP</button>
+            </div>
+            <div class="ajustes-group" data-group="canales" role="presentation">
+              <span class="ajustes-group-title" aria-hidden="true">Voz y canales</span>
+              <button type="button" class="ajustes-tab" id="ajustes-tab-voz" data-panel="voz" role="tab" aria-selected="false" aria-controls="ajustes-panel-voz">Voz</button>
+              <button type="button" class="ajustes-tab" id="ajustes-tab-transcripcion" data-panel="transcripcion" role="tab" aria-selected="false" aria-controls="ajustes-panel-transcripcion">Transcripción</button>
+              <button type="button" class="ajustes-tab" id="ajustes-tab-asesor" data-panel="asesor" role="tab" aria-selected="false" aria-controls="ajustes-panel-asesor">Asesor</button>
+              <button type="button" class="ajustes-tab" id="ajustes-tab-telegram" data-panel="telegram" role="tab" aria-selected="false" aria-controls="ajustes-panel-telegram">Telegram</button>
+            </div>
+            <div class="ajustes-group" data-group="interfaz" role="presentation">
+              <span class="ajustes-group-title" aria-hidden="true">Interfaz</span>
+              <button type="button" class="ajustes-tab" id="ajustes-tab-apariencia" data-panel="apariencia" role="tab" aria-selected="false" aria-controls="ajustes-panel-apariencia">Apariencia</button>
+            </div>
+            </nav>
+            <p id="ajustes-empty" class="ajustes-empty muted" hidden>sin resultados</p>
+          </aside>
+          <div class="ajustes-main">
+          <button type="button" id="ajustes-back" class="ajustes-back" aria-label="volver a la lista de ajustes">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+            <span>ajustes</span>
+          </button>
 
-        <div class="panel ajustes-panel active" data-panel="agente">
+        <div class="panel ajustes-panel active" id="ajustes-panel-agente" data-panel="agente" role="tabpanel" aria-labelledby="ajustes-tab-agente">
           <div class="row between">
             <h2>Agente</h2>
           </div>
@@ -556,7 +524,7 @@
           </div>
         </div>
 
-        <div class="panel ajustes-panel" data-panel="perfil">
+        <div class="panel ajustes-panel" id="ajustes-panel-perfil" data-panel="perfil" role="tabpanel" aria-labelledby="ajustes-tab-perfil">
           <div class="row between">
             <h2>Perfil</h2>
             <span id="perfil-status" class="summary">cargando…</span>
@@ -588,7 +556,7 @@
           </div>
         </div>
 
-        <div class="panel ajustes-panel" data-panel="sesiones">
+        <div class="panel ajustes-panel" id="ajustes-panel-sesiones" data-panel="sesiones" role="tabpanel" aria-labelledby="ajustes-tab-sesiones">
           <div class="row between">
             <h2>Sesiones</h2>
           </div>
@@ -607,7 +575,7 @@
           </div>
         </div>
 
-        <div class="panel ajustes-panel" data-panel="mcp">
+        <div class="panel ajustes-panel" id="ajustes-panel-mcp" data-panel="mcp" role="tabpanel" aria-labelledby="ajustes-tab-mcp">
           <div class="row between">
             <h2>Servidores MCP</h2>
             <div class="row">
@@ -650,7 +618,7 @@
           </details>
         </div>
 
-        <div class="panel ajustes-panel" data-panel="skills">
+        <div class="panel ajustes-panel" id="ajustes-panel-skills" data-panel="skills" role="tabpanel" aria-labelledby="ajustes-tab-skills">
           <div class="row between">
             <h2>Skills</h2>
             <button id="skill-new" class="btn">+ nueva</button>
@@ -676,7 +644,7 @@
           </details>
         </div>
 
-        <div class="panel ajustes-panel" data-panel="memoria">
+        <div class="panel ajustes-panel" id="ajustes-panel-memoria" data-panel="memoria" role="tabpanel" aria-labelledby="ajustes-tab-memoria">
           <div class="row between">
             <h2>Memoria</h2>
             <button id="memory-new" class="btn">+ tema</button>
@@ -695,7 +663,7 @@
           <ul id="memory-list" class="providers"></ul>
         </div>
 
-        <div class="panel ajustes-panel" data-panel="tareas">
+        <div class="panel ajustes-panel" id="ajustes-panel-tareas" data-panel="tareas" role="tabpanel" aria-labelledby="ajustes-tab-tareas">
           <div class="row between">
             <h2>Tareas</h2>
             <button id="schedule-new" class="btn">+ tarea</button>
@@ -708,7 +676,7 @@
           <ul id="schedule-list" class="providers"></ul>
         </div>
 
-        <div class="panel ajustes-panel" data-panel="telegram">
+        <div class="panel ajustes-panel" id="ajustes-panel-telegram" data-panel="telegram" role="tabpanel" aria-labelledby="ajustes-tab-telegram">
           <div class="row between">
             <h2>Telegram</h2>
             <span id="tg-status" class="summary">cargando…</span>
@@ -768,7 +736,7 @@
           </div>
         </div>
 
-        <div class="panel ajustes-panel" data-panel="voz">
+        <div class="panel ajustes-panel" id="ajustes-panel-voz" data-panel="voz" role="tabpanel" aria-labelledby="ajustes-tab-voz">
           <div class="row between">
             <h2>Voz</h2>
             <span id="voz-status" class="summary">cargando…</span>
@@ -828,7 +796,7 @@
           </div>
         </div>
 
-        <div class="panel ajustes-panel" data-panel="asesor">
+        <div class="panel ajustes-panel" id="ajustes-panel-asesor" data-panel="asesor" role="tabpanel" aria-labelledby="ajustes-tab-asesor">
           <div class="row between">
             <h2>Asesor</h2>
             <span id="asesor-status" class="summary">cargando…</span>
@@ -877,7 +845,7 @@
           </div>
         </div>
 
-        <div class="panel ajustes-panel" data-panel="transcripcion">
+        <div class="panel ajustes-panel" id="ajustes-panel-transcripcion" data-panel="transcripcion" role="tabpanel" aria-labelledby="ajustes-tab-transcripcion">
           <div class="row between">
             <h2>Transcripción</h2>
             <span id="tr-status" class="summary">cargando…</span>
@@ -933,7 +901,7 @@
           <p id="tr-test-result" class="summary"></p>
         </div>
 
-        <div class="panel ajustes-panel" data-panel="limites">
+        <div class="panel ajustes-panel" id="ajustes-panel-limites" data-panel="limites" role="tabpanel" aria-labelledby="ajustes-tab-limites">
           <div class="row between">
             <h2>Límites del agente</h2>
           </div>
@@ -962,7 +930,7 @@
           </div>
         </div>
 
-        <div class="panel ajustes-panel" data-panel="apariencia">
+        <div class="panel ajustes-panel" id="ajustes-panel-apariencia" data-panel="apariencia" role="tabpanel" aria-labelledby="ajustes-tab-apariencia">
           <div class="row between">
             <h2>Apariencia</h2>
           </div>
@@ -995,6 +963,7 @@
             <span id="apariencia-msg" class="summary"></span>
           </div>
         </div>
+          </div>
         </div>
       </section>
 
@@ -1058,7 +1027,7 @@
     <dialog id="settings-modal" class="modal settings-modal">
       <div class="modal-card">
         <div class="row between">
-          <h3>ajustes del agente</h3>
+          <h3>modelo y modo del agente</h3>
           <button type="button" id="settings-close" class="btn icon" title="cerrar" aria-label="cerrar">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M18 6 6 18M6 6l12 12" />

@@ -10,7 +10,8 @@ import {
   setSummaryText,
   updateStatus,
 } from './chrome.js';
-import { $, api, button, clear, el, icon, state } from './core.js';
+import { $, api, button, clear, el, emptyState, icon, state } from './core.js';
+import { filterSettings } from './settingsNav.js';
 
 /* --- providers ----------------------------------------------------------- */
 
@@ -229,13 +230,87 @@ export const trModelEl = $('#tr-model');
 /* --- ajustes: pestañas internas + límites del agente --------------------- */
 
 export const ajustesTabs = document.querySelectorAll('.ajustes-tab');
+export const ajustesWrap = document.querySelector('.ajustes-wrap');
+export const ajustesSearchEl = $('#ajustes-search');
+
+/** En móvil los ajustes son dos pantallas (lista y detalle); en escritorio el nivel no importa. */
+export function setAjustesLevel(level) {
+  if (ajustesWrap) ajustesWrap.dataset.level = level === 'panel' ? 'panel' : 'list';
+}
 
 export function activateAjustesPanel(name) {
-  ajustesTabs.forEach((tab) => tab.classList.toggle('active', tab.dataset.panel === name));
+  ajustesTabs.forEach((tab) => {
+    const on = tab.dataset.panel === name;
+    tab.classList.toggle('active', on);
+    tab.setAttribute('aria-selected', on ? 'true' : 'false');
+    tab.tabIndex = on ? 0 : -1;
+  });
   document
     .querySelectorAll('.ajustes-panel')
     .forEach((panel) => panel.classList.toggle('active', panel.dataset.panel === name));
+  setAjustesLevel('panel');
   if (name === 'agente') moveAgentControls(agentControlsSlot);
+}
+
+/** Muestra solo las secciones que coinciden con la búsqueda y oculta los grupos vacíos. */
+export function filterAjustesNav(query) {
+  const hits = new Set(filterSettings(query).map((section) => section.id));
+  ajustesTabs.forEach((tab) => {
+    tab.hidden = !hits.has(tab.dataset.panel);
+  });
+  document.querySelectorAll('.ajustes-group').forEach((group) => {
+    group.hidden = !group.querySelector('.ajustes-tab:not([hidden])');
+  });
+  const empty = $('#ajustes-empty');
+  if (empty) empty.hidden = hits.size > 0;
+  return [...ajustesTabs].filter((tab) => !tab.hidden);
+}
+
+function focusAjustesTab(tab) {
+  if (!tab) return;
+  ajustesTabs.forEach((other) => {
+    other.tabIndex = other === tab ? 0 : -1;
+  });
+  tab.focus();
+}
+
+export function wireAjustesNav() {
+  ajustesTabs.forEach((tab) => tab.addEventListener('click', () => activateAjustesPanel(tab.dataset.panel)));
+
+  $('#ajustes-back')?.addEventListener('click', () => {
+    setAjustesLevel('list');
+    focusAjustesTab(document.querySelector('.ajustes-tab.active'));
+  });
+
+  $('.ajustes-tabs')?.addEventListener('keydown', (event) => {
+    const visible = [...ajustesTabs].filter((tab) => !tab.hidden);
+    const index = visible.indexOf(document.activeElement);
+    if (index < 0) return;
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+    let next = null;
+    if (step) next = visible[(index + step + visible.length) % visible.length];
+    else if (event.key === 'Home') next = visible[0];
+    else if (event.key === 'End') next = visible[visible.length - 1];
+    if (!next) return;
+    event.preventDefault();
+    focusAjustesTab(next);
+  });
+
+  ajustesSearchEl?.addEventListener('input', () => filterAjustesNav(ajustesSearchEl.value));
+  ajustesSearchEl?.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && ajustesSearchEl.value) {
+      event.preventDefault();
+      ajustesSearchEl.value = '';
+      filterAjustesNav('');
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      const first = [...ajustesTabs].find((tab) => !tab.hidden);
+      if (first) activateAjustesPanel(first.dataset.panel);
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      focusAjustesTab([...ajustesTabs].find((tab) => !tab.hidden));
+    }
+  });
 }
 
 export const limitsRoundsEl = $('#limits-rounds');
@@ -276,7 +351,7 @@ export async function refreshMcp({ connect = false } = {}) {
   }
   clear(mcpListEl);
   if (!data.servers.length) {
-    mcpListEl.appendChild(el('li', 'muted', 'sin servidores MCP'));
+    mcpListEl.appendChild(emptyState('Sin servidores MCP', 'Tocá «+ nuevo» o prendé uno de los sugeridos de abajo.'));
     return;
   }
   for (const s of data.servers) {
@@ -399,7 +474,7 @@ export async function refreshSkills() {
   if (!data) return;
   clear(skillListEl);
   if (!data.skills.length) {
-    skillListEl.appendChild(el('li', 'muted', 'sin skills todavía'));
+    skillListEl.appendChild(emptyState('Sin skills todavía', 'Tocá «+ nueva» o instalá una de las sugeridas del catálogo.'));
     return;
   }
   for (const s of data.skills) {
@@ -490,7 +565,7 @@ export async function refreshMemory() {
   if (memoryIndexEl && document.activeElement !== memoryIndexEl) memoryIndexEl.value = data.index ?? '';
   clear(memoryListEl);
   if (!data.topics?.length) {
-    memoryListEl.appendChild(el('li', 'muted', 'sin memoria todavía'));
+    memoryListEl.appendChild(emptyState('Sin memoria todavía', 'El agente guarda acá lo que conviene recordar del proyecto; también podés crear un tema con «+ tema».'));
     return;
   }
   for (const t of data.topics) {
@@ -588,7 +663,7 @@ export async function refreshSchedules() {
   if (!data) return;
   clear(scheduleListEl);
   if (!data.schedules.length) {
-    scheduleListEl.appendChild(el('li', 'muted', 'sin tareas todavía'));
+    scheduleListEl.appendChild(emptyState('Sin tareas programadas', 'Con «+ tarea» programás un comando o un turno del agente: cada tanto, a diario o con cron.'));
     return;
   }
   for (const s of data.schedules) {

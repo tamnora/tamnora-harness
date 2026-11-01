@@ -1,7 +1,7 @@
 import { livePermission, reloadPane, renderSessions, resolvePermissionCard, sendPresence } from './chat.js';
 import { providerSelect, setSummaryText, yesInput } from './chrome.js';
 import { toast } from './commands.js';
-import { $, api, clear, el, openStream, showConfirm, state, storage, streamPost } from './core.js';
+import { $, api, clear, el, emptyState, openStream, showConfirm, state, storage, streamPost } from './core.js';
 import { diffState, localState, pollDelayMs } from './reconcile.js';
 import { followRun } from './runStream.js';
 import { closeTab, renderTabs, showStandalonePermission } from './sessions.js';
@@ -116,7 +116,7 @@ export async function refreshRuns() {
     });
     runsList.appendChild(li);
   }
-  if (!data.runs.length) runsList.appendChild(el('li', 'muted', 'Sin runs.'));
+  if (!data.runs.length) runsList.appendChild(emptyState('Sin runs todavía', 'Las evaluaciones que corras desde la pestaña eval quedan guardadas acá.'));
 }
 
 export async function openRun(id) {

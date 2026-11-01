@@ -20,6 +20,7 @@ import {
 } from './lib/core.js';
 import { sendJson, sendError } from './lib/http.js';
 import { requireTrustedHost, requireSameOrigin } from './lib/workspace.js';
+import { applySecurityHeaders, cspMode } from './lib/securityHeaders.js';
 import { createPromptBuilder, DEFAULT_SYSTEM_PROMPT } from './lib/prompt.js';
 import { profilePrompt, resolveProfile } from './lib/profile.js';
 import { skillsBlock } from './lib/skills.js';
@@ -376,8 +377,10 @@ export async function createTamnoraServer({
   const sockets = new Set();
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host ?? 'localhost'}`);
+    const isApi = url.pathname.startsWith('/api/');
+    applySecurityHeaders(res, { api: isApi, csp: cspMode(config) });
 
-    if (url.pathname.startsWith('/api/')) {
+    if (isApi) {
       const matched = matchRoute(req.method, url.pathname);
       if (!matched) return sendError(res, 404, `Ruta no encontrada: ${req.method} ${url.pathname}`);
       // Guardas de request SIEMPRE activas (con o sin auth): DNS-rebinding y

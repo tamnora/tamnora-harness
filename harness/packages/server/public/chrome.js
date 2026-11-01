@@ -27,6 +27,7 @@ import {
   refreshSchedules,
   refreshSkillCatalog,
   refreshSkills,
+  setAjustesLevel,
   setStatus,
 } from './settings.js';
 import { refreshRuns } from './system.js';
@@ -68,7 +69,7 @@ export function activateTab(name) {
   hideMoreMenu();
   if (name === 'runs') refreshRuns();
   if (name === 'providers') refreshProviders();
-  if (name === 'ajustes') { refreshMcp(); refreshMcpCatalog(); refreshSkills(); refreshSkillCatalog(); refreshMemory(); refreshSchedules(); refreshChannels(); refreshLimits(); refreshVoz(); refreshAsesor(); refreshTranscribe(); refreshProfile(); }
+  if (name === 'ajustes') { setAjustesLevel('list'); refreshMcp(); refreshMcpCatalog(); refreshSkills(); refreshSkillCatalog(); refreshMemory(); refreshSchedules(); refreshChannels(); refreshLimits(); refreshVoz(); refreshAsesor(); refreshTranscribe(); refreshProfile(); }
 }
 
 /* --- settings modal (modo / proveedor / modelo / auto) -------------------- */
@@ -311,9 +312,9 @@ export function cycleTheme() {
   persistAppearance();
 }
 
-export function openAppearance() {
+export function openSettingsPanel(name) {
   activateTab('ajustes');
-  activateAjustesPanel('apariencia');
+  activateAjustesPanel(name);
 }
 
 appearance = applyAppearance(appearance, { persist: false });
