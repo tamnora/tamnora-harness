@@ -5,6 +5,12 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [0.26.1] - 2026-11-04
+
+### Cambios
+
+- chore: iconos nuevos, logo en el sitio y docs al dia
+
 ## [0.26.0] - 2026-11-04
 
 ### Cambios
