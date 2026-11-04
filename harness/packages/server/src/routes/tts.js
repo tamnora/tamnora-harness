@@ -40,7 +40,7 @@ export function registerTts(route, ctx) {
     if ('pitch' in body) next.pitch = sanearPitch(body.pitch, actual.pitch);
     if (body.announce && typeof body.announce === 'object') {
       const announce = { ...actual.announce };
-      for (const key of ['start', 'tools', 'end', 'advice', 'answer', 'summary']) {
+      for (const key of ['start', 'tools', 'end', 'answer']) {
         if (key in body.announce) announce[key] = body.announce[key] === true;
       }
       next.announce = announce;

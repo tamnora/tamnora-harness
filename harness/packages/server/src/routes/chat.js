@@ -20,7 +20,6 @@ import {
   toolResultPayload,
 } from '../lib/agentRun.js';
 import { fraseInicio, fraseFin, fraseError, createFiltroTools } from '../lib/announcer.js';
-import { resolveAdvisor, advisorShouldRun, consultAdvisor } from '../lib/advisor.js';
 import { maybeAutoCompact } from '../lib/compact.js';
 import { createRulesInjector } from '../lib/rules.js';
 import { createCheckpointer } from '../lib/checkpoints.js';
@@ -419,48 +418,6 @@ export function registerChat(route, ctx) {
             durationMs,
             say: fraseFin({ stopReason: result.stopReason, rounds: result.rounds, toolCalls, durationMs }),
           });
-
-        // El asesor va despues del `done` pero antes del `finally`, asi el run
-        // sigue vivo y el evento llega/persiste. Puede quedarse callado.
-        const advisorOptions = resolveAdvisor(ctx.app);
-        if (
-          result.stopReason !== 'aborted' &&
-          advisorOptions.enabled &&
-          advisorShouldRun({ toolCalls, answer: result.content })
-        ) {
-          // El asesor puede tener proveedor/modelo propios; si no, usa los activos.
-          let advisorProvider = provider;
-          let advisorConfig = config;
-          let advisorModel = model;
-          if (advisorOptions.provider || advisorOptions.model) {
-            const resolved = resolveProviderFor(ctx, advisorOptions.provider || providerId);
-            advisorProvider = resolved.provider;
-            advisorConfig = resolved.config;
-            advisorModel = advisorOptions.model || model;
-          }
-          const advice = await consultAdvisor({
-            provider: advisorProvider,
-            config: advisorConfig,
-            model: advisorModel,
-            signal: ctx.runs.signal(sessionId),
-            userInput: input,
-            answer: result.content,
-            messages: newMessages,
-            options: advisorOptions,
-          });
-          // Un solo mensaje (estilo Jarvis): el asesor arranca con el resumen y
-          // sigue con la alerta/consejo en el mismo texto. Una sola locucion.
-          if (advice?.speak) {
-            ctx.store.addMessage(sessionId, {
-              role: 'assistant',
-              name: 'advisor',
-              content: advice.text,
-              mode: advice.kind,
-            });
-            ctx.runs.emit(sessionId, 'advice', { text: advice.text, kind: advice.kind, say: advice.text });
-            ctx.hooks?.dispatch({ type: 'advice', sessionId, text: advice.text, kind: advice.kind });
-          }
-        }
       } catch (error) {
         partials.flush();
         if (error?.name === 'AbortError') ctx.runs.emit(sessionId, 'aborted', { say: fraseFin({ stopReason: 'aborted' }) });

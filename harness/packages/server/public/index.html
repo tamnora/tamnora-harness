@@ -46,9 +46,6 @@
             <button type="button" class="active" data-tab="chat" role="menuitem">chat</button>
             <button type="button" data-tab="providers" role="menuitem">proveedores</button>
             <button type="button" data-tab="ajustes" role="menuitem">ajustes</button>
-            <div class="menu-divider" role="separator"></div>
-            <button type="button" data-tab="eval" role="menuitem">eval</button>
-            <button type="button" data-tab="runs" role="menuitem">runs</button>
           </div>
         </div>
         <button id="settings-toggle" type="button" class="btn icon" title="modelo, modo y auto (ventana rápida)" aria-label="modelo y modo del agente">
@@ -424,41 +421,6 @@
         </dialog>
       </section>
 
-      <section id="view-eval" class="view">
-        <div class="panel">
-          <h2>Evaluación</h2>
-          <label class="field">
-            <span>dataset — JSON array o JSONL (una tarea por línea)</span>
-            <textarea id="eval-tasks" rows="8" spellcheck="false" placeholder='{"id":"t1","input":"¿2+2?","expect":{"equals":"4"}}'></textarea>
-          </label>
-          <div class="row">
-            <input id="eval-models" aria-label="modelos para evaluar (separados por coma)" placeholder="modelos separados por coma" spellcheck="false" />
-            <input id="eval-trials" aria-label="trials por tarea" type="number" min="1" value="1" title="trials" />
-            <input id="eval-concurrency" aria-label="concurrencia" type="number" min="1" value="2" title="concurrencia" />
-            <input id="eval-judge" aria-label="judge-model (opcional)" placeholder="judge-model (opcional)" spellcheck="false" />
-            <button id="eval-run" class="btn primary">correr</button>
-          </div>
-          <div id="eval-summary" class="summary"></div>
-          <table class="results">
-            <thead>
-              <tr><th>ok</th><th>tarea</th><th>modelo</th><th>score</th><th>ms</th><th>detalle</th></tr>
-            </thead>
-            <tbody id="eval-results"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <section id="view-runs" class="view">
-        <div class="panel">
-          <div class="row between">
-            <h2>Runs</h2>
-            <button id="runs-refresh" class="btn">refrescar</button>
-          </div>
-          <ul id="runs-list" class="runs"></ul>
-          <div id="run-detail"></div>
-        </div>
-      </section>
-
       <section id="view-ajustes" class="view">
         <div class="ajustes-wrap" data-level="list">
           <aside class="ajustes-side">
@@ -483,7 +445,6 @@
               <span class="ajustes-group-title" aria-hidden="true">Voz y canales</span>
               <button type="button" class="ajustes-tab" id="ajustes-tab-voz" data-panel="voz" role="tab" aria-selected="false" aria-controls="ajustes-panel-voz">Voz</button>
               <button type="button" class="ajustes-tab" id="ajustes-tab-transcripcion" data-panel="transcripcion" role="tab" aria-selected="false" aria-controls="ajustes-panel-transcripcion">Transcripción</button>
-              <button type="button" class="ajustes-tab" id="ajustes-tab-asesor" data-panel="asesor" role="tab" aria-selected="false" aria-controls="ajustes-panel-asesor">Asesor</button>
               <button type="button" class="ajustes-tab" id="ajustes-tab-telegram" data-panel="telegram" role="tab" aria-selected="false" aria-controls="ajustes-panel-telegram">Telegram</button>
             </div>
             <div class="ajustes-group" data-group="interfaz" role="presentation">
@@ -805,12 +766,6 @@
             <label class="check" title="avisar al terminar">
               <input id="voz-ann-end" type="checkbox" /> el cierre
             </label>
-            <label class="check" title="leer los consejos y el resumen del asesor">
-              <input id="voz-ann-advice" type="checkbox" /> los consejos/resumen del asesor
-            </label>
-            <label class="check" title="leer un resumen breve de lo que hizo el agente">
-              <input id="voz-ann-summary" type="checkbox" /> Explicar resumidamente qué hizo
-            </label>
             <label class="check" title="leer la respuesta final del agente, sin bloques de código ni tablas">
               <input id="voz-ann-answer" type="checkbox" /> la respuesta final (sin código)
             </label>
@@ -823,55 +778,6 @@
             <button id="voz-save" class="btn primary" type="button">guardar</button>
             <button id="voz-test" class="btn" type="button">probar voz</button>
             <span id="voz-msg" class="summary"></span>
-          </div>
-        </div>
-
-        <div class="panel ajustes-panel" id="ajustes-panel-asesor" data-panel="asesor" role="tabpanel" aria-labelledby="ajustes-tab-asesor">
-          <div class="row between">
-            <h2>Asesor</h2>
-            <span id="asesor-status" class="summary">cargando…</span>
-          </div>
-          <p class="muted verify-line">
-            Un asesor que observa lo que el agente hace, lo interpreta y solo habla cuando tiene
-            algo que aportar: te alerta de un problema en el código, te explica un proceso o te da
-            un consejo. No lee la respuesta del agente. Usa el proveedor y modelo activos, o unos propios.
-          </p>
-          <div class="row">
-            <label class="field"><span>proveedor (opcional)</span>
-              <input id="asesor-provider" spellcheck="false" placeholder="por defecto: el activo" />
-            </label>
-            <label class="field grow"><span>modelo (opcional)</span>
-              <input id="asesor-model" spellcheck="false" placeholder="por defecto: el activo" />
-            </label>
-          </div>
-          <label class="check" title="tener un asesor que interprete y comente el turno">
-            <input id="asesor-enabled" type="checkbox" /> Habilitar el asesor
-          </label>
-          <div class="voz-announce">
-            <span class="muted">qué aporta:</span>
-            <label class="check" title="alertar de problemas reales en el código">
-              <input id="asesor-code" type="checkbox" /> problemas en el código
-            </label>
-            <label class="check" title="explicar procesos o decisiones">
-              <input id="asesor-explain" type="checkbox" /> explicar procesos
-            </label>
-            <label class="check" title="dar consejos concretos">
-              <input id="asesor-advice" type="checkbox" /> consejos
-            </label>
-            <label class="check" title="resumir en una o dos frases qué pidió y qué se hizo">
-              <input id="asesor-summary" type="checkbox" /> resumir qué hizo
-            </label>
-          </div>
-          <label class="field"><span>largo de cada consejo (palabras)</span>
-            <input id="asesor-words" type="number" min="10" max="120" step="5" value="40" />
-          </label>
-          <label class="field"><span>instrucciones para el asesor (opcional)</span>
-            <textarea id="asesor-notes" rows="3" placeholder="Ej: avisame siempre si toco secretos o config de producción."></textarea>
-          </label>
-          <div class="row">
-            <button id="asesor-save" class="btn primary" type="button">guardar</button>
-            <button id="asesor-test" class="btn" type="button">probar asesor</button>
-            <span id="asesor-msg" class="summary"></span>
           </div>
         </div>
 

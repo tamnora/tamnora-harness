@@ -9,14 +9,14 @@ export const DEFAULT_TTS = {
   voice: VOZ_POR_DEFECTO,
   rate: '+0%',
   pitch: '+0Hz',
-  announce: { start: true, tools: true, end: true, advice: true, answer: false, summary: false },
+  announce: { start: true, tools: true, end: true, answer: false },
 };
 
 /** Merge de defaults + lo guardado (con `announce` aplanado a booleans). */
 export function resolveTts(app) {
   const saved = app?.tts && typeof app.tts === 'object' ? app.tts : {};
   const announce = { ...DEFAULT_TTS.announce, ...(saved.announce ?? {}) };
-  for (const key of ['start', 'tools', 'end', 'advice', 'answer', 'summary']) announce[key] = announce[key] === true;
+  for (const key of ['start', 'tools', 'end', 'answer']) announce[key] = announce[key] === true;
   return {
     ...DEFAULT_TTS,
     ...saved,

@@ -1736,8 +1736,18 @@ details.catalog > summary {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
+  min-height: 28px;
+  display: flex;
+  align-items: center;
 }
 details.catalog[open] > summary { margin-bottom: 6px; }
+
+details.tg-help > summary {
+  cursor: pointer;
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+}
 
 .file-actions { display: flex; align-items: center; gap: 10px; }
 .file-modal { width: min(880px, calc(100vw - 40px)); }
@@ -2283,40 +2293,6 @@ dialog.modal::backdrop { background: rgba(24, 22, 16, 0.55); backdrop-filter: bl
 .brand .ver.has-update { color: var(--accent); cursor: help; }
 .brand .ver.has-update::after { content: " ⬆"; }
 
-/* advisor card ------------------------------------------------------------ */
-.advisor-card {
-  margin: 10px 0;
-  padding: 10px 14px;
-  border-left: 3px solid var(--accent);
-  border-radius: 8px;
-  background: var(--accent-soft);
-}
-.advisor-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
-.advisor-glyph { color: var(--accent); font-size: 13px; line-height: 1; }
-.advisor-title { font: 600 10px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.advisor-badge {
-  font: 600 10px var(--mono);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  padding: 1px 7px;
-  border-radius: 999px;
-  color: var(--accent);
-  background: var(--accent-soft);
-  border: 1px solid currentColor;
-}
-.advisor-text { color: var(--text); line-height: 1.5; }
-.advisor-code { border-left-color: var(--danger); background: var(--danger-soft); }
-.advisor-code .advisor-glyph,
-.advisor-code .advisor-badge { color: var(--danger); }
-.advisor-explain { border-left-color: var(--info); background: var(--info-soft); }
-.advisor-explain .advisor-glyph,
-.advisor-explain .advisor-badge { color: var(--info); }
-.advisor-advice { border-left-color: var(--ok); background: var(--ok-soft); }
-.advisor-advice .advisor-glyph,
-.advisor-advice .advisor-badge { color: var(--ok); }
-.advisor-summary { border-left-color: var(--muted); background: var(--muted-soft); }
-.advisor-summary .advisor-glyph,
-.advisor-summary .advisor-badge { color: var(--muted); }
 
 /* compact marker ---------------------------------------------------------- */
 .compact-card { margin: 6px 0; }

@@ -6,11 +6,9 @@ import {
   setStatus,
   trModelEl,
   trProviderEl,
-  vozAnnAdviceEl,
   vozAnnAnswerEl,
   vozAnnEndEl,
   vozAnnStartEl,
-  vozAnnSummaryEl,
   vozAnnToolsEl,
   vozEnabledEl,
   vozFfmpegEl,
@@ -573,7 +571,7 @@ export const voz = {
     voice: 'es-AR-ElenaNeural',
     rate: '+0%',
     pitch: '+0Hz',
-    announce: { start: true, tools: true, end: true, advice: true, answer: false, summary: false },
+    announce: { start: true, tools: true, end: true, answer: false },
   },
 };
 
@@ -772,11 +770,9 @@ export function narrar(event, data, turn) {
   const { enabled, announce } = voz.settings;
   if (!enabled && !handsFreeOn) return;
   // Manos libres: conversacion, sin narracion de arranque/herramientas; lee la
-  // respuesta final (y el asesor) aunque la narracion este apagada en Ajustes.
+  // respuesta final aunque la narracion este apagada en Ajustes.
   if (handsFreeOn) {
-    if (event === 'advice') {
-      if (data?.say) hablar(data.say, { label: 'asesor', maxAgeMs: 0, force: true });
-    } else if (event === 'done') {
+    if (event === 'done') {
       const spoken = speechText(data?.content);
       if (spoken) hablar(spoken, { label: 'respuesta', maxAgeMs: 0, force: true });
       else if (data?.say) hablar(data.say, { maxAgeMs: 0, force: true });
@@ -788,15 +784,9 @@ export function narrar(event, data, turn) {
   if (!enabled) return;
   if (event === 'start' && announce.start) hablar(data?.say);
   else if (event === 'tool_call' && announce.tools) hablar(data?.say);
-  // El asesor y la respuesta final son el cierre del turno: si quedan en cola
-  // detras de un audio largo, igual hay que leerlos (sin vencimiento).
-  else if (event === 'advice') {
-    if (data?.kind === 'summary') {
-      if (announce.summary) hablar(data?.say, { label: 'resumen', maxAgeMs: 0 });
-    } else if (announce.advice) {
-      hablar(data?.say, { label: 'asesor', maxAgeMs: 0 });
-    }
-  } else if (event === 'done' && announce.answer) {
+  // La respuesta final es el cierre del turno: si queda en cola detras de un
+  // audio largo, igual hay que leerla (sin vencimiento).
+  else if (event === 'done' && announce.answer) {
     // Lee la respuesta final limpia; si era solo codigo, cae al cierre.
     const spoken = speechText(data?.content);
     if (spoken) hablar(spoken, { label: 'respuesta', maxAgeMs: 0 });
@@ -828,9 +818,7 @@ export async function aplicarVoz(data) {
       start: data.announce?.start !== false,
       tools: data.announce?.tools !== false,
       end: data.announce?.end !== false,
-      advice: data.announce?.advice !== false,
       answer: data.announce?.answer === true,
-      summary: data.announce?.summary === true,
     },
   };
   if (vozEnabledEl) vozEnabledEl.checked = voz.settings.enabled;
@@ -850,8 +838,6 @@ export async function aplicarVoz(data) {
   if (vozAnnStartEl) vozAnnStartEl.checked = voz.settings.announce.start;
   if (vozAnnToolsEl) vozAnnToolsEl.checked = voz.settings.announce.tools;
   if (vozAnnEndEl) vozAnnEndEl.checked = voz.settings.announce.end;
-  if (vozAnnAdviceEl) vozAnnAdviceEl.checked = voz.settings.announce.advice;
-  if (vozAnnSummaryEl) vozAnnSummaryEl.checked = voz.settings.announce.summary;
   if (vozAnnAnswerEl) vozAnnAnswerEl.checked = voz.settings.announce.answer;
   const estado = $('#voz-status');
   if (estado) {
@@ -877,9 +863,7 @@ export async function submitVoz() {
       start: vozAnnStartEl?.checked !== false,
       tools: vozAnnToolsEl?.checked !== false,
       end: vozAnnEndEl?.checked !== false,
-      advice: vozAnnAdviceEl?.checked !== false,
       answer: vozAnnAnswerEl?.checked === true,
-      summary: vozAnnSummaryEl?.checked === true,
     },
   };
   const data = await api('/api/tts/settings', { method: 'PUT', body }).catch((e) => ({ error: e.message }));

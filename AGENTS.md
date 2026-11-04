@@ -351,7 +351,7 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
 | `POST /api/shell` | comando de shell directo en el workspace (comando `!` de la consola; solo loopback) |
 | `GET /api/procs`, `GET /api/procs/detect?cwd=`, `POST /api/procs/start`, `GET /api/procs/:id/logs`, `POST /api/procs/:id/stop` | pestaña **procs**: procesos de dev declarados (ejecución con allowlist) |
 | `GET /api/ports/:port`, `POST /api/ports/kill` | estado de un puerto y matar su proceso (`/port`, `/portkill`; solo loopback) |
-| `POST /api/chat` | **SSE**: `start`, `text`, `reasoning`, `usage`, `stall`, `retry`, `trim`, `tool_call`, `tool_result`, `agent_*`, `done`, `advice`, `warning`, `error` (los de progreso llevan `say`: la frase hablada); con `interrupt: true` cancela el run en curso y espera a que termine antes de arrancar el nuevo |
+| `POST /api/chat` | **SSE**: `start`, `text`, `reasoning`, `usage`, `stall`, `retry`, `trim`, `tool_call`, `tool_result`, `agent_*`, `done`, `warning`, `error` (los de progreso llevan `say`: la frase hablada); con `interrupt: true` cancela el run en curso y espera a que termine antes de arrancar el nuevo |
 | `POST /api/sessions/:id/stop` | cancela el run en curso de la sesion |
 | `GET /api/sessions/:id/stream?from=` | **SSE** de reconexion: reproduce el run log y sigue en vivo (`resumed`, `idle`) |
 | `GET /api/state` | **la verdad**: snapshot chico con `running`/`awaiting` de cada sesion + permisos pendientes (sin mensajes) |
@@ -364,10 +364,8 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
 | `GET /api/tts/voices?filter=es-` | catalogo de voces (cacheado 10 min) |
 | `POST /api/transcribe`, `GET/PUT /api/transcribe/settings` | audio (data URL base64) -> texto (dictado), y ajustes de transcripción |
 | `GET/PUT /api/profile` | perfil del usuario (`app.json` -> `profile`); se inyecta en el prompt |
-| `GET/PUT /api/advisor/settings`, `POST /api/advisor/test` | ajustes del asesor (Jarvis) y una prueba real |
 | `POST /api/presence` | pestañas abiertas de la consola (habilita los avisos de Telegram) |
 | `GET /api/channels`, `PUT /api/channels/telegram`, `POST /api/channels/telegram/test` | canales de mensajería (estado, ajustes de Telegram y prueba del token) |
-| `POST /api/eval`, `GET /api/runs`, `GET /api/runs/:id` | evaluacion (SSE) e historial |
 | `GET /api/update` / `POST /api/update` | version nueva (cache) y actualizar con un click (`POST` solo loopback, reinicia el server) |
 | `POST /api/server/restart` | reiniciar el server (`/serverreload`; script detached que lo relanza con el mismo comando; solo loopback) |
 | `POST /api/bridge/reload` | abrir o reiniciar el puente de tailscale y devolver su URL (`/bridgereload`; solo loopback) |
@@ -377,12 +375,12 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
   parsea frames `event:`/`data:`/`id:`.
 - **Ajustes y accesos de la consola**: el panel *ajustes* usa una **navegación
   agrupada** (Trabajo · Contexto · Voz y canales · Interfaz) con **buscador**
-  (Enter abre el primer resultado, Escape lo limpia) en vez de 14 pestañas
+  (Enter abre el primer resultado, Escape lo limpia) en vez de 13 pestañas
   seguidas; en móvil son dos pantallas (lista → detalle, con *volver*). El mapa
   de secciones/grupos vive en `public/settingsNav.js` (puro, testeado por
   `test/settingsNav.test.js`, que lo cruza contra `index.html`) y lo comparten el
   panel y la **palette** (Ctrl+K lista las secciones de ajustes y salta directo).
-  Los 14 paneles conservan su `data-panel`, así `activateAjustesPanel` sigue
+  Los 13 paneles conservan su `data-panel`, así `activateAjustesPanel` sigue
   sirviendo de API. El bloque modo/proveedor/modelo/auto se comparte (se muda de
   slot) entre la pestaña Agente y el modal. El footer `#statusbar` abre ese modal
   al hacer click, y el input del chat muestra un menú de comandos `/` al escribir
@@ -417,8 +415,8 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
   con `requestAnimationFrame`) cuando hay contenido para desplazar.
 - **Módulos de la consola** (`public/`): `app.js` es solo el **entry** (imports +
   top-level wiring + `boot()`); la lógica vive en `core.js` (DOM/HTTP/`state`),
-  `chrome.js`, `chat.js`, `cards.js` (tarjetas de tools/permisos/preguntas/plan/
-  asesor), `chatFormat.js` (formato puro, testeado), `sessions.js`, `commands.js`,
+  `chrome.js`, `chat.js`, `cards.js` (tarjetas de tools/permisos/preguntas/plan),
+  `chatFormat.js` (formato puro, testeado), `sessions.js`, `commands.js`,
   `voice.js`, `settings.js`, `settingsNav.js` (mapa de secciones de ajustes, puro),
   `explorer.js` y `system.js`; `boot.js` (y `landing/boot.js`) aplican tema/fuentes
   antes del primer paint. `core.js` no importa de
@@ -665,7 +663,7 @@ tailscale), ese loopback apunta al dispositivo, así que hay que publicar el pue
   presencia de archivos en el `cwd` **no ejecuta nada**, así que abrir un repo de
   terceros es seguro. Exportan `{ name?, events: { '<tipo>': fn } }` o una función
   (wildcard `*`). Eventos: `run.start`/`run.end`, `tool.before`/`tool.after`,
-  `session.compacting`/`session.compacted` y `advice`. `ctx.hooks.dispatch(event)`
+  `session.compacting`/`session.compacted`. `ctx.hooks.dispatch(event)`
   los corre **aislados** (uno que tira no rompe el run) y con los datos redactados
   (`redactDeep`). `GET /api/hooks`.
 - **Plugins** (`core/src/plugins/index.js` + `server/src/lib/plugins.js`): módulos
@@ -675,8 +673,6 @@ tailscale), ese loopback apunta al dispositivo, así que hay que publicar el pue
   `"plugins": [".tamnora/plugins/*.mjs"]`), nunca por presencia. Se exponen como
   `plugin__<plugin>__<tool>` (solo en modo agente) y pasan por permisos
   (`permissions[<tool>]`, default `ask`). `GET /api/plugins`.
-- **Asesor**: `app.json -> advisor` puede fijar `provider`/`model` propios; si están
-  vacíos usa el proveedor/modelo activos.
 
 ### Perfil del usuario
 
@@ -728,8 +724,8 @@ salir); el usuario puede prenderlo/apagarlo en cualquier modo.
 - El reproductor global expone `whenAudioIdle()` (`playNextAudio`/`stopAudio`
   avisan al vaciarse la cola): el loop no vuelve a escuchar hasta que el asistente
   **termina de hablar**, para no transcribir su propia voz.
-- En manos libres `narrar` **fuerza** la lectura de la respuesta final (y del
-  asesor) aunque la narracion este apagada en Ajustes, y salta el arranque y las
+- En manos libres `narrar` **fuerza** la lectura de la respuesta final aunque la
+  narracion este apagada en Ajustes, y salta el arranque y las
   herramientas (charla, no bitacora).
 - Requiere transcripcion configurada (pestaña Transcripcion) y TTS activo (Voz).
   iOS en segundo plano congela los timers: no opera en background.
@@ -781,8 +777,6 @@ las frases son cortas y el MP3 ronda los 50-150 KB.
   `public/markdown.js`: saca bloques de codigo, tablas y marcas de markdown, y
   recorta a ~1500 chars) en vez de la plantilla de cierre. Si la respuesta era solo
   codigo, cae al cierre.
-- **Resumen de lo hecho**: `tts.announce.summary` (default off) narra el resumen
-  que produce el asesor (`kind:'summary'`); es independiente de `tts.announce.advice`.
 - **Consola web**: la pestaña Voz de ajustes (activar, voz, velocidad, que anunciar)
   persiste en `app.json` -> `tts`. **Un único reproductor global** (`#audio-player`)
   encola TODO el audio (narración, `speak`, `/audioresumen`, prueba de voz) y
@@ -791,9 +785,8 @@ las frases son cortas y el MP3 ronda los 50-150 KB.
   abría su propio `<audio>` y, si el modelo pedía dos, sonaban encimados y sin
   forma de pararlos. Solo narra un turno **vivo** (`turn.live`): el replay de una
   reconexion no habla, y una frase encolada hace mas de 45 s se descarta (`maxAgeMs`).
-  La **respuesta final** y el **asesor** no vencen: pueden quedar en cola detras de
-  un audio largo y hay que leerlos igual. El autoplay lo habilita el click en el
-  switch de ajustes.
+  La **respuesta final** no vence: puede quedar en cola detras de un audio largo
+  y hay que leerla igual. El autoplay lo habilita el click en el switch de ajustes.
 - **Tool `speak`** (`core/src/tools/`): cuando el usuario pide audio, el agente
   llama `speak({ texto })` y el **cliente** sintetiza y entrega (la consola encola
   el audio en el reproductor global y deja un botón *escuchar* en la tarjeta;
@@ -829,41 +822,6 @@ las frases son cortas y el MP3 ronda los 50-150 KB.
   "esa voz ya no existe".
 - Voz default `es-AR-ElenaNeural` (`VOZ_POR_DEFECTO`), configurable desde la
   pestaña Voz o `PUT /api/tts/settings`.
-
-### Asesor (Jarvis)
-
-Una capa de comentario sobre el run activo (`lib/advisor.js`): mira lo que hizo el
-agente (pedido, respuesta, herramientas y diffs de `write`/`edit`) y, **una sola
-consulta al modelo activo** (patron del juez de eval, via `provider.streamChat`),
-decide si vale la pena decir algo. **No lee la respuesta del agente**: alerta un
-problema real en el codigo, explica un proceso o da un consejo. Habla en segunda
-persona y breve (`maxWords`, default 40).
-
-- Corre **despues del evento `done` y antes del `finally`** del run (`routes/chat.js`):
-  el run sigue vivo para que el evento `advice` llegue y se persista con cursor.
-  Gate barato: solo con `toolCalls > 0` o respuesta > 200 chars (`advisorShouldRun`).
-  Si el modelo devuelve `{"speak":false}` no dice nada; si tira error, no rompe el run.
-- Respuesta JSON estricta `{"speak","kind":"code|explain|advice|summary","text"}` (via
-  `extractJson`). El texto se persiste como **mensaje** (`role:'assistant'`,
-  `name:'advisor'`, `mode:kind`) para que sobreviva al reload, y se emite **un solo**
-  evento `advice` (`text`, `kind`, `say`) para el cliente vivo. `composeAgentMessages`
-  filtra los mensajes `name:'advisor'` para que **no contaminen** el contexto del modelo.
-- **Un solo mensaje (estilo Jarvis)**: con `summary` activo, el mismo `text` arranca con
-  un **resumen breve de lo que hizo** y sigue con la alerta/consejo (o solo el resumen,
-  con `kind:"summary"`, si no hay nada que alertar). Una sola tarjeta y una sola locucion;
-  la voz la lee si `tts.announce.advice` (o `tts.announce.summary`).
-- Ajustes en `app.json` -> `advisor` (`enabled`, `code`, `explain`, `advice`, `summary`,
-  `notes`, `maxWords`); pestaña **Asesor** de la consola o `GET/PUT
-  /api/advisor/settings`; `POST /api/advisor/test` corre un ejemplo real.
-- La consola pinta una **tarjeta** (`addAdvisorCard`) con color y **etiqueta por
-  tipo** (`ADVISOR_KINDS`): `code` → *Cuidado!* (rojo), `explain` → *Importante!*
-  (azul), `advice` → *Consejo* (verde), `summary` → *Resumen* (gris); el borde
-  izquierdo y el fondo se tinen con el mismo color. La voz la narra si
-  `tts.announce.advice` (o `tts.announce.summary` para el resumen) esta activo.
-- El asesor es **solo de salida al usuario**: su mensaje se guarda con
-  `name:'advisor'`, y `liveHistory` (`core/src/agent/compact.js`)
-  los descarta antes de armar **cualquier** turno, asi que **nunca entran al
-  siguiente prompt** (test de regresion en `core/test/compact.test.js`).
 
 ## MCP
 

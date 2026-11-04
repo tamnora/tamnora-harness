@@ -62,7 +62,7 @@ for (const [label, width, height] of [['escritorio', 1280, 800], ['tablet', 820,
         const result = shot.preScriptResult;
         assert.ok(result, 'el recorrido no devolvio resultado');
 
-        assert.ok(result.views.length >= 5, `vistas recorridas: ${JSON.stringify(result.views)}`);
+        assert.ok(result.views.length >= 3, `vistas recorridas: ${JSON.stringify(result.views)}`);
         for (const view of result.views) {
           assert.ok(view.active && view.visible, `la vista "${view.name}" no se mostro (${label})`);
         }
@@ -159,13 +159,13 @@ for (const [label, width, height] of [['escritorio', 1280, 800], ['movil', 390, 
         const r = shot.preScriptResult;
         assert.ok(r, 'el script no devolvio resultado');
 
-        assert.equal(r.todas, 14, 'sin busqueda se ven las 14 secciones');
+        assert.equal(r.todas, 13, 'sin busqueda se ven las 13 secciones');
         assert.deepEqual(r.filtradoVoz, ['voz']);
         assert.deepEqual(r.gruposVoz, ['canales'], 'los grupos sin resultados se ocultan');
         assert.ok(r.filtradoTema.includes('apariencia'), 'busca por palabra clave');
         assert.deepEqual(r.sinResultados, { tabs: 0, mensaje: true, grupos: 0 });
         assert.deepEqual(r.enter, { activo: 'limites', selected: 'limites', nivel: 'panel' });
-        assert.deepEqual(r.escape, { valor: '', tabs: 14 }, 'Escape limpia la busqueda y vuelve a mostrar todo');
+        assert.deepEqual(r.escape, { valor: '', tabs: 13 }, 'Escape limpia la busqueda y vuelve a mostrar todo');
         assert.ok(r.palette.some((label) => label === 'Ajustes · Apariencia'), `la palette no encontro Apariencia: ${r.palette}`);
         assert.deepEqual(r.paletteSalto, { vista: true, panel: 'apariencia', nivel: 'panel' });
 
@@ -198,7 +198,7 @@ const TAMANOS = `(async () => {
     }
   };
   scan('chat');
-  for (const tab of ['providers', 'ajustes', 'eval', 'runs']) {
+  for (const tab of ['providers', 'ajustes']) {
     document.querySelector('#more-menu button[data-tab="' + tab + '"]').click();
     await wait(250);
     scan(tab);

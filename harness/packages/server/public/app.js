@@ -165,7 +165,6 @@ import {
   skillForm,
   skillModal,
   submitAgent,
-  submitAsesor,
   submitChannel,
   submitMcp,
   submitMemory,
@@ -174,7 +173,6 @@ import {
   submitSchedule,
   submitSkill,
   syncMcpFormFields,
-  testAsesor,
   testChannel,
   testProvider,
   vozPitchEl,
@@ -184,15 +182,11 @@ import {
 import {
   brandVerEl,
   dismissUpdate,
-  evalRunBtn,
-  evalTasks,
   followEvents,
   forceUpdateCheck,
   reconcile,
-  refreshRuns,
   refreshUpdate,
   renderAlertSignals,
-  runEval,
   runUpdate,
   watchLifecycle,
 } from './system.js';
@@ -648,8 +642,6 @@ $('#voz-save')?.addEventListener('click', submitVoz);
 $('#voz-test')?.addEventListener('click', testVoz);
 vozRateEl?.addEventListener('input', renderVozSliders);
 vozPitchEl?.addEventListener('input', renderVozSliders);
-$('#asesor-save')?.addEventListener('click', submitAsesor);
-$('#asesor-test')?.addEventListener('click', testAsesor);
   $('#mcp-close').addEventListener('click', closeMcpForm);
   $('#mf-cancel').addEventListener('click', closeMcpForm);
   $('#mf-transport').addEventListener('change', syncMcpFormFields);
@@ -692,15 +684,6 @@ $('#asesor-test')?.addEventListener('click', testAsesor);
     if (event.target === scheduleModal) closeScheduleForm();
   });
 }
-
-evalTasks.value = [
-  '{"id":"math","input":"¿Cuánto es 17 * 23? Respondé solo el número.","expect":{"equals":"391"}}',
-  '{"id":"regex","input":"Escribí una oración que contenga un número.","expect":{"regex":"\\\\d"}}',
-].join('\n');
-
-evalRunBtn.addEventListener('click', runEval);
-
-$('#runs-refresh').addEventListener('click', refreshRuns);
 
 $('#file-preview-toggle')?.addEventListener('click', async () => {
   const toggle = $('#file-preview-toggle');

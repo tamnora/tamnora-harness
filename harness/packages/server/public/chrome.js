@@ -17,7 +17,6 @@ import { activateSession, registerSession } from './sessions.js';
 import {
   activateAjustesPanel,
   refreshAgents,
-  refreshAsesor,
   refreshChannels,
   refreshLimits,
   refreshMcp,
@@ -31,7 +30,6 @@ import {
   setAjustesLevel,
   setStatus,
 } from './settings.js';
-import { refreshRuns } from './system.js';
 import { refreshTranscribe, refreshVoz, setHandsFree } from './voice.js';
 
 export function setCwd(value) {
@@ -49,7 +47,7 @@ export const moreMenu = $('#more-menu');
 export const topbarSection = $('#topbar-section');
 export const backChat = $('#back-chat');
 
-export const TAB_LABELS = { chat: 'chat', providers: 'proveedores', ajustes: 'ajustes', eval: 'eval', runs: 'runs' };
+export const TAB_LABELS = { chat: 'chat', providers: 'proveedores', ajustes: 'ajustes' };
 
 export function hideMoreMenu() {
   if (moreMenu.hidden) return;
@@ -68,9 +66,8 @@ export function activateTab(name) {
   moreTab.classList.toggle('active', name !== 'chat');
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
   hideMoreMenu();
-  if (name === 'runs') refreshRuns();
   if (name === 'providers') refreshProviders();
-  if (name === 'ajustes') { setAjustesLevel('list'); refreshMcp(); refreshMcpCatalog(); refreshSkills(); refreshSkillCatalog(); refreshAgents(); refreshMemory(); refreshSchedules(); refreshChannels(); refreshLimits(); refreshVoz(); refreshAsesor(); refreshTranscribe(); refreshProfile(); }
+  if (name === 'ajustes') { setAjustesLevel('list'); refreshMcp(); refreshMcpCatalog(); refreshSkills(); refreshSkillCatalog(); refreshAgents(); refreshMemory(); refreshSchedules(); refreshChannels(); refreshLimits(); refreshVoz(); refreshTranscribe(); refreshProfile(); }
 }
 
 /* --- settings modal (modo / proveedor / modelo / auto) -------------------- */

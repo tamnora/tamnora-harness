@@ -214,19 +214,8 @@ export const vozPitchValEl = $('#voz-pitch-val');
 export const vozAnnStartEl = $('#voz-ann-start');
 export const vozAnnToolsEl = $('#voz-ann-tools');
 export const vozAnnEndEl = $('#voz-ann-end');
-export const vozAnnAdviceEl = $('#voz-ann-advice');
-export const vozAnnSummaryEl = $('#voz-ann-summary');
 export const vozAnnAnswerEl = $('#voz-ann-answer');
 export const vozFfmpegEl = $('#voz-ffmpeg');
-export const asesorEnabledEl = $('#asesor-enabled');
-export const asesorCodeEl = $('#asesor-code');
-export const asesorExplainEl = $('#asesor-explain');
-export const asesorAdviceEl = $('#asesor-advice');
-export const asesorSummaryEl = $('#asesor-summary');
-export const asesorWordsEl = $('#asesor-words');
-export const asesorNotesEl = $('#asesor-notes');
-export const asesorProviderEl = $('#asesor-provider');
-export const asesorModelEl = $('#asesor-model');
 export const trProviderEl = $('#tr-provider');
 export const trModelEl = $('#tr-model');
 
@@ -1022,62 +1011,6 @@ export async function testChannel() {
   else setStatus('#tg-msg', data?.error || 'token inválido', 'err');
 }
 
-/* --- ajustes: asesor ------------------------------------------------------- */
-
-export function aplicarAsesor(data) {
-  if (!data) return;
-  if (asesorEnabledEl) asesorEnabledEl.checked = data.enabled === true;
-  if (asesorCodeEl) asesorCodeEl.checked = data.code !== false;
-  if (asesorExplainEl) asesorExplainEl.checked = data.explain !== false;
-  if (asesorAdviceEl) asesorAdviceEl.checked = data.advice !== false;
-  if (asesorSummaryEl) asesorSummaryEl.checked = data.summary === true;
-  if (asesorWordsEl) asesorWordsEl.value = data.maxWords ?? 40;
-  if (asesorNotesEl) asesorNotesEl.value = data.notes ?? '';
-  if (asesorProviderEl) asesorProviderEl.value = data.provider ?? '';
-  if (asesorModelEl) asesorModelEl.value = data.model ?? '';
-  const estado = $('#asesor-status');
-  if (estado) {
-    estado.className = `summary${data.enabled ? ' ok' : ''}`;
-    estado.textContent = data.enabled ? 'activo' : 'apagado';
-  }
-}
-
-export async function refreshAsesor() {
-  if (!asesorEnabledEl) return;
-  const data = await api('/api/advisor/settings').catch(() => null);
-  if (data) aplicarAsesor(data);
-}
-
-export function asesorBody() {
-  return {
-    enabled: asesorEnabledEl?.checked === true,
-    code: asesorCodeEl?.checked !== false,
-    explain: asesorExplainEl?.checked !== false,
-    advice: asesorAdviceEl?.checked !== false,
-    summary: asesorSummaryEl?.checked === true,
-    maxWords: Number(asesorWordsEl?.value) || 40,
-    notes: asesorNotesEl?.value ?? '',
-    provider: asesorProviderEl?.value ?? '',
-    model: asesorModelEl?.value ?? '',
-  };
-}
-
-export async function submitAsesor() {
-  setStatus('#asesor-msg', 'guardando…');
-  const data = await api('/api/advisor/settings', { method: 'PUT', body: asesorBody() }).catch((e) => ({
-    error: e.message,
-  }));
-  if (data?.error) return setStatus('#asesor-msg', data.error, 'err');
-  aplicarAsesor(data);
-  setStatus('#asesor-msg', 'guardado', 'ok');
-}
-
-export async function testAsesor() {
-  setStatus('#asesor-msg', 'consultando…');
-  const data = await api('/api/advisor/test', { method: 'POST' }).catch((e) => ({ error: e.message }));
-  if (data?.error) return setStatus('#asesor-msg', data.error, 'err');
-  setStatus('#asesor-msg', data?.speak && data.text ? data.text : '(no diría nada en este caso)', 'ok');
-}
 
 /* --- ajustes: perfil del usuario ------------------------------------------ */
 

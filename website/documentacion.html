@@ -46,7 +46,7 @@
         <h1>Empezá en tu terminal, <span>no en el navegador</span></h1>
         <p class="lead">
           Instalación, configuración de proveedores, tools y permisos, MCP,
-          evaluación, voz, asesor y acceso remoto. Todo lo que necesitás para correr el harness.
+          evaluación, voz y acceso remoto. Todo lo que necesitás para correr el harness.
         </p>
       </section>
 
@@ -64,7 +64,6 @@
                   <a href="#agente">Agente autónomo</a>
                   <a href="#modos">Modos de agente</a>
                   <a href="#voz">Voz</a>
-                  <a href="#asesor">Asesor</a>
               <a href="#memoria">Memoria y reglas</a>
               <a href="#automatizacion">Tareas y deshacer</a>
               <a href="#contexto">Contexto y costo</a>
@@ -217,7 +216,7 @@ tamnora user --name ana --password ****   # login local</code></pre>
                   <li>Anunciá o silenciá el arranque, las herramientas y el cierre, y la lectura de la respuesta final (Ajustes → Voz).</li>
                   <li>Tool <code class="inline">speak</code> para pedir audio bajo demanda y <code class="inline">/audioresumen</code> en Telegram.</li>
                   <li><strong>Manos libres</strong> (modo Voz): un loop <strong>escucha → envía → espera la voz → vuelve a escuchar</strong>. Se corta tu turno por silencio y no vuelve a escuchar hasta que el asistente termina de hablar (evita el eco).</li>
-                  <li><strong>Un único reproductor</strong> encola la narración, el <code class="inline">speak</code>, la respuesta y los consejos del asesor, y reproduce de a uno con pausa y detener.</li>
+                  <li><strong>Un único reproductor</strong> encola la narración, el <code class="inline">speak</code> y la respuesta, y reproduce de a uno con pausa y detener.</li>
                   <li>Voz y velocidad configurables; en Telegram, el cierre del turno no manda audio (solo cuando lo pedís).</li>
                 </ul>
                 <pre class="code"><code data-lang="bash"># Ajustes → Voz
@@ -225,24 +224,6 @@ tamnora user --name ana --password ****   # login local</code></pre>
 #   voz y velocidad
 #   qué narrar: arranque · herramientas · cierre
 #   leer la respuesta final (sin código)</code></pre>
-              </section>
-
-              <!-- Asesor -->
-              <section class="doc-section" id="asesor">
-                <h2>Asesor</h2>
-                <p>
-                  Una capa de comentario sobre el turno: mira lo que hizo el agente (el pedido,
-                  su respuesta, las herramientas y los diffs de los archivos) y, con una consulta
-                  corta al modelo activo, decide si vale la pena decir algo. <strong>No lee la
-                  respuesta del agente</strong>: la interpreta.
-                </p>
-                <ul class="checklist">
-                  <li>Alerta <strong>problemas reales en el código</strong>, explica un proceso o da un <strong>consejo</strong>, según lo que actives.</li>
-                  <li><strong>Un solo mensaje</strong> estilo Jarvis: con el resumen activo, arranca con un resumen breve de lo hecho y sigue con la alerta o el consejo (o solo el resumen).</li>
-                  <li>La tarjeta queda en el chat y, si querés, se lee en <strong>voz</strong> (una sola locución).</li>
-                  <li>Se configura en Ajustes → Asesor (<code class="inline">app.json</code> → <code class="inline">advisor</code>): qué aporta, largo máximo (<code class="inline">maxWords</code>) e instrucciones propias.</li>
-                  <li>Usa el proveedor y modelo activos; corre al cerrar el turno y, si no hay nada relevante, se queda callado.</li>
-                </ul>
               </section>
 
               <!-- Memoria y reglas -->
@@ -350,8 +331,7 @@ daily 09:00       # todos los días a las 9
                   <code class="inline">{ events: { '&lt;tipo&gt;': fn } }</code> o una función
                   (wildcard). Eventos: <code class="inline">run.start/end</code>,
                   <code class="inline">tool.before/after</code>,
-                  <code class="inline">session.compacting/compacted</code> y
-                  <code class="inline">advice</code>. Corren aislados (uno que tira no rompe el
+                  <code class="inline">session.compacting/compacted</code>. Corren aislados (uno que tira no rompe el
                   run) y con los datos redactados.
                 </p>
                 <pre class="code"><code data-lang="js">export default {
@@ -549,14 +529,13 @@ tamnora autostart install # arranque automático del server</code></pre>
                 </p>
                 <p>
                   Desde la consola, las pestañas <em>chat</em>, <em>proveedores</em> y
-                  <em>ajustes</em> quedan centradas; <em>eval</em> y <em>runs</em> viven en el
-                  menú "más" (los tres puntitos). En el chat, los paneles de sesiones y archivos
+                  <em>ajustes</em> quedan centradas. En el chat, los paneles de sesiones y archivos
                   se colapsan desde cada panel (con un tirador en el borde para reabrirlos), el
                   pie muestra el <strong>uso de contexto</strong> del último turno con una barra
                   de porcentaje, y <code class="inline">/new</code> abre otra sesión en la misma
                   carpeta (la carpeta predeterminada se elige en Ajustes). Ajustes reúne las
                   pestañas Agente, Perfil, Sesiones, MCP, Skills, Memoria, Tareas, Telegram, Voz,
-                  Asesor, Transcripción y Límites.
+                  Transcripción y Límites.
                 </p>
                 <p>
                   La pestaña <em>preview</em> levanta tu dev server y abre un túnel al puerto, y

@@ -1,10 +1,10 @@
 // Tarjetas de la consola: las que dibujan una herramienta, un permiso, una
-// pregunta, un plan o el comentario del asesor.
+// pregunta o un plan.
 
 import { api, button, el, icon, state } from './core.js';
 import { toast } from './commands.js';
 import { addMessage, chatInput, paneOf, scrollMessages, sendMessage } from './chat.js';
-import { ADVISOR_KINDS, advisorMeta, isFailedToolText, isReadOnlyTool, screenshotName, toolSummary } from './chatFormat.js';
+import { isFailedToolText, isReadOnlyTool, screenshotName, toolSummary } from './chatFormat.js';
 import { renderMarkdown } from './markdown.js';
 import { summarizeArgs } from './reconcile.js';
 import { yesInput } from './chrome.js';
@@ -406,25 +406,6 @@ export function addPlanCard(container, { title, steps } = {}) {
   card.appendChild(list);
   (container.tools ?? container).appendChild(card);
   scrollMessages(paneOf(container));
-  return card;
-}
-
-export function addAdvisorCard(container, { text, kind } = {}) {
-  const clean = String(text ?? '').trim();
-  if (!clean || !container) return null;
-  const exists = [...container.querySelectorAll('.advisor-text')].some((node) => node.textContent === clean);
-  if (exists) return null;
-  const meta = advisorMeta(kind);
-  const klass = ADVISOR_KINDS[kind] ? ` advisor-${kind}` : '';
-  const card = el('div', `advisor-card${klass}`);
-  const head = el('div', 'advisor-head');
-  head.append(
-    el('span', 'advisor-glyph', meta.glyph),
-    el('span', 'advisor-title', 'asesor'),
-    el('span', `advisor-badge advisor-badge-${kind || 'advice'}`, meta.label)
-  );
-  card.append(head, el('div', 'advisor-text', clean));
-  container.appendChild(card);
   return card;
 }
 

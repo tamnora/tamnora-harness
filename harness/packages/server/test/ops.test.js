@@ -1,6 +1,5 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import http from 'node:http';
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, mkdir, writeFile, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -221,49 +220,6 @@ test('runs a console shell command and kills a port', async () => {
     assert.equal(badStatus.status, 400);
   } finally {
     await instance.close();
-  }
-});
-
-test('runs an evaluation over HTTP and persists the run', async () => {
-  const model = http.createServer((req, res) => {
-    let body = '';
-    req.on('data', (c) => (body += c));
-    req.on('end', () => {
-      res.setHeader('Content-Type', 'text/event-stream');
-      res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: 'hola' } }] })}\n\n`);
-      res.write('data: [DONE]\n\n');
-      res.end();
-    });
-  });
-  await new Promise((r) => model.listen(0, '127.0.0.1', r));
-  const modelBase = `http://127.0.0.1:${model.address().port}/v1`;
-
-  const { instance, base } = await startServer();
-  try {
-    const res = await fetch(`${base}/api/eval`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        provider: 'openai-compatible',
-        baseUrl: modelBase,
-        models: ['mock'],
-        concurrency: 1,
-        tasks: [{ id: 't1', input: 'saluda', expect: { contains: 'hola' } }],
-      }),
-    });
-    const text = await res.text();
-    assert.match(text, /event: result/);
-    assert.match(text, /event: summary/);
-    assert.match(text, /"passed":1/);
-
-    const runs = await (await fetch(`${base}/api/runs`)).json();
-    assert.equal(runs.runs.length, 1);
-    const detail = await (await fetch(`${base}/api/runs/${runs.runs[0].id}`)).json();
-    assert.equal(detail.results.length, 1);
-    assert.equal(detail.results[0].passed, 1);
-  } finally {
-    await instance.close();
-    model.close();
   }
 });
 

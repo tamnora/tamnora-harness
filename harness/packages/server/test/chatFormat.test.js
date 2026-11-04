@@ -1,8 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ADVISOR_KINDS,
-  advisorMeta,
   basename,
   formatDuration,
   isFailedToolText,
@@ -95,12 +93,6 @@ test('userText y userImages separan las partes del mensaje multimodal', () => {
     ['data:x'],
   );
   assert.deepEqual(userImages('plano'), []);
-});
-
-test('advisorMeta cae al default con un tipo desconocido', () => {
-  assert.equal(advisorMeta('code'), ADVISOR_KINDS.code);
-  assert.equal(advisorMeta('nope').label, 'Asesor');
-  assert.ok(ADVISOR_KINDS.summary);
 });
 
 test('basename corta el ultimo segmento y los separadores finales', () => {

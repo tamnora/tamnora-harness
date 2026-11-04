@@ -13,9 +13,7 @@ import {
 } from './chrome.js';
 import { hideSlashMenu, notify, onChatInputChanged, runCommand, toast } from './commands.js';
 export {
-  ADVISOR_KINDS,
   READ_ONLY_TOOLS,
-  advisorMeta,
   basename,
   formatDuration,
   isFailedToolText,
@@ -53,7 +51,6 @@ import { setStatus } from './settings.js';
 import { reconcile, renderAlertSignals } from './system.js';
 import { narrar, reproducirVoz } from './voice.js';
 import {
-  addAdvisorCard,
   addChoiceCard,
   addCompactCard,
   addPermissionCard,
@@ -69,7 +66,6 @@ import {
   toolCardIndex,} from './cards.js';
 export {
   PLAN_MARKS,
-  addAdvisorCard,
   addChoiceCard,
   addCompactCard,
   addPermissionCard,
@@ -427,13 +423,6 @@ export function renderStored(message, pane) {
     addCompactCard(pane, { text: typeof message.content === 'string' ? message.content : '' });
     return;
   }
-  if (message.role === 'assistant' && message.name === 'advisor') {
-    addAdvisorCard(pane, {
-      text: typeof message.content === 'string' ? message.content : '',
-      kind: message.mode,
-    });
-    return;
-  }
   if (message.role === 'user') {
     const bubble = addMessage('user', userText(message.content), pane);
     if (message.id) {
@@ -775,11 +764,6 @@ export function addContinueButton(turn, data) {
 export function handleChatEvent(event, data, turn) {
   if (handleAgentEvent(event, data, turn)) return;
   narrar(event, data, turn);
-  if (event === 'advice') {
-    addAdvisorCard(turn.pane, { text: data?.text, kind: data?.kind });
-    scrollMessages(turn.pane);
-    return;
-  }
   if (event === 'agent_start') {
     turn.agents.set(data.agentId, addAgentCard(turn.assistant(), data));
   } else if (event === 'agent_end') {

@@ -14,10 +14,6 @@ con TUI, consola web, tools locales, MCP y evaluacion de modelos.
   bloques de codigo ni tablas) y mandar audio bajo pedido (`speak`,
   `/audioresumen`). El **modo Voz** habilita **manos libres**: hablás y responde en
   audio, como una conversacion (y solo escribe notas `.md`/`.json`).
-- **Asesor**: una capa de comentario sobre el run que interpreta lo que hizo el
-  agente y, en **un solo mensaje** estilo Jarvis, resume lo hecho y —si aporta—
-  avisa de un problema en el codigo, explica un proceso o da un consejo (tarjeta en
-  el chat y voz opcional). No lee la respuesta.
 - **Actualizar desde la consola**: la consola avisa cuando hay una version nueva
   y la instala con un click (el server se reinicia solo).
 - **Memoria y reglas**: memoria durable por proyecto (`memory`) y reglas por path
@@ -103,8 +99,7 @@ Tamnora (override con `--home` o `TAMNORA_HOME`):
 ### Consola web
 
 `tamnora serve` sirve la consola en `http://127.0.0.1:4517`. Las pestanas
-principales son `chat`, `proveedores` y `ajustes`; `eval` y `runs` viven en el
-menu "mas" (los tres puntitos). En el chat:
+principales son `chat`, `proveedores` y `ajustes`. En el chat:
 
 - **Paneles laterales** de sesiones y archivos, colapsables desde cada panel (con
   un tirador en el borde para reabrirlos).
@@ -131,11 +126,9 @@ menu "mas" (los tres puntitos). En el chat:
 - **Solo lo pedido (estricto)**: el toggle de la pestaña Agente (o `PUT
   /api/settings` con `strictScope`) hace que el agente se limite a lo solicitado,
   sin mejoras ni cambios extra; se combina con Plan o Build.
-- **Audio**: un unico reproductor encola la narracion, el tool `speak`, la
-  respuesta final y los consejos del asesor, y reproduce de a uno con pausa y
+- **Audio**: un unico reproductor encola la narracion, el tool `speak` y la
+  respuesta final, y reproduce de a uno con pausa y
   detener (Ajustes -> Voz).
-- **Asesor**: en Ajustes -> Asesor se activa una capa que comenta el turno
-  (problemas de codigo / explicaciones / consejos) con proveedor y modelo activos.
 - **Actualizar**: cuando npm tiene una version nueva aparece un banner para
   actualizar con un click; el server se reinicia solo.
 - **Comandos**: el input muestra un menu al escribir `/` (`/new`, `/init`, `/goal`,
@@ -191,7 +184,7 @@ Los tres se renderizan en vivo y se reconstruyen al recargar la consola.
 
 - **Hooks** (`hooks[]` en `tamnora.json`, p. ej. `[".tamnora/hooks/*.mjs"]`):
   observan el ciclo de vida (`run.start/end`, `tool.before/after`,
-  `session.compacting/compacted`, `advice`). Corren aislados y con los datos
+  `session.compacting/compacted`). Corren aislados y con los datos
   redactados. Es **opt-in explícito**: la presencia de archivos en el proyecto no
   ejecuta nada.
 - **Plugins** (`plugins[]`, p. ej. `[".tamnora/plugins/*.mjs"]`): agregan **tools

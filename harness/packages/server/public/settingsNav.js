@@ -30,7 +30,6 @@ export const SETTINGS_GROUPS = [
     sections: [
       { id: 'voz', label: 'Voz', keywords: 'tts hablar narrar leer audio locucion manos libres velocidad' },
       { id: 'transcripcion', label: 'Transcripción', keywords: 'stt dictado microfono whisper google audio a texto' },
-      { id: 'asesor', label: 'Asesor', keywords: 'jarvis consejos resumen comentarios alertas' },
       { id: 'telegram', label: 'Telegram', keywords: 'bot mensajeria avisos notificaciones chat token' },
     ],
   },

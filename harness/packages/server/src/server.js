@@ -52,7 +52,6 @@ import { registerTts } from './routes/tts.js';
 import { registerTranscribe } from './routes/transcribe.js';
 import { registerUpdate } from './routes/update.js';
 import { registerReload } from './routes/reload.js';
-import { registerAdvisor } from './routes/advisor.js';
 import { registerProcs } from './routes/procs.js';
 import { registerShell } from './routes/shell.js';
 import { registerPreview } from './routes/preview.js';
@@ -60,7 +59,6 @@ import { registerChat } from './routes/chat.js';
 import { registerEvents } from './routes/events.js';
 import { registerState } from './routes/state.js';
 import { registerPresence } from './routes/presence.js';
-import { registerEval } from './routes/eval.js';
 import { registerSchedules } from './routes/schedules.js';
 import { createScheduler } from './lib/scheduler.js';
 import { createHookRunner } from './lib/hooks.js';
@@ -338,7 +336,6 @@ export async function createTamnoraServer({
   registerProfile(route, ctx);
   registerTts(route, ctx);
   registerTranscribe(route, ctx);
-  registerAdvisor(route, ctx);
   registerUpdate(route, ctx);
   registerReload(route, ctx);
   registerProcs(route, ctx);
@@ -348,7 +345,6 @@ export async function createTamnoraServer({
   registerEvents(route, ctx);
   registerState(route, ctx);
   registerPresence(route, ctx);
-  registerEval(route, ctx);
   registerSchedules(route, ctx);
 
   route('GET', '/api/hooks', ({ res }) => {

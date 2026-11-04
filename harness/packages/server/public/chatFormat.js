@@ -131,17 +131,6 @@ export function userImages(content) {
     .filter(Boolean);
 }
 
-export const ADVISOR_KINDS = {
-  code: { label: 'Cuidado!', glyph: '⚠' },
-  explain: { label: 'Importante!', glyph: 'ℹ' },
-  advice: { label: 'Consejo', glyph: '✦' },
-  summary: { label: 'Resumen', glyph: '✎' },
-};
-
-export function advisorMeta(kind) {
-  return ADVISOR_KINDS[kind] || { label: 'Asesor', glyph: '✦' };
-}
-
 /** Ultimo segmento de un path (sin separadores finales). */
 export function basename(p) {
   const text = String(p ?? '').replace(/[\\/]+$/, '');
