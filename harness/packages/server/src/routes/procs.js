@@ -53,8 +53,6 @@ export function registerProcs(route, ctx) {
     }
   }
 
-  route('POST', '/api/procs/kill', killPortHandler);
-
   route('POST', '/api/ports/kill', killPortHandler);
 
   route('GET', '/api/ports/:port', async ({ req, res, params }) => {

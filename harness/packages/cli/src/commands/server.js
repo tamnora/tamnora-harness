@@ -149,7 +149,7 @@ if (!foreground) {
 async function runForeground({ values, port, host, cwd }) {
   let instance;
   try {
-    instance = await createTamnoraServer({ cwd, port, host, dbPath: databasePath(cwd), yes: Boolean(values.yes) });
+    instance = await createTamnoraServer({ cwd, port, host, dbPath: databasePath(), yes: Boolean(values.yes) });
   } catch (err) {
     log(`ERROR: ${err.message}`);
     return 1;

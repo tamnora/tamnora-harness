@@ -38,7 +38,7 @@ export async function runCommand(argv) {
   const cwd = values.dir ? path.resolve(values.dir) : process.cwd();
   const config = await loadConfig(cwd);
   const instructions = await loadInstructions(cwd, config.instructions);
-  const store = new Store(databasePath(cwd));
+  const store = new Store(databasePath());
   const { providerId, model, baseUrl, apiKey, customProviders } = resolveCliProvider(store, config, {
     provider: values.provider,
     model: values.model,

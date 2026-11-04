@@ -30,7 +30,7 @@ export async function tuiCommand(argv) {
 
   const cwd = values.dir ? path.resolve(values.dir) : process.cwd();
   const config = await loadConfig(cwd);
-  const store = new Store(databasePath(cwd));
+  const store = new Store(databasePath());
   const { providerId, model, baseUrl, apiKey, customProviders } = resolveCliProvider(store, config, {
     provider: values.provider,
     model: values.model,

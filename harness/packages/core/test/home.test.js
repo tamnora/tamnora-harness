@@ -1,18 +1,9 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, readFile } from 'node:fs/promises';
+import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import {
-  setHome,
-  homeDir,
-  homePath,
-  databaseFile,
-  ensureApp,
-  readApp,
-  writeApp,
-  migrateLegacyDb,
-} from '../src/index.js';
+import { setHome, homeDir, homePath, ensureApp, readApp, writeApp } from '../src/index.js';
 
 const prevHome = process.env.TAMNORA_HOME;
 
@@ -46,17 +37,4 @@ test('ensureApp creates app.json with a secret and roundtrips', async () => {
   raw.port = 4599;
   writeApp(raw);
   assert.equal(readApp().port, 4599);
-});
-
-test('migrateLegacyDb copies the legacy project database to the global home', async () => {
-  const home = await mkdtemp(path.join(tmpdir(), 'tamnora-home-'));
-  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-cwd-'));
-  setHome(home);
-
-  await mkdir(path.join(cwd, '.tamnora'), { recursive: true });
-  await writeFile(path.join(cwd, '.tamnora', 'tamnora.db'), 'legacy-db');
-
-  const target = migrateLegacyDb(cwd);
-  assert.equal(target, databaseFile());
-  assert.equal(await readFile(target, 'utf8'), 'legacy-db');
 });

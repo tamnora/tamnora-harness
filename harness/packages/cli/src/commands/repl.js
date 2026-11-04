@@ -35,7 +35,7 @@ export async function replCommand(argv) {
   let systemExtra = '';
   let mcpBlock = '';
   const maxRounds = num(values['max-steps'], config.maxRounds);
-  const store = new Store(databasePath(cwd));
+  const store = new Store(databasePath());
   let strict = values.strict ? true : values['no-strict'] ? false : store.getSetting('strictScope') === true;
   let effort = normalizeEffort(values.effort ?? store.getSetting('activeEffort') ?? config.effort);
   const buildPrompt = () =>
@@ -123,7 +123,7 @@ export async function replCommand(argv) {
       } else if (cmd === 'help') {
         process.stdout.write(
           `${color.dim(
-            '/model <id>  /provider <id>  /system <texto>  /strict  /esfuerzo <nivel>  /clear  /session  /exit'
+            '/model <id>  /provider <id>  /system <texto>  /estricto  /esfuerzo <nivel>  /clear  /session  /exit'
           )}\n`
         );
       } else if (cmd === 'model') {
@@ -135,7 +135,7 @@ export async function replCommand(argv) {
       } else if (cmd === 'system') {
         if (arg) systemExtra = arg;
         process.stdout.write(color.dim(`system prompt (${buildPrompt().length} chars)\n`));
-      } else if (cmd === 'strict' || cmd === 'estricto') {
+      } else if (cmd === 'estricto') {
         if (arg) strict = /^(on|si|sí|1|true)$/i.test(arg);
         else strict = !strict;
         store.setSetting('strictScope', strict);

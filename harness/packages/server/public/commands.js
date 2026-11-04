@@ -218,8 +218,7 @@ export async function runCommand(name, arg) {
       notify(`Carpeta de trabajo: \`${cwd}\``);
       return { handled: true };
     }
-    case 'portkill':
-    case 'kill': {
+    case 'portkill': {
       const port = Number(arg);
       if (!Number.isInteger(port) || port < 1 || port > 65535) {
         notify('Uso: `/portkill <puerto>`, por ejemplo `/portkill 3000`.', 'notice err');

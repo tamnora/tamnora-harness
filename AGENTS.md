@@ -111,7 +111,7 @@ Los proveedores y la seleccion activa viven en **SQLite** (tablas `providers` y
   `scopeText` en `createPromptBuilder` (server) y en `buildSystemPrompt` (CLI), asi que
   aplica a consola, Telegram, subagentes, `run`, `repl` y TUI. Se prende desde la pestaña
   Agente de la consola, `--strict`/`--no-strict` (run/TUI/repl), `/estricto` (TUI, repl y
-  Telegram; `/strict` tambien) y `PUT /api/settings`.
+  Telegram) y `PUT /api/settings`.
 
 ### Tools locales
 
@@ -289,8 +289,8 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
   directorio de datos del sistema (`%APPDATA%\tamnora`, `~/Library/Application Support/tamnora`,
   `~/.config/tamnora`). Guarda `app.json`, `tamnora.db`, `logs/` y `runtime.json`.
 - La **base SQLite es global** (no por proyecto): proveedores y claves son unicos
-  entre proyectos. `databasePath(cwd)` la resuelve y migra una vez la legacy
-  `<cwd>/.tamnora/tamnora.db`. `TAMNORA_DB` la sobrescribe (tests).
+  entre proyectos. `databasePath()` la resuelve en la casa; `TAMNORA_DB` la
+  sobrescribe (tests).
 - El daemon (`cli/src/commands/server.js`) escribe `runtime.json` + `.tamnora.pid`,
   lanza el hijo detached (`TAMNORA_DETACHED=1`) y lo detiene con `killPid`
   (`cli/src/lib/daemon.js`).
@@ -351,7 +351,6 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
 | `POST /api/shell` | comando de shell directo en el workspace (comando `!` de la consola; solo loopback) |
 | `GET /api/procs`, `GET /api/procs/detect?cwd=`, `POST /api/procs/start`, `GET /api/procs/:id/logs`, `POST /api/procs/:id/stop` | pestaña **procs**: procesos de dev (detección + ejecución con allowlist) |
 | `GET /api/ports/:port`, `POST /api/ports/kill` | estado de un puerto y matar su proceso (`/port`, `/portkill`; solo loopback) |
-| `POST /api/procs/kill` | alias de `POST /api/ports/kill` (compat; solo loopback) |
 | `POST /api/chat` | **SSE**: `start`, `text`, `reasoning`, `usage`, `stall`, `retry`, `trim`, `tool_call`, `tool_result`, `agent_*`, `done`, `advice`, `warning`, `error` (los de progreso llevan `say`: la frase hablada); con `interrupt: true` cancela el run en curso y espera a que termine antes de arrancar el nuevo |
 | `POST /api/sessions/:id/stop` | cancela el run en curso de la sesion |
 | `GET /api/sessions/:id/stream?from=` | **SSE** de reconexion: reproduce el run log y sigue en vivo (`resumed`, `idle`) |
@@ -610,7 +609,7 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
   los chips no permitidos salen deshabilitados).
 - **Puertos**: `GET /api/ports/:port` (estado + PIDs) y `POST /api/ports/kill`
   matan el proceso que escucha; en la consola son `/port <puerto>` y
-  `/portkill <puerto>` (`/kill` queda como alias).
+  `/portkill <puerto>`.
 - **Arranque endurecido**: `POST /api/procs/start` y `.../:id/stop` exigen
   **conexión local** aunque haya usuario configurado, y `args` se valida (lista,
   máximo 32, 1000 chars, sin NUL/saltos). En Windows, cuando el comando se lanza

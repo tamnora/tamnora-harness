@@ -15,8 +15,8 @@ export function parse(argv, options) {
   return { values, positionals };
 }
 
-/** Re-exportados desde el core: la base es global (casa de Tamnora). */
-export { STATE_DIR, databasePath } from '../../../core/src/index.js';
+/** Re-exportado desde el core: la base es global (casa de Tamnora). */
+export { databasePath } from '../../../core/src/index.js';
 
 export function num(value, fallback) {
   const n = Number(value);

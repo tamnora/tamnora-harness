@@ -179,7 +179,7 @@ export async function handleCommand(T, chatId, text) {
     T.controllers.get(String(chatId))?.abort();
     return send(T, chatId, 'Cancelando.');
   }
-  if (cmd === 'estricto' || cmd === 'strict') {
+  if (cmd === 'estricto') {
     const current = T.ctx.store.getSetting('strictScope') === true;
     const value = arg ? /^(on|si|sí|1|true)$/i.test(arg) : !current;
     T.ctx.store.setSetting('strictScope', value);

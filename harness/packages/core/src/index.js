@@ -50,7 +50,6 @@ export {
   resolveModel,
   resolveProvider,
   databasePath,
-  STATE_DIR,
   DEFAULT_CONFIG,
 } from './config/index.js';
 export {
@@ -69,7 +68,6 @@ export {
   bridgeStatePath,
   ensureHome,
   homeExists,
-  migrateLegacyDb,
 } from './config/home.js';
 export { DEFAULT_APP, readApp, writeApp, ensureApp, randomToken } from './config/app.js';
 export { exportConfig, importConfig, CONFIG_KIND, CONFIG_VERSION, MASKED } from './config/portable.js';

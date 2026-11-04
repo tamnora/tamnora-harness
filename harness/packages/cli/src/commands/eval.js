@@ -57,7 +57,7 @@ export async function evalCommand(argv) {
   const trials = num(values.trials, 1);
   const concurrency = num(values.concurrency, 1);
 
-  const store = new Store(databasePath(cwd));
+  const store = new Store(databasePath());
   const resolved = resolveCliProvider(store, config, { provider: values.provider, model: values.model });
   const providerId = resolved.providerId;
   const baseUrl = resolved.baseUrl;

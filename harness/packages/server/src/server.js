@@ -99,7 +99,7 @@ export async function createTamnoraServer({
   const config = await loadConfig(cwd);
   const app = readApp();
   const authEnabled = Boolean(app.user && app.user.password);
-  const store = new Store(dbPath ?? databasePath(cwd));
+  const store = new Store(dbPath ?? databasePath());
   const approvals = createApprovalBroker({ timeoutMs: config.approvalTimeoutMs });
   const questions = createQuestionBroker({ timeoutMs: config.questionTimeoutMs });
   const presence = createPresence();

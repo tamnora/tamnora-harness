@@ -191,14 +191,14 @@ test('runs a console shell command and kills a port', async () => {
     });
     assert.equal(missing.status, 400);
 
-    const badPort = await fetch(`${base}/api/procs/kill`, {
+    const badPort = await fetch(`${base}/api/ports/kill`, {
       method: 'POST',
       headers: json,
       body: JSON.stringify({ port: 0 }),
     });
     assert.equal(badPort.status, 400);
 
-    const none = await fetch(`${base}/api/procs/kill`, {
+    const none = await fetch(`${base}/api/ports/kill`, {
       method: 'POST',
       headers: json,
       body: JSON.stringify({ port: 47555 }),
@@ -212,14 +212,6 @@ test('runs a console shell command and kills a port', async () => {
     assert.equal(info.port, 47555);
     assert.equal(info.listening, false);
     assert.deepEqual(info.pids, []);
-
-    const aliasKill = await fetch(`${base}/api/ports/kill`, {
-      method: 'POST',
-      headers: json,
-      body: JSON.stringify({ port: 47555 }),
-    });
-    assert.equal(aliasKill.status, 200);
-    assert.deepEqual((await aliasKill.json()).pids, []);
 
     const badStatus = await fetch(`${base}/api/ports/0`);
     assert.equal(badStatus.status, 400);

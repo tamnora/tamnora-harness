@@ -172,8 +172,8 @@ export function runTui({
       draw();
       return;
     }
-    if (text === '/estricto' || text === '/strict') return toggleStrict();
-    const strictArg = text.match(/^\/(?:estricto|strict)\s+(on|off|si|sí|no)$/i);
+    if (text === '/estricto') return toggleStrict();
+    const strictArg = text.match(/^\/estricto\s+(on|off|si|sí|no)$/i);
     if (strictArg) {
       toggleStrict(/^(on|si|sí)$/i.test(strictArg[1]));
       return;

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, copyFileSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -81,23 +81,4 @@ export function ensureHome() {
 
 export function homeExists() {
   return existsSync(appConfigPath());
-}
-
-/**
- * Migra una base local legacy (`<cwd>/.tamnora/tamnora.db`) a la casa global,
- * una sola vez. Devuelve la ruta del archivo global.
- */
-export function migrateLegacyDb(cwd = process.cwd()) {
-  const target = databaseFile();
-  if (existsSync(target)) return target;
-  const legacy = path.join(cwd, DIR_NAME, 'tamnora.db');
-  if (existsSync(legacy)) {
-    try {
-      ensureHome();
-      copyFileSync(legacy, target);
-    } catch {
-      /* si falla, se arranca con una base nueva */
-    }
-  }
-  return target;
 }
