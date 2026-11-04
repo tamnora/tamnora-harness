@@ -6,6 +6,10 @@ están a medias: **skills on-demand + rules por path, auto-compactación, tareas
 programadas, prompt caching / estado server-side, memoria durable, hooks/plugins y
 checkpoints/rewind**.
 
+> **Nota (2026-11-04):** documento histórico del plan que se completó en 0.25. En
+> 0.26 se retiraron el asesor, el eval, la autodetección de procesos, el túnel
+> público y 13 temas; las menciones a esas features quedan solo como registro.
+
 ## Objetivo
 
 Que la consola web (`tamnora server`) sea la superficie más potente del harness:
@@ -31,7 +35,7 @@ pura en `core` para poder reusarla luego en CLI/TUI.
 2. **Memoria**: por **proyecto** en `.tamnora/memory/` (`MEMORY.md` índice + archivos
    por tema). La escribe el agente (tool `memory`); el usuario la edita desde la
    consola. Lo personal/global lo cubre `profile` (sin solapamiento).
-3. **Scheduler**: soporta `agent` (run headless que reusa historial, asesor, Telegram,
+3. **Scheduler**: soporta `agent` (run headless que reusa historial, Telegram,
    presence) y `shell` (con la allowlist de `procs`). Persistido en tabla `schedules`.
 4. **Caching**: sí a `max_tokens` por ronda + flags de capability +
    `cache_control`/`prompt_cache_key`. No (por ahora) a estado server-side tipo
@@ -52,7 +56,7 @@ pura en `core` para poder reusarla luego en CLI/TUI.
 | **1. Contexto y costo** | token accounting, `max_tokens`, prompt caching, skills lazy, auto-compactación | mayor ROI, bajo riesgo, mejora cada corrida |
 | **2. Memoria** | tool `memory` + `.tamnora/memory/`, rules por path | conocimiento entre sesiones, reglas contextuales |
 | **3. Automatización y seguridad** | tareas programadas, checkpoints/rewind | trabajos recurrentes + deshacer |
-| **4. Plataforma** | hooks formales + plugins + (opcional) estado server-side | extensibilidad; el asesor pasa a plugin con modelo propio |
+| **4. Plataforma** | hooks formales + plugins + (opcional) estado server-side | extensibilidad |
 
 ## Estado
 
@@ -105,15 +109,13 @@ pura en `core` para poder reusarla luego en CLI/TUI.
     de `.tamnora/hooks/*.mjs` o config `hooks[]`, con `{ events: { '<tipo>': fn } }`
     o una función (wildcard). `dispatch(event)` los corre aislados (uno que tira no
     rompe el run) y con los datos redactados (`redactDeep`). Se engancha al seam
-    (`run.start/end`, `tool.before/after`), a `session.compacting/compacted` y a
-    `advice`. Opt-in por presencia; `GET /api/hooks`.
+    (`run.start/end`, `tool.before/after`), a `session.compacting/compacted`.
+    Opt-in por presencia; `GET /api/hooks`.
   - **Plugins** (`core/src/plugins/index.js` + `server/src/lib/plugins.js`): módulos
     `.mjs` de `.tamnora/plugins/*.mjs` o config `plugins[]` que exportan
     `{ name, tools: [{ name, description, parameters, handler }] }`; se exponen como
     `plugin__<plugin>__<tool>` y pasan por permisos (default `ask`). `GET
     /api/plugins`.
-  - **Asesor**: puede tener **proveedor y modelo propios** (`app.json -> advisor`
-    `provider`/`model`); usa los activos si no están seteados.
 - **Roadmap completo.**
 
 Pendiente menor de Fase 1: exponer `maxOutputTokens` y `promptCaching` en la
@@ -244,10 +246,9 @@ Observador interno en el loop del agente que expone `tool.before`, `tool.after`,
 - **Hooks**: `harness/packages/server/src/lib/hooks.js` — carga local desde config
   (`hooks: ['./hooks/x.mjs']` y `.tamnora/hooks/*.mjs`), `dispatch(event, payload)`
   con aislamiento de errores y `redactSecrets`; **opt-in** (ejecutan código).
-  Eventos del seam + `advice`.
+  Eventos del seam.
 - **Plugins v2**: `.tamnora/plugins/*.mjs` + paquetes npm, con contexto estable y
   custom tools (modelo de eventos de opencode).
-- **Asesor**: pasa a consumir hooks y a tener **modelo propio**.
 
 ---
 

@@ -557,16 +557,12 @@ tamnora autostart install # arranque automático del server</code></pre>
               <section class="doc-section" id="procesos">
                 <h2>Procesos de desarrollo</h2>
                 <p>
-                  La pestaña <em>procs</em> de la consola detecta cómo arrancar el proyecto
-                  (scripts <code class="inline">dev</code>/<code class="inline">start</code>,
-                  Laravel, <code class="inline">composer</code>, entrypoints PHP y, si no hay nada,
-                  un sitio estático) y muestra <strong>chips</strong> para lanzar cada dev server.
+                  La pestaña <em>procs</em> de la consola no autodetecta nada: muestra
+                  <strong>chips</strong> con los procesos de desarrollo que el proyecto declara.
                 </p>
                 <p>
-                  En un <strong>monorepo</strong> donde cada parte arranca distinto, la
-                  autodetección no alcanza. El proyecto declara sus procesos en
-                  <code class="inline">.tamnora/procs.json</code> (relativo al proyecto
-                  seleccionado):
+                  El proyecto los define en <code class="inline">.tamnora/procs.json</code>
+                  (relativo al proyecto seleccionado):
                 </p>
                 <pre class="code"><code data-lang="json">{
   "processes": [
@@ -575,7 +571,6 @@ tamnora autostart install # arranque automático del server</code></pre>
   ]
 }</code></pre>
                 <ul class="checklist">
-                  <li>Los chips del archivo salen <strong>primero</strong> y se <strong>suman</strong> a los detectados (deduplicados).</li>
                   <li><code class="inline">dir</code> es relativo a la raíz y <strong>no puede salirse</strong> de ella; lo que quede afuera se descarta.</li>
                   <li>El archivo <strong>no habilita nada por sí solo</strong>: al arrancar, el binario sigue pasando por la allowlist <code class="inline">processes.allow</code> y los chips no permitidos salen deshabilitados.</li>
                   <li>Cada proceso muestra su consola de logs y un botón para <strong>verlo</strong> en la pestaña preview.</li>

@@ -5,6 +5,8 @@
 - **Versión auditada:** `0.21.1` (`package.json`), commit `6403aa3`
 - **Método:** análisis estático dirigido + verificación manual de cada hallazgo en código. Sin cambios de código ni ejecución destructiva.
 - **Naturaleza:** informe de diagnóstico. Los parches sugeridos son propuestas, no se aplicaron.
+- **Nota (2026-11-04):** documento histórico de la 0.21.1. Algunas features que
+  menciona (p. ej. el eval y el asesor) ya no existen en 0.26.
 
 ---
 
