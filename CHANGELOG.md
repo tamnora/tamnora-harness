@@ -5,6 +5,12 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [0.25.1] - 2026-11-04
+
+### Cambios
+
+- feat: esfuerzo de razonamiento y subagentes en archivos
+
 ## [0.25.0] - 2026-11-01
 
 ### Cambios
