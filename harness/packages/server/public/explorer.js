@@ -349,9 +349,9 @@ export function loadPreview(url) {
   setPreviewStatus(`cargando ${value} …`);
 }
 
-/** Abre acceso remoto al puerto (tailscale privado o tunel publico). */
+/** Abre acceso remoto al puerto en el tailnet (privado). */
 export async function openRemoteTunnel(port) {
-  const provider = $('#preview-provider')?.value || 'tailscale';
+  const provider = 'tailscale';
   setPreviewStatus(`abriendo acceso remoto (${provider})…`);
   const data = await api('/api/preview/tunnel', { method: 'POST', body: { port, provider } }).catch((e) => ({ error: e.message }));
   if (data?.error) {

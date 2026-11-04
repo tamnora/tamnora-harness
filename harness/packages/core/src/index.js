@@ -158,17 +158,13 @@ export {
 } from './mcp/registry.js';
 export { MCP_CATALOG, mcpCatalogEntry } from './mcp/catalog.js';
 export {
-  parseTunnelmoleUrls,
   parseTailscaleStatus,
   probeTailscale,
   stopTailscaleServe,
   startTailscaleServe,
   startTailscalePreview,
-  startTunnelmole,
   startTunnel,
   tailscalePreviewUrl,
-  tunnelState,
-  tunnelActive,
 } from './tunnel.js';
 export {
   TRUSTED_CLIENT_TOKEN,

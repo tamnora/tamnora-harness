@@ -26,7 +26,7 @@ export const DEFAULT_CONFIG = {
   mcpPinned: [],
   server: { host: '127.0.0.1', port: 4517 },
   processes: { enabled: true, allow: [] },
-  preview: { provider: 'tailscale', tailscalePort: 8443, fallback: true },
+  preview: { provider: 'tailscale', tailscalePort: 8443 },
   telegram: { token: '', allowedChatIds: [] },
   agents: { maxRounds: 6 },
 };

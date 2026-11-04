@@ -3,7 +3,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { sendError } from './http.js';
-import { tunnelState, realpathDeep } from './core.js';
+import { realpathDeep } from './core.js';
 
 /** True for 127.x / ::1 / ::ffff:127.x addresses. */
 export function isLoopback(address) {
@@ -13,19 +13,17 @@ export function isLoopback(address) {
 
 /**
  * "Local de verdad": el par TCP es loopback (remoteAddress, no localAddress:
- * esa es la direccion donde bindea el server, siempre 127.0.0.1) y no hay un
- * tunel publico activo. Con el tunel abierto las peticiones remotas TAMBIEN
- * llegan desde loopback (el cliente del tunel corre en la misma maquina), asi
- * que la ausencia de tunel es parte del check.
+ * esa es la direccion donde bindea el server, siempre 127.0.0.1). El bridge de
+ * tailscale tambien entra por loopback, asi que sigue siendo local.
  */
 export function localOk(req) {
-  return isLoopback(req?.socket?.remoteAddress) && !tunnelState();
+  return isLoopback(req?.socket?.remoteAddress);
 }
 
 /** `localOk` o 403. Devuelve true si la request puede seguir. */
 export function requireLocal(req, res, mensaje = 'Solo disponible en conexiones locales.') {
   if (localOk(req)) return true;
-  sendError(res, 403, tunnelState() ? `${mensaje} Hay un túnel público activo.` : mensaje);
+  sendError(res, 403, mensaje);
   return false;
 }
 
@@ -35,7 +33,7 @@ export function requireLocal(req, res, mensaje = 'Solo disponible en conexiones 
 // victima contra 127.0.0.1 no puede ejecutar nada.
 // ---------------------------------------------------------------------------
 
-const TRUSTED_HOST_SUFFIXES = ['.ts.net', '.tunnelmole.net', '.localhost'];
+const TRUSTED_HOST_SUFFIXES = ['.ts.net', '.localhost'];
 
 /** Hostname (sin puerto, sin brackets de IPv6) del header `Host`. */
 export function hostNameOf(hostHeader) {
@@ -60,9 +58,9 @@ function normalizeHost(host) {
 
 /**
  * Guarda DNS-rebinding: el `Host` debe ser un nombre que controlamos — una IP
- * literal, localhost, el hostname de la maquina, un dominio de tailscale o del
- * tunel, o una lista explicita (`config.server.allowedHosts`). Una pagina que
- * rebindee su dominio hacia 127.0.0.1 llega con `Host: <su dominio>` y cae aca.
+ * literal, localhost, el hostname de la maquina, un dominio de tailscale, o una
+ * lista explicita (`config.server.allowedHosts`). Una pagina que rebindee su
+ * dominio hacia 127.0.0.1 llega con `Host: <su dominio>` y cae aca.
  */
 export function trustedHost(req, allowed = []) {
   const host = hostNameOf(req?.headers?.host);

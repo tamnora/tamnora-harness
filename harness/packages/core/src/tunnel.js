@@ -1,12 +1,11 @@
 import { spawn } from 'node:child_process';
-import { readFileSync, statSync } from 'node:fs';
-import { bridgeStatePath } from './config/home.js';
-import { pidAlive, killPidTree } from './pid.js';
+import { killPidTree } from './pid.js';
 
 /**
- * Acceso remoto. Proveedores:
- *  - tailscale: VPN mesh privada + `tailscale serve` (recomendado; sin exposicion).
- *  - tunnelmole: tunel publico gratis (URL aleatoria); solo para `preview`.
+ * Acceso remoto por tailscale: VPN mesh privada + `tailscale serve`, que
+ * publica HTTPS dentro del tailnet reenviando a loopback. No hay proveedor
+ * publico: lo unico que sale de la maquina es lo que ya esta en la red privada
+ * del usuario.
  */
 
 function killTree(child) {
@@ -15,146 +14,10 @@ function killTree(child) {
 }
 
 /**
- * Estado del bridge (escrito por `tamnora bridge`), si el supervisor sigue
- * vivo. Lo consulta el server para saber que hay un tunel publico activo y
- * ajustar el modelo de confianza (guards locales, cookie Secure).
- * Cache de 1 s + invalidacion por mtime del archivo: se lee en cada request
- * sensible, pero un bridge.json nuevo (o borrado) se ve al instante.
- */
-let tunnelCache = { key: null, mtime: null, at: 0, state: null };
-export function tunnelState() {
-  let statePath;
-  try {
-    statePath = bridgeStatePath();
-  } catch {
-    return null;
-  }
-  const now = Date.now();
-  let mtime = null;
-  try {
-    mtime = statSync(statePath).mtimeMs;
-  } catch {
-    tunnelCache = { key: statePath, mtime: null, at: now, state: null };
-    return null;
-  }
-  if (tunnelCache.key === statePath && tunnelCache.mtime === mtime && now - tunnelCache.at < 1000) {
-    return tunnelCache.state;
-  }
-  let state = null;
-  try {
-    const parsed = JSON.parse(readFileSync(statePath, 'utf8'));
-    // Tailscale es una red privada que entra por loopback: no es un tunel
-    // publico, asi que no debe degradar los guards locales (`localOk`).
-    if (parsed?.provider !== 'tailscale' && parsed?.pid && pidAlive(parsed.pid)) state = parsed;
-  } catch {
-    /* sin bridge */
-  }
-  tunnelCache = { key: statePath, mtime, at: now, state };
-  return state;
-}
-
-/** True si hay un tunel publico activo hacia este server. */
-export function tunnelActive() {
-  return Boolean(tunnelState());
-}
-
-export function parseTunnelmoleUrls(text) {
-  const urls = [...new Set(String(text).match(/https?:\/\/[a-z0-9-]+\.tunnelmole\.net/gi) || [])];
-  return {
-    https: urls.find((u) => u.startsWith('https')) || '',
-    http: urls.find((u) => u.startsWith('http:')) || '',
-  };
-}
-
-function spawnTunnel(bin, args, opts = {}) {
-  const log = opts.log || (() => {});
-  const parse = opts.parse || (() => ({ https: '', http: '' }));
-  const timeoutMs = opts.timeoutMs || 90000;
-  const label = opts.label || bin;
-  const useShell = process.platform === 'win32';
-  return new Promise((resolve, reject) => {
-    let child;
-    try {
-      // En Windows `npx` es un shim .cmd y exige shell; ahi se manda un unico
-      // comando (ver shellCommandLine): con array de args Node concatena sin
-      // escapar y emite el warning DEP0190.
-      const [cmd, cmdArgs] = useShell ? [shellCommandLine(bin, args), []] : [bin, args];
-      child = (opts.spawnImpl || spawn)(cmd, cmdArgs, {
-        stdio: ['ignore', 'pipe', 'pipe'],
-        windowsHide: true,
-        shell: useShell,
-        detached: !useShell,
-      });
-    } catch (err) {
-      reject(new Error(`no se pudo iniciar ${label}: ${err.message}`));
-      return;
-    }
-    let buf = '';
-    let settled = false;
-    const timer = setTimeout(() => {
-      if (settled) return;
-      settled = true;
-      killTree(child);
-      reject(new Error(`${label} no devolvio URL (${Math.round(timeoutMs / 1000)} s).`));
-    }, timeoutMs);
-    const feed = (data) => {
-      buf += String(data);
-      if (opts.verbose) process.stdout.write(String(data));
-      const urls = parse(buf);
-      const url = urls.https || urls.http;
-      if (url) {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        log(`${label}: ${url} -> localhost:${opts.port}`);
-        resolve({ url, provider: opts.provider, pid: child.pid, child, stop: () => killTree(child) });
-      }
-    };
-    child.stdout.on('data', feed);
-    child.stderr.on('data', feed);
-    child.on('error', (err) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      reject(new Error(`${label}: ${err.message}`));
-    });
-    child.on('exit', (code) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      reject(new Error(`${label} termino (codigo ${code})${buf ? `: ${buf.slice(0, 200).trim()}` : ''}`));
-    });
-  });
-}
-
-// Tunel publico para el feature `preview` (no lo usa `bridge`).
-export function startTunnelmole(port, opts = {}) {
-  return spawnTunnel('npx', ['--yes', 'tunnelmole', String(port)], {
-    ...opts,
-    port,
-    provider: 'tunnelmole',
-    label: 'tunnelmole',
-    parse: parseTunnelmoleUrls,
-  });
-}
-
-/**
  * Tailscale: VPN mesh (WireGuard). `tailscale serve` publica HTTPS dentro del
- * tailnet reenviando a loopback, asi que no hay exposicion publica y las
- * peticiones siguen siendo "locales" para el server. Proveedor recomendado.
+ * tailnet reenviando a loopback, asi que las peticiones siguen siendo "locales"
+ * para el server.
  */
-// Con `shell: true` Node concatena los args sin escapar (warning DEP0190): se
-// arma un unico comando con args validados contra metacaracteres del shell.
-const SAFE_SHELL_ARG = /^[^&|<>^%!"\r\n]+$/;
-
-function shellCommandLine(bin, args) {
-  for (const arg of args) {
-    if (!SAFE_SHELL_ARG.test(String(arg))) {
-      throw new Error(`argumento no permitido para ${bin}: "${arg}"`);
-    }
-  }
-  return [bin, ...args].join(' ');
-}
 
 function runTailscale(args, opts = {}) {
   const timeoutMs = opts.timeoutMs || 15000;
@@ -312,12 +175,11 @@ export function stopTailscaleServe(opts = {}) {
  * `opts.preview` usa el `serve` de un puerto HTTPS propio (8443) para no pisar el
  * bridge de la consola en 443.
  */
-export async function startTunnel(port, provider = 'tunnelmole', opts = {}) {
-  const p = String(provider || 'tunnelmole').toLowerCase();
+export async function startTunnel(port, provider = 'tailscale', opts = {}) {
+  const p = String(provider || 'tailscale').toLowerCase();
   if (p === 'none' || p === 'off' || p === '') return { url: '', provider: 'none', pid: 0, stop: () => {} };
   if (p === 'tailscale' || p === 'ts') {
     return opts.preview ? startTailscalePreview(port, opts) : startTailscaleServe(port, opts);
   }
-  if (p === 'tunnelmole' || p === 'tmole') return startTunnelmole(port, opts);
   throw new Error(`proveedor de tunel no soportado: ${provider}`);
 }

@@ -29,10 +29,6 @@ export function readApp() {
   }
   const app = { ...DEFAULT_APP, ...(data && typeof data === 'object' ? data : {}) };
   app.tunnel = { ...DEFAULT_APP.tunnel, ...(app.tunnel || {}) };
-  // `tunnelmole` fue el default viejo y `relay` fue un proveedor retirado: lo
-  // persistido en instalaciones previas se migra a tailscale.
-  const legacy = ['tunnelmole', 'tmole', 'relay'];
-  if (legacy.includes(app.tunnel.provider)) app.tunnel.provider = 'tailscale';
   return app;
 }
 

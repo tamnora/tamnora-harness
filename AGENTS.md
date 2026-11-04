@@ -10,10 +10,8 @@
 - `cli/` — bin `tamnora` (run | eval | mcp | serve | init | config | REPL | TUI).
 - `server/` — HTTP + SSE sin dependencias + consola web (`public/`).
 - Acceso remoto: `tamnora bridge` usa **tailscale** (`tailscale serve`; entra por
-  loopback y `tunnelState()` lo ignora, asi que los guards locales siguen
-  confiando) y muestra un QR (`lib/qr.js`). Los tuneles publicos (tunnelmole,
-  relay) fueron **retirados**; `tunnelmole` se conserva solo para el feature
-  `preview`.
+  loopback, asi que los guards locales siguen confiando) y muestra un QR
+  (`lib/qr.js`). No hay tuneles publicos.
 
 El chat SPA (Tamnora Chat) es **otro repositorio** (`tamnora-chat`); no hay codigo
 compartido con este.
@@ -255,7 +253,7 @@ no ejecuta JS; esto cubre las webs con JavaScript.
   evento `tool_result` (y se persiste en el run log). El contenido sigue siendo texto.
 - `preview_url` es solo del cliente: la consola abre la URL en la pestaña preview.
   Si la consola corre en **otro dispositivo** y la URL es `127.0.0.1:puerto`, la
-  consola la traduce a acceso remoto (tailscale/túnel) antes de cargarla.
+  consola la traduce a acceso remoto (tailscale) antes de cargarla.
 
 ### Evaluacion
 
@@ -298,7 +296,7 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
   (`cli/src/lib/daemon.js`).
 - **Autenticacion** (`server/src/auth.js` + `routes/auth.js`): cookie de sesion
   firmada (HMAC, HttpOnly), CSRF (`x-csrf`), lockout por intentos y `isSecure`
-  detras del tunel. Si hay usuario en `app.json`, **toda** `/api/*` pide sesion
+  detras del bridge. Si hay usuario en `app.json`, **toda** `/api/*` pide sesion
   salvo `/api/health`, `/api/auth/me` y `/api/auth/login`. El usuario se maneja
   por CLI: `tamnora user --name <n> --password <p>` (hash scrypt + `pv`). El
   lockout es **por IP** (rotar el `username` no lo esquiva) y el login corre las
@@ -307,7 +305,7 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
   las mutaciones de `/api/*` rechazan un `Origin` que no sea el propio server
   (cierra el CSRF drive-by desde una web ajena) y todo `/api/*` valida el `Host`
   contra nombres de confianza (IP literal, `localhost`, hostname de la maquina,
-  `*.ts.net`, `*.tunnelmole.net` o `config.server.allowedHosts`) contra el DNS
+  `*.ts.net` o `config.server.allowedHosts`) contra el DNS
   rebinding. `body.yes` y `body.baseUrl` solo valen en conexiones **locales**
   (con el bridge de tailscale siguen valiendo: entra por loopback), y
   `body.tools` se **intersecta** con las tools del modo (un request no puede
@@ -625,11 +623,8 @@ La pestaña **preview** embebe un dev server. Si la consola corre en la misma
 maquina, `http://127.0.0.1:puerto` alcanza; si se accede **remoto** (tablet por
 tailscale), ese loopback apunta al dispositivo, así que hay que publicar el puerto.
 
-- **Provider** (`tamnora.json` -> `preview`): `tailscale` (default; privado, la
-  recomendacion), `tunnelmole` (tunel publico, se conserva solo aca) o `none`. Si
-  tailscale falla, el fallback a `tunnelmole` es **opt-in**: solo con
-  `preview.fallback: true` o `allowPublic: true` en el body. Quien pidio un tunel
-  privado nunca queda expuesto en uno publico sin saberlo.
+- **Provider** (`tamnora.json` -> `preview`): `tailscale` (default; privado) o
+  `none`. No hay proveedor publico.
 - **Tailscale** (`startTailscalePreview`, `core/src/tunnel.js`): corre
   `tailscale serve --bg --https=<preview.tailscalePort>` (default **8443**) al
   puerto de dev y devuelve `https://<dns>:8443`. Usa un **puerto propio** para no
@@ -646,11 +641,11 @@ tailscale), ese loopback apunta al dispositivo, así que hay que publicar el pue
   pagina en background y antes se perdia). `POST`/`DELETE` piden conexion local
   (o sesion si hay usuario); remoto solo se pueden exponer puertos de procesos
   activos.
-- **Consola**: el selector de provider, el boton **tunel** (abre remoto al puerto
-  del input) y **cerrar** (`DELETE`) viven en el panel; el túnel activo aparece
-  como fila en la pestaña **procs** con *detener*. La URL y el tamaño elegido se
-  persisten en `localStorage`; el boton *preview* de un proc, y `preview_url`
-  cuando la URL es local, abren por tailscale/`tunel` si la consola es remota.
+- **Consola**: el boton **tunel** (abre remoto al puerto del input) y **cerrar**
+  (`DELETE`) viven en el panel; el túnel activo aparece como fila en la pestaña
+  **procs** con *detener*. La URL y el tamaño elegido se persisten en
+  `localStorage`; el boton *preview* de un proc, y `preview_url` cuando la URL es
+  local, abren por tailscale si la consola es remota.
 
 ### Tareas programadas y deshacer
 
@@ -1043,7 +1038,7 @@ Instrucciones del subagente...
   `#update-banner` con boton **actualizar** y "mas tarde" (descartable por
   version; solo aparece si npm tiene una version **mas nueva**). Un click en la
   version del topbar fuerza el chequeo (`?force=1`) y avisa por toast si estas al
-  dia. `POST /api/update` es privilegiado: **solo loopback y sin tunel**
+  dia. `POST /api/update` es privilegiado: **solo loopback**
   (`requireLocal`); lanza `harness/scripts/self-update.mjs` detached, responde y
   se apaga (`ctx.shutdown`). El script espera la muerte del server (en Windows
   libera los archivos), corre `npm i -g`, y lo relanza con el codigo nuevo; la

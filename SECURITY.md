@@ -20,10 +20,9 @@ asi que se lo debe tratar como codigo con acceso a tu usuario.
   **usuario** con contrasena fuerte (defensa en profundidad). Como entra por
   loopback, una vez autenticado se alcanza toda la consola y las tools
   (explorador de archivos, shell, git): tratalo como acceso completo a tu PC.
-- **Tuneles publicos (retirados)**: las versiones anteriores usaban tunnelmole y
-  un relay propio para exponer la consola desde Internet. Se retiraron; el acceso
-  remoto hoy es solo por Tailscale. `tunnelmole` sobrevive unicamente para el
-  feature de *preview* de dev servers, que no expone la consola.
+- **Sin tuneles publicos**: las versiones anteriores usaban tunnelmole y un relay
+  propio para exponer la consola desde Internet. Se retiraron por completo; el
+  acceso remoto es solo por Tailscale, que no expone nada a Internet.
 - **Credenciales**: las API keys de proveedores se guardan en la base SQLite de
   la casa local (fuera del repo) **en texto plano**; protege el archivo con los
   permisos del sistema. Para no persistirlas, usa `"apiKey": "env:VAR"` y

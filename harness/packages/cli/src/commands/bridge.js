@@ -73,7 +73,6 @@ async function cmdStart(values) {
   }
   if (!isTailscale(provider)) {
     console.error(`Proveedor no soportado: "${provider}". El acceso remoto usa Tailscale.`);
-    console.error('Los tuneles publicos (tunnelmole/relay) fueron retirados.');
     return 1;
   }
 

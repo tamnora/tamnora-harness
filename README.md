@@ -259,8 +259,8 @@ tamnora bridge --stop           # tailscale serve reset
 Sigue protegido por el login del server: configura un usuario antes de exponerlo
 (ver [`SECURITY.md`](SECURITY.md)).
 
-Los tuneles publicos (tunnelmole, relay) fueron **retirados**; `tunnelmole` se
-conserva solo para el feature de *preview*.
+El acceso remoto es solo por Tailscale: no hay tuneles publicos ni exposicion a
+Internet.
 
 ### Telegram (canales de mensajeria)
 

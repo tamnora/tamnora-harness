@@ -1,6 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { sendError } from './lib/http.js';
-import { tunnelState } from './lib/core.js';
 import { isLoopback } from './lib/workspace.js';
 
 /**
@@ -38,26 +37,16 @@ export function parseCookies(header) {
   return out;
 }
 
-// Detras del tunel el server recibe desde loopback: solo ahi confiamos en
-// X-Forwarded-Proto para marcar la cookie Secure. Como el cliente del tunel
-// corre en la misma maquina, un request por el tunel es indistinguible de uno
-// local por direccion: usamos el Host (localhost/127.0.0.1 = local) y el
-// estado del bridge para no mandar la cookie sin Secure por el tunel.
-function isLocalHost(req) {
-  const host = String(req.headers.host || '').split(':')[0].toLowerCase();
-  return !host || host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]';
-}
-
+// Detras del bridge de tailscale el server recibe desde loopback: solo ahi
+// confiamos en X-Forwarded-Proto para marcar la cookie Secure. La URL del
+// tailnet es HTTPS aunque el salto interno sea http.
 function isSecure(req) {
   if (req.socket && req.socket.encrypted) return true;
   const remote = req.socket && req.socket.remoteAddress;
   const loopback = !remote || isLoopback(remote);
   if (!loopback) return false;
   const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
-  if (proto === 'https') return true;
-  // Peticion por el tunel (host publico + bridge activo): la URL publica es
-  // HTTPS, la cookie no tiene que poder viajar por la variante http.
-  return Boolean(tunnelState()) && !isLocalHost(req);
+  return proto === 'https';
 }
 
 function serializeCookie(value, req, maxAge) {
