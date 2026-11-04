@@ -5,6 +5,18 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [0.26.0] - 2026-11-04
+
+### Cambios
+
+- refactor: retirar el eval del proyecto
+- refactor: retirar el asesor y la evaluacion desde el server
+- refactor(temas): dejar 4 temas y 2 tipografias
+- refactor: quitar la autodeteccion de procesos de desarrollo
+- refactor: unificar registros markdown y carga de extensiones
+- refactor: quitar alias y compatibilidad que ya no compra nada
+- refactor: retirar el tunel publico (tunnelmole)
+
 ## [0.25.1] - 2026-11-04
 
 ### Cambios
