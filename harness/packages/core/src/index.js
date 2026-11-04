@@ -32,6 +32,7 @@ export {
   testProviderConnection,
   streamChat,
 } from './providers/index.js';
+export { EFFORT_LEVELS, EFFORT_LABELS, normalizeEffort, applyReasoningEffort } from './providers/reasoning.js';
 export {
   connectMcpServer,
   connectMcpHttpServer,
@@ -108,6 +109,15 @@ export {
   buildSkillsPrompt,
   buildSkillsIndex,
 } from './skills/index.js';
+export {
+  AGENT_FILE,
+  parseAgentMarkdown,
+  loadAgents,
+  mergeAgents,
+  buildAgentsIndex,
+  buildSubagentPrompt,
+  writeAgentFile,
+} from './agents/index.js';
 export { parseSkillRef, fetchSkillFromGithub, searchSkillsGithub } from './skills/remote.js';
 export { SKILLS_CATALOG, skillCatalogEntry } from './skills/catalog.js';
 export {

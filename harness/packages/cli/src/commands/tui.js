@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { loadConfig, loadInstructions, Store, buildMcpRegistry, resolveMode, scopeDirective } from '../lib/core.js';
+import { loadConfig, loadInstructions, Store, buildMcpRegistry, resolveMode, scopeDirective, normalizeEffort } from '../lib/core.js';
 import { parse, databasePath, num } from '../lib/util.js';
 import { buildSystemPrompt, resolveCliProvider, mcpSettings, mcpIndexBlock } from '../lib/runtime.js';
 import { runTui } from '../tui/app.js';
@@ -16,6 +16,7 @@ const OPTIONS = {
   'no-tools': { type: 'boolean' },
   strict: { type: 'boolean' },
   'no-strict': { type: 'boolean' },
+  effort: { type: 'string' },
   yes: { type: 'boolean', short: 'y' },
   help: { type: 'boolean', short: 'h' },
 };
@@ -68,6 +69,7 @@ export async function tuiCommand(argv) {
 
   const mode = resolveMode(values.mode || store.getSetting('activeMode') || 'agent');
   let strict = values.strict ? true : values['no-strict'] ? false : store.getSetting('strictScope') === true;
+  const effort = normalizeEffort(values.effort ?? store.getSetting('activeEffort') ?? config.effort);
   const enabledFor = (m) =>
     m.tools ? (baseEnabled ? baseEnabled.filter((tool) => m.tools.includes(tool)) : m.tools) : baseEnabled;
   const promptFor = (m) =>
@@ -102,6 +104,7 @@ export async function tuiCommand(argv) {
     maxDurationMs: config.maxDurationMs,
     maxOutputTokens: config.maxOutputTokens,
     promptCaching: config.promptCaching === true,
+    reasoningEffort: effort,
     toolOptions: {
       root: cwd,
       enabled: enabledFor(mode),
@@ -133,5 +136,6 @@ Opciones:
   --max-steps <n>   Techo de rondas de herramientas (0 = sin límite, default)
   --tools <lista>   Tools habilitadas (coma)   --no-tools
   --strict          Hacer solo lo pedido (estricto)   --no-strict
+  --effort <nivel>  Esfuerzo de razonamiento: off | low | medium | high | max
   -y, --yes         Auto-aprobar tools con permiso "ask"`);
 }

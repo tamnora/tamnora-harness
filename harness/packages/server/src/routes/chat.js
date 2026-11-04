@@ -3,11 +3,13 @@ import {
   runAgent,
   createTools,
   resolveMode,
+  normalizeEffort,
   MAX_TOOL_ROUNDS,
 } from '../lib/core.js';
 import { openSse, readJson, sendJson, sendError } from '../lib/http.js';
 import { workspaceForRequest, resolveExistingDir, localOk } from '../lib/workspace.js';
 import { createSubagentTool } from '../lib/tasks.js';
+import { enabledAgents } from '../lib/agents.js';
 import {
   combineToolset,
   combineLifecycle,
@@ -162,6 +164,8 @@ export function registerChat(route, ctx) {
     const model = body.model || session?.model || ctx.effectiveModel();
     if (!model) return sendError(res, 400, 'Falta "model" (en el cuerpo, en Ajustes o en tamnora.json).');
     const mode = resolveMode(body.mode ?? session?.meta?.mode ?? ctx.store.getSetting('activeMode'));
+    // Esfuerzo de razonamiento: cuerpo > sesión > default global/config.
+    const effort = normalizeEffort(body.effort ?? session?.meta?.effort ?? ctx.effectiveEffort?.());
 
     if (!sessionId) {
       try {
@@ -174,7 +178,7 @@ export function registerChat(route, ctx) {
         provider: providerId,
         model,
         cwd: sessionCwd,
-        meta: { mode: mode.id },
+        meta: { mode: mode.id, effort },
       });
     }
 
@@ -209,6 +213,7 @@ export function registerChat(route, ctx) {
       provider: providerId,
       model,
       mode: mode.id,
+      effort,
       cwd: sessionCwd,
       say: fraseInicio(),
     });
@@ -271,6 +276,8 @@ export function registerChat(route, ctx) {
       providerId,
       model,
       parentMode: mode,
+      effort,
+      agents: enabledAgents(ctx),
       permissions: ctx.config.permissions,
       mcp,
       mcpMode: ctx.effectiveMcpMode(),
@@ -347,6 +354,7 @@ export function registerChat(route, ctx) {
           maxDurationMs: Number(body.maxDurationMs) || ctx.effectiveMaxDurationMs?.() || 0,
           maxOutputTokens: Number(body.maxOutputTokens) || ctx.effectiveMaxOutputTokens?.() || 0,
           promptCaching: ctx.effectivePromptCaching?.() ?? ctx.config.promptCaching === true,
+          reasoningEffort: effort,
           stallWarnMs: body.stallWarnMs ?? ctx.config.stallWarnMs,
           contextTokens,
           onEvent(event) {

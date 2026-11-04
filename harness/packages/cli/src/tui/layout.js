@@ -126,7 +126,7 @@ function buildBody(state, width) {
 
 function headerText(state, width) {
   const left = `  ❯ tamnora`;
-  const middle = `  ${state.header.provider}/${state.header.model}`;
+  const middle = `  ${state.header.provider}/${state.header.model}${state.header.effort ? ` · ${state.header.effort}` : ''}`;
   const tokens = state.tokens?.prompt ? `  ctx ${formatK(state.tokens.prompt)}` : '';
   const right = state.streaming ? `generando…${tokens} ` : `${state.header.cwd ?? ''}${tokens} `;
   const pad = Math.max(0, width - chars(left).length - chars(middle).length - chars(right).length);

@@ -194,6 +194,14 @@
               </button>
               <input id="image-input" type="file" accept="image/*" multiple hidden />
               <textarea id="chat-input" rows="1" placeholder="escribí un mensaje…" title="Enter envía · Shift+Enter salto" aria-label="mensaje para el asistente" spellcheck="false"></textarea>
+              <div class="ctrl-wrap">
+                <button type="button" id="effort-pill" class="ctrl-pill" aria-haspopup="menu" aria-expanded="false" title="esfuerzo de razonamiento">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" /></svg>
+                  <span id="effort-pill-label">auto</span>
+                  <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                </button>
+                <div id="effort-menu" class="ctrl-menu" role="menu" hidden></div>
+              </div>
               <button type="button" id="model-pill" class="ctrl-pill model-pill" title="proveedor y modelo activos">
                 <span id="model-pill-label">—</span>
                 <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
@@ -472,6 +480,7 @@
               <button type="button" class="ajustes-tab" id="ajustes-tab-perfil" data-panel="perfil" role="tab" aria-selected="false" aria-controls="ajustes-panel-perfil">Perfil</button>
               <button type="button" class="ajustes-tab" id="ajustes-tab-memoria" data-panel="memoria" role="tab" aria-selected="false" aria-controls="ajustes-panel-memoria">Memoria</button>
               <button type="button" class="ajustes-tab" id="ajustes-tab-skills" data-panel="skills" role="tab" aria-selected="false" aria-controls="ajustes-panel-skills">Skills</button>
+        <button type="button" class="ajustes-tab" id="ajustes-tab-agentes" data-panel="agentes" role="tab" aria-selected="false" aria-controls="ajustes-panel-agentes">Subagentes</button>
               <button type="button" class="ajustes-tab" id="ajustes-tab-mcp" data-panel="mcp" role="tab" aria-selected="false" aria-controls="ajustes-panel-mcp">MCP</button>
             </div>
             <div class="ajustes-group" data-group="canales" role="presentation">
@@ -512,6 +521,15 @@
                 <select id="model" title="modelo"></select>
                 <button type="button" id="model-pick" class="btn" title="elegir qué modelos mostrar">elegir</button>
               </div>
+              <label for="effort">Esfuerzo de razonamiento</label>
+              <select id="effort" title="cuánto piensa el modelo antes de responder">
+                <option value="">auto (default del modelo)</option>
+                <option value="off">off · sin razonamiento</option>
+                <option value="low">low · bajo</option>
+                <option value="medium">medium · medio</option>
+                <option value="high">high · alto</option>
+                <option value="max">max · máximo</option>
+              </select>
               <label class="check" title="aprobar automáticamente tools con permiso ask">
                 <input id="yes" type="checkbox" /> Aprobar automáticamente las tools (auto)
               </label>
@@ -644,6 +662,20 @@
             <summary>sugeridas</summary>
             <ul id="skill-catalog" class="providers"></ul>
           </details>
+        </div>
+
+        <div class="panel ajustes-panel" id="ajustes-panel-agentes" data-panel="agentes" role="tabpanel" aria-labelledby="ajustes-tab-agentes">
+          <div class="row between">
+            <h2>Subagentes</h2>
+            <button id="agent-new" class="btn">+ nuevo</button>
+          </div>
+          <p class="muted verify-line">
+            Subagentes definidos en <code>agents/</code> (la casa) o <code>.tamnora/agents/</code> (el proyecto).
+            El agente principal los ve como catálogo y delega con <code>task</code>; cada uno aporta su
+            modelo, modo, tools, skills y esfuerzo.
+          </p>
+          <div id="agent-status" class="summary"></div>
+          <ul id="agent-list" class="providers"></ul>
         </div>
 
         <div class="panel ajustes-panel" id="ajustes-panel-memoria" data-panel="memoria" role="tabpanel" aria-labelledby="ajustes-tab-memoria">
@@ -1108,6 +1140,63 @@
           <button type="submit" class="btn primary">guardar</button>
         </div>
         <div id="sf-status" class="summary"></div>
+      </form>
+    </dialog>
+
+    <dialog id="agent-modal" class="modal">
+      <form id="agent-form" class="modal-card">
+        <div class="row between">
+          <h3 id="agent-title">nuevo subagente</h3>
+          <button type="button" id="agent-close" class="btn icon" title="cerrar" aria-label="cerrar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <div class="row">
+          <label class="field"><span>id</span><input id="af-id" spellcheck="false" placeholder="revisor" /></label>
+          <label class="field grow"><span>nombre</span><input id="af-name" spellcheck="false" placeholder="Revisor" /></label>
+        </div>
+        <label class="field"><span>descripción (cuándo delegarle)</span><input id="af-description" spellcheck="false" placeholder="Revisa cambios y busca bugs" /></label>
+        <div class="row">
+          <label class="field"><span>proveedor (opcional)</span>
+            <select id="af-provider"><option value="">heredar</option></select>
+          </label>
+          <label class="field grow"><span>modelo (opcional)</span><input id="af-model" spellcheck="false" placeholder="heredar" /></label>
+        </div>
+        <div class="row">
+          <label class="field"><span>modo</span>
+            <select id="af-mode">
+              <option value="">heredar (plan)</option>
+              <option value="plan">plan (solo lectura)</option>
+              <option value="agent">agent (escritura)</option>
+              <option value="voice">voice (.md / .json)</option>
+            </select>
+          </label>
+          <label class="field"><span>esfuerzo</span>
+            <select id="af-effort">
+              <option value="">heredar</option>
+              <option value="off">off</option>
+              <option value="low">low</option>
+              <option value="medium">medium</option>
+              <option value="high">high</option>
+              <option value="max">max</option>
+            </select>
+          </label>
+          <label class="field"><span>max rondas</span><input id="af-rounds" type="number" min="0" placeholder="6" /></label>
+        </div>
+        <label class="field"><span>tools (coma · vacío = las del modo)</span><input id="af-tools" spellcheck="false" placeholder="read, grep, glob" /></label>
+        <label class="field"><span>skills (Ctrl/Cmd para elegir varias · vacío = todas)</span>
+          <select id="af-skills" multiple size="5"></select>
+        </label>
+        <label class="field"><span>instrucciones del subagente (markdown)</span>
+          <textarea id="af-body" rows="8" spellcheck="false" placeholder="Cómo encarar las tareas que le deleguen…"></textarea>
+        </label>
+        <div class="row between settings-actions">
+          <button type="button" id="af-cancel" class="btn">cancelar</button>
+          <button type="submit" class="btn primary">guardar</button>
+        </div>
+        <div id="af-status" class="summary"></div>
       </form>
     </dialog>
 

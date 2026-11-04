@@ -7,6 +7,7 @@ import {
   readApp,
   writeApp,
   maskSecret,
+  normalizeEffort,
 } from '../lib/core.js';
 import { resolveAppearance, sanitizeAppearance } from '../lib/appearance.js';
 import { readJson, sendJson, sendError } from '../lib/http.js';
@@ -26,6 +27,7 @@ export function providerList(ctx) {
       baseUrl: row?.baseUrl || '',
       defaultBaseUrl: meta.defaultBaseUrl,
       requiresKey: row?.requiresKey ?? meta.requiresKey,
+      reasoning: meta.reasoning ?? 'none',
       custom: false,
       builtin: true,
       stored: Boolean(row),
@@ -44,6 +46,7 @@ export function providerList(ctx) {
         baseUrl: row.baseUrl,
         defaultBaseUrl: '',
         requiresKey: row.requiresKey ?? true,
+        reasoning: 'none',
         custom: true,
         builtin: false,
         stored: true,
@@ -83,6 +86,7 @@ export function registerProviders(route, ctx) {
     maxDurationMs: ctx.effectiveMaxDurationMs(),
     maxOutputTokens: ctx.effectiveMaxOutputTokens(),
     promptCaching: ctx.effectivePromptCaching(),
+    effort: ctx.effectiveEffort(),
     defaultCwd: ctx.store.getSetting('defaultCwd') || '',
     strictScope: ctx.effectiveStrictScope(),
     mcpMode: ctx.effectiveMcpMode(),
@@ -101,6 +105,9 @@ export function registerProviders(route, ctx) {
     if (body.mode !== undefined) ctx.store.setSetting('activeMode', resolveMode(String(body.mode)).id);
     if (body.defaultCwd !== undefined) ctx.store.setSetting('defaultCwd', String(body.defaultCwd ?? '').trim() || null);
     if (body.strictScope !== undefined) ctx.store.setSetting('strictScope', Boolean(body.strictScope));
+    if (body.effort !== undefined) {
+      ctx.store.setSetting('activeEffort', normalizeEffort(body.effort) || null);
+    }
     if (body.promptCaching !== undefined) ctx.store.setSetting('promptCaching', Boolean(body.promptCaching));
     if (body.mcpMode !== undefined) {
       const mode = String(body.mcpMode);

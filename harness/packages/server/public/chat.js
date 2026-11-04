@@ -1080,6 +1080,7 @@ export async function startTurn(sessionKey, pane, input, images, opts = {}) {
         provider: owner?.provider || providerSelect.value || undefined,
         model: owner?.model || modelSelect.value || undefined,
         mode: owner?.mode || modeSelect.value || undefined,
+        effort: owner?.effort ?? undefined,
         yes: yesInput.checked ? true : undefined,
         contextTokens: contextTokensForRequest(),
         interrupt: opts.interrupt ? true : undefined,

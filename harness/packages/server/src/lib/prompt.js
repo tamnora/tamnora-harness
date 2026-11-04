@@ -33,12 +33,13 @@ function workspacePreamble(cwd) {
  * @param {string[]} opts.files - instruction file names (e.g. ['AGENTS.md'])
  * @param {() => string} [opts.profileText] - user profile block, re-read on every call
  * @param {() => string} [opts.skillsText] - skills block, re-read on every call
+ * @param {() => string} [opts.agentsText] - subagent catalog block, re-read on every call
  * @param {() => string} [opts.mcpText] - MCP tool index block, re-read on every call
  * @param {() => string} [opts.scopeText] - strict-scope block, re-read on every call
  * @param {string[]} [opts.ruleFiles] - glob patterns of project rule files
  * @param {boolean} [opts.memory] - inject the project memory block
  */
-export function createPromptBuilder({ cwd, files, profileText, skillsText, mcpText, scopeText, ruleFiles = [], memory = false }) {
+export function createPromptBuilder({ cwd, files, profileText, skillsText, agentsText, mcpText, scopeText, ruleFiles = [], memory = false }) {
   const cache = new Map();
 
   async function buildFor(workspace) {
@@ -52,15 +53,22 @@ export function createPromptBuilder({ cwd, files, profileText, skillsText, mcpTe
     return text;
   }
 
-  return async function systemPromptFor(workspace = cwd) {
+  return async function systemPromptFor(workspace = cwd, overrides = {}) {
     const key = workspace || cwd;
     if (!cache.has(key)) cache.set(key, buildFor(key));
     const base = await cache.get(key);
     const parts = [base];
     const profile = typeof profileText === 'function' ? String(profileText() ?? '').trim() : '';
     if (profile) parts.push(profile);
-    const extra = typeof skillsText === 'function' ? String(skillsText() ?? '').trim() : '';
+    // Un subagente puede reemplazar (o vaciar) el bloque de skills y el catálogo
+    // de otros subagentes: las tools no se heredan automáticamente.
+    const skillsSource = overrides.skillsText !== undefined ? overrides.skillsText : skillsText;
+    const extra =
+      typeof skillsSource === 'function' ? String(skillsSource() ?? '').trim() : String(skillsSource ?? '').trim();
     if (extra) parts.push(extra);
+    const agentsSource = overrides.agentsText !== undefined ? overrides.agentsText : agentsText;
+    const agents = typeof agentsSource === 'function' ? String(agentsSource() ?? '').trim() : String(agentsSource ?? '').trim();
+    if (agents) parts.push(agents);
     const mcp = typeof mcpText === 'function' ? String(mcpText() ?? '').trim() : '';
     if (mcp) parts.push(mcp);
     if (memory) {

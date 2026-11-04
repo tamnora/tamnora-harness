@@ -140,6 +140,7 @@ export async function run(T, chatId, input, images = []) {
       maxDurationMs: T.ctx.effectiveMaxDurationMs?.() ?? 0,
       maxOutputTokens: T.ctx.effectiveMaxOutputTokens?.() ?? T.ctx.config.maxOutputTokens ?? 0,
       promptCaching: T.ctx.effectivePromptCaching?.() ?? T.ctx.config.promptCaching === true,
+      reasoningEffort: T.ctx.effectiveEffort?.() ?? '',
       onEvent(event) {
         if (event.type === 'text') {
           full = event.full;

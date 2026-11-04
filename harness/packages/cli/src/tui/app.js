@@ -2,7 +2,7 @@
 // Alt-screen + raw input + incremental rendering; reuses the harness engine.
 
 import { readFileSync } from 'node:fs';
-import { createTools, diffRows, resolveInRoot } from '../lib/core.js';
+import { createTools, diffRows, resolveInRoot, normalizeEffort } from '../lib/core.js';
 import { runTurn } from '../lib/runtime.js';
 import { parseKeys } from './keys.js';
 import { render } from './layout.js';
@@ -25,6 +25,7 @@ export function runTui({
   maxDurationMs,
   maxOutputTokens,
   promptCaching,
+  reasoningEffort,
   toolOptions,
   store,
   sessionId,
@@ -37,8 +38,9 @@ export function runTui({
   let activeMode = readMode(mode);
   let modePrompt = activeMode.systemPrompt ?? systemPrompt;
   let modeEnabled = activeMode.enabled;
+  let effort = reasoningEffort || '';
   const state = {
-    header: { provider: providerId, model, cwd: toolOptions.root },
+    header: { provider: providerId, model, cwd: toolOptions.root, effort },
     messages: [],
     input: '',
     inputCursor: 0,
@@ -176,6 +178,23 @@ export function runTui({
       toggleStrict(/^(on|si|sí)$/i.test(strictArg[1]));
       return;
     }
+    const effortArg = text.match(/^\/(?:esfuerzo|effort)(?:\s+(\S+))?$/i);
+    if (effortArg) {
+      if (effortArg[1]) {
+        const next = normalizeEffort(effortArg[1]);
+        if (!next && !/^(auto|default)$/i.test(effortArg[1])) {
+          addMessage('assistant', 'Nivel inválido: off | low | medium | high | max | auto.');
+          draw();
+          return;
+        }
+        effort = next;
+        state.header.effort = effort;
+        store.setSetting('activeEffort', effort || null);
+      }
+      addMessage('assistant', `Esfuerzo: ${effort || 'auto'}.`);
+      draw();
+      return;
+    }
     if (text === '/limpiar' || text === '/clear') {
       state.input = '';
       state.messages = [];
@@ -209,6 +228,7 @@ export function runTui({
         maxDurationMs,
         maxOutputTokens,
         promptCaching,
+        reasoningEffort: effort,
         signal: controller.signal,
         tools: toolset.definitions,
         execute: toolset.execute,

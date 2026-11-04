@@ -12,11 +12,12 @@ export const PROVIDERS = [
 ];
 
 /** Lightweight metadata for the settings UI. */
-export const PROVIDER_META = PROVIDERS.map(({ id, label, defaultBaseUrl, requiresKey }) => ({
+export const PROVIDER_META = PROVIDERS.map(({ id, label, defaultBaseUrl, requiresKey, reasoning }) => ({
   id,
   label,
   defaultBaseUrl,
   requiresKey,
+  reasoning: reasoning ?? 'none',
 }));
 
 /**
@@ -31,6 +32,7 @@ export function createCustomProvider(def) {
     defaultBaseUrl: def.baseUrl,
     requiresKey: true,
     custom: true,
+    reasoning: def.reasoning ?? 'none',
     manualModels: def.models ?? [],
   };
 }

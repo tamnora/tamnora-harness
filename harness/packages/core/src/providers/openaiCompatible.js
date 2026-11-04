@@ -1,5 +1,6 @@
 import { readOpenAISSE } from './stream.js';
 import { applyPromptCache } from './cache.js';
+import { applyReasoningEffort } from './reasoning.js';
 import { joinUrl, authHeaders, providerError, providerFetch, normalizeModel, sortModels } from './utils.js';
 
 /**
@@ -11,6 +12,9 @@ export const openaiCompatibleProvider = {
   label: 'OpenAI-compatible',
   defaultBaseUrl: 'https://api.openai.com/v1',
   requiresKey: true,
+  // El adaptador generico no sabe si el servidor entiende `reasoning_effort`;
+  // los presets que si lo soportan lo declaran (`reasoning: 'effort'`).
+  reasoning: 'none',
 
   async listModels({ baseUrl, apiKey, headers }) {
     const res = await providerFetch(joinUrl(baseUrl, '/models'), {
@@ -22,7 +26,7 @@ export const openaiCompatibleProvider = {
     return sortModels(list.map(normalizeModel).filter((m) => m.id));
   },
 
-  async streamChat({ baseUrl, apiKey, headers }, { model, messages, tools, signal, onEvent, maxOutputTokens, promptCaching }) {
+  async streamChat({ baseUrl, apiKey, headers }, { model, messages, tools, signal, onEvent, maxOutputTokens, promptCaching, reasoningEffort }) {
     const buildBody = () => {
       const body = { model, messages, stream: true };
       if (tools?.length) body.tools = tools;
@@ -32,6 +36,7 @@ export const openaiCompatibleProvider = {
         body[field] = maxOutputTokens;
       }
       if (promptCaching) applyPromptCache(body, { mode: this?.caching ?? 'none' });
+      applyReasoningEffort(body, reasoningEffort, this);
       return body;
     };
     const run = (body) =>

@@ -17,6 +17,7 @@ import {
   MCP_AUTO_THRESHOLD,
   readPackageVersion,
   scopeDirective,
+  normalizeEffort,
 } from './lib/core.js';
 import { sendJson, sendError } from './lib/http.js';
 import { requireTrustedHost, requireSameOrigin } from './lib/workspace.js';
@@ -24,6 +25,7 @@ import { applySecurityHeaders, cspMode } from './lib/securityHeaders.js';
 import { createPromptBuilder, DEFAULT_SYSTEM_PROMPT } from './lib/prompt.js';
 import { profilePrompt, resolveProfile } from './lib/profile.js';
 import { skillsBlock } from './lib/skills.js';
+import { agentsIndexPrompt } from './lib/agents.js';
 import { createApprovalBroker } from './lib/approvals.js';
 import { createQuestionBroker } from './lib/questions.js';
 import { createPresence } from './lib/presence.js';
@@ -42,6 +44,7 @@ import { registerModels } from './routes/models.js';
 import { registerProviders } from './routes/providers.js';
 import { registerMcp } from './routes/mcp.js';
 import { registerSkills } from './routes/skills.js';
+import { registerAgents } from './routes/agents.js';
 import { registerMemory } from './routes/memory.js';
 import { registerChannels } from './routes/channels.js';
 import { registerProfile } from './routes/profile.js';
@@ -183,6 +186,7 @@ export async function createTamnoraServer({
   const effectiveMaxDurationMs = () => settingNumber('maxDurationMs', config.maxDurationMs);
   const effectiveMaxOutputTokens = () => settingNumber('maxOutputTokens', config.maxOutputTokens);
   const effectiveStrictScope = () => store.getSetting('strictScope') === true;
+  const effectiveEffort = () => normalizeEffort(store.getSetting('activeEffort') ?? config.effort);
   const effectivePromptCaching = () => {
     const stored = store.getSetting('promptCaching');
     if (stored === null || stored === undefined) return config.promptCaching === true;
@@ -228,6 +232,7 @@ export async function createTamnoraServer({
     effectiveMaxDurationMs,
     effectiveMaxOutputTokens,
     effectiveStrictScope,
+    effectiveEffort,
     effectivePromptCaching,
     effectiveMcpMode,
     effectiveMcpPinned,
@@ -269,6 +274,7 @@ export async function createTamnoraServer({
     files: config.instructions,
     profileText: () => profilePrompt(resolveProfile(ctx.app)),
     skillsText: () => skillsBlock(ctx),
+    agentsText: () => agentsIndexPrompt(ctx),
     mcpText: () => ctx.mcpText(),
     scopeText: () => scopeDirective(ctx.effectiveStrictScope()),
     ruleFiles: config.rules ?? [],
@@ -326,6 +332,7 @@ export async function createTamnoraServer({
   registerProviders(route, ctx);
   registerMcp(route, ctx);
   registerSkills(route, ctx);
+  registerAgents(route, ctx);
   registerMemory(route, ctx);
   registerChannels(route, ctx);
   registerProfile(route, ctx);

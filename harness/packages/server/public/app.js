@@ -26,12 +26,16 @@ import {
   agentControlsSlot,
   buildAppearanceControls,
   closeCreateFolder,
+  closeEffortMenu,
   closeFolderPicker,
   closeModeMenu,
   closeSettingsModal,
   createFolder,
   cwdPill,
   cycleTheme,
+  effortMenu,
+  effortPill,
+  effortSelect,
   filterFolders,
   folderGoto,
   folderList,
@@ -60,6 +64,7 @@ import {
   providerSelect,
   renderModePill,
   setCwd,
+  setEffort,
   setMode,
   settingsModal,
   statusbarEl,
@@ -114,6 +119,9 @@ import { wireModelPicker } from './models.js';
 import { restoreTabs, startNewSession } from './sessions.js';
 import {
   addPerfilFieldRow,
+  agentForm,
+  agentModal,
+  closeAgentForm,
   closeMcpForm,
   closeMemoryForm,
   closeProviderForm,
@@ -133,6 +141,7 @@ import {
   mcpPinnedEl,
   memoryForm,
   memoryModal,
+  openAgentForm,
   openMcpForm,
   openMemoryForm,
   openProviderForm,
@@ -155,6 +164,7 @@ import {
   setStatus,
   skillForm,
   skillModal,
+  submitAgent,
   submitAsesor,
   submitChannel,
   submitMcp,
@@ -335,6 +345,25 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') closeModeMenu();
 });
 modelPill?.addEventListener('click', () => openSettingsModal());
+effortPill?.addEventListener('click', (event) => {
+  event.stopPropagation();
+  if (!effortMenu) return;
+  effortMenu.hidden = !effortMenu.hidden;
+  effortPill.setAttribute('aria-expanded', effortMenu.hidden ? 'false' : 'true');
+});
+effortMenu?.addEventListener('click', async (event) => {
+  const item = event.target.closest('.ctrl-menu-item');
+  if (!item) return;
+  closeEffortMenu();
+  await setEffort(item.dataset.effort || '');
+});
+effortSelect?.addEventListener('change', () => setEffort(effortSelect.value));
+document.addEventListener('click', (event) => {
+  if (effortMenu && !effortMenu.hidden && !event.target.closest('.ctrl-wrap')) closeEffortMenu();
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') closeEffortMenu();
+});
 yesInput?.addEventListener('change', renderModePill);
 strictInput?.addEventListener('change', () =>
   api('/api/settings', { method: 'PUT', body: { strictScope: strictInput.checked } }).catch(() => null)
@@ -635,6 +664,14 @@ $('#asesor-test')?.addEventListener('click', testAsesor);
   skillForm.addEventListener('submit', submitSkill);
   skillModal.addEventListener('click', (event) => {
     if (event.target === skillModal) closeSkillForm();
+  });
+
+  $('#agent-new')?.addEventListener('click', () => openAgentForm());
+  $('#agent-close')?.addEventListener('click', closeAgentForm);
+  $('#af-cancel')?.addEventListener('click', closeAgentForm);
+  agentForm?.addEventListener('submit', submitAgent);
+  agentModal?.addEventListener('click', (event) => {
+    if (event.target === agentModal) closeAgentForm();
   });
 
   $('#memory-new')?.addEventListener('click', () => openMemoryForm());

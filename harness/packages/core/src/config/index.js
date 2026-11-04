@@ -12,6 +12,7 @@ export const DEFAULT_CONFIG = {
   maxDurationMs: 0,
   maxOutputTokens: 0,
   promptCaching: false,
+  effort: '',
   skills: { mode: 'lazy' },
   compact: { enabled: true, threshold: 0.75, keepLast: 8 },
   rules: ['.tamnora/rules/*.md'],

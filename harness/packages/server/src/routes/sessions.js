@@ -1,5 +1,5 @@
 import { readJson, sendJson, sendError } from '../lib/http.js';
-import { resolveMode } from '../lib/core.js';
+import { resolveMode, normalizeEffort } from '../lib/core.js';
 import { workspaceForRequest } from '../lib/workspace.js';
 import { sessionView, sessionState, awaitingBySession } from '../lib/sessionView.js';
 import { summarizeSession, compactSession, SUMMARY_INSTRUCTION } from '../lib/compact.js';
@@ -49,6 +49,7 @@ export function registerSessions(route, ctx) {
     const meta = {};
     if (body.goal) meta.goal = String(body.goal);
     if (body.mode) meta.mode = resolveMode(String(body.mode)).id;
+    if ('effort' in body) meta.effort = normalizeEffort(body.effort);
     const id = ctx.store.createSession({
       title: String(body.title || 'Nueva sesión').slice(0, 80),
       provider: body.provider || ctx.effectiveProviderId(),
@@ -105,6 +106,7 @@ export function registerSessions(route, ctx) {
     const meta = {};
     if ('goal' in body) meta.goal = body.goal ? String(body.goal) : undefined;
     if ('mode' in body) meta.mode = resolveMode(String(body.mode)).id;
+    if ('effort' in body) meta.effort = normalizeEffort(body.effort);
     if (Object.keys(meta).length) patch.meta = meta;
     ctx.store.touchSession(params.id, patch);
     sendJson(res, 200, { session: sessionView(ctx.store.getSession(params.id)) });

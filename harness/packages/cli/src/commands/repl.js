@@ -7,6 +7,7 @@ import {
   createTools,
   buildMcpRegistry,
   scopeDirective,
+  normalizeEffort,
 } from '../lib/core.js';
 import { parse, databasePath, num } from '../lib/util.js';
 import { buildSystemPrompt, runTurn, createPrinter, resolveCliProvider, mcpSettings, mcpIndexBlock } from '../lib/runtime.js';
@@ -21,6 +22,7 @@ const OPTIONS = {
   'no-tools': { type: 'boolean' },
   strict: { type: 'boolean' },
   'no-strict': { type: 'boolean' },
+  effort: { type: 'string' },
   yes: { type: 'boolean', short: 'y' },
 };
 
@@ -35,6 +37,7 @@ export async function replCommand(argv) {
   const maxRounds = num(values['max-steps'], config.maxRounds);
   const store = new Store(databasePath(cwd));
   let strict = values.strict ? true : values['no-strict'] ? false : store.getSetting('strictScope') === true;
+  let effort = normalizeEffort(values.effort ?? store.getSetting('activeEffort') ?? config.effort);
   const buildPrompt = () =>
     buildSystemPrompt(instructions, [systemExtra, mcpBlock, scopeDirective(strict)].filter(Boolean).join('\n\n'));
   const resolved = resolveCliProvider(store, config, { provider: values.provider, model: values.model });
@@ -97,7 +100,7 @@ export async function replCommand(argv) {
     mcpPinned,
   });
 
-  process.stdout.write(color.dim(`Tamnora REPL · ${providerId}/${model}\n`));
+  process.stdout.write(color.dim(`Tamnora REPL · ${providerId}/${model}${effort ? ` · esfuerzo ${effort}` : ''}\n`));
   process.stdout.write(color.dim(`workspace ${cwd}\n`));
   process.stdout.write(color.dim(`session ${sessionId} · /help para comandos · Ctrl+C para salir\n\n`));
   rl.prompt();
@@ -120,7 +123,7 @@ export async function replCommand(argv) {
       } else if (cmd === 'help') {
         process.stdout.write(
           `${color.dim(
-            '/model <id>  /provider <id>  /system <texto>  /strict  /clear  /session  /exit'
+            '/model <id>  /provider <id>  /system <texto>  /strict  /esfuerzo <nivel>  /clear  /session  /exit'
           )}\n`
         );
       } else if (cmd === 'model') {
@@ -137,6 +140,18 @@ export async function replCommand(argv) {
         else strict = !strict;
         store.setSetting('strictScope', strict);
         process.stdout.write(color.dim(`solo lo pedido: ${strict ? 'activado' : 'desactivado'}\n`));
+      } else if (cmd === 'effort' || cmd === 'esfuerzo') {
+        if (arg) {
+          const level = normalizeEffort(arg);
+          if (!level && !/^(auto|default)$/i.test(arg)) {
+            process.stdout.write(color.red('nivel inválido: off | low | medium | high | max | auto\n'));
+            rl.prompt();
+            return;
+          }
+          effort = level;
+          store.setSetting('activeEffort', level || null);
+        }
+        process.stdout.write(color.dim(`esfuerzo: ${effort || 'auto'}\n`));
       } else if (cmd === 'clear') {
         history = [];
         process.stdout.write(color.dim('historial limpiado\n'));
@@ -167,6 +182,7 @@ export async function replCommand(argv) {
         maxDurationMs: config.maxDurationMs,
         maxOutputTokens: config.maxOutputTokens,
         promptCaching: config.promptCaching === true,
+        reasoningEffort: effort,
         tools: toolDefs,
         execute,
         onEvent: printer.onEvent,

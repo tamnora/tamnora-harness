@@ -57,6 +57,19 @@ export function skillsBlock(ctx) {
   return eager ? skillsPrompt(ctx) : skillsIndexPrompt(ctx);
 }
 
+/**
+ * Bloque de skills acotado a las que declara un subagente. `ids === null`
+ * significa "sin restricción" (todas las habilitadas); un array vacío no
+ * inyecta skills.
+ */
+export function skillsBlockFor(ctx, ids = null) {
+  if (!Array.isArray(ids)) return skillsBlock(ctx);
+  const wanted = new Set(ids.map(String));
+  const selected = enabledSkills(ctx).filter((skill) => wanted.has(skill.id));
+  if (!selected.length) return '';
+  return ctx.config?.skills?.mode === 'eager' ? buildSkillsPrompt(selected) : buildSkillsIndex(selected);
+}
+
 export async function writeSkill(id, { name, description, when, body }) {
   const dir = path.join(homeDir(), 'skills', id);
   await mkdir(dir, { recursive: true });

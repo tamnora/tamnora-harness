@@ -16,7 +16,7 @@ test('foldText ignora mayusculas y acentos', () => {
 test('sin consulta devuelve todas las secciones, en el orden de los grupos', () => {
   assert.deepEqual(ids(filterSettings('')), ids(SETTINGS_SECTIONS));
   assert.deepEqual(ids(filterSettings('   ')), ids(SETTINGS_SECTIONS));
-  assert.equal(SETTINGS_SECTIONS.length, 13);
+  assert.equal(SETTINGS_SECTIONS.length, 14);
 });
 
 test('busca por nombre sin importar acentos ni mayusculas', () => {
@@ -34,7 +34,7 @@ test('busca por palabra clave y por grupo', () => {
   assert.ok(ids(filterSettings('tema')).includes('apariencia'));
   assert.ok(ids(filterSettings('dictado')).includes('transcripcion'));
   assert.ok(ids(filterSettings('cron')).includes('tareas'));
-  assert.deepEqual(ids(filterSettings('contexto')), ['perfil', 'memoria', 'skills', 'mcp']);
+  assert.deepEqual(ids(filterSettings('contexto')), ['perfil', 'memoria', 'skills', 'agentes', 'mcp']);
 });
 
 test('todas las palabras de la consulta tienen que coincidir', () => {

@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { loadConfig, loadInstructions, Store, createTools, buildMcpRegistry, scopeDirective } from '../lib/core.js';
+import { loadConfig, loadInstructions, Store, createTools, buildMcpRegistry, scopeDirective, normalizeEffort } from '../lib/core.js';
 import { parse, databasePath, num } from '../lib/util.js';
 import { buildSystemPrompt, runTurn, createPrinter, resolveCliProvider, mcpSettings, mcpIndexBlock } from '../lib/runtime.js';
 import { color } from '../ui/color.js';
@@ -17,6 +17,7 @@ const OPTIONS = {
   'no-tools': { type: 'boolean' },
   strict: { type: 'boolean' },
   'no-strict': { type: 'boolean' },
+  effort: { type: 'string' },
   yes: { type: 'boolean', short: 'y' },
   help: { type: 'boolean', short: 'h' },
 };
@@ -101,6 +102,7 @@ export async function runCommand(argv) {
   process.once('SIGINT', onSigint);
 
   const strict = values.strict ? true : values['no-strict'] ? false : store.getSetting('strictScope') === true;
+  const effort = normalizeEffort(values.effort ?? store.getSetting('activeEffort') ?? config.effort);
 
   try {
     const { result, newMessages } = await runTurn({
@@ -120,6 +122,7 @@ export async function runCommand(argv) {
       maxDurationMs: config.maxDurationMs,
       maxOutputTokens: config.maxOutputTokens,
       promptCaching: config.promptCaching === true,
+      reasoningEffort: effort,
       signal: controller.signal,
       tools: toolDefs,
       execute,
@@ -176,6 +179,7 @@ Opciones:
   --tools <lista>    Tools habilitadas (coma), ej. read,list,grep
   --no-tools         Deshabilitar todas las tools
   --strict           Hacer solo lo pedido (estricto)   --no-strict
+  --effort <nivel>   Esfuerzo de razonamiento: off | low | medium | high | max
   -y, --yes          Aprobar automáticamente los permisos "ask"
   --json             Salida JSON (sin streaming)`);
 }

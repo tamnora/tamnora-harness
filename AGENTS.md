@@ -184,6 +184,28 @@ workspace no puede apuntar afuera) y permisos:
   Write / Full access / **Voz**) o en Ajustes → Agente; `/api/modes` lista los
   modos, asi que un modo nuevo aparece solo.
 
+### Esfuerzo de razonamiento
+
+Un vocabulario comun (`off | low | medium | high | max`; vacio = `auto`/default)
+que cada adaptador traduce al parametro de su proveedor
+(`core/src/providers/reasoning.js`). `normalizeEffort` acepta alias (`none` →
+`off`, `minimal` → `low`, `xhigh`/`ultra` → `max`).
+
+- **Precedencia**: cuerpo de `POST /api/chat` > `meta.effort` de la sesion >
+  setting global `activeEffort` > `config.effort`.
+- **Mapeo por proveedor** (propiedad `reasoning` del adaptador): `deepseek` →
+  `reasoning_effort` + `thinking.type`; `openai` → `reasoning_effort` (`max` se
+  recorta a `high`); OpenRouter/Gemini/xAI → `reasoning_effort`; Ollama →
+  `think`; el adaptador generico de OpenAI-compatible y los proveedores custom
+  quedan en `none` (no mandan el parametro, asi un modelo sin razonamiento no
+  rompe con un 400).
+- Se elige desde el pill `#effort-pill` del composer, el select de **Ajustes →
+  Agente**, `PUT /api/settings { effort }` (default global), `PUT
+  /api/sessions/:id` (por sesion), y en el CLI con `--effort` y `/esfuerzo`
+  (REPL y TUI); el header del TUI y el REPL muestran el nivel activo.
+- `runAgent` lo reenvia a `streamChat` y a la ronda final. Los subagentes usan su
+  propio `effort` (si no declaran uno, heredan el del run).
+
 ### UI interactiva (formularios)
 
 El harness es CLI-first, pero la consola puede responder con **UI interactiva**
@@ -319,6 +341,7 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
 | `GET/POST /api/schedules`, `PUT/DELETE /api/schedules/:id`, `POST /api/schedules/:id/toggle`, `POST /api/schedules/:id/run` | tareas programadas (CRUD + on/off + correr ahora) |
 | `GET/PUT /api/memory`, `GET/PUT/DELETE /api/memory/:name` | memoria durable del proyecto (índice + un tema por archivo) |
 | `GET/POST /api/skills`, `GET/PUT/DELETE /api/skills/:id`, `POST /api/skills/:id/toggle`, `POST /api/skills/import` | skills (CRUD, on/off, importar por ref/URL de skills.sh) |
+| `GET /api/agents`, `GET/PUT/DELETE /api/agents/:id`, `POST /api/agents/:id/toggle` | subagentes (CRUD, on/off; `AGENT.md` en la casa o en `.tamnora/agents`) |
 | `GET /api/mcp`, `PUT/DELETE /api/mcp/servers/:id`, `POST /api/mcp/reload` | servidores MCP guardados (editar/borrar y recargar) |
 | `GET /api/hooks`, `GET /api/plugins` | hooks y plugins locales cargados (solo lectura) |
 | `GET /api/search?q=` | busca en titulos de sesion y contenido de mensajes (para la command palette) |
@@ -357,12 +380,12 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
   parsea frames `event:`/`data:`/`id:`.
 - **Ajustes y accesos de la consola**: el panel *ajustes* usa una **navegación
   agrupada** (Trabajo · Contexto · Voz y canales · Interfaz) con **buscador**
-  (Enter abre el primer resultado, Escape lo limpia) en vez de 13 pestañas
+  (Enter abre el primer resultado, Escape lo limpia) en vez de 14 pestañas
   seguidas; en móvil son dos pantallas (lista → detalle, con *volver*). El mapa
   de secciones/grupos vive en `public/settingsNav.js` (puro, testeado por
   `test/settingsNav.test.js`, que lo cruza contra `index.html`) y lo comparten el
   panel y la **palette** (Ctrl+K lista las secciones de ajustes y salta directo).
-  Los 13 paneles conservan su `data-panel`, así `activateAjustesPanel` sigue
+  Los 14 paneles conservan su `data-panel`, así `activateAjustesPanel` sigue
   sirviendo de API. El bloque modo/proveedor/modelo/auto se comparte (se muda de
   slot) entre la pestaña Agente y el modal. El footer `#statusbar` abre ese modal
   al hacer click, y el input del chat muestra un menú de comandos `/` al escribir
@@ -941,6 +964,42 @@ y `<cwd>/.tamnora/skills/`; las habilitadas se inyectan al system prompt (índic
   `skills.sh` no es scrapeable (pide OIDC), asi que se resuelve por GitHub.
 - **Agente**: `search_skills`/`list_skills`/`skill` son read-only; `install_skill`
   (contenido, URL o `ref`) escribe en la casa y pide permiso (`ask`).
+
+## Subagentes
+
+Definiciones en markdown (`AGENT.md` con frontmatter) en `<casa>/agents/<id>/` o
+`<cwd>/.tamnora/agents/<id>/` (tambien `<id>.md` suelto). El registro vive en
+`core/src/agents/`; el workspace gana sobre la casa en colisiones de id. El
+estado on/off vive en el setting `disabledAgents`.
+
+```md
+---
+name: Revisor
+description: Busca bugs en los cambios
+provider: openai             # opcional (default: el del run)
+model: gpt-...               # opcional
+mode: plan                   # plan | agent | voice
+effort: high                 # opcional
+maxRounds: 6
+tools: read, grep, glob
+skills: code-review, tests   # ausente/null = todas; [] = ninguna
+---
+Instrucciones del subagente...
+```
+
+- Se listan en el system prompt del agente principal (`buildAgentsIndex`) y se
+  delegan con `task({ agent: "<id>", prompt })`; sin `agent` se crea uno ad hoc
+  de solo lectura. `task` expone `agent` como enum solo con los habilitados.
+- Cada subagente aporta provider/modelo/modo/tools/skills/esfuerzo/maxRounds y su
+  propio system prompt (`buildSubagentPrompt`), pero **nunca amplia el modo del
+  padre** (`clampMode` en `server/src/lib/tasks.js`). Las skills declaradas
+  reemplazan el bloque general (`skillsBlockFor`); `[]` no inyecta ninguna y
+  ausente hereda todas. El catalogo del padre no se hereda dentro del subagente.
+- CRUD en la consola (**Ajustes → Subagentes**) y en `/api/agents`; el modal
+  edita frontmatter + cuerpo. `DELETE` solo borra los de la casa (los del
+  workspace se administran en el repo).
+- Tests: `core/test/agents.test.js` (parseo/registro) y
+  `server/test/agents.test.js` (CRUD y resolucion del subagente).
 
 ## Convenciones de codigo
 

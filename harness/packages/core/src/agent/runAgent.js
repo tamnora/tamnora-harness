@@ -60,6 +60,7 @@ export async function runAgent({
   maxDurationMs = 0,
   maxOutputTokens = 0,
   promptCaching = false,
+  reasoningEffort = '',
   repeatLimit = 3,
   wrapUp = true,
   stallWarnMs = 90000,
@@ -148,6 +149,7 @@ export async function runAgent({
             signal,
             maxOutputTokens,
             promptCaching,
+            reasoningEffort,
             onEvent: (event) => {
               if (event && (event.type === 'reasoning' || event.type === 'tool_calls')) emitted = true;
               if (event?.type === 'text' && event.delta) emitted = true;
@@ -274,7 +276,7 @@ export async function runAgent({
 
   let wrappedUp = false;
   if (wrapUp && (stopReason === 'max_rounds' || stopReason === 'no_progress' || stopReason === 'budget')) {
-    const wrap = await runFinalAnswer({ provider, config, model, working, signal, onEvent, maxRetries: retries, retryDelayMs, maxOutputTokens, promptCaching });
+    const wrap = await runFinalAnswer({ provider, config, model, working, signal, onEvent, maxRetries: retries, retryDelayMs, maxOutputTokens, promptCaching, reasoningEffort });
     if (wrap.usage) accumulateUsage(wrap.usage);
     if (wrap.content) {
       working.push({ role: 'assistant', content: wrap.content, tokens_in: wrap.usage?.prompt_tokens, tokens_out: wrap.usage?.completion_tokens });
@@ -297,7 +299,7 @@ export async function runAgent({
 }
 
 /** Ronda final con tools deshabilitadas para forzar un cierre con texto. */
-async function runFinalAnswer({ provider, config, model, working, signal, onEvent, maxRetries, retryDelayMs, maxOutputTokens, promptCaching }) {
+async function runFinalAnswer({ provider, config, model, working, signal, onEvent, maxRetries, retryDelayMs, maxOutputTokens, promptCaching, reasoningEffort }) {
   try {
     const result = await withRetry(
       () =>
@@ -308,6 +310,7 @@ async function runFinalAnswer({ provider, config, model, working, signal, onEven
           signal,
           maxOutputTokens,
           promptCaching,
+          reasoningEffort,
           onEvent,
         }),
       { retries: maxRetries, baseDelayMs: retryDelayMs, signal }

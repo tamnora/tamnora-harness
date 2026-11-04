@@ -1,4 +1,5 @@
 import { readNDJSON } from './stream.js';
+import { applyReasoningEffort } from './reasoning.js';
 import { joinUrl, providerError, providerFetch, sortModels } from './utils.js';
 
 const OLLAMA_BASE_URL = 'http://localhost:11434';
@@ -44,6 +45,7 @@ export const ollamaProvider = {
   label: 'Ollama (local)',
   defaultBaseUrl: OLLAMA_BASE_URL,
   requiresKey: false,
+  reasoning: 'think',
 
   async listModels({ baseUrl }) {
     const res = await providerFetch(joinUrl(baseUrl, '/api/tags'));
@@ -52,10 +54,11 @@ export const ollamaProvider = {
     return sortModels((data.models ?? []).map(toOllamaModel).filter((m) => m.id));
   },
 
-  async streamChat({ baseUrl }, { model, messages, tools, signal, onEvent, maxOutputTokens }) {
+  async streamChat({ baseUrl }, { model, messages, tools, signal, onEvent, maxOutputTokens, reasoningEffort }) {
     const body = { model, messages: toOllamaMessages(messages), stream: true };
     if (tools?.length) body.tools = tools;
     if (maxOutputTokens > 0) body.options = { ...(body.options ?? {}), num_predict: maxOutputTokens };
+    applyReasoningEffort(body, reasoningEffort, this);
 
     const res = await providerFetch(joinUrl(baseUrl, '/api/chat'), {
       method: 'POST',

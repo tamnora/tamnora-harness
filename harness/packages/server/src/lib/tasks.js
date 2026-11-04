@@ -2,16 +2,13 @@
 // contexto propio y un toolset acotado (solo lectura por defecto). Los eventos
 // del subagente se emiten con `agentId` para que la consola los anide, y su
 // resumen final se devuelve como resultado de la tool.
+//
+// Un subagente puede venir de una definicion del proyecto (`agents/*.md`): en
+// ese caso aporta su propio modelo/proveedor, modo, tools, skills y esfuerzo.
 
-import { runAgent, createTools, resolveMode } from './core.js';
+import { runAgent, createTools, resolveMode, normalizeEffort, buildSubagentPrompt } from './core.js';
 import { toolCallPayload, toolResultPayload } from './agentRun.js';
-
-const SUBAGENT_PROMPT = [
-  'Sos un subagente de Tamnora. Ejecutá de forma autónoma la tarea encomendada',
-  'usando las herramientas disponibles y devolvé un resumen conciso y concreto de',
-  'lo que encontraste o hiciste (archivos, hallazgos, decisiones). No pidas',
-  'confirmaciones: si algo no es posible, explicalo en el resumen.',
-].join(' ');
+import { skillsBlockFor } from './skills.js';
 
 function definition(name, description, parameters, required = []) {
   return {
@@ -34,9 +31,16 @@ function clampMode(requested, parentMode) {
   return { id: requested.id, tools, writeExtensions };
 }
 
+function intersect(list, allowed) {
+  if (!Array.isArray(list) || !list.length) return null;
+  const set = new Set(allowed);
+  return list.filter((item) => set.has(item));
+}
+
 /**
  * Crea la tool `task` para una sesión/run y la función `execute`.
  * `emit(type, data, agentId)` persiste y difunde el evento (via RunManager).
+ * `agents` es el catálogo de subagentes habilitados del workspace.
  */
 export function createSubagentTool(ctx, options) {
   const {
@@ -44,6 +48,7 @@ export function createSubagentTool(ctx, options) {
     cwd,
     providerId,
     model,
+    effort = '',
     permissions = {},
     mcp = null,
     mcpMode = 'auto',
@@ -52,15 +57,26 @@ export function createSubagentTool(ctx, options) {
     exclude = [],
     emit,
     parentMode = null,
+    agents = [],
   } = options;
+
+  const available = new Map(agents.map((agent) => [agent.id, agent]));
+  const agentParam = {
+    type: 'string',
+    description: available.size
+      ? `Id del subagente (ver el catálogo del system prompt): ${[...available.keys()].join(', ')}`
+      : 'Id del subagente (no hay subagentes definidos)',
+  };
+  if (available.size) agentParam.enum = [...available.keys()];
 
   const definitions = [
     definition(
       'task',
-      'Delega una subtarea a un subagente con su propio contexto (solo lectura por defecto). Devolvé un prompt claro y autocontenido; el subagente responde con un resumen.',
+      'Delega una subtarea a un subagente con su propio contexto. Si hay subagentes definidos, elegí uno con "agent"; si no, se crea uno ad-hoc de solo lectura. Devolvé un prompt claro y autocontenido; el subagente responde con un resumen.',
       {
         description: { type: 'string', description: 'Título corto de la subtarea' },
         prompt: { type: 'string', description: 'Instrucción completa y autocontenida para el subagente' },
+        agent: agentParam,
         mode: { type: 'string', enum: ['plan', 'agent'], description: 'plan (solo lectura, default) o agent' },
         tools: { type: 'array', items: { type: 'string' }, description: 'Limitar las tools del subagente' },
       },
@@ -76,15 +92,31 @@ export function createSubagentTool(ctx, options) {
     const description = String(args.description ?? prompt).slice(0, 80).trim() || 'subtarea';
     if (!prompt) return 'La subtarea necesita "prompt".';
 
-    const agentId = ctx.store.createAgent({ sessionId, kind: 'task', title: description, model });
-    const mode = clampMode(resolveMode(args.mode ?? 'plan'), parentMode);
-    emit('agent_start', { agentId, description, mode: mode.id, model }, agentId);
+    const wanted = String(args.agent ?? '').trim();
+    const spec = wanted ? available.get(wanted) : null;
+    if (wanted && !spec) {
+      const ids = [...available.keys()].join(', ');
+      return ids ? `No existe el subagente "${wanted}". Disponibles: ${ids}.` : 'No hay subagentes definidos.';
+    }
 
-    const requested =
-      Array.isArray(args.tools) && args.tools.length
-        ? args.tools.filter((tool) => !exclude.includes(tool))
-        : (mode.tools ?? undefined);
-    const enabled = mode.tools ? requested.filter((tool) => mode.tools.includes(tool)) : requested;
+    const subProviderId = spec?.provider || providerId;
+    const subModel = spec?.model || model;
+    const subEffort = normalizeEffort(spec?.effort) || normalizeEffort(effort);
+    const rawMode = resolveMode(spec?.mode || args.mode || 'plan');
+    const mode = clampMode(rawMode, parentMode);
+
+    // Precedencia: tools de la definicion > tools pedidas > tools del modo.
+    const declared = Array.isArray(spec?.tools) && spec.tools.length ? spec.tools : null;
+    const requested = declared ?? (Array.isArray(args.tools) && args.tools.length ? args.tools : (mode.tools ?? undefined));
+    let enabled = requested ? requested.filter((tool) => !exclude.includes(tool)) : undefined;
+    if (enabled && mode.tools) enabled = intersect(enabled, mode.tools) ?? [];
+    else if (!enabled && mode.tools) enabled = [...mode.tools];
+    if (!enabled) enabled = undefined;
+
+    const title = spec ? spec.name || spec.id : description;
+    const agentId = ctx.store.createAgent({ sessionId, kind: 'task', title, model: subModel });
+    emit('agent_start', { agentId, description, mode: mode.id, model: subModel, agent: spec?.id ?? null }, agentId);
+
     const local = createTools({
       root: cwd,
       enabled,
@@ -96,29 +128,45 @@ export function createSubagentTool(ctx, options) {
       mcpPinned,
       signal,
     });
-    const basePrompt = await ctx.systemPromptFor(cwd);
+    // Un subagente con skills declaradas ve solo esas skills (arbol de contexto
+    // acotado); sin declaracion hereda el bloque general.
+    const skillsText = spec ? skillsBlockFor(ctx, spec.skills) : undefined;
+    const basePrompt = await ctx.systemPromptFor(cwd, {
+      skillsText: spec ? skillsText : undefined,
+      agentsText: '',
+    });
+    const systemPrompt = buildSubagentPrompt(
+      {
+        id: spec?.id ?? 'task',
+        name: spec?.name ?? description,
+        description: spec?.description ?? '',
+        body: spec?.body ?? '',
+      },
+      { basePrompt }
+    );
     const messages = [
-      { role: 'system', content: `${basePrompt}\n\n${SUBAGENT_PROMPT}\n\nTarea: ${description}` },
+      { role: 'system', content: `${systemPrompt}\n\nTarea: ${description}` },
       { role: 'user', content: prompt },
     ];
     const { provider, config } = ctx.resolveProvider({
-      ...ctx.providerSettings(providerId),
-      apiKey: ctx.apiKeyFor(providerId),
+      ...ctx.providerSettings(subProviderId),
+      apiKey: ctx.apiKeyFor(subProviderId),
     });
 
     try {
       const result = await runAgent({
         provider,
         config,
-        model,
+        model: subModel,
         messages,
         tools: local.definitions,
         execute: local.execute,
         redactExtra: ctx.secretExtra?.() ?? [],
         signal,
-        maxRounds: ctx.config.agents?.maxRounds ?? 6,
+        maxRounds: spec?.maxRounds || ctx.config.agents?.maxRounds || 6,
         maxOutputTokens: ctx.config.agents?.maxOutputTokens ?? ctx.config.maxOutputTokens ?? 0,
         promptCaching: ctx.effectivePromptCaching?.() ?? ctx.config.promptCaching === true,
+        reasoningEffort: subEffort,
         onEvent(event) {
           if (event.type === 'text') emit('text', { full: event.full, agentId }, agentId);
           else if (event.type === 'reasoning') emit('reasoning', { full: event.full, agentId }, agentId);

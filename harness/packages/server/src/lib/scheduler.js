@@ -13,6 +13,7 @@ import {
 } from './agentRun.js';
 import { createSubagentTool } from './tasks.js';
 import { createRulesInjector } from './rules.js';
+import { enabledAgents } from './agents.js';
 
 function scheduleSessionId(ctx, schedule) {
   const payload = schedule.payload ?? {};
@@ -74,6 +75,8 @@ async function runAgentSchedule(ctx, schedule) {
     providerId,
     model,
     parentMode: mode,
+    effort: ctx.effectiveEffort?.() ?? '',
+    agents: enabledAgents(ctx),
     permissions: ctx.config.permissions,
     mcp,
     mcpMode: ctx.effectiveMcpMode(),
@@ -109,6 +112,7 @@ async function runAgentSchedule(ctx, schedule) {
       maxDurationMs: ctx.effectiveMaxDurationMs?.() || 0,
       maxOutputTokens: ctx.effectiveMaxOutputTokens?.() || 0,
       promptCaching: ctx.effectivePromptCaching?.() ?? ctx.config.promptCaching === true,
+      reasoningEffort: ctx.effectiveEffort?.() ?? '',
       onEvent(event) {
         if (event.type === 'text') emit('text', { full: event.full });
         else if (event.type === 'reasoning') emit('reasoning', { full: event.full });

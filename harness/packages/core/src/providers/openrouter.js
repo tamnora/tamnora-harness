@@ -1,5 +1,6 @@
 import { requestStream } from './openaiCompatible.js';
 import { applyPromptCache } from './cache.js';
+import { applyReasoningEffort } from './reasoning.js';
 import { joinUrl, providerFetch, normalizeModel, sortModels } from './utils.js';
 
 const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
@@ -26,6 +27,8 @@ export const openrouterProvider = {
   requiresKey: true,
   // OpenRouter pasa cache_control a Anthropic; en otros modelos queda sin efecto.
   caching: 'anthropic',
+  // OpenRouter acepta el enum completo (max/xhigh/high/medium/low/minimal/none).
+  reasoning: 'effort',
 
   async listModels({ apiKey, siteUrl, siteName }) {
     const res = await providerFetch(joinUrl(OPENROUTER_BASE_URL, '/models'), {
@@ -41,11 +44,12 @@ export const openrouterProvider = {
     ).sort((a, b) => Number(b.free) - Number(a.free));
   },
 
-  async streamChat(ctx, { model, messages, tools, signal, onEvent, maxOutputTokens, promptCaching }) {
+  async streamChat(ctx, { model, messages, tools, signal, onEvent, maxOutputTokens, promptCaching, reasoningEffort }) {
     const body = { model, messages, stream: true };
     if (tools?.length) body.tools = tools;
     if (maxOutputTokens > 0) body.max_tokens = maxOutputTokens;
     if (promptCaching) applyPromptCache(body, { mode: this?.caching ?? 'none' });
+    applyReasoningEffort(body, reasoningEffort, this);
 
     return requestStream({
       url: joinUrl(OPENROUTER_BASE_URL, '/chat/completions'),

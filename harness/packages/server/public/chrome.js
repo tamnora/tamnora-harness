@@ -16,6 +16,7 @@ import { pickVisible } from './modelsQuery.js';
 import { activateSession, registerSession } from './sessions.js';
 import {
   activateAjustesPanel,
+  refreshAgents,
   refreshAsesor,
   refreshChannels,
   refreshLimits,
@@ -69,7 +70,7 @@ export function activateTab(name) {
   hideMoreMenu();
   if (name === 'runs') refreshRuns();
   if (name === 'providers') refreshProviders();
-  if (name === 'ajustes') { setAjustesLevel('list'); refreshMcp(); refreshMcpCatalog(); refreshSkills(); refreshSkillCatalog(); refreshMemory(); refreshSchedules(); refreshChannels(); refreshLimits(); refreshVoz(); refreshAsesor(); refreshTranscribe(); refreshProfile(); }
+  if (name === 'ajustes') { setAjustesLevel('list'); refreshMcp(); refreshMcpCatalog(); refreshSkills(); refreshSkillCatalog(); refreshAgents(); refreshMemory(); refreshSchedules(); refreshChannels(); refreshLimits(); refreshVoz(); refreshAsesor(); refreshTranscribe(); refreshProfile(); }
 }
 
 /* --- settings modal (modo / proveedor / modelo / auto) -------------------- */
@@ -122,6 +123,8 @@ export async function loadModes() {
   const active = settings?.settings?.mode || 'agent';
   if ([...modeSelect.options].some((o) => o.value === active)) modeSelect.value = active;
   if (strictInput) strictInput.checked = settings?.settings?.strictScope === true;
+  state.active.effort = settings?.settings?.effort ?? '';
+  renderEffortPill();
   defaultCwdCache = settings?.settings?.defaultCwd || '';
   if (!defaultCwdCache) {
     // Migración: la carpeta predeterminada vivía en localStorage; la subimos al
@@ -161,6 +164,19 @@ export const modePillLabel = $('#mode-pill-label');
 export const modeMenu = $('#mode-menu');
 export const modelPill = $('#model-pill');
 export const modelPillLabel = $('#model-pill-label');
+export const effortPill = $('#effort-pill');
+export const effortPillLabel = $('#effort-pill-label');
+export const effortMenu = $('#effort-menu');
+export const effortSelect = $('#effort');
+
+const EFFORT_CHOICES = [
+  { value: '', label: 'auto' },
+  { value: 'off', label: 'off' },
+  { value: 'low', label: 'low' },
+  { value: 'medium', label: 'medium' },
+  { value: 'high', label: 'high' },
+  { value: 'max', label: 'max' },
+];
 
 export function renderCwdPill() {
   if (!cwdPillLabel) return;
@@ -208,8 +224,82 @@ export function closeModeMenu() {
   modePill?.setAttribute('aria-expanded', 'false');
 }
 
+/* --- esfuerzo de razonamiento -------------------------------------------- */
+
+/** Esfuerzo de la sesión abierta; si no eligió, el default global. */
+export function effortValue(record = state.panes.get(state.sessionId)) {
+  if (record && record.effort !== undefined) return record.effort;
+  return state.active.effort ?? '';
+}
+
+function checkIcon() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'ctrl-check');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2.2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', 'M20 6 9 17l-5-5');
+  svg.appendChild(path);
+  return svg;
+}
+
+function buildEffortMenu() {
+  if (!effortMenu) return;
+  clear(effortMenu);
+  for (const choice of EFFORT_CHOICES) {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'ctrl-menu-item';
+    item.dataset.effort = choice.value;
+    item.setAttribute('role', 'menuitemradio');
+    item.setAttribute('aria-checked', 'false');
+    item.appendChild(el('span', '', choice.label));
+    item.appendChild(checkIcon());
+    effortMenu.appendChild(item);
+  }
+}
+buildEffortMenu();
+
+export function renderEffortPill() {
+  const value = effortValue();
+  if (effortPillLabel) effortPillLabel.textContent = value || 'auto';
+  if (effortPill) {
+    effortPill.title = value
+      ? `esfuerzo de razonamiento: ${value}`
+      : 'esfuerzo de razonamiento: auto (default del modelo)';
+  }
+  if (effortSelect && effortSelect.value !== value) effortSelect.value = value;
+  if (!effortMenu) return;
+  for (const item of effortMenu.querySelectorAll('.ctrl-menu-item')) {
+    const active = (item.dataset.effort || '') === value;
+    item.classList.toggle('active', active);
+    item.setAttribute('aria-checked', active ? 'true' : 'false');
+  }
+}
+
+export function closeEffortMenu() {
+  if (!effortMenu || effortMenu.hidden) return;
+  effortMenu.hidden = true;
+  effortPill?.setAttribute('aria-expanded', 'false');
+}
+
+export async function setEffort(value, { persist = true } = {}) {
+  const next = EFFORT_CHOICES.some((choice) => choice.value === value) ? value : '';
+  const record = state.panes.get(state.sessionId);
+  if (record) record.effort = next;
+  state.active.effort = next;
+  renderEffortPill();
+  if (persist) await persistAgent({ effort: next });
+}
+
 export function updateStatus(extra = {}) {
   renderModePill();
+  renderEffortPill();
   renderModelPill();
   if (extra.rounds !== undefined) $('#sb-rounds').textContent = `${extra.rounds} rondas`;
   if (extra.stopReason) $('#sb-rounds').textContent = extra.stopReason;
@@ -492,6 +582,7 @@ export async function saveSettings(patch) {
   if (out?.settings) {
     state.active.provider = out.settings.provider;
     state.active.model = out.settings.model;
+    if ('effort' in patch) state.active.effort = patch.effort ?? '';
   }
   if (patch.provider) providerSelect.value = patch.provider;
   updateStatus();
@@ -508,6 +599,7 @@ export async function persistAgent(patch) {
     if (patch.provider) record.provider = patch.provider;
     if (patch.model) record.model = patch.model;
     if (patch.mode) record.mode = patch.mode;
+    if (patch.effort !== undefined) record.effort = patch.effort;
     api(`/api/sessions/${record.id}`, { method: 'PUT', body: patch }).catch(() => null);
   }
   await saveSettings(patch);
@@ -532,6 +624,7 @@ export async function applySessionAgent(record) {
   if (mode !== 'voice') setHandsFree(false);
   updateStatus();
   renderModePill();
+  renderEffortPill();
   renderModelPill();
 }
 

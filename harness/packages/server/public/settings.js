@@ -185,6 +185,9 @@ export const skillSearchResultsEl = $('#skill-search-results');
 export const skillCatalogEl = $('#skill-catalog');
 export const skillModal = $('#skill-modal');
 export const skillForm = $('#skill-form');
+export const agentListEl = $('#agent-list');
+export const agentModal = $('#agent-modal');
+export const agentForm = $('#agent-form');
 export const memoryListEl = $('#memory-list');
 export const memoryIndexEl = $('#memory-index');
 export const memoryModal = $('#memory-modal');
@@ -554,6 +557,170 @@ export async function submitSkill(event) {
   }
   closeSkillForm();
   refreshSkills();
+}
+
+/* --- ajustes: Subagentes ------------------------------------------------- */
+
+export async function refreshAgents() {
+  if (!agentListEl) return;
+  const data = await api('/api/agents').catch(() => null);
+  if (!data) return;
+  clear(agentListEl);
+  if (!data.agents.length) {
+    agentListEl.appendChild(
+      emptyState(
+        'Sin subagentes todavía',
+        'Tocá «+ nuevo» para crear uno: el agente principal va a verlo en su catálogo y podrá delegarle tareas con task.'
+      )
+    );
+    return;
+  }
+  for (const agent of data.agents) {
+    const li = el('li', agent.enabled ? 'active' : '');
+    li.appendChild(el('span', `pdot${agent.enabled ? ' on' : ''}`));
+    const main = el('div', 'grow');
+    const details = [
+      agent.provider || 'proveedor heredado',
+      agent.model || 'modelo heredado',
+      agent.mode || 'modo heredado',
+      agent.effort ? `esfuerzo ${agent.effort}` : '',
+      Array.isArray(agent.skills) ? `${agent.skills.length} skill(s)` : 'todas las skills',
+    ].filter(Boolean);
+    main.append(
+      el('div', '', `${agent.name || agent.id} · ${agent.id}`),
+      el('div', 'pmeta', agent.description || details.join(' · '))
+    );
+    li.appendChild(main);
+    const actions = el('div', 'pactions');
+    actions.appendChild(button(agent.enabled ? 'deshabilitar' : 'habilitar', (event) => { event.stopPropagation(); toggleAgent(agent.id); }));
+    actions.appendChild(button('editar', (event) => { event.stopPropagation(); openAgentForm(agent.id); }));
+    if (agent.removable) {
+      actions.appendChild(button('borrar', (event) => { event.stopPropagation(); removeAgent(agent.id); }, 'btn danger'));
+    }
+    li.appendChild(actions);
+    li.addEventListener('click', () => openAgentForm(agent.id));
+    agentListEl.appendChild(li);
+  }
+}
+
+function fillAgentProviders() {
+  const select = $('#af-provider');
+  if (!select) return;
+  const current = select.value;
+  clear(select);
+  const inherit = document.createElement('option');
+  inherit.value = '';
+  inherit.textContent = 'heredar';
+  select.appendChild(inherit);
+  for (const provider of state.providers ?? []) {
+    const option = document.createElement('option');
+    option.value = provider.id;
+    option.textContent = provider.label && provider.label !== provider.id ? `${provider.label} (${provider.id})` : provider.id;
+    select.appendChild(option);
+  }
+  select.value = current;
+}
+
+function fillAgentSkills(selected = null) {
+  const select = $('#af-skills');
+  if (!select) return;
+  clear(select);
+  for (const skill of state.skills ?? []) {
+    const option = document.createElement('option');
+    option.value = skill.id;
+    option.textContent = `${skill.name || skill.id}${skill.enabled ? '' : ' (deshabilitada)'}`;
+    option.disabled = !skill.enabled;
+    select.appendChild(option);
+  }
+  const wanted = new Set(Array.isArray(selected) ? selected : []);
+  for (const option of select.options) option.selected = wanted.has(option.value);
+}
+
+export async function openAgentForm(id = null) {
+  $('#agent-title').textContent = id ? `editar ${id}` : 'nuevo subagente';
+  $('#af-id').value = id ?? '';
+  $('#af-id').readOnly = Boolean(id);
+  $('#af-name').value = '';
+  $('#af-description').value = '';
+  $('#af-model').value = '';
+  $('#af-rounds').value = '';
+  $('#af-tools').value = '';
+  $('#af-body').value = '';
+  setStatus('#af-status', '');
+  const providers = await api('/api/providers').catch(() => null);
+  if (providers?.providers) state.providers = providers.providers;
+  const skills = await api('/api/skills').catch(() => null);
+  state.skills = skills?.skills ?? [];
+  const effort = $('#af-effort');
+  if (effort) effort.value = '';
+  fillAgentProviders();
+  $('#af-provider').value = '';
+  $('#af-mode').value = '';
+  fillAgentSkills([]);
+  if (id) {
+    const data = await api(`/api/agents/${encodeURIComponent(id)}`).catch(() => null);
+    if (data?.agent) {
+      const agent = data.agent;
+      $('#af-name').value = agent.name ?? '';
+      $('#af-description').value = agent.description ?? '';
+      $('#af-model').value = agent.model ?? '';
+      $('#af-provider').value = agent.provider ?? '';
+      $('#af-mode').value = agent.mode ?? '';
+      $('#af-effort').value = agent.effort ?? '';
+      $('#af-rounds').value = agent.maxRounds || '';
+      $('#af-tools').value = (agent.tools ?? []).join(', ');
+      fillAgentSkills(agent.skills ?? null);
+      $('#af-body').value = agent.body ?? '';
+    }
+  }
+  agentModal.showModal();
+  if (!id) $('#af-id').focus();
+}
+
+export function closeAgentForm() {
+  if (agentModal?.open) agentModal.close();
+}
+
+export async function toggleAgent(id) {
+  await toggleEntity(`/api/agents/${encodeURIComponent(id)}/toggle`, {
+    method: 'POST',
+    errorLabel: 'cambiar el subagente',
+    refresh: refreshAgents,
+  });
+}
+
+export async function removeAgent(id) {
+  await deleteEntity(`/api/agents/${encodeURIComponent(id)}`, {
+    confirmText: `¿Eliminar el subagente "${id}"?`,
+    refresh: refreshAgents,
+  });
+}
+
+export async function submitAgent(event) {
+  event.preventDefault();
+  const id = $('#af-id').value.trim();
+  if (!id) return setStatus('#af-status', 'Falta el id.', 'err');
+  const skillsSelect = $('#af-skills');
+  const selectedSkills = skillsSelect ? [...skillsSelect.selectedOptions].map((option) => option.value) : [];
+  const body = {
+    name: $('#af-name').value.trim() || id,
+    description: $('#af-description').value.trim(),
+    provider: $('#af-provider').value.trim(),
+    model: $('#af-model').value.trim(),
+    mode: $('#af-mode').value,
+    effort: $('#af-effort').value,
+    maxRounds: Number($('#af-rounds').value) || 0,
+    tools: $('#af-tools').value.split(',').map((item) => item.trim()).filter(Boolean),
+    skills: selectedSkills.length ? selectedSkills : null,
+    body: $('#af-body').value,
+  };
+  try {
+    await api(`/api/agents/${encodeURIComponent(id)}`, { method: 'PUT', body });
+  } catch (error) {
+    return setStatus('#af-status', error.message, 'err');
+  }
+  closeAgentForm();
+  refreshAgents();
 }
 
 /* --- ajustes: Memoria ---------------------------------------------------- */
