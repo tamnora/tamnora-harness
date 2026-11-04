@@ -1,7 +1,7 @@
 (function () {
   var root = document.documentElement;
-  var THEMES = ['paper', 'dark', 'midnight', 'nord', 'dracula', 'solarized', 'solarized-dark', 'bosque', 'vino', 'arena', 'hielo', 'vercel', 'dark-plus', 'github', 'github-dark', 'mocha', 'ebano'];
-  var DARK = ['dark', 'midnight', 'nord', 'dracula', 'solarized-dark', 'vercel', 'dark-plus', 'github-dark', 'mocha', 'ebano'];
+  var THEMES = ['paper', 'github', 'dark', 'mocha'];
+  var DARK = ['dark', 'mocha'];
   var appearance = null;
   try {
     appearance = JSON.parse(localStorage.getItem('tamnora-console-appearance') || 'null');

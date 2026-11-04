@@ -1,27 +1,9 @@
 // Apariencia de la consola (app.json -> appearance): tema, tipografía y tamaño.
 // Los ids deben coincidir con public/appearance.js; acá solo se valida y acota.
 
-export const THEME_IDS = [
-  'paper',
-  'dark',
-  'midnight',
-  'nord',
-  'dracula',
-  'solarized',
-  'solarized-dark',
-  'bosque',
-  'vino',
-  'arena',
-  'hielo',
-  'vercel',
-  'dark-plus',
-  'github',
-  'github-dark',
-  'mocha',
-  'ebano',
-];
+export const THEME_IDS = ['paper', 'github', 'dark', 'mocha'];
 
-export const FONT_IDS = ['clasico', 'sistema', 'plex', 'inter', 'jetbrains', 'fira', 'source'];
+export const FONT_IDS = ['clasico', 'sistema'];
 
 export const DEFAULT_APPEARANCE = { theme: 'paper', font: 'clasico', chatFont: 14.5, scale: 1 };
 
@@ -31,8 +13,7 @@ const MIN_SCALE = 0.8;
 const MAX_SCALE = 1.3;
 
 export function resolveThemeId(id) {
-  const legacy = id === 'light' ? 'paper' : id;
-  return THEME_IDS.includes(legacy) ? legacy : DEFAULT_APPEARANCE.theme;
+  return THEME_IDS.includes(id) ? id : DEFAULT_APPEARANCE.theme;
 }
 
 export function resolveFontId(id) {

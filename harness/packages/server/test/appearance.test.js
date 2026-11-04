@@ -33,11 +33,10 @@ test('los registros de tema y fuente son consistentes', () => {
   assert.equal(sistema.google, null, 'sistema no usa webfont');
 });
 
-test('resolveTheme mapea legacy light -> paper y cae al default', () => {
-  assert.equal(resolveTheme('light'), 'paper');
-  assert.equal(resolveTheme('nord'), 'nord');
+test('resolveTheme cae al default y resolveFont tambien', () => {
+  assert.equal(resolveTheme('github'), 'github');
   assert.equal(resolveTheme('no-existe'), DEFAULTS.theme);
-  assert.equal(resolveFont('plex'), 'plex');
+  assert.equal(resolveFont('sistema'), 'sistema');
   assert.equal(resolveFont('no-existe'), DEFAULTS.font);
 });
 
@@ -53,9 +52,9 @@ test('nextTheme recorre todos los temas y vuelve al inicio', () => {
 });
 
 test('normalizeAppearance acota tamaños y resuelve ids', () => {
-  const a = normalizeAppearance({ theme: 'dracula', font: 'inter', chatFont: 99, scale: 5 });
-  assert.equal(a.theme, 'dracula');
-  assert.equal(a.font, 'inter');
+  const a = normalizeAppearance({ theme: 'mocha', font: 'sistema', chatFont: 99, scale: 5 });
+  assert.equal(a.theme, 'mocha');
+  assert.equal(a.font, 'sistema');
   assert.equal(a.chatFont, 20);
   assert.equal(a.scale, 1.3);
   const b = normalizeAppearance({ theme: 'nope', chatFont: 1, scale: 0.1 });
@@ -67,44 +66,19 @@ test('normalizeAppearance acota tamaños y resuelve ids', () => {
 });
 
 test('la validacion del server coincide con el registro del cliente', () => {
-  assert.deepEqual(
-    THEMES.map((t) => t.id).sort(),
-    [
-      'paper',
-      'dark',
-      'midnight',
-      'nord',
-      'dracula',
-      'solarized',
-      'solarized-dark',
-      'bosque',
-      'vino',
-      'arena',
-      'hielo',
-      'vercel',
-      'dark-plus',
-      'github',
-      'github-dark',
-      'mocha',
-      'ebano',
-    ].sort()
-  );
-  assert.equal(resolveThemeId('solarized-dark'), 'solarized-dark');
-  assert.equal(resolveThemeId('vercel'), 'vercel');
-  assert.equal(resolveThemeId('github-dark'), 'github-dark');
-  assert.equal(resolveThemeId('light'), 'paper');
+  assert.deepEqual(THEMES.map((t) => t.id).sort(), ['paper', 'github', 'dark', 'mocha'].sort());
+  assert.equal(resolveThemeId('mocha'), 'mocha');
   assert.equal(resolveThemeId('bogus'), 'paper');
   assert.equal(resolveFontId('sistema'), 'sistema');
-  assert.equal(resolveFontId('jetbrains'), 'jetbrains');
   assert.equal(resolveFontId('bogus'), 'clasico');
 });
 
 test('resolveAppearance y sanitizeAppearance normalizan app.json', () => {
   assert.deepEqual(resolveAppearance({}), DEFAULT_APPEARANCE);
-  const saved = resolveAppearance({ appearance: { theme: 'nord', font: 'plex', chatFont: 18, scale: 1.1 } });
-  assert.deepEqual(saved, { theme: 'nord', font: 'plex', chatFont: 18, scale: 1.1 });
-  const merged = sanitizeAppearance({ theme: 'vino' }, saved);
-  assert.deepEqual(merged, { theme: 'vino', font: 'plex', chatFont: 18, scale: 1.1 });
+  const saved = resolveAppearance({ appearance: { theme: 'github', font: 'sistema', chatFont: 18, scale: 1.1 } });
+  assert.deepEqual(saved, { theme: 'github', font: 'sistema', chatFont: 18, scale: 1.1 });
+  const merged = sanitizeAppearance({ theme: 'mocha' }, saved);
+  assert.deepEqual(merged, { theme: 'mocha', font: 'sistema', chatFont: 18, scale: 1.1 });
   const clamped = sanitizeAppearance({ theme: 'x', font: 'y', chatFont: -5, scale: 9 });
   assert.deepEqual(clamped, { theme: 'paper', font: 'clasico', chatFont: 12, scale: 1.3 });
 });

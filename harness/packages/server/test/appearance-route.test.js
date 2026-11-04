@@ -44,12 +44,12 @@ test('la apariencia se guarda en app.json y se valida', async () => {
     const put = await fetch(`${base}/api/settings`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ appearance: { theme: 'nord', font: 'plex', chatFont: 18, scale: 1.1 } }),
+      body: JSON.stringify({ appearance: { theme: 'github', font: 'sistema', chatFont: 18, scale: 1.1 } }),
     });
     assert.equal(put.status, 200);
     const saved = (await put.json()).settings.appearance;
-    assert.deepEqual(saved, { theme: 'nord', font: 'plex', chatFont: 18, scale: 1.1 });
-    assert.equal(readApp().appearance.theme, 'nord');
+    assert.deepEqual(saved, { theme: 'github', font: 'sistema', chatFont: 18, scale: 1.1 });
+    assert.equal(readApp().appearance.theme, 'github');
 
     const reloaded = (await (await fetch(`${base}/api/settings`)).json()).settings.appearance;
     assert.deepEqual(reloaded, saved);

@@ -430,10 +430,11 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
   la recorre en **4 anchos** (1280/820/390/360): cada vista y panel se muestra,
   sin scroll horizontal, con la navegación de ajustes funcionando (buscador,
   Enter, Escape, volver, palette) y ningún control táctil bajo de 28 px.
-- **Temas y CSS** (`public/styles.css`): los 13 temas declaran las mismas
-  variables; la sintaxis usa `--tok-*` (ocho tokens) y el estado de
-  grabación/manos libres `--live`, todos por tema. `test/themes.test.js` +
-  `test/themeCss.js` verifican completitud de variables y **pisos de contraste
+- **Temas y CSS** (`public/styles.css`): los 4 temas (Papel, GitHub, Oscuro,
+  Mocha) declaran las mismas variables; la sintaxis usa `--tok-*` (ocho tokens) y
+  el estado de grabación/manos libres `--live`, todos por tema.
+  `test/themes.test.js` + `test/themeCss.js` verifican completitud de variables y
+  **pisos de contraste
   WCAG** (texto principal 7:1, texto de UI y estados 4.5:1, sintaxis y `--live`
   3:1) sobre el CSS real; los valores se ajustan conservando tono/saturación
   (HSL). El HTML de la consola no debe traer scripts/handlers inline (la CSP los
