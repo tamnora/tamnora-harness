@@ -5,9 +5,7 @@
 // `{ name?, events: { '<tipo>': fn } }` o una funcion (se llama para todos los
 // eventos).
 
-import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { globFiles } from '../tools/glob.js';
+import { loadExtensionModules } from '../extensions/load.js';
 
 export const DEFAULT_HOOK_PATTERNS = ['.tamnora/hooks/*.mjs'];
 
@@ -30,17 +28,5 @@ export function normalizeHookModule(mod, id = '') {
  * Un modulo roto se ignora.
  */
 export async function loadHooks(cwd, patterns = []) {
-  const list = [...new Set(patterns ?? [])];
-  if (!list.length) return [];
-  const hooks = [];
-  for (const rel of await globFiles(cwd, list)) {
-    try {
-      const mod = await import(pathToFileURL(path.join(cwd, rel)).href);
-      const hook = normalizeHookModule(mod, rel);
-      if (hook) hooks.push({ ...hook, path: rel });
-    } catch {
-      /* modulo roto: se ignora */
-    }
-  }
-  return hooks;
+  return loadExtensionModules(cwd, patterns, normalizeHookModule);
 }

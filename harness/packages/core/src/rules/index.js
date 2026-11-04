@@ -5,36 +5,17 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { globToRegExp, globFiles } from '../tools/glob.js';
+import { parseFrontmatter, parseListValue } from '../frontmatter.js';
 
 /** Parsea un archivo de reglas: frontmatter (name, paths/globs) + body. */
 export function parseRuleMarkdown(text, fallbackId = '') {
-  const source = String(text ?? '');
-  let name = fallbackId;
-  let paths = [];
-  let body = source.trim();
-  const match = source.match(/^---\s*\r?\n([\s\S]*?)\r?\n---\s*\r?\n?([\s\S]*)$/);
-  if (match) {
-    body = match[2].trim();
-    for (const line of match[1].split(/\r?\n/)) {
-      const kv = line.match(/^([A-Za-z][\w-]*)\s*:\s*(.*)$/);
-      if (!kv) continue;
-      const key = kv[1].toLowerCase();
-      const value = kv[2].trim();
-      if (key === 'name') name = value.replace(/^["']|["']$/g, '');
-      else if (key === 'paths' || key === 'globs' || key === 'path') paths = parseList(value);
-    }
-  }
-  return { name: name || fallbackId, paths: normalizePaths(paths), body };
-}
-
-function parseList(value) {
-  const raw = String(value ?? '').trim();
-  if (!raw) return [];
-  const inner = raw.startsWith('[') && raw.endsWith(']') ? raw.slice(1, -1) : raw;
-  return inner
-    .split(',')
-    .map((s) => s.trim().replace(/^["']|["']$/g, ''))
-    .filter(Boolean);
+  const { fields, body } = parseFrontmatter(text);
+  const listed = fields.paths ?? fields.globs ?? fields.path;
+  return {
+    name: fields.name || fallbackId,
+    paths: normalizePaths(listed === undefined ? [] : parseListValue(listed)),
+    body,
+  };
 }
 
 function normalizePaths(paths) {

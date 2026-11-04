@@ -5,54 +5,26 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { parseFrontmatter, parseListValue } from '../frontmatter.js';
 
 export const AGENT_FILE = 'AGENT.md';
 
-function parseList(value) {
-  if (value === undefined || value === null) return null;
-  const cleaned = String(value).trim().replace(/^\[|\]$/g, '');
-  return cleaned
-    .split(',')
-    .map((item) => item.trim().replace(/^["']|["']$/g, ''))
-    .filter(Boolean);
-}
-
 /** Parse an AGENT.md: frontmatter `--- key: value ---` plus the body prompt. */
 export function parseAgentMarkdown(text, fallbackId = '') {
-  const source = String(text ?? '');
-  const agent = {
+  const { fields, body } = parseFrontmatter(text);
+  return {
     id: fallbackId,
-    name: fallbackId,
-    description: '',
-    model: '',
-    provider: '',
-    mode: '',
-    effort: '',
-    maxRounds: 0,
-    tools: null,
-    skills: null,
-    body: source.trim(),
+    name: fields.name || fallbackId,
+    description: fields.description || '',
+    model: fields.model || '',
+    provider: fields.provider || '',
+    mode: fields.mode || '',
+    effort: fields.effort || fields.reasoning || fields.reasoning_effort || '',
+    maxRounds: Number(fields.maxrounds || fields.max_rounds) || 0,
+    tools: fields.tools === undefined ? null : parseListValue(fields.tools),
+    skills: fields.skills === undefined ? null : parseListValue(fields.skills),
+    body,
   };
-  const match = source.match(/^---\s*\r?\n([\s\S]*?)\r?\n---\s*\r?\n?([\s\S]*)$/);
-  if (!match) return agent;
-
-  agent.body = match[2].trim();
-  for (const line of match[1].split(/\r?\n/)) {
-    const kv = line.match(/^([A-Za-z][\w-]*)\s*:\s*(.*)$/);
-    if (!kv) continue;
-    const key = kv[1].toLowerCase();
-    const value = kv[2].trim().replace(/^["']|["']$/g, '');
-    if (key === 'name') agent.name = value || fallbackId;
-    else if (key === 'description') agent.description = value;
-    else if (key === 'model') agent.model = value;
-    else if (key === 'provider') agent.provider = value;
-    else if (key === 'mode') agent.mode = value;
-    else if (key === 'effort' || key === 'reasoning' || key === 'reasoning_effort') agent.effort = value;
-    else if (key === 'maxrounds' || key === 'max_rounds') agent.maxRounds = Number(value) || 0;
-    else if (key === 'tools') agent.tools = parseList(value);
-    else if (key === 'skills') agent.skills = parseList(value);
-  }
-  return agent;
 }
 
 /** List agents under a root (missing root -> []). Directory form wins. */

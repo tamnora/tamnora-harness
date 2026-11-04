@@ -5,28 +5,17 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { parseFrontmatter } from '../frontmatter.js';
 
 /** Parse a SKILL.md: frontmatter `--- key: value ---` plus body. */
 export function parseSkillMarkdown(text, fallbackId = '') {
-  const source = String(text ?? '');
-  let name = fallbackId;
-  let description = '';
-  let when = '';
-  let body = source.trim();
-  const match = source.match(/^---\s*\r?\n([\s\S]*?)\r?\n---\s*\r?\n?([\s\S]*)$/);
-  if (match) {
-    body = match[2].trim();
-    for (const line of match[1].split(/\r?\n/)) {
-      const kv = line.match(/^([A-Za-z][\w-]*)\s*:\s*(.*)$/);
-      if (!kv) continue;
-      const key = kv[1].toLowerCase();
-      const value = kv[2].trim().replace(/^["']|["']$/g, '');
-      if (key === 'name') name = value;
-      else if (key === 'description') description = value;
-      else if (key === 'when' || key === 'when_to_use') when = value;
-    }
-  }
-  return { name: name || fallbackId, description, when, body };
+  const { fields, body } = parseFrontmatter(text);
+  return {
+    name: fields.name || fallbackId,
+    description: fields.description || '',
+    when: fields.when || fields.when_to_use || '',
+    body,
+  };
 }
 
 /** List the skills under a root (`<root>/<slug>/SKILL.md`). Missing root -> []. */
