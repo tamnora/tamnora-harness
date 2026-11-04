@@ -245,7 +245,7 @@ export function setExplorerMode(mode) {
 export function refreshExplorerMode() {
   if (!state.explorerOpen) return;
   if (explorerMode === 'files') refreshExplorer();
-  else if (explorerMode === 'procs') detectProcs();
+  else if (explorerMode === 'procs') loadProcChips();
   else if (explorerMode === 'git') refreshGit();
   else if (explorerMode === 'preview') syncPreviewTunnel();
 }
@@ -366,7 +366,7 @@ export async function openRemoteTunnel(port) {
   loadPreview(data.tunnel.url);
 }
 
-/* procs: deteccion y dev servers */
+/* procs: dev servers declarados por el proyecto */
 
 export const procsListEl = $('#procs-list');
 export const procsChipsEl = $('#procs-chips');
@@ -374,7 +374,7 @@ export const procsCwdEl = $('#procs-cwd');
 export const procsLogEl = $('#procs-log');
 export let selectedProc = null;
 
-export async function detectProcs() {
+export async function loadProcChips() {
   clear(procsChipsEl);
   const cwd = state.cwd || '';
   procsCwdEl.textContent = cwd ? `cwd: ${cwd}` : 'sin carpeta';
@@ -382,17 +382,14 @@ export async function detectProcs() {
   if (!data) return;
   for (const chip of data.chips) {
     const node = button(chip.label, () => startProc(chip), 'xchip');
-    if (chip.source === 'project') node.title = 'definido en .tamnora/procs.json';
+    node.title = 'definido en .tamnora/procs.json';
     if (chip.allowed === false) {
       node.disabled = true;
       node.title = `"${chip.command}" no está en processes.allow`;
     }
     procsChipsEl.appendChild(node);
   }
-  if (!data.chips.length) procsChipsEl.appendChild(el('span', 'muted', 'no detecté comandos de dev'));
-  else if (data.chips.some((c) => c.source === 'project')) {
-    procsChipsEl.appendChild(el('span', 'muted', '· desde .tamnora/procs.json'));
-  }
+  if (!data.chips.length) procsChipsEl.appendChild(el('span', 'muted', 'no hay procesos definidos en .tamnora/procs.json'));
   await refreshProcs();
 }
 

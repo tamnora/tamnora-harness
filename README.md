@@ -200,15 +200,11 @@ Los tres se renderizan en vivo y se reconstruyen al recargar la consola.
 
 ### Preview
 
-La consola puede levantar un dev server (deteccion de scripts `dev`/`start`,
-Laravel, PHP) y abrir un tunel al puerto para verlo desde el celular. Para sitios
-**estaticos** (un `index.html` sin script de dev) ofrece un chip "sitio estatico"
-que los sirve con un servidor sin dependencias (`harness/scripts/static-server.mjs`).
-
-En un **monorepo** donde cada parte arranca distinto, el proyecto declara sus
-procesos en `.tamnora/procs.json` (relativo al proyecto seleccionado); salen
-primero, se suman a los detectados y **solo** se pueden lanzar los que pasan por
-la allowlist `processes.allow`:
+La consola puede levantar un dev server declarado por el proyecto en
+`.tamnora/procs.json` y abrir un tunel al puerto para verlo desde el celular.
+No autodetecta nada: el proyecto declara **solo** los procesos que quiere ofrecer
+(relativo al proyecto seleccionado) y solo se pueden lanzar los que pasan por la
+allowlist `processes.allow`:
 
 ```jsonc
 { "processes": [

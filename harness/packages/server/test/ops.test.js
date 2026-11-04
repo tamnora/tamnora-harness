@@ -123,9 +123,13 @@ test('runs a scheduled task on demand (shell and agent)', async () => {
   }
 });
 
-test('detects, runs and stops dev processes', async () => {
+test('loads, runs and stops declared dev processes', async () => {
   const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-proc-'));
-  await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ scripts: { dev: 'node server.js' } }));
+  await mkdir(path.join(cwd, '.tamnora'), { recursive: true });
+  await writeFile(
+    path.join(cwd, '.tamnora', 'procs.json'),
+    JSON.stringify({ processes: [{ label: 'dev', command: 'npm', args: ['run', 'dev'], port: 5173 }] })
+  );
   const { instance, base } = await startServer({ cwd });
   const json = { 'Content-Type': 'application/json' };
   try {

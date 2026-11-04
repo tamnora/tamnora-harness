@@ -1,4 +1,4 @@
-import { detectProcs, killPort, portInfo } from '../lib/core.js';
+import { loadProjectProcs, killPort, portInfo } from '../lib/core.js';
 import { readJson, sendJson, sendError } from '../lib/http.js';
 import { requireLocal, resolveDirOr400 } from '../lib/workspace.js';
 
@@ -11,7 +11,7 @@ export function registerProcs(route, ctx) {
     if (!ctx.procsEnabled) return sendJson(res, 200, { cwd: ctx.cwd, chips: [] });
     const dir = resolveDirOr400(res, query.get('cwd'), ctx.cwd);
     if (!dir) return;
-    const chips = detectProcs(dir).map((chip) => ({ ...chip, allowed: ctx.procs.allows(chip.command) }));
+    const chips = loadProjectProcs(dir).map((chip) => ({ ...chip, allowed: ctx.procs.allows(chip.command) }));
     sendJson(res, 200, { cwd: dir, chips });
   });
 

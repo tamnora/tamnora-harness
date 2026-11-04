@@ -92,7 +92,7 @@ import {
   PREVIEW_DEVICE_KEY,
   PREVIEW_URL_KEY,
   applyTreeFilter,
-  detectProcs,
+  loadProcChips,
   explorerFilter,
   explorerMode,
   filePreviewState,
@@ -796,7 +796,7 @@ $('#preview-device')?.addEventListener('change', (event) => storage.set(PREVIEW_
   syncPreviewTunnel({ load: true });
 })();
 
-$('#procs-detect')?.addEventListener('click', detectProcs);
+$('#procs-detect')?.addEventListener('click', loadProcChips);
 
 gitFilterEl?.addEventListener('input', () => {
   if (explorerMode === 'git' && gitEntries.length) renderGitList();

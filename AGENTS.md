@@ -349,7 +349,7 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
 | `GET /api/screenshots/:name` | captura PNG del tool `screenshot` (vive en la casa, no en el workspace) |
 | `GET /api/git/status`, `GET /api/git/diff?path=&staged=` | estado del arbol git y diff por archivo (solo loopback, solo lectura) |
 | `POST /api/shell` | comando de shell directo en el workspace (comando `!` de la consola; solo loopback) |
-| `GET /api/procs`, `GET /api/procs/detect?cwd=`, `POST /api/procs/start`, `GET /api/procs/:id/logs`, `POST /api/procs/:id/stop` | pestaña **procs**: procesos de dev (detección + ejecución con allowlist) |
+| `GET /api/procs`, `GET /api/procs/detect?cwd=`, `POST /api/procs/start`, `GET /api/procs/:id/logs`, `POST /api/procs/:id/stop` | pestaña **procs**: procesos de dev declarados (ejecución con allowlist) |
 | `GET /api/ports/:port`, `POST /api/ports/kill` | estado de un puerto y matar su proceso (`/port`, `/portkill`; solo loopback) |
 | `POST /api/chat` | **SSE**: `start`, `text`, `reasoning`, `usage`, `stall`, `retry`, `trim`, `tool_call`, `tool_result`, `agent_*`, `done`, `advice`, `warning`, `error` (los de progreso llevan `say`: la frase hablada); con `interrupt: true` cancela el run en curso y espera a que termine antes de arrancar el nuevo |
 | `POST /api/sessions/:id/stop` | cancela el run en curso de la sesion |
@@ -584,14 +584,9 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
 
 ### Procesos de desarrollo (dev servers)
 
-- **Deteccion y ejecucion** (`core/src/procs/detect.js` + `server/src/lib/procs.js`):
-  la pestaña **procs** de la consola detecta como arrancar el proyecto y muestra
-  **chips** para lanzar cada dev server. `detectProcs(dir)` mira `package.json`
-  (`dev`/`start`/`serve`/`preview`), Laravel (`artisan`), `composer.json`,
-  entrypoints PHP y, como ultimo recurso, un sitio estatico.
-- **Definicion por proyecto** (`<proyecto>/.tamnora/procs.json`): cuando la
-  autodeteccion no alcanza (p. ej. un monorepo con `backend/` y `frontend/`), el
-  proyecto declara sus procesos:
+- **Declaracion por proyecto** (`<proyecto>/.tamnora/procs.json`): la pestaña
+  **procs** de la consola no autodetecta nada; muestra **chips** con los procesos
+  que el proyecto declara:
 
   ```jsonc
   { "processes": [
@@ -600,13 +595,12 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
   ] }
   ```
 
-  Los chips del archivo salen **primero** y se **suman** a los detectados
-  (deduplicados; se marcan como `source: 'project'`). Se lee del **cwd de la
-  sesion**, asi que aplica solo al proyecto seleccionado; `dir` es relativo a la
-  raiz y **no puede salirse** de ella (`loadProjectProcs` descarta lo que quede
-  afuera o no exista). El archivo **no habilita** nada por si solo: al arrancar,
-  el binario sigue pasando por la allowlist `processes.allow` (`ctx.procs.allows`;
-  los chips no permitidos salen deshabilitados).
+  Se lee del **cwd de la sesion**, asi que aplica solo al proyecto seleccionado;
+  `dir` es relativo a la raiz y **no puede salirse** de ella (`loadProjectProcs`
+  descarta lo que quede afuera o no exista).
+- **Ejecucion** (`server/src/lib/procs.js`): el archivo **no habilita** nada por
+  si solo. Al arrancar, el binario pasa por la allowlist `processes.allow`
+  (`ctx.procs.allows`; los chips no permitidos salen deshabilitados).
 - **Puertos**: `GET /api/ports/:port` (estado + PIDs) y `POST /api/ports/kill`
   matan el proceso que escucha; en la consola son `/port <puerto>` y
   `/portkill <puerto>`.
