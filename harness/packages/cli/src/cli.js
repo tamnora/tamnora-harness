@@ -1,6 +1,5 @@
 import { runCommand } from './commands/run.js';
 import { replCommand } from './commands/repl.js';
-import { evalCommand } from './commands/eval.js';
 import { initCommand } from './commands/init.js';
 import { mcpCommand } from './commands/mcp.js';
 import { serveCommand } from './commands/serve.js';
@@ -20,7 +19,6 @@ const COMMANDS = {
   run: runCommand,
   repl: replCommand,
   tui: tuiCommand,
-  eval: evalCommand,
   init: initCommand,
   mcp: mcpCommand,
   serve: serveCommand,
@@ -70,7 +68,6 @@ function printHelp() {
 Uso:
   tamnora                         Consola full-screen (REPL si no hay TTY)
   tamnora run "<prompt>"          Ejecutar una tarea headless
-  tamnora eval <dataset.jsonl>    Correr un dataset de evaluación
   tamnora mcp                     Listar servidores y herramientas MCP
   tamnora server [--init|--start|--reload|--stop|--status|--logs]   Server en segundo plano (abre el navegador)
   tamnora user                    Usuario local (login del server)

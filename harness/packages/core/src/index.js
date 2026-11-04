@@ -92,13 +92,6 @@ export {
   planMcpTools,
 } from './tools/index.js';
 export { Store, openDatabase } from './storage/sqlite.js';
-export { runTask } from './eval/runTask.js';
-export { loadDataset } from './eval/dataset.js';
-export { runDataset, extractToolCalls } from './eval/runner.js';
-export { summarize } from './eval/report.js';
-export { runScorers, validateSchema, extractJson, SCORERS } from './eval/scorers.js';
-export { createJudge } from './eval/judge.js';
-export { createTaskWorkspace, normalizeExpect } from './eval/task.js';
 export {
   parseSkillMarkdown,
   loadSkills,

@@ -1,7 +1,7 @@
 {
   "name": "@danieltmn/tamnora",
   "version": "0.25.1",
-  "description": "Harness local para IAs: agente CLI-first con TUI, consola web y evaluacion. Node puro, sin dependencias.",
+  "description": "Harness local para IAs: agente CLI-first con TUI y consola web. Node puro, sin dependencias.",
   "type": "module",
   "packageManager": "pnpm@11.25.0",
   "author": "tamnora",

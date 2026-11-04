@@ -1,7 +1,7 @@
 # Tamnora Harness
 
 Harness local para IAs: un agente **CLI-first** (estilo opencode) en Node puro,
-con TUI, consola web, tools locales, MCP y evaluacion de modelos.
+con TUI, consola web, tools locales y MCP.
 
 - **Sin dependencias**: solo modulos de Node (`node:sqlite`, `node:crypto`, ...).
 - **Local**: corre en tu maquina y guarda el estado en tu casa local.
@@ -44,7 +44,6 @@ Requiere **Node.js >= 22.13** (por `node:sqlite`).
 tamnora init                  # crea la configuracion (proveedor, modelo)
 tamnora                       # consola TUI full-screen (REPL si no hay TTY)
 tamnora run "hola"            # tarea headless
-tamnora eval <dataset.jsonl>  # evaluacion de modelos
 tamnora mcp [--json]          # servidores MCP: tools, recursos y prompts
 tamnora serve                 # consola web
 ```
@@ -326,7 +325,7 @@ tambien esta disponible en modo `plan` (exploracion delegada).
 ## Documentacion
 
 - [`CHANGELOG.md`](CHANGELOG.md) — historial de versiones.
-- [`AGENTS.md`](AGENTS.md) — arquitectura del harness, tools, MCP, evaluacion y
+- [`AGENTS.md`](AGENTS.md) — arquitectura del harness, tools, MCP y
   convenciones.
 - [`harness/tamnora.example.json`](harness/tamnora.example.json) — plantilla de
   configuracion.

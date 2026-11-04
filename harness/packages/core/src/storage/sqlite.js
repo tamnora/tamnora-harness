@@ -59,36 +59,6 @@ CREATE TABLE IF NOT EXISTS session_events (
 );
 CREATE INDEX IF NOT EXISTS idx_session_events ON session_events(session_id, id);
 
-CREATE TABLE IF NOT EXISTS runs (
-  id TEXT PRIMARY KEY,
-  dataset TEXT,
-  config TEXT,
-  status TEXT,
-  created_at INTEGER,
-  finished_at INTEGER,
-  summary TEXT
-);
-CREATE INDEX IF NOT EXISTS idx_runs_created ON runs(created_at);
-
-CREATE TABLE IF NOT EXISTS run_results (
-  id TEXT PRIMARY KEY,
-  run_id TEXT NOT NULL,
-  task_id TEXT,
-  model TEXT,
-  trial INTEGER,
-  output TEXT,
-  score REAL,
-  passed INTEGER,
-  trace TEXT,
-  duration_ms INTEGER,
-  tokens_in INTEGER,
-  tokens_out INTEGER,
-  cost REAL,
-  artifacts_dir TEXT,
-  created_at INTEGER
-);
-CREATE INDEX IF NOT EXISTS idx_results_run ON run_results(run_id);
-
 CREATE TABLE IF NOT EXISTS mcp_servers (
   id TEXT PRIMARY KEY,
   name TEXT,
@@ -410,71 +380,6 @@ export class Store {
 
   clearSessionEvents(sessionId) {
     this.db.prepare(`DELETE FROM session_events WHERE session_id = ?`).run(sessionId);
-  }
-
-  // --- Runs (evaluation) --------------------------------------------------
-
-  createRun({ dataset, config } = {}) {
-    const id = randomUUID();
-    this.db
-      .prepare(`INSERT INTO runs (id, dataset, config, status, created_at) VALUES (?, ?, ?, ?, ?)`)
-      .run(id, dataset ?? null, json(config), 'running', now());
-    return id;
-  }
-
-  finishRun(id, { status = 'done', summary } = {}) {
-    this.db
-      .prepare(`UPDATE runs SET status = ?, finished_at = ?, summary = ? WHERE id = ?`)
-      .run(status, now(), json(summary), id);
-  }
-
-  getRun(id) {
-    const row = this.db.prepare(`SELECT * FROM runs WHERE id = ?`).get(id);
-    if (!row) return null;
-    return { ...row, config: parseJson(row.config), summary: parseJson(row.summary) };
-  }
-
-  listRuns(limit = 20) {
-    return this.db
-      .prepare(`SELECT * FROM runs ORDER BY created_at DESC LIMIT ?`)
-      .all(limit)
-      .map((row) => ({ ...row, config: parseJson(row.config), summary: parseJson(row.summary) }));
-  }
-
-  addRunResult(result) {
-    const id = randomUUID();
-    this.db
-      .prepare(
-        `INSERT INTO run_results
-         (id, run_id, task_id, model, trial, output, score, passed, trace, duration_ms,
-          tokens_in, tokens_out, cost, artifacts_dir, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(
-        id,
-        result.runId,
-        result.taskId ?? null,
-        result.model ?? null,
-        result.trial ?? 0,
-        result.output ?? null,
-        result.score ?? null,
-        result.passed ? 1 : 0,
-        json(result.trace),
-        result.durationMs ?? null,
-        result.tokensIn ?? null,
-        result.tokensOut ?? null,
-        result.cost ?? null,
-        result.artifactsDir ?? null,
-        now()
-      );
-    return id;
-  }
-
-  getRunResults(runId) {
-    return this.db
-      .prepare(`SELECT * FROM run_results WHERE run_id = ? ORDER BY created_at ASC`)
-      .all(runId)
-      .map((row) => ({ ...row, trace: parseJson(row.trace) }));
   }
 
   // --- MCP servers --------------------------------------------------------

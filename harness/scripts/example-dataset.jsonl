@@ -1,4 +1,0 @@
-{"id":"math","input":"¿Cuánto es 17 * 23? Respondé solo el número.","expect":{"equals":"391"}}
-{"id":"write-file","input":"Creá el archivo saludo.txt con el texto \"hola\".","expect":[{"toolCalled":"write"},{"fileContains":{"path":"saludo.txt","value":"hola"}}]}
-{"id":"json","input":"Devolvé JSON con las claves \"ok\" (true) y \"n\" (3).","expect":{"jsonSchema":{"type":"object","required":["ok","n"],"properties":{"ok":{"type":"boolean"},"n":{"type":"integer"}}}}}
-{"id":"regex","input":"Escribí una oración que contenga un número.","expect":{"regex":"\\d"}}

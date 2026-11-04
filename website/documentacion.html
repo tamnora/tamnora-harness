@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Documentación · Tamnora Harness</title>
   <meta name="description"
-    content="Guía rápida de Tamnora Harness: instalación, configuración de proveedores, tools y permisos, MCP, evaluación y preguntas frecuentes.">
+    content="Guía rápida de Tamnora Harness: instalación, configuración de proveedores, tools y permisos, MCP y preguntas frecuentes.">
   <link rel="icon" type="image/png" sizes="96x96" href="images/icons/icon-96x96.png">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/pages.css">
@@ -46,7 +46,7 @@
         <h1>Empezá en tu terminal, <span>no en el navegador</span></h1>
         <p class="lead">
           Instalación, configuración de proveedores, tools y permisos, MCP,
-          evaluación, voz y acceso remoto. Todo lo que necesitás para correr el harness.
+          voz y acceso remoto. Todo lo que necesitás para correr el harness.
         </p>
       </section>
 
@@ -71,7 +71,6 @@
               <a href="#ui-interactiva">UI interactiva</a>
               <a href="#tools">Tools y permisos</a>
               <a href="#mcp">MCP</a>
-              <a href="#evaluacion">Evaluación</a>
               <a href="#server">Server y acceso remoto</a>
               <a href="#procesos">Procesos de desarrollo</a>
               <a href="#subagentes">Subagentes</a>
@@ -114,7 +113,7 @@ tamnora run "hola"           # tarea headless</code></pre>
 npx @danieltmn/tamnora --help
 
 # Cualquier subcomando funciona igual
-npx @danieltmn/tamnora eval dataset.jsonl</code></pre>
+npx @danieltmn/tamnora run "hola"</code></pre>
                   </div>
 
                   <div class="tab-panel" data-panel="dev">
@@ -132,7 +131,7 @@ pnpm lint           # ESLint</code></pre>
                   <span>⚑</span>
                   <span>El CLI se llama <code class="inline">tamnora</code>. Sus subcomandos son
                     <code class="inline">run</code>, <code class="inline">repl</code>,
-                    <code class="inline">tui</code>, <code class="inline">eval</code>,
+                    <code class="inline">tui</code>,
                     <code class="inline">mcp</code>, <code class="inline">serve</code>,
                     <code class="inline">server</code>, <code class="inline">bridge</code>,
                     <code class="inline">init</code>, <code class="inline">user</code>,
@@ -470,26 +469,6 @@ tamnora run "..." --yes</code></pre>
                   no puede leer), registrá un servidor MCP de navegador como Playwright desde
                   Ajustes → MCP. El catálogo oficial se consulta con el registro de MCP, no
                   scrapeando <code class="inline">mcpservers.org</code>.
-                </p>
-              </section>
-
-              <!-- Evaluación -->
-              <section class="doc-section" id="evaluacion">
-                <h2>Evaluación</h2>
-                <p>
-                  <code class="inline">tamnora eval</code> corre una matriz tareas × modelos ×
-                  trials, cada tarea en un workspace aislado, y la puntúa con scorers.
-                </p>
-                <pre class="code"><code data-lang="bash">tamnora eval dataset.jsonl --model deepseek-chat --trials 3
-
-# Scorers disponibles: exact, contains, regex, jsonSchema,
-# toolCalled, fileExists, fileContains, script y llmJudge</code></pre>
-                <p>
-                  Flags: <code class="inline">--trials</code>,
-                  <code class="inline">--concurrency</code>,
-                  <code class="inline">--judge-model</code>,
-                  <code class="inline">--tools</code>,
-                  <code class="inline">--yes</code> y <code class="inline">--json</code>.
                 </p>
               </section>
 

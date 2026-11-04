@@ -6,8 +6,8 @@
 **Node puro**. El engine vive en `harness/packages/core` y el CLI en
 `harness/packages/cli`; el server HTTP y la consola web en `harness/packages/server`.
 
-- `core/` — engine Node: agente, providers, tools, MCP, config, storage (SQLite), eval.
-- `cli/` — bin `tamnora` (run | eval | mcp | serve | init | config | REPL | TUI).
+- `core/` — engine Node: agente, providers, tools, MCP, config, storage (SQLite).
+- `cli/` — bin `tamnora` (run | mcp | serve | init | config | REPL | TUI).
 - `server/` — HTTP + SSE sin dependencias + consola web (`public/`).
 - Acceso remoto: `tamnora bridge` usa **tailscale** (`tailscale serve`; entra por
   loopback, asi que los guards locales siguen confiando) y muestra un QR
@@ -24,7 +24,7 @@ Usar **pnpm** (hay `pnpm-lock.yaml`; no usar npm ni yarn para desarrollar). Todo
 corre **desde la raiz**:
 
 ```bash
-pnpm tamnora <cmd>  # CLI/TUI del harness (run | eval | mcp | serve | init | config | REPL · sin args = TUI)
+pnpm tamnora <cmd>  # CLI/TUI del harness (run | mcp | serve | init | config | REPL · sin args = TUI)
 pnpm serve          # consola web del harness en localhost
 pnpm mock           # proveedor local de prueba (OpenAI-compatible + Ollama)
 pnpm canary         # prueba los servicios vivos (TTS de Edge, STT de Google) contra la red real
@@ -45,13 +45,12 @@ Antes de dar por terminado un cambio, ejecutar `pnpm lint` y `pnpm test`.
 ```
 harness/
   packages/
-    core/          # @tamnora/core — engine Node: agent, providers, tools, mcp, config, storage (SQLite), eval
-    cli/           # @tamnora/cli — bin `tamnora` (run | eval | mcp | serve | init | REPL)
+    core/          # @tamnora/core — engine Node: agent, providers, tools, mcp, config, storage (SQLite)
+    cli/           # @tamnora/cli — bin `tamnora` (run | mcp | serve | init | REPL)
     server/        # @tamnora/server — HTTP + SSE sin dependencias + consola web (public/)
   scripts/
     mock-provider.mjs     # proveedor local de prueba (OpenAI-compatible + Ollama)
     mcp-echo-server.mjs   # servidor MCP stdio de demo (tools `echo` y `add`)
-    example-dataset.jsonl # dataset de ejemplo para `pnpm tamnora eval`
   tamnora.example.json    # plantilla de tamnora.json
 pnpm-workspace.yaml  # workspace de pnpm: harness/packages/*
 eslint.config.js     # ESLint: consola del server (browser) y node (harness)
@@ -70,7 +69,6 @@ eslint.config.js     # ESLint: consola del server (browser) y node (harness)
 pnpm tamnora                      # consola TUI full-screen (REPL si no hay TTY)
 pnpm tamnora repl                 # REPL de linea
 pnpm tamnora run "hola" --provider openrouter --model <id>
-pnpm tamnora eval <dataset.jsonl> --model <id> [--trials N]
 pnpm tamnora init                 # crea tamnora.json
 ```
 
@@ -99,7 +97,7 @@ Los proveedores y la seleccion activa viven en **SQLite** (tablas `providers` y
 
 - `composeProviderSettings({ providerId, stored, config, customProviders })` (en
   `config/providers.js`) mezcla el registro guardado sobre `tamnora.json`.
-- El CLI (`run`/`repl`/`eval`/`tui`) y el server resuelven con `resolveCliProvider` /
+- El CLI (`run`/`repl`/`tui`) y el server resuelven con `resolveCliProvider` /
   `ctx.providerSettings`: **provider y modelo activos** salen de `settings`, con
   fallback a `config.provider`/`config.model`.
 - API keys: se guardan por proveedor (`apiKey: "env:VAR"` soportado) y se devuelven
@@ -254,17 +252,6 @@ no ejecuta JS; esto cubre las webs con JavaScript.
 - `preview_url` es solo del cliente: la consola abre la URL en la pestaña preview.
   Si la consola corre en **otro dispositivo** y la URL es `127.0.0.1:puerto`, la
   consola la traduce a acceso remoto (tailscale) antes de cargarla.
-
-### Evaluacion
-
-`pnpm tamnora eval <dataset.jsonl>` corre una matriz tareas × modelos × trials, cada
-tarea en un **workspace aislado** (con `fixture` opcional), y evalua con **scorers**:
-`exact`, `contains`, `regex`, `jsonSchema`, `toolCalled`, `fileExists`, `fileContains`,
-`script`, `llmJudge`.
-
-- `expect` acepta string, objeto o lista: `{ "expect": [{ "toolCalled": "write" }, { "fileContains": { "path": "x.txt", "value": "hi" } }] }`.
-- Flags: `--trials`, `--concurrency`, `--judge-model`, `--tools`, `--yes`, `--json`.
-- Resultados y resumen en la base global (`runs`, `run_results`).
 
 ### Servidor y consola web
 

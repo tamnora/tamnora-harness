@@ -52,7 +52,7 @@ export async function serveCommand(argv) {
 function printHelp() {
   console.log(`Uso: tamnora serve [opciones]
 
-Levanta la consola del harness (chat + evaluación) en localhost.
+Levanta la consola del harness (chat) en localhost.
 
 Opciones:
   --port <n>       Puerto (default: 4517)

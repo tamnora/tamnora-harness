@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Store } from '../src/storage/sqlite.js';
 
-test('Store persists sessions, messages and runs', () => {
+test('Store persists sessions and messages', () => {
   const store = new Store(':memory:');
 
   const sessionId = store.createSession({ title: 'test', provider: 'openrouter', model: 'm' });
@@ -26,17 +26,6 @@ test('Store persists sessions, messages and runs', () => {
   assert.equal(messages[3].tool_call_id, 'c1');
 
   assert.equal(store.latestSession().id, sessionId);
-
-  const runId = store.createRun({ dataset: 'd.jsonl', config: { models: ['m'] } });
-  store.addRunResult({ runId, taskId: 't1', model: 'm', passed: true, output: 'ok' });
-  store.finishRun(runId, { summary: { total: 1 } });
-
-  const run = store.getRun(runId);
-  assert.equal(run.status, 'done');
-  assert.equal(run.summary.total, 1);
-  const results = store.getRunResults(runId);
-  assert.equal(results.length, 1);
-  assert.equal(results[0].passed, 1);
 
   store.close();
 });
