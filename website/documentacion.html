@@ -519,10 +519,22 @@ tamnora autostart install # arranque automático del server</code></pre>
                 <p>
                   La pestaña <em>preview</em> levanta tu dev server y abre un túnel al puerto, y
                   el visor de archivos tiene <strong>vista previa</strong> para
-                  <code class="inline">.html</code>/<code class="inline">.svg</code> (con sus CSS,
-                  JS e imágenes) y <code class="inline">.md</code>, con selector de tamaño
+                  <code class="inline">.html</code> (con sus CSS, JS e imágenes) y
+                  <code class="inline">.md</code>, y muestra imágenes y SVG
+                  <strong>contenidos</strong> (sin scrollbars; el SVG además es
+                  <strong>editable</strong>), con selector de tamaño
                   (móvil/tablet/laptop/pc/adaptable) y maximizar. Los sitios estáticos (sin
                   script de dev) se sirven con un servidor local sin dependencias.
+                </p>
+                <p>
+                  El panel <em>estructura</em> también es un <strong>gestor de archivos</strong>:
+                  crear archivos y carpetas, <strong>editar con guardado</strong>, renombrar,
+                  <strong>eliminar</strong> (exige escribir la palabra «eliminar»), subir y
+                  descargar, todo confinado al workspace de la sesión (el server protege
+                  <code class="inline">.git</code> y <code class="inline">.tamnora</code>). Y las
+                  <strong>imágenes y capturas del workspace se muestran inline en el chat</strong>:
+                  el modelo las referencia con <code class="inline">![...](ruta.png)</code> o
+                  citando el archivo, y la consola las dibuja (si no existen, quedan como texto).
                 </p>
                 <p>
                   La <strong>actividad de tools</strong> es colapsable: las tools de lectura

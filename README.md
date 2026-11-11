@@ -123,7 +123,8 @@ principales son `chat`, `proveedores` y `ajustes`. En el chat:
   (args + resultado); el volcado completo se pide bajo demanda.
 - **Markdown con tablas e imágenes**: las respuestas renderizan tablas (`|`, con
   alineacion y celdas saneadas) e imágenes inline (`![alt](url)`, solo de
-  orígenes permitidos), mas botones flotantes para saltar al inicio/final del
+  orígenes permitidos, y las **imágenes del workspace**, servidas por
+  `/api/files/raw`), mas botones flotantes para saltar al inicio/final del
   turno.
 - **Acciones por mensaje**: copiar, editar, regenerar y borrar se agrupan en un
   menu `⋮`; el indicador de "pensando/trabajando" vive en el pie (`#sb-activity`).
@@ -146,9 +147,15 @@ principales son `chat`, `proveedores` y `ajustes`. En el chat:
 - **Comandos**: el input muestra un menu al escribir `/` (`/new`, `/init`, `/goal`,
   `/resumen`, `/audioresumen`, `/compact`, `/clear`, `/cwd`, `/port`, `/portkill`,
   `/help`).
-- **Capturas e imágenes**: el tool `screenshot` y el de generación de imágenes
-  (`generate_image`) muestran la imagen inline en su tarjeta, y `show_chart`
-  dibuja gráficos de datos (barras, líneas o torta) como SVG.
+- **Capturas e imágenes**: el tool `screenshot` (con `name` guarda la captura
+  además en el workspace) y el de generación de imágenes (`generate_image`)
+  muestran la imagen inline en su tarjeta, `show_chart` dibuja gráficos de datos
+  (barras, líneas o torta) como SVG, y las imágenes del workspace aparecen
+  también inline en el chat.
+- **Archivos**: el panel *estructura* administra el workspace: crear
+  archivos/carpetas, editar con guardado, renombrar, **eliminar** (exige
+  escribir la palabra «eliminar»), subir y descargar, con preview de imágenes y
+  SVG en el visor.
 
 ### Memoria, reglas y automatizacion
 

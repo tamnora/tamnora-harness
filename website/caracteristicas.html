@@ -110,6 +110,7 @@
                     <li><strong>Formulario</strong> (<code class="inline">ask_user</code>): pausa el turno y devuelve tus respuestas (texto, textarea, select, confirmar).</li>
                     <li><strong>Botones</strong> (<code class="inline">offer_choices</code>): opciones tappables para bifurcaciones A/B/C; al tocar una se manda como tu mensaje.</li>
                     <li><strong>Checklist</strong> (<code class="inline">show_plan</code>): pasos con estado <code class="inline">pending</code>/<code class="inline">active</code>/<code class="inline">done</code>.</li>
+                    <li><strong>Imágenes inline</strong>: las capturas y las imágenes del workspace se dibujan en el chat, y <code class="inline">show_chart</code> gráficos de datos como SVG.</li>
                     <li>Se reconstruyen al recargar la sesión y, en Telegram/CLI, caen a una pregunta en prosa.</li>
                   </ul>
                 </div>
@@ -203,6 +204,7 @@
                     <li><strong>Encolar o interrumpir</strong>: lo que escribís queda en cola y se manda al terminar; el botón <strong>interrumpir</strong> (⚡ / Ctrl+Enter) corta el turno y manda el mensaje ya.</li>
                     <li><strong>Markdown con tablas</strong> (alineación y celdas saneadas), saltos de scroll al inicio/final y acciones del mensaje en un menú <code class="inline">⋮</code>.</li>
                     <li>Preview de dev servers, sitios estáticos sin dependencias y visor con vista previa de HTML/SVG/Markdown (tamaños y maximizar).</li>
+                    <li><strong>Administración de archivos</strong>: el panel <em>estructura</em> crea, edita, renombra, <strong>elimina</strong> (exige escribir «eliminar»), sube y descarga archivos, con las imágenes y los SVG inline en el visor.</li>
                     <li>Pestaña <strong>procs</strong>: procesos de dev declarados en <code class="inline">.tamnora/procs.json</code>; siempre pasan por la allowlist <code class="inline">processes.allow</code> (<code class="inline">/port</code> y <code class="inline">/portkill</code> desde el chat).</li>
                     <li><code class="inline">tamnora bridge</code> da acceso remoto <strong>privado con Tailscale</strong> (URL + QR): la consola y las tools andan igual que en local, sin exponer nada a Internet.</li>
                     <li><strong>Actualización con un click</strong>: la consola avisa cuando hay una versión nueva y la instala sola (el server se reinicia).</li>
@@ -442,6 +444,14 @@
             </article>
 
             <article class="feature-card" data-reveal data-delay="90">
+              <div class="icon">▤</div>
+              <h3>Archivos</h3>
+              <p>Gestor en el panel <em>estructura</em>: crear, editar, renombrar, eliminar y
+                subir, con preview de imágenes y SVG (editable).</p>
+              <div class="tags"><span class="tag">crud</span><span class="tag">preview</span></div>
+            </article>
+
+            <article class="feature-card" data-reveal data-delay="180">
               <div class="icon">⚙</div>
               <h3>Hooks y plugins</h3>
               <p>Observá el ciclo de vida con hooks y sumá tools propias con plugins
@@ -449,7 +459,7 @@
               <div class="tags"><span class="tag">hooks</span><span class="tag">plugins</span></div>
             </article>
 
-            <article class="feature-card" data-reveal data-delay="180">
+            <article class="feature-card" data-reveal data-delay="0">
               <div class="icon">↯</div>
               <h3>Contexto y costo</h3>
               <p>Skills on-demand, auto-compactación, <code>max_tokens</code> por ronda y prompt

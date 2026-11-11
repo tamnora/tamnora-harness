@@ -5,6 +5,26 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Cambios
+
+- feat(consola): imágenes y capturas del workspace **inline en el chat** — el
+  modelo las referencia con `![...](ruta.png)` o citando el archivo
+  (`` `captura.png` ``) y la consola las dibuja, servidas por
+  `GET /api/files/raw` (con fallback a texto si no existen). La tool
+  `screenshot` acepta `name` para guardar la captura además en el workspace con
+  ese nombre
+- feat(consola): **administración de archivos** en el panel *estructura*:
+  crear archivos/carpetas, editar con guardar, renombrar, eliminar y subir/bajar
+  (`GET/POST/PUT/DELETE /api/files*`), confinado al workspace y protegiendo
+  `.git`/`.tamnora`
+- feat(consola): eliminar exige **escribir la palabra «eliminar»** para
+  habilitar el botón (`showConfirm` con `confirmPhrase`)
+- fix(consola): el visor de archivos ya no rechaza las imágenes
+  ("demasiado grande"): las renderiza contenidas y sin scrollbars; los SVG se
+  ven como imagen, quedan **editables** y salen con CSP propia (inertes)
+
 ## [0.27.0] - 2026-11-11
 
 ### Cambios
