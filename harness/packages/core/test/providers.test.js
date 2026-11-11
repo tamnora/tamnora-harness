@@ -1,10 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import { Store } from '../src/storage/sqlite.js';
 import { composeProviderSettings } from '../src/config/providers.js';
 import { toOllamaMessages } from '../src/providers/ollama.js';
-import { providerFetch, normalizeModel } from '../src/providers/utils.js';
+import { providerFetch, normalizeModel, apiRoot, joinUrl } from '../src/providers/utils.js';
 import { openaiCompatibleProvider } from '../src/providers/openaiCompatible.js';
+import { listProviderModels } from '../src/providers/index.js';
 import { applyPromptCache } from '../src/providers/cache.js';
 import { isRetryableError } from '../src/providers/resilience.js';
 
@@ -13,6 +15,56 @@ test('normalizeModel reads the context window across provider shapes', () => {
   assert.equal(normalizeModel({ id: 'b', context_length: 128000 }).context, 128000);
   assert.equal(normalizeModel({ id: 'c', max_context_length: 64000 }).context, 64000);
   assert.equal(normalizeModel({ id: 'd' }).context, null);
+});
+
+test('apiRoot recorta el sufijo de endpoint pegado como baseUrl', () => {
+  assert.equal(apiRoot('https://openrouter.ai/api/v1/chat/completions'), 'https://openrouter.ai/api/v1');
+  assert.equal(apiRoot('https://x/v1/images/generations/'), 'https://x/v1');
+  assert.equal(apiRoot('https://x/v1/audio/speech'), 'https://x/v1');
+  assert.equal(apiRoot('https://x/v1/audio/transcriptions'), 'https://x/v1');
+  assert.equal(apiRoot('https://x/v1'), 'https://x/v1');
+  assert.equal(apiRoot(''), '');
+  assert.equal(joinUrl('https://x/v1/chat/completions', '/images/generations'), 'https://x/v1/images/generations');
+});
+
+test('listProviderModels suma la lista manual al catalogo del API y cae a ella si falla', async () => {
+  const server = http.createServer((req, res) => {
+    if (req.url === '/models') {
+      res.end(JSON.stringify({ data: [{ id: 'api-1' }, { id: 'shared' }] }));
+      return;
+    }
+    res.statusCode = 500;
+    res.end('nope');
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    // La lista manual ("modelos") completa al catalogo, sin duplicar ids.
+    const ok = await listProviderModels({
+      providerId: 'stubprov',
+      customProviders: [{ id: 'stubprov', label: 'Stub', baseUrl: base, models: ['shared', 'manual-1'] }],
+    });
+    assert.deepEqual(ok.map((m) => m.id).sort(), ['api-1', 'manual-1', 'shared']);
+
+    // Si el API no lista (500), la lista manual es el catalogo entero.
+    const fallback = await listProviderModels({
+      providerId: 'broken',
+      customProviders: [{ id: 'broken', label: 'Broken', baseUrl: `${base}/broken`, models: ['m1', 'm2'] }],
+    });
+    assert.deepEqual(fallback.map((m) => m.id), ['m1', 'm2']);
+
+    // Sin lista manual, un API caido sigue siendo un error visible.
+    await assert.rejects(
+      () =>
+        listProviderModels({
+          providerId: 'broken2',
+          customProviders: [{ id: 'broken2', label: 'Broken2', baseUrl: `${base}/broken2`, models: [] }],
+        }),
+      /No se pudo listar modelos/
+    );
+  } finally {
+    server.close();
+  }
 });
 
 test('Store persists providers and settings', () => {

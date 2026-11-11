@@ -170,6 +170,7 @@ import {
   submitMemory,
   submitProfile,
   submitProvider,
+  syncProviderDefaults,
   submitSchedule,
   submitSkill,
   syncMcpFormFields,
@@ -549,6 +550,7 @@ $('#pf-cancel').addEventListener('click', closeProviderForm);
 $('#pf-close').addEventListener('click', closeProviderForm);
 $('#pf-test').addEventListener('click', testProvider);
 providerForm.addEventListener('submit', submitProvider);
+$('#pf-id')?.addEventListener('input', syncProviderDefaults);
 providerModal.addEventListener('click', (event) => {
   if (event.target === providerModal) closeProviderForm();
 });

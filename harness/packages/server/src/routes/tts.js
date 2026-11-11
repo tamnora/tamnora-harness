@@ -2,10 +2,11 @@
 // app.json (la casa). La config no necesita recarga: cada consumidor la lee
 // cuando va a hablar.
 
-import { sintetizar, listarVoces, MAX_TEXTO } from '../lib/core.js';
+import { listarVoces, MAX_TEXTO } from '../lib/core.js';
 import { readApp, writeApp } from '../lib/core.js';
 import { ffmpegDisponible } from '../lib/ffmpeg.js';
 import { resolveTts, sanearVoz, sanearRate, sanearPitch } from '../lib/ttsSettings.js';
+import { sintetizarVoz } from '../lib/ttsEngine.js';
 import { sendJson, sendError, readJson } from '../lib/http.js';
 
 const cacheVoces = { at: 0, data: null, filtro: 'es-' };
@@ -38,6 +39,7 @@ export function registerTts(route, ctx) {
     if ('voice' in body) next.voice = sanearVoz(body.voice, actual.voice);
     if ('rate' in body) next.rate = sanearRate(body.rate, actual.rate);
     if ('pitch' in body) next.pitch = sanearPitch(body.pitch, actual.pitch);
+    if ('model' in body) next.model = String(body.model ?? '').trim();
     if (body.announce && typeof body.announce === 'object') {
       const announce = { ...actual.announce };
       for (const key of ['start', 'tools', 'end', 'answer']) {
@@ -71,7 +73,7 @@ export function registerTts(route, ctx) {
     const rate = sanearRate(query.get('rate'), config.rate);
     const pitch = sanearPitch(query.get('pitch'), config.pitch);
     try {
-      const mp3 = await sintetizar(texto, { voice: voz, rate, pitch });
+      const mp3 = await sintetizarVoz(ctx, texto, { voice: voz, rate, pitch });
       res.writeHead(200, {
         'Content-Type': 'audio/mpeg',
         'Content-Length': mp3.length,

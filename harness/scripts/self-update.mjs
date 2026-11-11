@@ -106,7 +106,7 @@ async function main() {
     return;
   }
 
-  const args = [bin, 'server', '--stream', '--no-open'];
+  const args = [bin, 'server', '--stream'];
   if (port) args.push('--port', port);
   if (host) args.push('--host', host);
   if (cwd) args.push('--dir', cwd);

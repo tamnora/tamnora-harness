@@ -20,10 +20,12 @@ export const DEFAULT_PERMISSIONS = {
   ask_user: 'allow',
   offer_choices: 'allow',
   show_plan: 'allow',
+  show_chart: 'allow',
   write: 'ask',
   edit: 'ask',
   bash: 'ask',
   git_commit: 'ask',
+  generate_image: 'ask',
 };
 
 function patternToRegExp(pattern) {
@@ -49,6 +51,7 @@ function subjectFor(name, args) {
   if (name === 'bash') return args?.command ?? '';
   if (name === 'git_commit') return args?.message ?? '';
   if (name === 'fetch_url') return args?.url ?? '';
+  if (name === 'generate_image') return args?.prompt ?? '';
   if (name === 'screenshot' || name === 'console_errors' || name === 'preview_url') return args?.url ?? '';
   return args?.path ?? '';
 }

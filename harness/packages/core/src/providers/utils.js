@@ -1,7 +1,20 @@
 // Shared helpers for provider adapters.
 
+import { modelCapabilities } from './capabilities.js';
+
+/**
+ * Raiz del API. Los usuarios pegan a veces la URL completa del endpoint como
+ * baseUrl (`https://.../v1/chat/completions`); se recorta el sufijo de endpoint
+ * conocido para no armar rutas duplicadas (`.../chat/completions/images/generations`).
+ */
+export function apiRoot(baseUrl) {
+  return String(baseUrl ?? '')
+    .replace(/\/+$/, '')
+    .replace(/\/(?:chat\/completions|images\/generations|audio\/(?:speech|transcriptions|translations))$/i, '');
+}
+
 export function joinUrl(baseUrl, path) {
-  return `${String(baseUrl).replace(/\/+$/, '')}${path}`;
+  return `${apiRoot(baseUrl)}${path}`;
 }
 
 export function authHeaders({ apiKey, headers = {} }) {
@@ -100,10 +113,7 @@ const perMillion = (value) => {
 export function normalizeModel(model) {
   const id = model.id ?? model.name ?? model.model ?? '';
   const label = model.name ?? model.label ?? model.model ?? id;
-  const modality = model.architecture?.modality ?? model.modality ?? '';
-  const vision =
-    (typeof modality === 'string' && modality.includes('image')) ||
-    (Array.isArray(model.input_modalities) && model.input_modalities.includes('image'));
+  const capabilities = modelCapabilities(id, model);
   const context =
     Number(
       model.context_length ??
@@ -116,7 +126,7 @@ export function normalizeModel(model) {
   const prompt = perMillion(model.pricing?.prompt);
   const completion = perMillion(model.pricing?.completion);
   const free = id.endsWith(':free') || (prompt === 0 && completion === 0);
-  return { id, label, vision, context, free, pricing: { prompt, completion } };
+  return { id, label, vision: capabilities.vision, context, free, pricing: { prompt, completion }, capabilities };
 }
 
 export function sortModels(models) {

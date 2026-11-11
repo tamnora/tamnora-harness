@@ -4,9 +4,11 @@
 // proveedor: vacio = "mostrar todo"; un subconjunto = "mostrar estos".
 import { $, api, clear, el, state } from './core.js';
 import { loadModels, providerSelect } from './chrome.js';
-import { filterModels } from './modelsQuery.js';
+import { applyView, capabilityTags, filterModels } from './modelsQuery.js';
 
-const picker = { catalog: [], checked: new Set(), query: '' };
+const picker = { catalog: [], checked: new Set(), query: '', view: 'all' };
+
+const VIEW_BUTTONS = { all: '#model-all', free: '#model-free', selected: '#model-sel' };
 
 function fmtPrice(n) {
   return n == null ? '?' : Number.isInteger(n) ? String(n) : n.toFixed(2);
@@ -35,14 +37,36 @@ function setModelStatus(text, cls = '') {
   status.className = `summary${cls ? ` ${cls}` : ''}`;
 }
 
+/** Marca el chip de vista activo (los otros son solo vistas, no acciones). */
+function syncViewButtons() {
+  for (const [view, selector] of Object.entries(VIEW_BUTTONS)) {
+    const btn = $(selector);
+    if (!btn) continue;
+    const active = view === picker.view;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  }
+}
+
+function setView(view) {
+  picker.view = view;
+  syncViewButtons();
+  renderModelPicker();
+}
+
 function renderModelPicker() {
   const list = $('#model-list');
   if (!list) return;
   clear(list);
-  const shown = filterModels(picker.query, picker.catalog);
+  const shown = applyView(picker.view, filterModels(picker.query, picker.catalog), picker.checked);
 
   if (!shown.length) {
-    list.appendChild(el('li', 'model-empty', picker.catalog.length ? 'sin coincidencias' : 'sin modelos'));
+    const empty = picker.catalog.length
+      ? picker.view === 'selected'
+        ? 'sin modelos seleccionados'
+        : 'sin coincidencias'
+      : 'sin modelos';
+    list.appendChild(el('li', 'model-empty', empty));
     updateModelCount();
     return;
   }
@@ -57,6 +81,8 @@ function renderModelPicker() {
       if (cb.checked) picker.checked.add(model.id);
       else picker.checked.delete(model.id);
       updateModelCount();
+      // En la vista "seleccionados" un modelo sin tildar deja de pertenecer.
+      if (picker.view === 'selected') renderModelPicker();
     });
 
     label.appendChild(cb);
@@ -64,6 +90,7 @@ function renderModelPicker() {
       el('span', 'model-item-name', model.label && model.label !== model.id ? model.label : model.id)
     );
     label.appendChild(el('span', 'model-item-id', model.id));
+    for (const tag of capabilityTags(model.capabilities)) label.appendChild(el('span', 'model-cap', tag));
     label.appendChild(priceEl(model));
     li.appendChild(label);
     list.appendChild(li);
@@ -72,7 +99,7 @@ function renderModelPicker() {
 }
 
 function setDisplayed(predicate) {
-  for (const m of filterModels(picker.query, picker.catalog)) {
+  for (const m of picker.catalog) {
     if (predicate(m)) picker.checked.add(m.id);
     else picker.checked.delete(m.id);
   }
@@ -94,10 +121,12 @@ export async function openModelPicker() {
   const selected = Array.isArray(state.visibleModels) ? state.visibleModels : [];
   picker.checked = new Set(selected.length ? selected : catalog.map((m) => m.id));
   picker.query = '';
+  picker.view = 'all';
 
   const queryInput = $('#model-query');
   if (queryInput) queryInput.value = '';
   setModelStatus('');
+  syncViewButtons();
   renderModelPicker();
   $('#model-modal')?.showModal();
 }
@@ -141,7 +170,9 @@ export function wireModelPicker() {
     picker.query = event.target.value;
     renderModelPicker();
   });
-  $('#model-all')?.addEventListener('click', () => setDisplayed(() => true));
+  $('#model-all')?.addEventListener('click', () => setView('all'));
+  $('#model-free')?.addEventListener('click', () => setView('free'));
+  $('#model-sel')?.addEventListener('click', () => setView('selected'));
+  $('#model-bulk-all')?.addEventListener('click', () => setDisplayed(() => true));
   $('#model-none')?.addEventListener('click', () => setDisplayed(() => false));
-  $('#model-free')?.addEventListener('click', () => setDisplayed((m) => Boolean(m.free)));
 }

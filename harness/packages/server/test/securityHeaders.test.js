@@ -40,6 +40,7 @@ test('la CSP deja pasar lo que la consola necesita: preview embebido y fuentes',
   assert.match(csp, /style-src [^;]*https:\/\/fonts\.googleapis\.com/);
   assert.match(csp, /font-src [^;]*https:\/\/fonts\.gstatic\.com/);
   assert.match(csp, /img-src [^;]*data: blob:/);
+  assert.match(csp, /img-src [^;]*https?:/);
   assert.match(csp, /media-src [^;]*blob:/);
   assert.match(csp, /connect-src 'self'(;|$)/);
 });

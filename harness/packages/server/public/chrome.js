@@ -12,7 +12,7 @@ import {
 import { basename, chatInput, scheduleScrollNav, sendMessage } from './chat.js';
 import { $, api, clear, el, state, storage } from './core.js';
 import { refreshExplorerMode } from './explorer.js';
-import { pickVisible } from './modelsQuery.js';
+import { capabilityTags, pickVisible } from './modelsQuery.js';
 import { activateSession, registerSession } from './sessions.js';
 import {
   activateAjustesPanel,
@@ -212,7 +212,10 @@ export function renderModelPill() {
   const provider = record?.provider || state.active.provider;
   const model = record?.model || state.active.model;
   modelPillLabel.textContent = model || 'elegí un modelo';
-  if (modelPill) modelPill.title = `${provider || '—'} / ${model || '—'}`;
+  if (modelPill) {
+    const caps = capabilityTags(state.modelCatalog?.find((m) => m.id === model)?.capabilities);
+    modelPill.title = `${provider || '—'} / ${model || '—'}${caps.length ? `\n${caps.join(' · ')}` : ''}`;
+  }
 }
 
 export function closeModeMenu() {
@@ -627,7 +630,9 @@ export async function applySessionAgent(record) {
 
 /** Firma de la lista dibujada: si no cambia, no hay que repintar el select. */
 function modelsSignature(shown) {
-  return shown.map((m) => `${m.id}\u0000${m.label ?? ''}\u0000${m.vision ? 1 : 0}\u0000${m.context ?? ''}`).join('\u0001');
+  return shown
+    .map((m) => `${m.id}\u0000${m.label ?? ''}\u0000${m.vision ? 1 : 0}\u0000${m.context ?? ''}\u0000${capabilityTags(m.capabilities).join(',')}`)
+    .join('\u0001');
 }
 
 /**
@@ -686,7 +691,8 @@ export async function loadModels({ save = false, prefer = null, force = false } 
         const option = document.createElement('option');
         option.value = model.id;
         option.textContent = model.label && model.label !== model.id ? model.label : model.id;
-        if (model.vision) option.textContent += ' - vision';
+        const caps = capabilityTags(model.capabilities).slice(0, 3);
+        if (caps.length) option.textContent += ` - ${caps.join(' · ')}`;
         if (model.context) option.dataset.context = String(model.context);
         modelSelect.appendChild(option);
       }

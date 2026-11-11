@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { matchModel, filterModels, pickVisible } from '../public/modelsQuery.js';
+import { matchModel, filterModels, pickVisible, capabilityTags, applyView } from '../public/modelsQuery.js';
 
 const CATALOG = [
   { id: 'z-ai/glm-5.3', label: 'Z.ai: GLM 5.3' },
@@ -73,4 +73,28 @@ test('pickVisible: catalogo vacio o no-array → []', () => {
   assert.deepEqual(pickVisible([], ['a']), []);
   assert.deepEqual(pickVisible(null, ['a']), []);
   assert.deepEqual(pickVisible(undefined, ['a']), []);
+});
+
+test('capabilityTags y la busqueda por capacidades', () => {
+  const model = { id: 'x', label: 'X', capabilities: { vision: true, image: true, tools: true } };
+  assert.deepEqual(capabilityTags(model.capabilities), ['visión', 'imagen', 'tools']);
+  assert.deepEqual(capabilityTags(undefined), []);
+  assert.equal(matchModel('imagen', model), true);
+  assert.equal(matchModel('visión', model), true);
+  assert.equal(matchModel('video', model), false);
+  assert.equal(matchModel('imagen vision', model), true);
+});
+
+test('applyView: todos, gratis y seleccionados', () => {
+  const models = [
+    { id: 'a', free: true },
+    { id: 'b', free: false },
+    { id: 'c', free: true },
+  ];
+  assert.deepEqual(applyView('all', models, ['b']).map((m) => m.id), ['a', 'b', 'c']);
+  assert.deepEqual(applyView('free', models, []).map((m) => m.id), ['a', 'c']);
+  assert.deepEqual(applyView('selected', models, ['b', 'c']).map((m) => m.id), ['b', 'c']);
+  assert.deepEqual(applyView('selected', models, new Set(['a'])).map((m) => m.id), ['a']);
+  assert.deepEqual(applyView('selected', models, []), []);
+  assert.deepEqual(applyView('all', null), []);
 });

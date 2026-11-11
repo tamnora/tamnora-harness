@@ -8,6 +8,7 @@
 
 import { runAgent, createTools, resolveMode, normalizeEffort, buildSubagentPrompt } from './core.js';
 import { toolCallPayload, toolResultPayload } from './agentRun.js';
+import { generateImage } from './imagegen.js';
 import { skillsBlockFor } from './skills.js';
 
 function definition(name, description, parameters, required = []) {
@@ -127,6 +128,7 @@ export function createSubagentTool(ctx, options) {
       mcpMode,
       mcpPinned,
       signal,
+      onImage: (req) => generateImage(ctx, req),
     });
     // Un subagente con skills declaradas ve solo esas skills (arbol de contexto
     // acotado); sin declaracion hereda el bloque general.

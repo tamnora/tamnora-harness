@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import {
   basename,
   formatDuration,
+  imageName,
   isFailedToolText,
   isReadOnlyTool,
   parseToolArgs,
   previewText,
-  screenshotName,
   shortText,
   toolSummary,
   userImages,
@@ -40,6 +40,8 @@ test('toolSummary resume cada tool en una linea corta', () => {
   assert.equal(toolSummary('grep', { pattern: 'foo', path: 'src' }), '"foo" en src');
   assert.equal(toolSummary('git_diff', { staged: true, path: 'a.js' }), 'staged a.js');
   assert.equal(toolSummary('git_log', { limit: 5 }), '5 commits');
+  assert.equal(toolSummary('show_chart', { type: 'pie', labels: ['a', 'b'], title: 'Ventas' }), 'Ventas · torta · 2 datos');
+  assert.equal(toolSummary('generate_image', { prompt: 'un gato astronauta' }), 'un gato astronauta');
   assert.equal(toolSummary('desconocida', {}), '');
 });
 
@@ -57,10 +59,12 @@ test('isFailedToolText detecta errores y permisos denegados', () => {
   assert.ok(!isFailedToolText(undefined));
 });
 
-test('screenshotName sale del meta o del texto del resultado', () => {
-  assert.equal(screenshotName({ meta: { screenshot: { name: 'a.png' } } }, ''), 'a.png');
-  assert.equal(screenshotName({}, 'guardado en capturas/abc-123.png'), 'abc-123.png');
-  assert.equal(screenshotName({}, 'sin captura'), null);
+test('imageName sale del meta (captura o imagen generada) o del texto del resultado', () => {
+  assert.equal(imageName({ meta: { screenshot: { name: 'a.png' } } }, ''), 'a.png');
+  assert.equal(imageName({ meta: { image: { name: 'gen-1-abc.jpg' } } }, ''), 'gen-1-abc.jpg');
+  assert.equal(imageName({}, 'guardado en capturas/abc-123.png'), 'abc-123.png');
+  assert.equal(imageName({}, 'Imagen generada → capturas/gen-9-x.webp (10 KB)'), 'gen-9-x.webp');
+  assert.equal(imageName({}, 'sin captura'), null);
 });
 
 test('previewText trunca por lineas y por caracteres', () => {

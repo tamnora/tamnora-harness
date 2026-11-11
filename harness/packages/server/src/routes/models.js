@@ -9,7 +9,8 @@ export function registerModels(route, ctx) {
     const providerId = query.get('provider') || ctx.effectiveProviderId();
     const settings = { ...ctx.providerSettings(providerId), apiKey: ctx.apiKeyFor(providerId) };
     if (query.get('baseUrl')) settings.baseUrl = query.get('baseUrl');
-    const key = [providerId, settings.baseUrl ?? '', (settings.models ?? []).join(',')].join('|');
+    const manual = settings.providerModels?.[providerId] ?? [];
+    const key = [providerId, settings.baseUrl ?? '', manual.join(',')].join('|');
 
     try {
       const { models, cached, stale } = await modelCache.get(key, () => listProviderModels(settings));

@@ -50,6 +50,7 @@ import { registerChannels } from './routes/channels.js';
 import { registerProfile } from './routes/profile.js';
 import { registerTts } from './routes/tts.js';
 import { registerTranscribe } from './routes/transcribe.js';
+import { registerImageGen } from './routes/imagegen.js';
 import { registerUpdate } from './routes/update.js';
 import { registerReload } from './routes/reload.js';
 import { registerProcs } from './routes/procs.js';
@@ -336,6 +337,7 @@ export async function createTamnoraServer({
   registerProfile(route, ctx);
   registerTts(route, ctx);
   registerTranscribe(route, ctx);
+  registerImageGen(route, ctx);
   registerUpdate(route, ctx);
   registerReload(route, ctx);
   registerProcs(route, ctx);

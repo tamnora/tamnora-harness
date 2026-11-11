@@ -2,21 +2,61 @@
 // Vive separada del picker (`models.js`) porque ese importa `chrome.js`, que
 // toca el DOM al cargarse; este modulo no importa nada.
 
+// Mismo vocabulario que `core/src/providers/capabilities.js` (el cliente no
+// puede importar del core: esto se sirve como modulo estatico del navegador).
+export const CAP_TAGS = {
+  vision: 'visión',
+  image: 'imagen',
+  video: 'video',
+  tts: 'voz',
+  stt: 'escucha',
+  tools: 'tools',
+  reasoning: 'razona',
+};
+
+/** Etiquetas activas de un modelo, para badges y para buscar. */
+export function capabilityTags(caps) {
+  const source = caps && typeof caps === 'object' ? caps : {};
+  return Object.entries(CAP_TAGS)
+    .filter(([key]) => source[key])
+    .map(([, label]) => label);
+}
+
+/** Sin acentos ni mayúsculas, para que "vision" encuentre "visión". */
+function fold(text) {
+  return String(text ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '');
+}
+
 /**
  * ¿El modelo coincide con la consulta? La consulta se parte en términos y
- * todos deben aparecer (AND) en el id o el label, sin distinguir mayúsculas.
- * Vacío coincide con todo.
+ * todos deben aparecer (AND) en el id, el label o sus capacidades, sin
+ * distinguir mayúsculas ni acentos. Vacío coincide con todo.
  */
 export function matchModel(query, model) {
-  const q = String(query ?? '').trim().toLowerCase();
+  const q = fold(query).trim();
   if (!q) return true;
-  const hay = `${model?.id ?? ''} ${model?.label ?? ''}`.toLowerCase();
+  const hay = fold(`${model?.id ?? ''} ${model?.label ?? ''} ${capabilityTags(model?.capabilities).join(' ')}`);
   return q.split(/\s+/).every((term) => hay.includes(term));
 }
 
 /** Filtra un catálogo por consulta. `models` ausente o no-array → []. */
 export function filterModels(query, models) {
   return Array.isArray(models) ? models.filter((m) => matchModel(query, m)) : [];
+}
+
+/**
+ * Vista del picker: `'all'` (todo el catálogo), `'free'` (solo gratis) o
+ * `'selected'` (solo lo tildado). `checked` es un Set o lista de ids.
+ */
+export function applyView(view, models, checked = []) {
+  const list = Array.isArray(models) ? models : [];
+  const ids = checked instanceof Set ? checked : new Set(checked ?? []);
+  if (view === 'free') return list.filter((m) => Boolean(m?.free));
+  if (view === 'selected') return list.filter((m) => ids.has(m?.id));
+  return list;
 }
 
 /**

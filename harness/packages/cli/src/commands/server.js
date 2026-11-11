@@ -45,7 +45,7 @@ const OPTIONS = {
   dir: { type: 'string' },
   home: { type: 'string' },
   force: { type: 'boolean' },
-  'no-open': { type: 'boolean' },
+  open: { type: 'boolean' },
   yes: { type: 'boolean', short: 'y' },
   help: { type: 'boolean', short: 'h' },
 };
@@ -113,8 +113,8 @@ if (!isChild) {
     if (cur && pidAlive(cur.pid)) {
       console.log(`Tamnora ya esta corriendo (pid ${cur.pid}).`);
       printStatus(cur);
-      // Aprovechamos que ya esta sirviendo para abrir la consola.
-      if (!values['no-open']) await openBrowser(cur.url, { log: (line) => console.warn(line) });
+      // Solo con --open: abrir el navegador es una decision explicita.
+      if (values.open) await openBrowser(cur.url, { log: (line) => console.warn(line) });
       return 0;
     }
   }
@@ -125,9 +125,9 @@ if (!foreground) {
     if (values.dir) args.push('--dir', cwd);
     if (process.env.TAMNORA_HOME) args.push('--home', process.env.TAMNORA_HOME);
     if (values.yes) args.push('--yes');
-    // El hijo es quien.listen() y por lo tanto quien abre el navegador: el flag
-    // tiene que viajar con el o `--no-open` no serviria de nada.
-    if (values['no-open']) args.push('--no-open');
+    // El hijo es quien.listen() y por lo tanto quien abriria el navegador: el
+    // flag tiene que viajar con el o `--open` no serviria de nada.
+    if (values.open) args.push('--open');
     const { child, isDead } = spawnDetached(args, { envFlag: 'TAMNORA_DETACHED' });
     console.log(`Tamnora arrancando en segundo plano (pid ${child.pid})...`);
     const rt = await waitForState(() => readRuntime(), { childPid: child.pid, isDead, timeoutMs: 30000, tickMs: 400 });
@@ -191,9 +191,9 @@ log(`Tamnora escuchando en ${info.url} (workspace ${cwd})`);
 if (!instance.ctx.authEnabled) {
     log('aviso: sin usuario configurado; el server no pide login. Crea uno: tamnora user --name <n> --password <p>');
   }
-  // Abrir la consola es lo esperable al arrancar. Solo cuando queda escuchando:
-  // si hubo EADDRINUSE ya hay una consola abierta sirviendo.
-  if (!values['no-open']) await openBrowser(info.url, { log: (line) => log(line) });
+  // Abrir la consola es opt-in (`--open`). Solo cuando queda escuchando: si hubo
+  // EADDRINUSE ya hay una consola abierta sirviendo.
+  if (values.open) await openBrowser(info.url, { log: (line) => log(line) });
 
   return new Promise((resolve) => {
     let closing = false;
@@ -316,6 +316,6 @@ Opciones:
   --host <addr>     Interfaz (default: 127.0.0.1)
   --dir <path>      Workspace del server
   --home <path>     Casa de Tamnora (default: TAMNORA_HOME o datos del sistema)
-  --no-open         No abrir la consola en el navegador al arrancar
+  --open            Abrir la consola en el navegador al arrancar (default: no abrir)
   -y, --yes         Auto-aprobar tools con permiso "ask"`);
 }

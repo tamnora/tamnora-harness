@@ -16,6 +16,7 @@ import { edit, send, tg } from './api.js';
 import { completionFooter } from './text.js';
 import { permissionMessage, permissionKeyboard } from './permissions.js';
 import { enviarCaptura, enviarNotaDeVoz } from './media.js';
+import { generateImage } from '../../imagegen.js';
 import { activeSessionId, projectLabel, sendProjectPicker } from './projects.js';
 
 const RESUME_INSTRUCTION =
@@ -93,6 +94,7 @@ export async function run(T, chatId, input, images = []) {
     mcp,
     mcpMode: T.ctx.effectiveMcpMode(),
     mcpPinned: T.ctx.effectiveMcpPinned(),
+    onImage: (req) => generateImage(T.ctx, req),
   });
   const exposeAdmin = !mode.tools;
   const admin = T.ctx.agentTools;
@@ -157,6 +159,9 @@ export async function run(T, chatId, input, images = []) {
           activity = `${event.name} V`;
           if (event.name === 'screenshot' && event.meta?.screenshot?.name) {
             enviarCaptura(T, chatId, event.meta.screenshot.name, event.meta.screenshot.url);
+          }
+          if (event.name === 'generate_image' && event.meta?.image?.name) {
+            enviarCaptura(T, chatId, event.meta.image.name, event.meta.image.prompt);
           }
         } else {
           return;

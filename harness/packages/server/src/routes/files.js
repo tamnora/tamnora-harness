@@ -145,14 +145,16 @@ export function registerFiles(route, ctx) {
     });
   });
 
-  // Capturas del tool `screenshot`: viven en la casa, no en el workspace.
+  // Imagenes de la casa: capturas del tool `screenshot` e imagenes generadas
+  // (`generate_image`). No viven en el workspace.
   route('GET', '/api/screenshots/:name', ({ req, res, params }) => {
     const local = localOk(req);
     if (!local && !ctx.authEnabled) {
       return sendError(res, 403, 'Las capturas solo están disponibles en conexiones locales.');
     }
     const name = String(params.name ?? '');
-    if (!/^[a-z0-9][a-z0-9-]*\.png$/i.test(name)) return sendError(res, 400, 'Nombre de captura inválido.');
+    const match = /^([a-z0-9][a-z0-9-]*)\.(png|jpe?g|webp|gif)$/i.exec(name);
+    if (!match) return sendError(res, 400, 'Nombre de captura inválido.');
     const file = path.join(screenshotsDir(), name);
     let info;
     try {
@@ -161,7 +163,10 @@ export function registerFiles(route, ctx) {
       return sendError(res, 404, 'La captura no existe.');
     }
     if (!info.isFile()) return sendError(res, 404, 'La captura no existe.');
-    res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': info.size, 'Cache-Control': 'no-store' });
+    const mime = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' }[
+      match[2].toLowerCase()
+    ];
+    res.writeHead(200, { 'Content-Type': mime, 'Content-Length': info.size, 'Cache-Control': 'no-store' });
     if (req.method === 'HEAD') {
       res.end();
       return;

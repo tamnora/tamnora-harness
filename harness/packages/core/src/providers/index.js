@@ -2,6 +2,7 @@ import { openrouterProvider } from './openrouter.js';
 import { openaiCompatibleProvider } from './openaiCompatible.js';
 import { ollamaProvider } from './ollama.js';
 import { OPENAI_COMPATIBLE_PRESETS } from './presets.js';
+import { modelCapabilities } from './capabilities.js';
 import { envValue } from '../env.js';
 
 export const PROVIDERS = [
@@ -80,9 +81,12 @@ export function resolveProviderRuntime({
 }
 
 function manualModel(model) {
-  if (typeof model === 'string') return { id: model, label: model, vision: false };
+  if (typeof model === 'string') {
+    return { id: model, label: model, vision: false, capabilities: modelCapabilities(model) };
+  }
   const id = model.id ?? model.name ?? '';
-  return { id, label: model.label ?? id, vision: Boolean(model.vision) };
+  const capabilities = modelCapabilities(id, model);
+  return { id, label: model.label ?? id, vision: capabilities.vision, capabilities };
 }
 
 /**
@@ -97,14 +101,28 @@ export function selectVisibleModels(models = [], visible = null) {
   return models.filter((m) => wanted.has(String(m?.id)));
 }
 
+/**
+ * Modelos de un proveedor: el catalogo del API **mas** la lista manual del
+ * registro ("modelos (coma, opcional)"), sin duplicar ids. La lista manual no
+ * reemplaza al catalogo (asi el picker puede mostrar todos los modelos del
+ * proveedor y el usuario agregar a su seleccion); solo es el catalogo entero
+ * cuando el API no lista modelos (o falla).
+ */
 export async function listProviderModels(settings = {}) {
   const { provider, config } = resolveProviderRuntime(settings);
-  const manual = settings.providerModels?.[provider.id];
-  if (manual?.length) return manual.map(manualModel).filter((m) => m.id);
-  if (provider.manualModels?.length) {
-    return provider.manualModels.map(manualModel).filter((m) => m.id);
+  const manual = settings.providerModels?.[provider.id]?.length
+    ? settings.providerModels[provider.id]
+    : provider.manualModels ?? [];
+  const manualList = manual.map(manualModel).filter((m) => m.id);
+  try {
+    const listed = await provider.listModels(config);
+    if (!manualList.length) return listed;
+    const seen = new Set(listed.map((m) => m.id));
+    return [...listed, ...manualList.filter((m) => !seen.has(m.id))];
+  } catch (error) {
+    if (manualList.length) return manualList;
+    throw error;
   }
-  return provider.listModels(config);
 }
 
 /**

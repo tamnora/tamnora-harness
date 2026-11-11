@@ -16,11 +16,11 @@ export {
   READ_ONLY_TOOLS,
   basename,
   formatDuration,
+  imageName,
   isFailedToolText,
   isReadOnlyTool,
   parseToolArgs,
   previewText,
-  screenshotName,
   toolSummary,
   userImages,
   userText,
@@ -51,6 +51,7 @@ import { setStatus } from './settings.js';
 import { reconcile, renderAlertSignals } from './system.js';
 import { narrar, reproducirVoz } from './voice.js';
 import {
+  addChartCard,
   addChoiceCard,
   addCompactCard,
   addPermissionCard,
@@ -66,6 +67,7 @@ import {
   toolCardIndex,} from './cards.js';
 export {
   PLAN_MARKS,
+  addChartCard,
   addChoiceCard,
   addCompactCard,
   addPermissionCard,
@@ -447,6 +449,7 @@ export function renderStored(message, pane) {
       if (call.id) toolCardIndex.set(call.id, tool);
       if (name === 'offer_choices') addChoiceCard(bubble, { question: args.question, options: args.options });
       if (name === 'show_plan') addPlanCard(bubble, { title: args.title, steps: args.steps });
+      if (name === 'show_chart') addChartCard(bubble, args);
     }
   } else if (message.role === 'tool') {
     const tool = toolCardIndex.get(message.tool_call_id);
@@ -822,6 +825,9 @@ export function handleChatEvent(event, data, turn) {
     }
     if (turn.live && data.name === 'show_plan') {
       addPlanCard(target, { title: data.args?.title, steps: data.args?.steps });
+    }
+    if (turn.live && data.name === 'show_chart') {
+      addChartCard(target, data.args);
     }
   } else if (event === 'tool_result') {
     setActivity(turn.assistant(), 'thinking');

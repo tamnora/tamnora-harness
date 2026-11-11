@@ -10,7 +10,7 @@ export const CSP_DIRECTIVES = {
   'script-src': ["'self'"],
   'style-src': ["'self'", "'unsafe-inline'", FONTS_CSS],
   'font-src': ["'self'", FONTS_FILES, 'data:'],
-  'img-src': ["'self'", 'data:', 'blob:'],
+  'img-src': ["'self'", 'data:', 'blob:', 'http:', 'https:'],
   'media-src': ["'self'", 'blob:', 'data:'],
   'connect-src': ["'self'"],
   // La pestaña preview embebe el dev server del usuario (local o por tunel).

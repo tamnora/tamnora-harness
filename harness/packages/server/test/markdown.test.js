@@ -31,6 +31,26 @@ test('only allows http(s) links', () => {
   assert.ok(!renderMarkdown('[x](javascript:alert(1))').includes('<a '));
 });
 
+test('renders markdown images inline from safe sources', () => {
+  const html = renderMarkdown('![un gato](https://a.com/gato.png)');
+  assert.match(html, /<img class="md-img" src="https:\/\/a\.com\/gato\.png" alt="un gato" loading="lazy" referrerpolicy="no-referrer">/);
+
+  assert.match(renderMarkdown('![x](capturas/abc-123.png)'), /src="capturas\/abc-123\.png"/);
+  assert.match(renderMarkdown('![x](/api/screenshots/a.png)'), /src="\/api\/screenshots\/a\.png"/);
+  assert.match(
+    renderMarkdown('![x](data:image/png;base64,iVBORw0KGgo=)'),
+    /src="data:image\/png;base64,iVBORw0KGgo="/
+  );
+
+  // El alt con codigo inline se restaura a texto plano (sin markup en el atributo).
+  const alt = renderMarkdown('![a `c` b](https://a.com/i.png)');
+  assert.match(alt, /alt="a c b"/);
+
+  // Fuente insegura: queda el texto literal, sin <img>.
+  assert.ok(!renderMarkdown('![x](javascript:alert(1))').includes('<img'));
+  assert.ok(!renderMarkdown('![x](data:text/html,x))').includes('<img'));
+});
+
 test('renders pipe tables with alignment and stops at the next block', () => {
   const md = [
     '| Archivo | Qué es | Centro | Derecha |',

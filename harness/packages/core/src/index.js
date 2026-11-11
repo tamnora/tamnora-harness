@@ -33,6 +33,8 @@ export {
   streamChat,
 } from './providers/index.js';
 export { EFFORT_LEVELS, EFFORT_LABELS, normalizeEffort, applyReasoningEffort } from './providers/reasoning.js';
+export { apiRoot, joinUrl } from './providers/utils.js';
+export { CAPABILITIES, CAPABILITY_LABELS, modelCapabilities, capabilityText } from './providers/capabilities.js';
 export {
   connectMcpServer,
   connectMcpHttpServer,
@@ -146,6 +148,8 @@ export {
   registryServerToConfig,
   registryServerToCandidate,
   normalizeMcpConfig,
+  dedupeRegistryServers,
+  publisherOf,
 } from './mcp/registry.js';
 export { MCP_CATALOG, mcpCatalogEntry } from './mcp/catalog.js';
 export {

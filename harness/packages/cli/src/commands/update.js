@@ -61,7 +61,7 @@ async function stopServerIfRunning() {
 function restartServer(rt) {
   try {
     const bin = process.argv[1];
-    const args = [bin, 'server', '--stream', '--no-open'];
+    const args = [bin, 'server', '--stream'];
     if (rt?.port) args.push('--port', String(rt.port));
     if (rt?.host) args.push('--host', rt.host);
     if (rt?.cwd) args.push('--dir', rt.cwd);

@@ -93,8 +93,37 @@ export async function searchSkillsGithub(query, { token, limit = 10 } = {}) {
 }
 
 /**
+ * Directorio de la skill dentro del arbol del repo (el que contiene el
+ * `SKILL.md`). Orden: el `<slug>` pedido, un `SKILL.md` en la raiz, la unica
+ * skill del repo (muchas skills "de una" viven en `skills/<nombre>/`), o una
+ * carpeta que se llame como el repo. Devuelve null si hay varias y ninguna
+ * coincide (el caller lista las que hay).
+ */
+export function resolveSkillDir(entries, { slug, repo } = {}) {
+  const dirs = [
+    ...new Set(
+      entries
+        .filter((e) => e.path === 'SKILL.md' || e.path.endsWith('/SKILL.md'))
+        .map((e) => e.path.slice(0, -'SKILL.md'.length).replace(/\/$/, ''))
+    ),
+  ].sort((a, b) => a.split('/').length - b.split('/').length || a.length - b.length);
+  const base = (dir) => dir.split('/').pop();
+
+  if (slug) {
+    const match = dirs.find((dir) => dir === slug || base(dir) === slug);
+    if (match !== undefined) return match;
+  }
+  if (dirs.includes('')) return '';
+  if (dirs.length === 1) return dirs[0];
+  const named = dirs.find((dir) => base(dir) === slug || base(dir) === repo);
+  if (named !== undefined) return named;
+  return null;
+}
+
+/**
  * Baja los archivos de una skill (`SKILL.md` y los del mismo directorio) desde
- * el repositorio de GitHub. Sin `slug`, toma el `SKILL.md` de la raiz.
+ * el repositorio de GitHub. Sin `slug`, resuelve la skill del repo (raiz o la
+ * unica que tenga).
  */
 export async function fetchSkillFromGithub({ owner, repo, slug }) {
   const meta = await ghJson(`${GITHUB_API}/repos/${owner}/${repo}`);
@@ -102,18 +131,22 @@ export async function fetchSkillFromGithub({ owner, repo, slug }) {
   const tree = await ghJson(`${GITHUB_API}/repos/${owner}/${repo}/git/trees/${encodeURIComponent(ref)}?recursive=1`);
   const entries = (tree.tree ?? []).filter((e) => e.type === 'blob');
 
-  let dir = null;
-  if (slug) {
-    const matches = entries
-      .filter((e) => e.path.endsWith(`/${slug}/SKILL.md`) || e.path === `${slug}/SKILL.md`)
-      .sort((a, b) => a.path.length - b.path.length);
-    if (matches.length) dir = matches[0].path.slice(0, -'SKILL.md'.length).replace(/\/$/, '');
+  const dir = resolveSkillDir(entries, { slug, repo });
+  if (dir === null) {
+    const found = [
+      ...new Set(
+        entries
+          .filter((e) => e.path === 'SKILL.md' || e.path.endsWith('/SKILL.md'))
+          .map((e) => e.path.slice(0, -'SKILL.md'.length).replace(/\/$/, ''))
+          .map((d) => d.split('/').pop())
+      ),
+    ];
+    if (!found.length) throw new Error(`No encontre la skill "${slug ?? repo}" en ${owner}/${repo}: el repo no tiene ningún SKILL.md.`);
+    throw new Error(
+      `No encontre la skill "${slug ?? repo}" en ${owner}/${repo}. El repo tiene ${found.length}: ` +
+        `${found.slice(0, 12).join(', ')}${found.length > 12 ? '…' : ''}. Instalá una con ${owner}/${repo}/<slug>.`
+    );
   }
-  if (dir === null && !slug) {
-    const root = entries.find((e) => e.path === 'SKILL.md');
-    if (root) dir = '';
-  }
-  if (dir === null) throw new Error(`No encontre la skill "${slug ?? repo}" en ${owner}/${repo}.`);
 
   const prefix = dir ? `${dir}/` : '';
   const paths = entries

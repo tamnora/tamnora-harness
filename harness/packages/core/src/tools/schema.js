@@ -172,6 +172,25 @@ export const TOOL_DEFINITIONS = [
   {
     type: 'function',
     function: {
+      name: 'generate_image',
+      description:
+        'Generate an image from a text prompt with the configured image model and show it to the user in the chat. Use it when the user asks for an image, an illustration, a logo mock or similar. Describe the image in detail in the prompt.',
+      parameters: {
+        type: 'object',
+        properties: {
+          prompt: { type: 'string', description: 'What the image should depict (be detailed)' },
+          size: {
+            type: 'string',
+            description: 'Size like "1024x1024" (default 1024x1024). Common: 1536x1024 (landscape), 1024x1536 (portrait).',
+          },
+        },
+        required: ['prompt'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
       name: 'console_errors',
       description:
         'Open a web page with a headless browser (executes JavaScript) and return its console messages and errors. Use it to check a page for runtime errors.',
@@ -281,6 +300,40 @@ export const TOOL_DEFINITIONS = [
           },
         },
         required: ['steps'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'show_chart',
+      description:
+        'Show the user a data chart (bar, line or pie) as a visualization in the chat, instead of writing a table or ASCII art. Pass labels (categories) and one or more series of numeric values; for pie, pass a single series of non-negative values. Re-emit it with new data to update the chart. Read-only: it only displays.',
+      parameters: {
+        type: 'object',
+        properties: {
+          title: { type: 'string', description: 'Short chart heading (optional)' },
+          type: { type: 'string', enum: ['bar', 'line', 'pie'], description: 'Chart type (default bar)' },
+          labels: {
+            type: 'array',
+            items: { type: 'string' },
+            description: 'Category labels (x axis / pie slices), 1-24',
+          },
+          series: {
+            type: 'array',
+            description: 'Data series (1-6). For pie only the first series is used.',
+            items: {
+              type: 'object',
+              properties: {
+                name: { type: 'string', description: 'Series name (legend)' },
+                values: { type: 'array', items: { type: 'number' }, description: 'One value per label' },
+              },
+              required: ['values'],
+            },
+          },
+          unit: { type: 'string', description: 'Optional unit for values, e.g. "USD", "%"' },
+        },
+        required: ['labels', 'series'],
       },
     },
   },

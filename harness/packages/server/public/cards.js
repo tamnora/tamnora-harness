@@ -4,7 +4,8 @@
 import { api, button, el, icon, state } from './core.js';
 import { toast } from './commands.js';
 import { addMessage, chatInput, paneOf, scrollMessages, sendMessage } from './chat.js';
-import { isFailedToolText, isReadOnlyTool, screenshotName, toolSummary } from './chatFormat.js';
+import { renderChart } from './chart.js';
+import { imageName, isFailedToolText, isReadOnlyTool, toolSummary } from './chatFormat.js';
 import { renderMarkdown } from './markdown.js';
 import { summarizeArgs } from './reconcile.js';
 import { yesInput } from './chrome.js';
@@ -34,13 +35,13 @@ export function renderToolOut(node, text) {
 
 export const toolCardIndex = new Map();
 
-/** Muestra la captura del tool `screenshot` en su tarjeta (clic para ampliar). */
-export function showScreenshot(entry, name) {
+/** Muestra la imagen del tool (`screenshot` o `generate_image`) en su tarjeta (clic para ampliar). */
+export function showScreenshot(entry, name, toolName) {
   if (!entry || !name || entry.shot) return;
   entry.shot = true;
   const img = el('img', 'tool-shot');
   img.loading = 'lazy';
-  img.alt = 'captura de pantalla';
+  img.alt = toolName === 'generate_image' ? 'imagen generada' : 'captura de pantalla';
   img.src = `/api/screenshots/${encodeURIComponent(name)}`;
   img.addEventListener('click', () => window.open(img.src, '_blank'));
   entry.card.appendChild(img);
@@ -60,7 +61,7 @@ export function finishToolCard(entry, data) {
     entry.truncated = true;
     entry.more.hidden = false;
   }
-  if (!failed) showScreenshot(entry, screenshotName(data, preview));
+  if (!failed) showScreenshot(entry, imageName(data, preview), entry.name);
 }
 
 export function ensureToolsToggle(message) {
@@ -134,7 +135,7 @@ export function addToolCard(message, name, args, { callId = null, open = null, r
   ensureToolsToggle(message);
   scrollMessages(paneOf(message));
 
-  const entry = { card, out, glyph, argsEl, more, callId, full: false, truncated: false };
+  const entry = { card, out, glyph, argsEl, more, callId, name, full: false, truncated: false };
   card.addEventListener('toggle', () => {
     if (card.open && entry.truncated && !entry.full) loadFullToolResult(entry, message);
   });
@@ -404,6 +405,21 @@ export function addPlanCard(container, { title, steps } = {}) {
     list.appendChild(li);
   }
   card.appendChild(list);
+  (container.tools ?? container).appendChild(card);
+  scrollMessages(paneOf(container));
+  return card;
+}
+
+/* --- graficos de datos (show_chart) --------------------------------------- */
+
+/** Grafico SVG: el modelo lo reemite para actualizar los datos. */
+export function addChartCard(container, args = {}) {
+  const svg = renderChart(args);
+  if (!svg || !container) return null;
+  const card = el('div', 'chart-card');
+  const figure = el('figure', 'chart-figure');
+  figure.innerHTML = svg;
+  card.appendChild(figure);
   (container.tools ?? container).appendChild(card);
   scrollMessages(paneOf(container));
   return card;

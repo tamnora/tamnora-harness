@@ -109,6 +109,20 @@ export function highlight(code, lang) {
   return highlightCode(code, language);
 }
 
+/**
+ * Fuentes de imagen seguras para `![alt](src)`: URLs http(s), data-URLs de
+ * imagen y rutas del propio server (`/api/screenshots/...`, `capturas/...`).
+ * Todo lo demas (javascript:, data:text/html, ...) no se renderiza como imagen.
+ */
+export function safeImageSrc(url) {
+  const value = String(url ?? '').trim();
+  if (/^https?:\/\/[^\s)]+$/i.test(value)) return value;
+  if (/^data:image\/(png|jpe?g|gif|webp|avif);base64,[a-z0-9+/=]+$/i.test(value)) return value;
+  if (/^\/(?!\/)[^\s)]+$/.test(value)) return value;
+  if (/^capturas\/[a-z0-9][a-z0-9-]*\.(png|jpe?g|webp|gif)$/i.test(value)) return value;
+  return null;
+}
+
 function inline(text) {
   let out = escapeHtml(text).replace(/\uE000/g, '');
   const codes = [];
@@ -120,6 +134,14 @@ function inline(text) {
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/__([^_]+)__/g, '<strong>$1</strong>')
     .replace(/(^|[^*\w])\*([^*\n]+)\*/g, '$1<em>$2</em>')
+    .replace(/!\[([^\]]*)\]\(([^\s)]+)\)/g, (match, alt, src) => {
+      const safe = safeImageSrc(src);
+      if (!safe) return match;
+      // El alt puede traer marcadores de codigo inline: se restauran a texto
+      // plano para no meter markup dentro del atributo.
+      const altText = alt.replace(/\uE000(\d+)\uE000/g, (_, idx) => codes[Number(idx)] ?? '');
+      return `<img class="md-img" src="${safe}" alt="${altText}" loading="lazy" referrerpolicy="no-referrer">`;
+    })
     .replace(
       /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
       '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>'

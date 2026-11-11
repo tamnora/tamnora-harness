@@ -2,6 +2,8 @@
 // consola (microfono en el input). Usa el endpoint OpenAI-compatible
 // `/audio/transcriptions` del proveedor (OpenAI, Groq, ...).
 
+import { apiRoot } from './core.js';
+
 export const DEFAULT_TRANSCRIBE_MODEL = 'whisper-1';
 
 /** Detalle legible del error del proveedor (OpenAI/Groq devuelven `{error:{message}}`). */
@@ -24,7 +26,7 @@ export async function transcribeAudio(
   // `providerSettings` no trae el baseUrl de los proveedores builtin (lo resuelve
   // el runtime), asi que resolvemos como lo hace el agente.
   const resolved = ctx.resolveProvider?.(settings)?.config ?? {};
-  const baseUrl = String(settings.baseUrl || resolved.baseUrl || '').replace(/\/+$/, '');
+  const baseUrl = apiRoot(settings.baseUrl || resolved.baseUrl || '');
   const apiKey = settings.apiKey || resolved.apiKey || '';
   if (!baseUrl) throw new Error(`el proveedor "${id}" no tiene baseUrl para transcribir`);
   const form = new FormData();

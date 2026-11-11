@@ -104,13 +104,37 @@ export function openProviderForm(provider = null) {
   $('#pf-id').value = provider?.id ?? '';
   $('#pf-id').readOnly = Boolean(provider);
   $('#pf-label').value = provider?.label ?? '';
-  $('#pf-baseurl').value = provider?.baseUrl ?? '';
+  // Sin base URL propia, se autocompleta la del preset conocido (no el ejemplo
+  // del placeholder). `data-autofill` recuerda que lo pusimos nosotros: si el
+  // usuario escribe otra cosa, no se vuelve a pisar.
+  const base = $('#pf-baseurl');
+  base.value = provider?.baseUrl || provider?.defaultBaseUrl || '';
+  base.dataset.autofill = provider?.defaultBaseUrl ?? base.value;
   $('#pf-key').value = '';
   $('#pf-key').placeholder = provider?.apiKeyHint ? `guardada (${provider.apiKeyHint})` : 'dejar vacío para no cambiar';
   $('#pf-models').value = (provider?.models ?? []).join(', ');
   setProviderStatus('');
   providerModal.showModal();
   if (!provider) $('#pf-id').focus();
+}
+
+/** Base URL del preset conocido con ese id ('' si no hay preset). */
+function presetBaseUrl(id) {
+  return state.providers?.find((p) => p.id === id)?.defaultBaseUrl ?? '';
+}
+
+/**
+ * Mientras se tipea el id de un proveedor nuevo, se autocompleta el base URL
+ * del preset conocido (deepseek, openai, ...) salvo que el usuario haya
+ * escrito el suyo.
+ */
+export function syncProviderDefaults() {
+  const known = presetBaseUrl($('#pf-id').value.trim());
+  const base = $('#pf-baseurl');
+  if (known && (!base.value.trim() || base.dataset.autofill === base.value)) {
+    base.value = known;
+    base.dataset.autofill = known;
+  }
 }
 
 export function closeProviderForm() {
@@ -1167,10 +1191,24 @@ export async function searchMcp() {
   setStatus('#mcp-search-status', `${data.results.length} resultado(s)`);
   for (const r of data.results) {
     const li = el('li', r.installed ? 'active' : '');
+    if (r.registry) li.title = r.registry;
     const main = el('div', 'grow');
     main.append(el('div', '', r.name || r.id), el('div', 'pmeta', r.description || r.id));
+    const meta = [r.publisher, r.version ? `v${r.version}` : '', r.transport === 'http' ? 'http' : 'stdio']
+      .filter(Boolean)
+      .join(' · ');
+    if (meta) main.append(el('div', 'pmeta', meta));
     li.appendChild(main);
     const actions = el('div', 'pactions');
+    if (r.official) actions.appendChild(el('span', 'chip ok', 'oficial'));
+    else if (r.status && r.status !== 'active') actions.appendChild(el('span', 'chip warn', r.status));
+    if (r.repository) {
+      const repo = el('a', 'pmeta', 'repo');
+      repo.href = r.repository;
+      repo.target = '_blank';
+      repo.rel = 'noopener noreferrer';
+      actions.appendChild(repo);
+    }
     if (r.requiredEnv?.length) actions.appendChild(el('span', 'pmeta', `env: ${r.requiredEnv.join(', ')}`));
     if (r.installed) actions.appendChild(el('span', 'pmeta', 'instalado'));
     else actions.appendChild(button('instalar', (event) => { event.stopPropagation(); installMcpFromRegistry(r.registry || r.name); }));

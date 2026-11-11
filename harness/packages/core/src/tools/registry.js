@@ -20,10 +20,11 @@ function extensionOf(p) {
  * @param {string[]} [opts.writeExtensions] - si se define, `write`/`edit` solo aceptan estas extensiones (p.ej. ['.md', '.json'])
  * @param {(name:string, args:object)=>Promise<boolean>} [opts.onAsk] - interactive approval
  * @param {(payload:{title:string, questions:object[]})=>Promise<{answers:object,cancelled?:boolean}>} [opts.onQuestion] - interactive form
+ * @param {(payload:{prompt:string,size?:string,model?:string})=>Promise<{name:string,width?:number,height?:number,bytes?:number}>} [opts.onImage] - image generation (server-side)
  * @param {boolean} [opts.yes] - auto-approve 'ask' (non-interactive)
  * @param {AbortSignal} [opts.signal] - cancela las tools de larga duracion (bash, git)
  */
-export function createToolRegistry({ root, enabled, permissions = {}, onAsk, onQuestion, yes = false, signal, writeExtensions } = {}) {
+export function createToolRegistry({ root, enabled, permissions = {}, onAsk, onQuestion, onImage, yes = false, signal, writeExtensions } = {}) {
   // `enabled` undefined = todas; una lista se respeta tal cual (vacía = ninguna,
   // no "todas": un modo restringido no puede quedar sin tools por un filtro).
   const names = new Set(Array.isArray(enabled) ? enabled : TOOL_NAMES);
@@ -63,7 +64,7 @@ export function createToolRegistry({ root, enabled, permissions = {}, onAsk, onQ
       return `Permiso denegado para "${name}"${detail ? ` (${detail})` : ''}.`;
     }
 
-    return EXECUTORS[name](root, args, { signal, onQuestion });
+    return EXECUTORS[name](root, args, { signal, onQuestion, onImage });
   }
 
   return {

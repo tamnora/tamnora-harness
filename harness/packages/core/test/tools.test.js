@@ -15,6 +15,9 @@ import {
   askUserTool,
   offerChoicesTool,
   showPlanTool,
+  showChartTool,
+  normalizeChartSpec,
+  generateImageTool,
 } from '../src/tools/executors.js';
 
 async function makeWorkspace() {
@@ -421,4 +424,64 @@ test('show_plan valida steps y marca el estado', () => {
   assert.match(out, /\[~\] Dos/);
   assert.match(out, /\[ \] Tres/);
   assert.equal(evaluatePermission('show_plan', {}, {}), 'allow');
+});
+
+test('show_chart valida labels y series numericas', () => {
+  assert.match(showChartTool(null, {}), /Error/);
+  assert.match(showChartTool(null, { labels: ['a'], series: [] }), /Error/);
+
+  const spec = normalizeChartSpec({
+    type: 'line',
+    title: 'Ventas',
+    labels: ['Ene', 'Feb', 'Mar'],
+    series: [{ name: '2025', values: [10, 22, null] }],
+  });
+  assert.equal(spec.type, 'line');
+  assert.deepEqual(spec.series[0].values, [10, 22, 0]);
+  assert.equal(spec.labels.length, 3);
+
+  const out = showChartTool(null, {
+    type: 'pie',
+    labels: ['a', 'b'],
+    series: [{ name: 'S', values: [1, 2] }],
+    unit: 'USD',
+  });
+  assert.match(out, /Torta/);
+  assert.match(out, /1, 2/);
+  assert.match(out, /USD/);
+  assert.equal(evaluatePermission('show_chart', {}, {}), 'allow');
+});
+
+test('generate_image delega en onImage y devuelve meta.image', async () => {
+  assert.match(await generateImageTool(null, { prompt: 'un gato' }), /No hay generador/);
+  assert.match(await generateImageTool(null, {}, { onImage: async () => ({}) }), /Error: falta "prompt"/);
+
+  let pedido = null;
+  const out = await generateImageTool(
+    null,
+    { prompt: '  un gato astronauta  ', size: '500x500' },
+    {
+      onImage: async (req) => {
+        pedido = req;
+        return { name: 'gen-1-abc.png', width: 1024, height: 1024, bytes: 2048 };
+      },
+    }
+  );
+  assert.equal(pedido.prompt, 'un gato astronauta');
+  assert.equal(pedido.size, '500x500');
+  assert.equal(out.meta.image.name, 'gen-1-abc.png');
+  assert.match(out.content, /capturas\/gen-1-abc\.png/);
+
+  // Size con formato raro se descarta (usa la default del generador).
+  const sinSize = await generateImageTool(
+    null,
+    { prompt: 'x', size: 'grande' },
+    { onImage: async (req) => ({ name: 'g.png', width: req.size }) }
+  );
+  assert.equal(sinSize.meta.image.width, undefined);
+
+  const failed = await generateImageTool(null, { prompt: 'x' }, { onImage: async () => { throw new Error('402 pago'); } });
+  assert.match(failed, /^Error generando la imagen: 402 pago/);
+
+  assert.equal(evaluatePermission('generate_image', {}, {}), 'ask');
 });

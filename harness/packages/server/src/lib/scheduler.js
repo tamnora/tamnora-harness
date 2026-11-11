@@ -12,6 +12,7 @@ import {
   toolResultPayload,
 } from './agentRun.js';
 import { createSubagentTool } from './tasks.js';
+import { generateImage } from './imagegen.js';
 import { createRulesInjector } from './rules.js';
 import { enabledAgents } from './agents.js';
 
@@ -65,6 +66,7 @@ async function runAgentSchedule(ctx, schedule) {
     mcpMode: ctx.effectiveMcpMode(),
     mcpPinned: ctx.effectiveMcpPinned(),
     signal,
+    onImage: (req) => generateImage(ctx, req),
   });
   const exposeAdmin = !mode.tools;
   const admin = ctx.agentTools;

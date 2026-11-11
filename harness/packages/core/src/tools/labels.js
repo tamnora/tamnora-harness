@@ -56,6 +56,13 @@ export function summarizeToolCall(name, args = {}) {
       return shorten(a.url, 90);
     case 'speak':
       return shorten(a.texto, 90);
+    case 'show_chart': {
+      const tipo = a.type === 'pie' ? 'torta' : a.type === 'line' ? 'líneas' : 'barras';
+      const labels = Array.isArray(a.labels) ? a.labels.length : 0;
+      return [a.title ? shorten(a.title, 40) : '', labels ? `${tipo} · ${labels} datos` : tipo].filter(Boolean).join(' · ');
+    }
+    case 'generate_image':
+      return shorten(a.prompt, 90);
     case 'git_diff':
       return [a.ref ? `vs ${shorten(a.ref, 30)}` : a.staged ? 'staged' : 'unstaged', a.path ? path(a.path) : '']
         .filter(Boolean)

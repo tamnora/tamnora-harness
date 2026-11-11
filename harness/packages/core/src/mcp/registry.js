@@ -4,6 +4,7 @@
 import { providerFetch } from '../providers/utils.js';
 
 const REGISTRY = 'https://registry.modelcontextprotocol.io';
+const OFFICIAL_META = 'io.modelcontextprotocol.registry/official';
 
 function slugifyId(name) {
   return String(name ?? '')
@@ -15,17 +16,50 @@ function slugifyId(name) {
     .slice(0, 40);
 }
 
+/**
+ * Autor/editor del servidor a partir del namespace del id: `io.github.firecrawl/x`
+ * -> `github.com/firecrawl`.
+ */
+export function publisherOf(name) {
+  const ns = String(name ?? '').split('/')[0];
+  const gh = /^io\.github\.(.+)$/i.exec(ns);
+  return gh ? `github.com/${gh[1]}` : ns;
+}
+
+/**
+ * El registro devuelve una entrada por cada version publicada del servidor. Se
+ * queda con la vigente (`isLatest`) por nombre y preserva el orden del registro
+ * (que es el orden de relevancia de la busqueda).
+ */
+export function dedupeRegistryServers(entries = []) {
+  const best = new Map();
+  for (const entry of entries) {
+    const raw = entry?.server ?? entry;
+    const name = raw?.name;
+    if (!name) continue;
+    const meta = entry?._meta ?? raw?._meta ?? {};
+    const prev = best.get(name);
+    const official = meta[OFFICIAL_META] ?? null;
+    if (!prev || (official?.isLatest && !prev._meta[OFFICIAL_META]?.isLatest)) {
+      best.set(name, { ...raw, _meta: meta });
+    }
+  }
+  return [...best.values()];
+}
+
 /** Busca servidores en el registro oficial. Devuelve la lista de `server`. */
 export async function searchMcpRegistry(query, { limit = 10 } = {}) {
   const url = new URL(`${REGISTRY}/v0/servers`);
   if (query) url.searchParams.set('search', String(query));
-  url.searchParams.set('limit', String(limit));
+  // Se pide el doble para que, tras deduplicar versiones por nombre, sigan
+  // quedando al menos `limit` servidores distintos.
+  url.searchParams.set('limit', String(Math.min(50, limit * 2)));
   const res = await providerFetch(url.toString(), {
     headers: { 'User-Agent': 'tamnora-harness', Accept: 'application/json' },
   });
   if (!res.ok) throw new Error(`El registro MCP respondio HTTP ${res.status}`);
   const data = await res.json();
-  return (data.servers ?? []).map((entry) => entry.server ?? entry);
+  return dedupeRegistryServers(data.servers ?? []).slice(0, limit);
 }
 
 /** Busca por nombre exacto; con `strict` no cae en el primer resultado difuso. */
@@ -77,6 +111,7 @@ export function registryServerToCandidate(server) {
   const id = slugifyId(server?.name) || 'mcp';
   const remote = (server?.remotes ?? [])[0];
   const pkg = (server?.packages ?? [])[0];
+  const official = server?._meta?.[OFFICIAL_META] ?? null;
   const runtime = pkg ? pkg.runtimeHint || (pkg.registryType === 'npm' ? 'npx' : 'uvx') : '';
   const requiredEnv = (pkg?.environmentVariables ?? []).filter((v) => v.isRequired).map((v) => v.name);
   const args = pkg
@@ -90,6 +125,12 @@ export function registryServerToCandidate(server) {
     name: server?.title || server?.name || id,
     description: server?.description ?? '',
     registry: server?.name ?? null,
+    publisher: publisherOf(server?.name),
+    version: server?.version ?? pkg?.version ?? null,
+    repository: server?.repository?.url ?? null,
+    official: official?.status === 'active',
+    status: official?.status ?? null,
+    isLatest: Boolean(official?.isLatest),
     transport: remote?.url ? 'http' : 'stdio',
     url: remote?.url ?? null,
     command: runtime || null,

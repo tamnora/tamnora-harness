@@ -61,6 +61,31 @@ test('los enlaces solo salen para http(s) y no se pueden salir del atributo href
   }
 });
 
+test('las imagenes markdown no se pueden usar para inyectar atributos ni fuentes peligrosas', () => {
+  for (const url of [
+    'javascript:alert(1)',
+    'JaVaScRiPt:alert(1)',
+    'data:text/html,<script>alert(1)</script>',
+    'vbscript:x',
+    '//evil.com/x.png',
+    'file:///etc/passwd',
+  ]) {
+    const html = renderMarkdown(`![x](${url})`);
+    assert.ok(!/<img\b/i.test(html), `no deberia haber imagen para ${url}: ${html}`);
+  }
+
+  // La fuente no se puede salir del atributo src.
+  const html = renderMarkdown('![x](https://a.com/"onmouseover="alert(1))');
+  assert.ok(!/\sonmouseover\s*=/i.test(html), `el atributo se escapo del src: ${html}`);
+  const imgs = html.match(/<img\b[^>]*>/g) ?? [];
+  assert.equal(imgs.length, 1, html);
+  for (const img of imgs) {
+    const attrs = [...img.matchAll(/\s([a-z-]+)=/gi)].map((m) => m[1]).sort();
+    assert.deepEqual(attrs, ['alt', 'class', 'loading', 'referrerpolicy', 'src'], img);
+    assert.ok(!/\son\w+\s*=/i.test(img), img);
+  }
+});
+
 test('el nombre del lenguaje del fence no se interpreta como HTML', () => {
   const html = renderMarkdown('```<img src=x onerror=alert(1)>\ncodigo\n```');
   assert.ok(!/<img\b/i.test(html), html);

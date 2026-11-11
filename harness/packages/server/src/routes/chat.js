@@ -9,6 +9,7 @@ import {
 import { openSse, readJson, sendJson, sendError } from '../lib/http.js';
 import { workspaceForRequest, resolveExistingDir, localOk } from '../lib/workspace.js';
 import { createSubagentTool } from '../lib/tasks.js';
+import { generateImage } from '../lib/imagegen.js';
 import { enabledAgents } from '../lib/agents.js';
 import {
   combineToolset,
@@ -264,6 +265,7 @@ export function registerChat(route, ctx) {
       mcpMode: ctx.effectiveMcpMode(),
       mcpPinned: ctx.effectiveMcpPinned(),
       signal: ctx.runs.signal(sessionId),
+      onImage: (req) => generateImage(ctx, req),
     });
     // En modo plan (solo lectura) no exponemos las tools de administración.
     const exposeAdmin = !mode.tools;

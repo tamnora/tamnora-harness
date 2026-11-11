@@ -1,5 +1,6 @@
 import { readNDJSON } from './stream.js';
 import { applyReasoningEffort } from './reasoning.js';
+import { modelCapabilities } from './capabilities.js';
 import { joinUrl, providerError, providerFetch, sortModels } from './utils.js';
 
 const OLLAMA_BASE_URL = 'http://localhost:11434';
@@ -7,8 +8,8 @@ const OLLAMA_BASE_URL = 'http://localhost:11434';
 function toOllamaModel(model) {
   const id = model.name ?? model.model ?? '';
   const family = model.details?.family ?? '';
-  const vision = /vision|llava|bakllava|moondream/i.test(`${id} ${family}`);
-  return { id, label: id, vision, context: null };
+  const capabilities = modelCapabilities(id, { modality: /vision|llava|bakllava|moondream/i.test(`${id} ${family}`) ? 'text+image->text' : '' });
+  return { id, label: id, vision: capabilities.vision, context: null, capabilities };
 }
 
 /**

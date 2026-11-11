@@ -57,6 +57,13 @@ export function toolSummary(name, args) {
       return shortText(a.url, 90);
     case 'speak':
       return shortText(a.texto, 90);
+    case 'show_chart': {
+      const tipo = a.type === 'pie' ? 'torta' : a.type === 'line' ? 'líneas' : 'barras';
+      const datos = Array.isArray(a.labels) ? a.labels.length : 0;
+      return [a.title ? shortText(a.title, 40) : '', datos ? `${tipo} · ${datos} datos` : tipo].filter(Boolean).join(' · ');
+    }
+    case 'generate_image':
+      return shortText(a.prompt, 90);
     case 'screenshot':
     case 'console_errors':
     case 'preview_url':
@@ -92,11 +99,15 @@ export function isFailedToolText(text) {
   return /^Error|^Permiso denegado/i.test(String(text ?? ''));
 }
 
-/** Nombre de archivo de una captura, del meta o del texto del resultado. */
-export function screenshotName(data, text) {
-  const fromMeta = data?.meta?.screenshot?.name;
+/**
+ * Nombre de archivo de una imagen del tool (`screenshot` o `generate_image`),
+ * del meta o del texto del resultado. Las imagenes viven en la casa y se sirven
+ * por `/api/screenshots/:name`.
+ */
+export function imageName(data, text) {
+  const fromMeta = data?.meta?.image?.name ?? data?.meta?.screenshot?.name;
   if (fromMeta) return String(fromMeta);
-  const match = /capturas\/([a-z0-9][a-z0-9-]*\.png)/i.exec(String(text ?? ''));
+  const match = /capturas\/([a-z0-9][a-z0-9-]*\.(?:png|jpe?g|webp|gif))/i.exec(String(text ?? ''));
   return match ? match[1] : null;
 }
 

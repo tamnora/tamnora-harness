@@ -402,13 +402,13 @@
               </button>
             </div>
             <div class="row">
-              <label class="field"><span>id</span><input id="pf-id" spellcheck="false" placeholder="deepseek" /></label>
+              <label class="field"><span>id</span><input id="pf-id" spellcheck="false" placeholder="openai" /></label>
               <label class="field"><span>nombre</span><input id="pf-label" spellcheck="false" placeholder="DeepSeek" /></label>
-              <label class="field grow"><span>base URL</span><input id="pf-baseurl" spellcheck="false" placeholder="https://api.deepseek.com/v1" /></label>
+              <label class="field grow"><span>base URL</span><input id="pf-baseurl" spellcheck="false" placeholder="https://api.ejemplo.com/v1" /></label>
             </div>
             <div class="row">
               <label class="field grow"><span>API key</span><input id="pf-key" type="password" spellcheck="false" placeholder="dejar vacío para no cambiar" /></label>
-              <label class="field grow"><span>modelos (coma, opcional)</span><input id="pf-models" spellcheck="false" placeholder="deepseek-chat, deepseek-reasoner" /></label>
+              <label class="field grow"><span>modelos (coma, opcional)</span><input id="pf-models" spellcheck="false" placeholder="modelo-1, modelo-2" /></label>
             </div>
             <div class="row">
               <button type="button" id="pf-test" class="btn">probar conexión</button>
@@ -1207,11 +1207,13 @@
       <input id="model-query" aria-label="buscar modelos" type="text" placeholder="buscar por nombre o id…" spellcheck="false" autocomplete="off" />
     </div>
     <div class="model-actions">
-      <button type="button" id="model-all" class="btn">todos</button>
-      <button type="button" id="model-none" class="btn">ninguno</button>
-      <button type="button" id="model-free" class="btn">solo gratis</button>
+      <button type="button" id="model-all" class="btn" aria-pressed="true">todos</button>
+      <button type="button" id="model-free" class="btn" aria-pressed="false">gratis</button>
+      <button type="button" id="model-sel" class="btn" aria-pressed="false">seleccionados</button>
       <span class="spacer"></span>
       <span id="model-count" class="summary"></span>
+      <button type="button" id="model-bulk-all" class="btn">marcar todo</button>
+      <button type="button" id="model-none" class="btn">vaciar</button>
     </div>
     <ul id="model-list" class="model-list"></ul>
     <div class="row between settings-actions">

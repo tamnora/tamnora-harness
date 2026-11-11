@@ -547,6 +547,88 @@ export function showPlanTool(_root, { title, steps } = {}) {
   return `Plan mostrado al usuario${head ? ` ("${head}")` : ''}:\n${lines.join('\n')}`;
 }
 
+const CHART_TYPES = new Set(['bar', 'line', 'pie']);
+const MAX_CHART_LABELS = 24;
+const MAX_CHART_SERIES = 6;
+
+/**
+ * Normaliza los datos de un grafico: labels y series alineados y numericos.
+ * Devuelve null si no queda nada para dibujar.
+ */
+export function normalizeChartSpec({ title, type, labels, series, unit } = {}) {
+  const clean = Array.isArray(labels) ? labels.map((l) => String(l ?? '').trim()).slice(0, MAX_CHART_LABELS) : [];
+  const items = clean.map((l, idx) => l || `#${idx + 1}`);
+  if (!items.length) return null;
+  const n = items.length;
+  const data = (Array.isArray(series) ? series : [])
+    .filter((s) => s && typeof s === 'object' && Array.isArray(s.values))
+    .slice(0, MAX_CHART_SERIES)
+    .map((s, idx) => ({
+      name: String(s.name ?? `Serie ${idx + 1}`).trim().slice(0, 40) || `Serie ${idx + 1}`,
+      values: Array.from({ length: n }, (_, i) => {
+        const v = Number(s.values[i]);
+        return Number.isFinite(v) ? v : 0;
+      }),
+    }));
+  if (!data.length) return null;
+  return {
+    type: CHART_TYPES.has(type) ? type : 'bar',
+    title: String(title ?? '').trim().slice(0, 120),
+    unit: String(unit ?? '').trim().slice(0, 20),
+    labels: items,
+    series: data,
+  };
+}
+
+/**
+ * Muestra un grafico de datos. Solo lectura: el cliente lo dibuja como SVG; el
+ * modelo lo reemite para actualizar los datos.
+ */
+export function showChartTool(_root, args = {}) {
+  const spec = normalizeChartSpec(args);
+  if (!spec) return 'Error: pasá "labels" (categorías) y "series" (con "values" numéricos).';
+  const head = `${spec.type === 'pie' ? 'Torta' : spec.type === 'line' ? 'Líneas' : 'Barras'}${
+    spec.title ? ` ("${spec.title}")` : ''
+  }`;
+  const detail = spec.series.map((s) => `- ${s.name}: ${s.values.join(', ')}`).join('\n');
+  return `Gráfico mostrado al usuario — ${head} · ${spec.labels.join(' | ')}${spec.unit ? ` (${spec.unit})` : ''}:\n${detail}`;
+}
+
+const IMAGE_SIZE = /^\d{2,4}x\d{2,4}$/;
+
+/**
+ * Genera una imagen a partir de un prompt. La generacion es del servidor (el
+ * executor la pide via `onImage`, como `ask_user` espera su formulario): la
+ * imagen se guarda en la casa y la consola la muestra inline.
+ */
+export async function generateImageTool(_root, { prompt, size, model } = {}, { onImage, signal } = {}) {
+  const texto = String(prompt ?? '').replace(/\s+/g, ' ').trim();
+  if (!texto) return 'Error: falta "prompt".';
+  if (typeof onImage !== 'function') {
+    return 'No hay generador de imágenes en este canal: describí la imagen en el texto de la respuesta.';
+  }
+  const opts = {
+    prompt: texto.length > 2000 ? texto.slice(0, 2000).trimEnd() : texto,
+    size: IMAGE_SIZE.test(String(size ?? '')) ? String(size) : undefined,
+    model: String(model ?? '').trim() || undefined,
+    signal,
+  };
+  let image;
+  try {
+    image = await onImage(opts);
+  } catch (error) {
+    return `Error generando la imagen: ${error?.message ?? error}`;
+  }
+  if (!image?.name) return 'Error generando la imagen: el proveedor no devolvió una imagen.';
+  const dims = image.width && image.height ? `${image.width}x${image.height}` : '';
+  return {
+    content: `Imagen generada → capturas/${image.name} (${[dims, image.bytes ? `${Math.round(image.bytes / 1024)} KB` : '']
+      .filter(Boolean)
+      .join(', ')}): "${opts.prompt}"`,
+    meta: { image: { name: image.name, width: image.width, height: image.height, prompt: opts.prompt } },
+  };
+}
+
 /**
  * Captura de pantalla con el navegador headless del sistema. La guarda en la
  * casa (`screenshots/`) y devuelve un `meta.screenshot` para que la consola la
@@ -627,6 +709,8 @@ export const EXECUTORS = {
   ask_user: askUserTool,
   offer_choices: offerChoicesTool,
   show_plan: showPlanTool,
+  show_chart: showChartTool,
+  generate_image: generateImageTool,
   screenshot: screenshotTool,
   console_errors: consoleTool,
 };
