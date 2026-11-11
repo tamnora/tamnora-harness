@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, mkdir, writeFile, stat } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, readFile, stat } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createTamnoraServer } from '../src/index.js';
@@ -274,6 +275,93 @@ test('lists and previews workspace files, confining to the root', async () => {
     assert.equal((await list({ root, path: '../../' })).status, 400);
     assert.equal((await list({ root: path.join(root, 'nope') })).status, 400);
     assert.equal((await content({ root, path: 'zeta.bin' })).status, 415);
+  } finally {
+    await instance.close();
+  }
+});
+
+test('sirve archivos del workspace en crudo: imágenes inline, el resto como descarga', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'tamnora-raw-'));
+  await writeFile(path.join(root, 'cap.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+  await writeFile(path.join(root, 'nota.txt'), 'hola');
+  await writeFile(path.join(root, 'logo.svg'), '<svg xmlns="http://www.w3.org/2000/svg"><script>x</script></svg>');
+
+  const { instance, base } = await startServer();
+  const raw = (params) => fetch(`${base}/api/files/raw?${new URLSearchParams(params)}`);
+  try {
+    const img = await raw({ root, path: 'cap.png' });
+    assert.equal(img.status, 200);
+    assert.equal(img.headers.get('content-type'), 'image/png');
+    assert.equal(img.headers.get('content-disposition'), null);
+    assert.equal((await img.arrayBuffer()).byteLength, 4);
+
+    // El svg se sirve inline, pero inerte: CSP lo deja sin scripts ni recursos.
+    const svg = await raw({ root, path: 'logo.svg' });
+    assert.equal(svg.status, 200);
+    assert.equal(svg.headers.get('content-type'), 'image/svg+xml');
+    assert.match(svg.headers.get('content-security-policy'), /sandbox/);
+    assert.match(svg.headers.get('content-security-policy'), /default-src 'none'/);
+
+    // Un texto sin download=1 no se sirve inline (solo las imágenes).
+    assert.equal((await raw({ root, path: 'nota.txt' })).status, 415);
+
+    const down = await raw({ root, path: 'nota.txt', download: '1' });
+    assert.equal(down.status, 200);
+    assert.match(down.headers.get('content-disposition'), /^attachment; filename="nota.txt"$/);
+    assert.equal(await down.text(), 'hola');
+
+    assert.equal((await raw({ root, path: '../fuera.png' })).status, 400);
+    assert.equal((await raw({ root, path: 'nope.png' })).status, 404);
+  } finally {
+    await instance.close();
+  }
+});
+
+test('file CRUD: crear, editar, renombrar, subir y borrar, confinado al workspace', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'tamnora-crud-'));
+  await mkdir(path.join(root, '.tamnora'));
+
+  const { instance, base } = await startServer();
+  const json = { 'Content-Type': 'application/json' };
+  const call = (method, apiPath, body) =>
+    fetch(`${base}${apiPath}`, { method, headers: json, body: JSON.stringify(body) });
+  try {
+    // crear archivo y carpeta
+    let res = await call('POST', '/api/files/create', { root, path: 'notas.md', type: 'file', content: '# hola\n' });
+    assert.equal(res.status, 201);
+    assert.equal((await res.json()).path, 'notas.md');
+    assert.equal((await call('POST', '/api/files/create', { root, path: 'docs', type: 'dir' })).status, 201);
+    assert.equal((await call('POST', '/api/files/create', { root, path: 'notas.md', type: 'file' })).status, 409);
+    assert.equal((await call('POST', '/api/files/create', { root, path: '../fuera.txt', type: 'file' })).status, 400);
+    assert.equal((await call('POST', '/api/files/create', { root, path: '.tamnora/x', type: 'file' })).status, 403);
+
+    // editar contenido
+    res = await call('PUT', '/api/files/content', { root, path: 'notas.md', content: '# chau\n' });
+    assert.equal(res.status, 200);
+    assert.equal(await readFile(path.join(root, 'notas.md'), 'utf8'), '# chau\n');
+    assert.equal((await call('PUT', '/api/files/content', { root, path: 'fantasma.txt', content: 'x' })).status, 404);
+
+    // renombrar
+    res = await call('POST', '/api/files/rename', { root, path: 'notas.md', name: 'leeme.md' });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).path, 'leeme.md');
+    assert.equal(existsSync(path.join(root, 'notas.md')), false);
+    assert.equal((await call('POST', '/api/files/rename', { root, path: 'leeme.md', name: 'docs' })).status, 409);
+    assert.equal((await call('POST', '/api/files/rename', { root, path: 'leeme.md', name: '../x' })).status, 400);
+
+    // subir (base64) con y sin overwrite
+    const data = Buffer.from('hola binario').toString('base64');
+    assert.equal((await call('POST', '/api/files/upload', { root, path: 'docs/subido.txt', data })).status, 201);
+    assert.equal(await readFile(path.join(root, 'docs', 'subido.txt'), 'utf8'), 'hola binario');
+    assert.equal((await call('POST', '/api/files/upload', { root, path: 'docs/subido.txt', data })).status, 409);
+    assert.equal((await call('POST', '/api/files/upload', { root, path: 'docs/subido.txt', data, overwrite: true })).status, 201);
+
+    // borrar archivo y carpeta recursiva; lo protegido y la raíz, no
+    assert.equal((await call('DELETE', '/api/files', { root, path: 'leeme.md' })).status, 200);
+    assert.equal((await call('DELETE', '/api/files', { root, path: 'docs' })).status, 200);
+    assert.equal(existsSync(path.join(root, 'docs')), false);
+    assert.equal((await call('DELETE', '/api/files', { root, path: '.tamnora' })).status, 403);
+    assert.equal((await call('DELETE', '/api/files', { root, path: '' })).status, 400);
   } finally {
     await instance.close();
   }

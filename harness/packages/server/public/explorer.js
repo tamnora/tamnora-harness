@@ -1,6 +1,6 @@
 import { restorePreviewMax } from './app.js';
 import { panels, setStatusText } from './chrome.js';
-import { $, api, button, clear, el, icon, state, storage } from './core.js';
+import { $, api, button, clear, el, icon, showConfirm, showPrompt, state, storage } from './core.js';
 import { highlight } from './markdown.js';
 
 /* --- explorer (right panel) ----------------------------------------------- */
@@ -79,10 +79,165 @@ export function treeRow(entry, parentPath) {
         await loadTreeDir(full, children);
       }
     });
+    row.appendChild(dirActionsButton(full, entry.name));
   } else {
-    row.addEventListener('click', () => openFilePreview(full, entry.name));
+    row.addEventListener('click', () => openFilePreview(full, entry.name, entry.size));
   }
   return li;
+}
+
+/** Botón `⋮` de una carpeta: crear/subir adentro, renombrar y borrar. */
+function dirActionsButton(full, name) {
+  const actions = el('button', 'tree-actions');
+  actions.type = 'button';
+  actions.title = 'acciones de la carpeta';
+  actions.setAttribute('aria-label', `acciones de ${name}`);
+  actions.appendChild(icon('dots-vertical', 15));
+  actions.addEventListener('click', (event) => {
+    event.stopPropagation();
+    showRowMenu(actions, [
+      { label: 'nuevo archivo aquí', onClick: () => createEntry(full, 'file') },
+      { label: 'nueva carpeta aquí', onClick: () => createEntry(full, 'dir') },
+      { label: 'subir aquí', onClick: () => pickUpload(full) },
+      { label: 'renombrar', onClick: () => renameEntry(full, name) },
+      { label: 'eliminar', danger: true, onClick: () => deleteEntry(full, name, true) },
+    ]);
+  });
+  return actions;
+}
+
+/* --- menu contextual de filas -------------------------------------------- */
+
+let rowMenuEl = null;
+
+function onRowMenuDocEvent(event) {
+  if (event.type === 'keydown' && event.key !== 'Escape') return;
+  if (event.type === 'click' && rowMenuEl?.contains(event.target)) return;
+  closeRowMenu();
+}
+
+export function closeRowMenu() {
+  if (!rowMenuEl) return;
+  rowMenuEl.remove();
+  rowMenuEl = null;
+  document.removeEventListener('click', onRowMenuDocEvent);
+  document.removeEventListener('keydown', onRowMenuDocEvent);
+}
+
+export function showRowMenu(anchor, items) {
+  closeRowMenu();
+  const menu = el('div', 'row-menu');
+  for (const item of items) {
+    const btn = button(item.label, () => {
+      closeRowMenu();
+      item.onClick();
+    }, item.danger ? 'row-menu-item danger' : 'row-menu-item');
+    menu.appendChild(btn);
+  }
+  document.body.appendChild(menu);
+  const rect = anchor.getBoundingClientRect();
+  const width = menu.offsetWidth;
+  menu.style.top = `${Math.min(rect.bottom + 4, window.innerHeight - menu.offsetHeight - 8)}px`;
+  menu.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))}px`;
+  rowMenuEl = menu;
+  // El click que abre el menu sigue propagandose: los listeners se enganchan
+  // recien cuando ese evento terminó.
+  setTimeout(() => {
+    document.addEventListener('click', onRowMenuDocEvent);
+    document.addEventListener('keydown', onRowMenuDocEvent);
+  }, 0);
+}
+
+/* --- CRUD de archivos ----------------------------------------------------- */
+
+export function rawFileUrl(relPath, { download = false } = {}) {
+  const params = new URLSearchParams({ root: state.cwd, path: relPath });
+  if (download) params.set('download', '1');
+  return `/api/files/raw?${params}`;
+}
+
+function fileApiError(error) {
+  setExplorerStatus(error.message, true);
+  return null;
+}
+
+export async function createEntry(dirPath, type) {
+  const label = type === 'dir' ? 'Nombre de la carpeta' : 'Nombre del archivo';
+  const name = await showPrompt(label, { title: type === 'dir' ? 'nueva carpeta' : 'nuevo archivo', placeholder: type === 'dir' ? 'docs' : 'notas.md' });
+  if (!name) return;
+  const data = await api('/api/files/create', {
+    method: 'POST',
+    body: { root: state.cwd, path: joinPath(dirPath, name), type },
+  }).catch(fileApiError);
+  if (!data) return;
+  setExplorerStatus(`creado ${data.path}`);
+  refreshExplorer();
+}
+
+export async function renameEntry(relPath, name) {
+  const next = await showPrompt('Nuevo nombre', { title: 'renombrar', value: name, confirmLabel: 'renombrar' });
+  if (!next || next === name) return;
+  const data = await api('/api/files/rename', {
+    method: 'POST',
+    body: { root: state.cwd, path: relPath, name: next },
+  }).catch(fileApiError);
+  if (!data) return;
+  setExplorerStatus(`renombrado a ${data.path}`);
+  refreshExplorerMode();
+  if (filePreviewState.current?.relPath === relPath) $('#file-modal').close();
+}
+
+export async function deleteEntry(relPath, name, isDir = false) {
+  const what = isDir ? 'la carpeta' : 'el archivo';
+  const ok = await showConfirm(
+    `Se va a eliminar ${what} «${name}»${isDir ? ' y todo su contenido' : ''}. Escribí «eliminar» para confirmar.`,
+    {
+      title: `eliminar ${isDir ? 'carpeta' : 'archivo'}`,
+      confirmLabel: 'eliminar',
+      danger: true,
+      confirmPhrase: 'eliminar',
+    }
+  );
+  if (!ok) return;
+  const data = await api('/api/files', { method: 'DELETE', body: { root: state.cwd, path: relPath } }).catch(fileApiError);
+  if (!data) return;
+  setExplorerStatus(`eliminado ${data.deleted}`);
+  if (filePreviewState.current?.relPath === relPath) $('#file-modal').close();
+  refreshExplorerMode();
+}
+
+/* subir archivos: el input vive en index.html; `uploadTarget` es la carpeta. */
+
+let uploadTarget = '';
+
+export function pickUpload(dirPath = '') {
+  uploadTarget = dirPath;
+  $('#files-upload-input').click();
+}
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(reader.error);
+    reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ''));
+    reader.readAsDataURL(file);
+  });
+}
+
+export async function uploadFiles(files, dirPath = uploadTarget) {
+  for (const file of files) {
+    const data = await fileToBase64(file).catch((error) => ({ error }));
+    if (data?.error) {
+      setExplorerStatus(`error leyendo ${file.name}`, true);
+      continue;
+    }
+    const done = await api('/api/files/upload', {
+      method: 'POST',
+      body: { root: state.cwd, path: joinPath(dirPath, file.name), data },
+    }).catch(fileApiError);
+    if (done) setExplorerStatus(`subido ${done.path}`);
+  }
+  refreshExplorer();
 }
 
 export async function refreshExplorer() {
@@ -153,7 +308,8 @@ export const filePreviewTools = setupPreviewTools({
 });
 
 export function filePreviewKind(name) {
-  if (/\.(html?|svg)$/i.test(name)) return 'frame';
+  if (/\.(png|jpe?g|gif|webp|avif|svg)$/i.test(name)) return 'image';
+  if (/\.(html?)$/i.test(name)) return 'frame';
   if (/\.(md|markdown)$/i.test(name)) return 'markdown';
   return null;
 }
@@ -188,17 +344,34 @@ export function renderCodeView(content, lang) {
   node.innerHTML = highlight(content, lang);
 }
 
-export async function openFilePreview(relPath, name) {
+/** Estado de los botones de acción del visor (`editable`: el archivo es texto). */
+function setFileActions(editable) {
+  $('#file-edit').hidden = !editable;
+  $('#file-save').hidden = true;
+  $('#file-download').hidden = false;
+  $('#file-rename').hidden = false;
+  $('#file-delete').hidden = false;
+}
+
+/** Las imágenes que además son texto (svg): se ven como imagen y se editan. */
+export function isEditableImage(name) {
+  return /\.svg$/i.test(String(name ?? ''));
+}
+
+export async function openFilePreview(relPath, name, size = 0) {
+  const kind = filePreviewKind(name);
+  if (kind === 'image' && !isEditableImage(name)) return openImagePreview(relPath, name, size, '');
   const params = new URLSearchParams({ root: state.cwd, path: relPath });
   const data = await api(`/api/files/content?${params}`).catch((error) => {
     setExplorerStatus(error.message, true);
     return null;
   });
   if (!data) return;
+  if (kind === 'image') return openImagePreview(relPath, name, size, data.content);
   const code = $('#file-code');
   const lang = filePreviewLang(name);
   filePreviewState.current = { relPath, name };
-  filePreviewState.kind = filePreviewKind(name);
+  filePreviewState.kind = kind;
   filePreviewState.lang = lang;
   filePreviewState.loaded = false;
   filePreviewState.open = false;
@@ -223,11 +396,112 @@ export async function openFilePreview(relPath, name) {
   $('#file-stage').hidden = true;
   $('#file-render').hidden = true;
   $('#file-render').innerHTML = '';
+  $('#file-image').hidden = true;
+  $('#file-editor').hidden = true;
   code.hidden = false;
+  setFileActions(true);
   filePreviewTools.setMax(false);
   filePreviewTools.applyDevice();
 
   modal.showModal();
+}
+
+/**
+ * Imagen del workspace: se sirve en crudo desde `/api/files/raw`, contenida y
+ * sin scrollbars. El preview de texto la rechazaba (binaria o "demasiado
+ * grande") y no habia forma de verla. El svg además es texto: queda editable y
+ * con su código a un click.
+ */
+export function openImagePreview(relPath, name, size = 0, content = '') {
+  const modal = $('#file-modal');
+  const img = $('#file-image');
+  const editable = isEditableImage(name);
+  filePreviewState.current = { relPath, name };
+  filePreviewState.kind = 'image';
+  filePreviewState.lang = editable ? filePreviewLang(name) : null;
+  filePreviewState.loaded = true;
+  filePreviewState.open = false;
+  filePreviewState.content = content;
+
+  $('#file-title').textContent = name;
+  $('#file-meta').textContent = `${size ? `${size} bytes · ` : ''}${editable ? 'svg' : 'imagen'}`;
+  img.src = rawFileUrl(relPath);
+  img.alt = name;
+  $('#file-code').classList.toggle('has-lang', Boolean(filePreviewState.lang));
+
+  const toggle = $('#file-preview-toggle');
+  toggle.hidden = !editable;
+  toggle.textContent = 'ver código';
+  $('#file-device').hidden = true;
+  $('#file-max').hidden = false;
+  $('#file-frame').src = 'about:blank';
+  $('#file-stage').hidden = true;
+  $('#file-render').hidden = true;
+  $('#file-render').innerHTML = '';
+  $('#file-editor').hidden = true;
+  $('#file-code').hidden = true;
+  img.hidden = false;
+  setFileActions(editable);
+  filePreviewTools.setMax(false);
+  filePreviewTools.applyDevice();
+  modal.showModal();
+}
+
+/* editar / guardar / descargar desde el visor */
+
+export function startFileEdit() {
+  const editor = $('#file-editor');
+  editor.value = filePreviewState.content ?? '';
+  $('#file-code').hidden = true;
+  $('#file-image').hidden = true;
+  editor.hidden = false;
+  $('#file-edit').hidden = true;
+  $('#file-save').hidden = false;
+  editor.focus();
+}
+
+export function cancelFileEdit() {
+  const isImage = filePreviewState.kind === 'image';
+  $('#file-editor').hidden = true;
+  $('#file-image').hidden = !isImage;
+  $('#file-code').hidden = isImage;
+  $('#file-edit').hidden = false;
+  $('#file-save').hidden = true;
+}
+
+export async function saveFileEdit() {
+  const current = filePreviewState.current;
+  if (!current) return;
+  const content = $('#file-editor').value;
+  const data = await api('/api/files/content', {
+    method: 'PUT',
+    body: { root: state.cwd, path: current.relPath, content },
+  }).catch(fileApiError);
+  if (!data) return;
+  filePreviewState.content = content;
+  renderCodeView(content, filePreviewState.lang);
+  if (filePreviewState.kind === 'image') $('#file-image').src = rawFileUrl(current.relPath);
+  cancelFileEdit();
+  setExplorerStatus(`guardado ${data.path} (${data.size} bytes)`);
+  refreshExplorer();
+}
+
+export function downloadFile() {
+  const current = filePreviewState.current;
+  if (!current) return;
+  window.open(rawFileUrl(current.relPath, { download: true }), '_blank');
+}
+
+export function renameCurrentFile() {
+  const current = filePreviewState.current;
+  if (!current) return;
+  renameEntry(current.relPath, current.name);
+}
+
+export function deleteCurrentFile() {
+  const current = filePreviewState.current;
+  if (!current) return;
+  deleteEntry(current.relPath, current.name, false);
 }
 
 /* --- explorer panes: estructura / preview / procs ------------------------- */

@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import {
   basename,
   formatDuration,
-  imageName,
+  imageRef,
+  imageSrc,
   isFailedToolText,
   isReadOnlyTool,
+  mdImageOpts,
   parseToolArgs,
   previewText,
   shortText,
@@ -59,12 +61,35 @@ test('isFailedToolText detecta errores y permisos denegados', () => {
   assert.ok(!isFailedToolText(undefined));
 });
 
-test('imageName sale del meta (captura o imagen generada) o del texto del resultado', () => {
-  assert.equal(imageName({ meta: { screenshot: { name: 'a.png' } } }, ''), 'a.png');
-  assert.equal(imageName({ meta: { image: { name: 'gen-1-abc.jpg' } } }, ''), 'gen-1-abc.jpg');
-  assert.equal(imageName({}, 'guardado en capturas/abc-123.png'), 'abc-123.png');
-  assert.equal(imageName({}, 'Imagen generada → capturas/gen-9-x.webp (10 KB)'), 'gen-9-x.webp');
-  assert.equal(imageName({}, 'sin captura'), null);
+test('imageRef sale del meta (captura o imagen generada) o del texto del resultado', () => {
+  assert.deepEqual(imageRef({ meta: { screenshot: { name: 'a.png' } } }, ''), { name: 'a.png' });
+  assert.deepEqual(imageRef({ meta: { image: { name: 'gen-1-abc.jpg' } } }, ''), { name: 'gen-1-abc.jpg' });
+  assert.deepEqual(imageRef({ meta: { screenshot: { name: 'a.png', path: 'shots/a.png' } } }, ''), {
+    path: 'shots/a.png',
+  });
+  assert.deepEqual(imageRef({}, 'guardado en capturas/abc-123.png'), { name: 'abc-123.png' });
+  assert.deepEqual(imageRef({}, 'Imagen generada → capturas/gen-9-x.webp (10 KB)'), { name: 'gen-9-x.webp' });
+  // Screenshot guardado en el workspace: la ruta va despues de la flecha.
+  assert.deepEqual(imageRef({}, 'Captura de https://x → captura-desktop.png (1280x720, 392 KB)'), {
+    path: 'captura-desktop.png',
+  });
+  assert.equal(imageRef({}, 'sin captura'), null);
+});
+
+test('imageSrc resuelve a la casa o al workspace segun la referencia', () => {
+  assert.equal(imageSrc({ name: 'a.png' }, '/w'), '/api/screenshots/a.png');
+  assert.equal(
+    imageSrc({ path: 'shots/a.png' }, 'C:/work'),
+    `/api/files/raw?${new URLSearchParams({ root: 'C:/work', path: 'shots/a.png' })}`
+  );
+  assert.equal(imageSrc(null, '/w'), null);
+});
+
+test('mdImageOpts arma rawBase con el cwd y un prefijo opcional', () => {
+  assert.deepEqual(mdImageOpts(''), { rawBase: '', imagePrefix: '' });
+  const opts = mdImageOpts('C:/work', 'docs');
+  assert.equal(opts.rawBase, `/api/files/raw?root=${encodeURIComponent('C:/work')}&path=`);
+  assert.equal(opts.imagePrefix, 'docs');
 });
 
 test('previewText trunca por lineas y por caracteres', () => {

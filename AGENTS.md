@@ -145,7 +145,7 @@ workspace no puede apuntar afuera) y permisos:
 | `bash` | comando en el root del workspace (timeout, cap de output) |
 | `fetch_url` | GET http(s) y devuelve el contenido (HTML→texto); bloquea hosts privados **y revalida en cada redirect** (IPv4/IPv6, CGNAT); `raw` para el cuerpo crudo |
 | `speak` | pedir leer un texto en voz alta (resumen en audio): la consola lo reproduce y Telegram lo manda como nota de voz (`allow`) |
-| `screenshot` | captura PNG de una URL con el navegador headless (ejecuta JS), con guarda de host también en redirects; devuelve tambien los errores de consola (`allow`) |
+| `screenshot` | captura PNG de una URL con el navegador headless (ejecuta JS), con guarda de host también en redirects; con `name` la guarda además en el workspace con ese nombre; devuelve tambien los errores de consola (`allow`) |
 | `console_errors` | abre una URL con el navegador headless (con guarda de host) y devuelve los mensajes/errores de consola (`allow`) |
 | `preview_url` | pedir abrir una URL en el panel de vista previa de la consola (entrega por cliente, como `speak`; `allow`) |
 | `ask_user` | pedir al usuario un **formulario** interactivo (preguntas con `text`/`textarea`/`select`/`confirm`); la consola lo renderiza y el submit devuelve las respuestas al modelo (`allow`) |
@@ -265,8 +265,11 @@ no ejecuta JS; esto cubre las webs con JavaScript.
 
 - `screenshot` guarda el PNG en la casa (`screenshots/`), devuelve los errores de
   consola vistos al cargar y adjunta `meta.screenshot` (`name`, `url`, `width`,
-  `height`). La consola lo muestra inline (`GET /api/screenshots/:name`) y Telegram
-  lo manda como foto (`sendPhoto`).
+  `height`). Con el parámetro `name` lo guarda además **en el workspace** con ese
+  nombre (`meta.screenshot.path`), para que quede en la carpeta del proyecto.
+  La consola lo muestra inline (`GET /api/screenshots/:name` o
+  `GET /api/files/raw` si vive en el workspace) y Telegram lo manda como foto
+  (`sendPhoto`).
 - `console_errors` recolecta `Runtime.consoleAPICalled`, `Runtime.exceptionThrown`
   y `Log.entryAdded` (nivel error/warning) y los devuelve como texto.
 - Un executor puede devolver `{ content, meta }`: `normalizeToolOutput`
@@ -355,7 +358,8 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
 | `GET /api/hooks`, `GET /api/plugins` | hooks y plugins locales cargados (solo lectura) |
 | `GET /api/search?q=` | busca en titulos de sesion y contenido de mensajes (para la command palette) |
 | `GET /api/folders` / `POST /api/folders` | navegador y creacion de carpetas (solo loopback) |
-| `GET /api/files`, `GET /api/files/content` | explorador de archivos del workspace (solo lectura) |
+| `GET /api/files`, `GET /api/files/content`, `GET /api/files/raw` | explorador del workspace: listado, preview de texto y archivo en crudo (imágenes y svg inline, con CSP propia; `download=1` para bajar cualquier tipo) |
+| `POST /api/files/create`, `PUT /api/files/content`, `POST /api/files/rename`, `DELETE /api/files`, `POST /api/files/upload` | CRUD del explorador: crear, editar, renombrar, eliminar y subir (base64); confinado al workspace, protege `.git`/`.tamnora` (solo loopback) |
 | `POST /api/files/preview` | prepara la vista previa de un archivo (arranca el dev server si hace falta; solo loopback) |
 | `GET /api/screenshots/:name` | captura PNG del tool `screenshot` (vive en la casa, no en el workspace) |
 | `GET /api/git/status`, `GET /api/git/diff?path=&staged=` | estado del arbol git y diff por archivo (solo loopback, solo lectura) |
@@ -421,10 +425,24 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
   puerto está activo y `/portkill <puerto>` mata el proceso que escucha en él.
   `/serverreload` reinicia el servidor (la consola espera y se recarga sola) y
   `/bridgereload` abre o reinicia el puente remoto de tailscale.
+- **Administración de archivos** (panel *estructura*): toolbar para **crear
+  archivo/carpeta y subir**, menú `⋮` por carpeta (crear/subir adentro,
+  renombrar, eliminar) y en el visor **editar/guardar, descargar, renombrar y
+  eliminar**. Eliminar exige **escribir la palabra «eliminar»** para habilitar el
+  botón (`showConfirm` con `confirmPhrase`; los nombres van con `showPrompt`).
+  Las imágenes (incluido el svg, que además queda **editable** con su código a un
+  click) se ven inline y contenidas (`GET /api/files/raw`); el resto solo se baja
+  (`download=1`). Eliminar carpetas es recursivo, y el server protege
+  `.git`/`.tamnora` y la raíz.
 - **Markdown y scroll**: `public/markdown.js` renderiza **tablas** (`|`, con
   alineación y escape de celdas) e **imágenes inline** (`![alt](url)`: solo
-  http(s), `data:image/...` y rutas propias `/api/screenshots/:name` o
-  `capturas/<nombre>`; todo lo demás queda como texto) además del resto del Markdown;
+  http(s), `data:image/...` y rutas propias `/api/screenshots/:name`,
+  `capturas/<nombre>` (alias de la casa) y rutas relativas del workspace, que se
+  sirven por `/api/files/raw` con el `cwd` de la sesión; todo lo demás queda como
+  texto) además del resto del Markdown. Un **span de código que sea un archivo de
+  imagen** (`captura-desktop.png`) se muestra como miniatura automática, con
+  fallback a `<code>` si el archivo no existe (`enhanceImages`/`setMarkdown`, con
+  `mdImageOpts(cwd)` en los callers);
   los paneles de chat muestran **saltos de scroll** flotantes (`#scroll-nav`,
   `scheduleScrollNav` con `requestAnimationFrame`) cuando hay contenido para
   desplazar.

@@ -117,11 +117,13 @@ export function icon(name, size = 16, className = '') {
 
 /**
  * Confirmacion accesible (reemplaza `window.confirm`): `<dialog>` modal con
- * Escape, foco inicial en cancelar y respuesta booleana.
+ * Escape, foco inicial en cancelar y respuesta booleana. Con `confirmPhrase`
+ * hay que escribir esa palabra para habilitar el boton de confirmar (acciones
+ * destructivas).
  */
 export function showConfirm(
   message,
-  { title = 'Confirmar', confirmLabel = 'aceptar', cancelLabel = 'cancelar', danger = false } = {}
+  { title = 'Confirmar', confirmLabel = 'aceptar', cancelLabel = 'cancelar', danger = false, confirmPhrase = '' } = {}
 ) {
   return new Promise((resolve) => {
     const dialog = document.createElement('dialog');
@@ -129,9 +131,27 @@ export function showConfirm(
     dialog.setAttribute('aria-label', title);
     const card = el('div', 'modal-card');
     card.append(el('h3', '', title), el('p', 'confirm-text', message));
+    const ok = button(confirmLabel, () => dialog.close('confirm'), danger ? 'btn danger' : 'btn primary');
+    let input = null;
+    if (confirmPhrase) {
+      input = el('input', 'prompt-input');
+      input.type = 'text';
+      input.placeholder = confirmPhrase;
+      input.autocomplete = 'off';
+      input.spellcheck = false;
+      input.setAttribute('aria-label', `Escribí “${confirmPhrase}” para confirmar`);
+      const matches = () => input.value.trim().toLowerCase() === confirmPhrase.toLowerCase();
+      input.addEventListener('input', () => {
+        ok.disabled = !matches();
+      });
+      input.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && matches()) dialog.close('confirm');
+      });
+      card.append(input);
+    }
+    ok.disabled = Boolean(confirmPhrase);
     const actions = el('div', 'confirm-actions');
     const cancel = button(cancelLabel, () => dialog.close('cancel'), 'btn');
-    const ok = button(confirmLabel, () => dialog.close('confirm'), danger ? 'btn danger' : 'btn primary');
     actions.append(cancel, ok);
     card.append(actions);
     dialog.append(card);
@@ -141,7 +161,51 @@ export function showConfirm(
     });
     document.body.append(dialog);
     dialog.showModal();
-    cancel.focus();
+    (input ?? cancel).focus();
+  });
+}
+
+/**
+ * Prompt accesible (reemplaza `window.prompt`): `<dialog>` con input, Escape,
+ * Enter para aceptar y respuesta con el texto (null si se cancela).
+ */
+export function showPrompt(
+  label,
+  { title = 'Ingresar un valor', value = '', confirmLabel = 'aceptar', cancelLabel = 'cancelar', placeholder = '' } = {}
+) {
+  return new Promise((resolve) => {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'modal confirm-modal';
+    dialog.setAttribute('aria-label', title);
+    const card = el('div', 'modal-card');
+    card.append(el('h3', '', title), el('p', 'confirm-text', label));
+    const input = el('input', 'prompt-input');
+    input.type = 'text';
+    input.value = value;
+    input.placeholder = placeholder;
+    input.setAttribute('aria-label', label);
+    input.spellcheck = false;
+    card.append(input);
+    const actions = el('div', 'confirm-actions');
+    const cancel = button(cancelLabel, () => dialog.close('cancel'), 'btn');
+    const ok = button(confirmLabel, () => dialog.close('confirm'), 'btn primary');
+    actions.append(cancel, ok);
+    card.append(actions);
+    dialog.append(card);
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        dialog.close('confirm');
+      }
+    });
+    dialog.addEventListener('close', () => {
+      resolve(dialog.returnValue === 'confirm' ? input.value.trim() : null);
+      dialog.remove();
+    });
+    document.body.append(dialog);
+    dialog.showModal();
+    input.focus();
+    input.select();
   });
 }
 

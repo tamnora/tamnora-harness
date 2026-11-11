@@ -88,10 +88,14 @@ import {
   toast,
 } from './commands.js';
 import { $, api, scrollBehavior, setCsrfToken, state, storage } from './core.js';
+import { mdImageOpts } from './chatFormat.js';
 import {
   PREVIEW_DEVICE_KEY,
   PREVIEW_URL_KEY,
   applyTreeFilter,
+  createEntry,
+  deleteCurrentFile,
+  downloadFile,
   loadProcChips,
   explorerFilter,
   explorerMode,
@@ -102,19 +106,25 @@ import {
   gitModalEl,
   loadPreview,
   openRemoteTunnel,
+  pickUpload,
   previewFrame,
   previewTools,
   previewUrlInput,
   refreshExplorerMode,
+  renameCurrentFile,
+  renderCodeView,
   renderGitList,
+  saveFileEdit,
   setExplorerMode,
   setExplorerOpen,
   setExplorerStatus,
   setPreviewStatus,
   setTunnelUi,
+  startFileEdit,
   syncPreviewTunnel,
+  uploadFiles,
 } from './explorer.js';
-import { renderMarkdown } from './markdown.js';
+import { setMarkdown } from './markdown.js';
 import { wireModelPicker } from './models.js';
 import { restoreTabs, startNewSession } from './sessions.js';
 import {
@@ -699,6 +709,21 @@ $('#file-preview-toggle')?.addEventListener('click', async () => {
   if (!current) return;
 
   filePreviewState.open = !filePreviewState.open;
+
+  // La imagen es la vista principal; el toggle alterna con su código (svg).
+  if (filePreviewState.kind === 'image') {
+    const showCode = filePreviewState.open;
+    toggle.textContent = showCode ? 'vista previa' : 'ver código';
+    $('#file-image').hidden = showCode;
+    code.hidden = !showCode;
+    stage.hidden = true;
+    render.hidden = true;
+    device.hidden = true;
+    maxButton.hidden = false;
+    if (showCode) renderCodeView(filePreviewState.content, filePreviewState.lang);
+    return;
+  }
+
   const off = () => {
     toggle.textContent = 'vista previa';
     code.hidden = false;
@@ -711,7 +736,9 @@ $('#file-preview-toggle')?.addEventListener('click', async () => {
   if (!filePreviewState.open) return off();
 
   if (filePreviewState.kind === 'markdown') {
-    render.innerHTML = renderMarkdown(filePreviewState.content);
+    // Las imagenes relativas del .md se resuelven contra su carpeta.
+    const dir = String(current.relPath ?? '').split('/').slice(0, -1).join('/');
+    setMarkdown(render, filePreviewState.content, mdImageOpts(state.cwd, dir));
     code.hidden = true;
     stage.hidden = true;
     render.hidden = false;
@@ -791,6 +818,18 @@ $('#explorer-handle')?.addEventListener('click', () => setExplorerOpen(true));
 $('#explorer-close').addEventListener('click', () => setExplorerOpen(false));
 $('#explorer-refresh').addEventListener('click', refreshExplorerMode);
 explorerFilter.addEventListener('input', applyTreeFilter);
+$('#files-new-file').addEventListener('click', () => createEntry('', 'file'));
+$('#files-new-dir').addEventListener('click', () => createEntry('', 'dir'));
+$('#files-upload').addEventListener('click', () => pickUpload(''));
+$('#files-upload-input').addEventListener('change', (event) => {
+  uploadFiles([...event.target.files]);
+  event.target.value = '';
+});
+$('#file-edit').addEventListener('click', startFileEdit);
+$('#file-save').addEventListener('click', saveFileEdit);
+$('#file-download').addEventListener('click', downloadFile);
+$('#file-rename').addEventListener('click', renameCurrentFile);
+$('#file-delete').addEventListener('click', deleteCurrentFile);
 $('#file-close').addEventListener('click', () => $('#file-modal').close());
 $('#file-modal').addEventListener('click', (event) => {
   if (event.target === $('#file-modal')) $('#file-modal').close();

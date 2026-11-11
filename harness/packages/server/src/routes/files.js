@@ -6,7 +6,51 @@ import { staticServerChip, screenshotsDir } from '../lib/core.js';
 import { isInside, localOk, requireLocal, resolveDirOr400 } from '../lib/workspace.js';
 
 const MAX_PREVIEW = 200 * 1024;
+const MAX_UPLOAD = 25 * 1024 * 1024;
 const IGNORED = new Set(['node_modules', '.git', '.tamnora', '.playwright-mcp', 'dist', '.cache']);
+// Segmentos que la consola no crea, renombra ni borra: el repo y el estado del harness.
+const PROTECTED = new Set(['.git', '.tamnora']);
+const IMAGE_MIME = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  avif: 'image/avif',
+  // El svg inline lleva CSP propia (ver /api/files/raw): un SVG servido como
+  // documento podria ejecutar scripts en el origen del server.
+  svg: 'image/svg+xml',
+};
+const DOWNLOAD_MIME = {
+  ...IMAGE_MIME,
+  svg: 'image/svg+xml',
+  txt: 'text/plain; charset=utf-8',
+  md: 'text/plain; charset=utf-8',
+  json: 'application/json',
+  html: 'text/html; charset=utf-8',
+  htm: 'text/html; charset=utf-8',
+  css: 'text/css; charset=utf-8',
+  js: 'text/javascript; charset=utf-8',
+  mjs: 'text/javascript; charset=utf-8',
+  pdf: 'application/pdf',
+  mp3: 'audio/mpeg',
+  mp4: 'video/mp4',
+  zip: 'application/zip',
+};
+
+/** Relativa valida para crear/renombrar/subir: sin NUL ni segmentos `.`/`..`/vacios. */
+function validRel(rel) {
+  const text = String(rel ?? '');
+  if (!text || text.includes('\0')) return false;
+  return text.split(/[\\/]/).every((seg) => seg && seg !== '.' && seg !== '..');
+}
+
+/** Ninguna mutacion toca el repo (.git) ni el estado del harness (.tamnora). */
+function isProtected(rel) {
+  return String(rel ?? '')
+    .split(/[\\/]/)
+    .some((seg) => PROTECTED.has(seg.toLowerCase()));
+}
 
 /** Resolve `?root` + `?path` into a confined filesystem target, or send an error. */
 function resolveTarget(req, res, query, fallback, { allowAnyRoot }) {
@@ -28,6 +72,23 @@ function resolveTarget(req, res, query, fallback, { allowAnyRoot }) {
 }
 
 const toPosix = (value) => value.split(path.sep).join('/');
+
+/** `root` + `path` de un body de mutacion, confinados al workspace. */
+function resolveBodyTarget(res, body, fallback) {
+  const root = resolveDirOr400(res, body?.root, fallback);
+  if (!root) return null;
+  const rel = String(body?.path ?? '').replace(/^[/\\]+/, '');
+  if (!validRel(rel)) {
+    sendError(res, 400, 'Ruta inválida.');
+    return null;
+  }
+  const target = path.resolve(root, rel);
+  if (!isInside(root, target)) {
+    sendError(res, 400, 'La ruta queda fuera del workspace.');
+    return null;
+  }
+  return { root, rel, target };
+}
 
 export function registerFiles(route, ctx) {
   route('GET', '/api/files', ({ req, res, query }) => {
@@ -143,6 +204,149 @@ export function registerFiles(route, ctx) {
       url: `http://127.0.0.1:${proc.port}/${toPosix(path.relative(root, target))}`,
       port: proc.port,
     });
+  });
+
+  // Archivo del workspace en crudo: inline si es imagen (para el chat), con
+  // `download=1` como descarga para cualquier tipo (incluye svg/html, que como
+  // documento renderizarian con el origen del server).
+  route('GET', '/api/files/raw', ({ req, res, query }) => {
+    const local = localOk(req);
+    if (!local && !ctx.authEnabled) {
+      return sendError(res, 403, 'Los archivos solo están disponibles en conexiones locales.');
+    }
+    const resolved = resolveTarget(req, res, query, ctx.cwd, { allowAnyRoot: local });
+    if (!resolved) return;
+
+    let info;
+    try {
+      info = fs.statSync(resolved.target);
+    } catch {
+      return sendError(res, 404, 'El archivo no existe.');
+    }
+    if (!info.isFile()) return sendError(res, 400, 'No es un archivo.');
+
+    const ext = path.extname(resolved.target).slice(1).toLowerCase();
+    const download = query.get('download') === '1';
+    const inlineImage = IMAGE_MIME[ext];
+    if (!inlineImage && !download) {
+      return sendError(res, 415, 'Solo las imágenes se sirven en línea; pedí el archivo con download=1.');
+    }
+    const mime = DOWNLOAD_MIME[ext] ?? 'application/octet-stream';
+    const headers = { 'Content-Type': mime, 'Content-Length': info.size, 'Cache-Control': 'no-store' };
+    if (ext === 'svg') {
+      // Un SVG abierto como documento puede llevar scripts: este CSP lo deja
+      // inerte (además, como <img> nunca ejecuta scripts).
+      headers['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+    }
+    if (!inlineImage || download) {
+      const fallback = path.basename(resolved.target).replace(/["\\\r\n]/g, '_');
+      headers['Content-Disposition'] = `attachment; filename="${fallback}"`;
+    }
+    res.writeHead(200, headers);
+    if (req.method === 'HEAD') {
+      res.end();
+      return;
+    }
+    fs.createReadStream(resolved.target).pipe(res);
+  });
+
+  route('POST', '/api/files/create', async ({ req, res }) => {
+    if (!requireLocal(req, res, 'Crear archivos solo está disponible en conexiones locales.')) return;
+    const body = await readJson(req);
+    const resolved = resolveBodyTarget(res, body, ctx.cwd);
+    if (!resolved) return;
+    if (isProtected(resolved.rel)) return sendError(res, 403, 'No se puede crear nada dentro de .git o .tamnora.');
+    if (fs.existsSync(resolved.target)) return sendError(res, 409, 'Ya existe un archivo o carpeta con ese nombre.');
+    try {
+      if (body.type === 'dir') await fsp.mkdir(resolved.target, { recursive: true });
+      else await fsp.writeFile(resolved.target, String(body.content ?? ''), 'utf8');
+    } catch (error) {
+      return sendError(res, 400, error.message);
+    }
+    sendJson(res, 201, { path: toPosix(resolved.rel), type: body.type === 'dir' ? 'dir' : 'file' });
+  });
+
+  route('PUT', '/api/files/content', async ({ req, res }) => {
+    if (!requireLocal(req, res, 'Editar archivos solo está disponible en conexiones locales.')) return;
+    const body = await readJson(req);
+    const resolved = resolveBodyTarget(res, body, ctx.cwd);
+    if (!resolved) return;
+    if (isProtected(resolved.rel)) return sendError(res, 403, 'No se puede editar dentro de .git o .tamnora.');
+    let stat;
+    try {
+      stat = fs.statSync(resolved.target);
+    } catch {
+      return sendError(res, 404, 'El archivo no existe.');
+    }
+    if (!stat.isFile()) return sendError(res, 400, 'No es un archivo.');
+    const content = String(body.content ?? '');
+    try {
+      await fsp.writeFile(resolved.target, content, 'utf8');
+    } catch (error) {
+      return sendError(res, 500, error.message);
+    }
+    sendJson(res, 200, { path: toPosix(resolved.rel), size: Buffer.byteLength(content) });
+  });
+
+  route('POST', '/api/files/rename', async ({ req, res }) => {
+    if (!requireLocal(req, res, 'Renombrar archivos solo está disponible en conexiones locales.')) return;
+    const body = await readJson(req);
+    const resolved = resolveBodyTarget(res, body, ctx.cwd);
+    if (!resolved) return;
+    const name = String(body.name ?? '');
+    if (!validRel(name) || /[/\\]/.test(name)) return sendError(res, 400, 'Nombre inválido.');
+    const relDest = path.join(path.dirname(resolved.rel), name);
+    if (isProtected(resolved.rel) || isProtected(relDest)) {
+      return sendError(res, 403, 'No se puede renombrar .git o .tamnora.');
+    }
+    const dest = path.join(path.dirname(resolved.target), name);
+    if (!isInside(resolved.root, dest)) return sendError(res, 400, 'La ruta queda fuera del workspace.');
+    if (!fs.existsSync(resolved.target)) return sendError(res, 404, 'El archivo no existe.');
+    if (fs.existsSync(dest)) return sendError(res, 409, 'Ya existe algo con ese nombre.');
+    try {
+      await fsp.rename(resolved.target, dest);
+    } catch (error) {
+      return sendError(res, 500, error.message);
+    }
+    sendJson(res, 200, { path: toPosix(relDest) });
+  });
+
+  route('DELETE', '/api/files', async ({ req, res }) => {
+    if (!requireLocal(req, res, 'Borrar archivos solo está disponible en conexiones locales.')) return;
+    const body = await readJson(req);
+    const resolved = resolveBodyTarget(res, body, ctx.cwd);
+    if (!resolved) return;
+    if (isProtected(resolved.rel)) return sendError(res, 403, 'No se puede borrar .git o .tamnora.');
+    if (!fs.existsSync(resolved.target)) return sendError(res, 404, 'El archivo no existe.');
+    try {
+      await fsp.rm(resolved.target, { recursive: true });
+    } catch (error) {
+      return sendError(res, 500, error.message);
+    }
+    sendJson(res, 200, { deleted: toPosix(resolved.rel) });
+  });
+
+  route('POST', '/api/files/upload', async ({ req, res }) => {
+    if (!requireLocal(req, res, 'Subir archivos solo está disponible en conexiones locales.')) return;
+    const body = await readJson(req, { limit: MAX_UPLOAD * 2 });
+    const resolved = resolveBodyTarget(res, body, ctx.cwd);
+    if (!resolved) return;
+    if (isProtected(resolved.rel)) return sendError(res, 403, 'No se puede subir nada dentro de .git o .tamnora.');
+    const data = String(body.data ?? '');
+    if (!data || !/^[a-z0-9+/=\s]+$/i.test(data)) return sendError(res, 400, 'Falta "data" (archivo en base64).');
+    if (Math.floor((data.length * 3) / 4) > MAX_UPLOAD) {
+      return sendError(res, 413, `Archivo demasiado grande (máximo ${MAX_UPLOAD} bytes).`);
+    }
+    if (fs.existsSync(resolved.target) && !body.overwrite) {
+      return sendError(res, 409, 'Ya existe un archivo con ese nombre.');
+    }
+    const buffer = Buffer.from(data, 'base64');
+    try {
+      await fsp.writeFile(resolved.target, buffer);
+    } catch (error) {
+      return sendError(res, 500, error.message);
+    }
+    sendJson(res, 201, { path: toPosix(resolved.rel), size: buffer.length });
   });
 
   // Imagenes de la casa: capturas del tool `screenshot` e imagenes generadas

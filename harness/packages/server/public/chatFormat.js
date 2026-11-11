@@ -65,6 +65,9 @@ export function toolSummary(name, args) {
     case 'generate_image':
       return shortText(a.prompt, 90);
     case 'screenshot':
+      return a.name
+        ? `${shortText(a.url, 60)} → ${shortText(a.name, 28)}`
+        : shortText(a.url, 90);
     case 'console_errors':
     case 'preview_url':
       return shortText(a.url, 90);
@@ -100,15 +103,41 @@ export function isFailedToolText(text) {
 }
 
 /**
- * Nombre de archivo de una imagen del tool (`screenshot` o `generate_image`),
- * del meta o del texto del resultado. Las imagenes viven en la casa y se sirven
- * por `/api/screenshots/:name`.
+ * Referencia de una imagen del tool (`screenshot` o `generate_image`), del meta
+ * o del texto del resultado (replay desde SQLite, donde no hay meta). `name`
+ * vive en la casa (se sirve por `/api/screenshots/:name`); `path` es relativa al
+ * workspace (se sirve por `/api/files/raw`).
  */
-export function imageName(data, text) {
-  const fromMeta = data?.meta?.image?.name ?? data?.meta?.screenshot?.name;
-  if (fromMeta) return String(fromMeta);
-  const match = /capturas\/([a-z0-9][a-z0-9-]*\.(?:png|jpe?g|webp|gif))/i.exec(String(text ?? ''));
-  return match ? match[1] : null;
+export function imageRef(data, text) {
+  const shot = data?.meta?.screenshot;
+  if (shot?.path) return { path: String(shot.path) };
+  const homeName = data?.meta?.image?.name ?? shot?.name;
+  if (homeName) return { name: String(homeName) };
+  const source = String(text ?? '');
+  const home = /capturas\/([a-z0-9][a-z0-9-]*\.(?:png|jpe?g|webp|gif))/i.exec(source);
+  if (home) return { name: home[1] };
+  const rel = /→\s*([^\s()]+\.(?:png|jpe?g|webp|gif))/i.exec(source);
+  if (rel && !/capturas\//i.test(rel[1])) return { path: rel[1] };
+  return null;
+}
+
+/** URL que sirve la imagen referenciada (`root` = workspace de la sesion). */
+export function imageSrc(ref, root) {
+  if (!ref) return null;
+  if (ref.path) return `/api/files/raw?${new URLSearchParams({ root: root ?? '', path: ref.path })}`;
+  return `/api/screenshots/${encodeURIComponent(ref.name)}`;
+}
+
+/**
+ * Opciones de imagenes para `renderMarkdown`: `rawBase` sirve las rutas
+ * relativas del workspace desde `/api/files/raw` (con el `cwd` de la sesion) y
+ * `imagePrefix` las resuelve relativas a un subdirectorio (preview de un .md).
+ */
+export function mdImageOpts(cwd, imagePrefix = '') {
+  return {
+    rawBase: cwd ? `/api/files/raw?root=${encodeURIComponent(cwd)}&path=` : '',
+    imagePrefix,
+  };
 }
 
 export function previewText(value, maxLines = 24, maxChars = 4000) {

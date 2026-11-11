@@ -16,9 +16,11 @@ export {
   READ_ONLY_TOOLS,
   basename,
   formatDuration,
-  imageName,
+  imageRef,
+  imageSrc,
   isFailedToolText,
   isReadOnlyTool,
+  mdImageOpts,
   parseToolArgs,
   previewText,
   toolSummary,
@@ -29,6 +31,7 @@ import {
   basename,
   formatDuration,
   isFailedToolText,
+  mdImageOpts,
   parseToolArgs,
   previewText,
   userImages,
@@ -37,7 +40,7 @@ import {
 
 import { $, api, button, clear, el, icon, openStream, showConfirm, state, storage, streamPost } from './core.js';
 import { isLocalHost, loadPreview, localPortOf, openRemoteTunnel, setExplorerMode } from './explorer.js';
-import { renderMarkdown } from './markdown.js';
+import { setMarkdown } from './markdown.js';
 import { followRun } from './runStream.js';
 import {
   closeTab,
@@ -391,7 +394,7 @@ export function setActivity(message, kind) {
 
 export function setText(message, text) {
   const value = String(text ?? '');
-  if (message.role === 'assistant') message.textEl.innerHTML = renderMarkdown(value);
+  if (message.role === 'assistant') setMarkdown(message.textEl, value, mdImageOpts(state.cwd));
   else message.textEl.textContent = value;
   scrollMessages(paneOf(message));
 }
@@ -720,7 +723,7 @@ export function handleAgentEvent(event, data, turn) {
   if (!agent) return false;
   if (event === 'text') {
     agent.sawText = true;
-    agent.textEl.innerHTML = renderMarkdown(data.full);
+    setMarkdown(agent.textEl, data.full, mdImageOpts(state.cwd));
     scrollMessages(paneOf(agent.message));
   } else if (event === 'reasoning') {
     agent.reasoning.hidden = false;

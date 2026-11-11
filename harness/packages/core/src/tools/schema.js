@@ -156,7 +156,7 @@ export const TOOL_DEFINITIONS = [
     function: {
       name: 'screenshot',
       description:
-        'Take a screenshot of a web page with a headless browser (renders JavaScript). Use it to show the user a preview of a page (e.g. a local dev server like http://127.0.0.1:5173) or to inspect it visually. Returns the console errors seen while loading.',
+        'Take a screenshot of a web page with a headless browser (renders JavaScript). Use it to show the user a preview of a page (e.g. a local dev server like http://127.0.0.1:5173) or to inspect it visually. Returns the console errors seen while loading. The screenshot is shown inline in the chat; pass "name" to also save it in the workspace with a friendly filename.',
       parameters: {
         type: 'object',
         properties: {
@@ -164,6 +164,10 @@ export const TOOL_DEFINITIONS = [
           fullPage: { type: 'boolean', description: 'Capture the full scrollable page (default: viewport)' },
           width: { type: 'integer', description: 'Viewport width in px (default 1280)' },
           height: { type: 'integer', description: 'Viewport height in px (default 720)' },
+          name: {
+            type: 'string',
+            description: 'Optional filename (e.g. "captura-desktop.png") to save the capture in the workspace instead of only showing it in the chat',
+          },
         },
         required: ['url'],
       },

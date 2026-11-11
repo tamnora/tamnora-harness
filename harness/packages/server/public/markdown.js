@@ -109,21 +109,55 @@ export function highlight(code, lang) {
   return highlightCode(code, language);
 }
 
+const IMAGE_FILE_RE = /^[^\s()]+\.(png|jpe?g|gif|webp|avif|svg)$/i;
+const HOME_IMAGE_RE = /^capturas\/([a-z0-9][a-z0-9-]*\.(?:png|jpe?g|webp|gif))$/i;
+
+/** Ruta relativa de imagen del workspace (sin `..`, sin absolutos ni backslashes). */
+export function isWorkspaceImage(value) {
+  const text = String(value ?? '').trim();
+  if (!IMAGE_FILE_RE.test(text)) return false;
+  return !text.includes('..') && !text.startsWith('/') && !text.includes('\\');
+}
+
+function joinPrefix(prefix, value) {
+  const head = String(prefix ?? '').replace(/\/+$/, '');
+  return head ? `${head}/${value}` : value;
+}
+
 /**
  * Fuentes de imagen seguras para `![alt](src)`: URLs http(s), data-URLs de
- * imagen y rutas del propio server (`/api/screenshots/...`, `capturas/...`).
- * Todo lo demas (javascript:, data:text/html, ...) no se renderiza como imagen.
+ * imagen y rutas del propio server (`/api/screenshots/...`, `/api/files/raw?...`,
+ * `capturas/<nombre>` — reescrito al endpoint de la casa — y rutas relativas del
+ * workspace, reescritas a `/api/files/raw` cuando hay `rawBase`). Todo lo
+ * demas (javascript:, data:text/html, ...) no se renderiza como imagen.
  */
-export function safeImageSrc(url) {
+export function safeImageSrc(url, { rawBase = '', imagePrefix = '' } = {}) {
   const value = String(url ?? '').trim();
   if (/^https?:\/\/[^\s)]+$/i.test(value)) return value;
   if (/^data:image\/(png|jpe?g|gif|webp|avif);base64,[a-z0-9+/=]+$/i.test(value)) return value;
   if (/^\/(?!\/)[^\s)]+$/.test(value)) return value;
-  if (/^capturas\/[a-z0-9][a-z0-9-]*\.(png|jpe?g|webp|gif)$/i.test(value)) return value;
+  if (HOME_IMAGE_RE.test(value)) {
+    return `/api/screenshots/${HOME_IMAGE_RE.exec(value)[1]}`;
+  }
+  if (rawBase && isWorkspaceImage(value)) {
+    return `${rawBase}${encodeURIComponent(joinPrefix(imagePrefix, value))}`;
+  }
   return null;
 }
 
-function inline(text) {
+/**
+ * Miniatura automatica para un span de codigo que sea solo un nombre de imagen
+ * (`captura-desktop.png`, `capturas/x.png`): el modelo cita los archivos asi y
+ * el usuario espera ver la captura en el chat, no un renglon de texto.
+ */
+function autoImageSrc(code, opts) {
+  const value = String(code ?? '');
+  if (value !== value.trim()) return null;
+  if (!isWorkspaceImage(value) && !HOME_IMAGE_RE.test(value)) return null;
+  return safeImageSrc(value, opts);
+}
+
+function inline(text, opts = {}) {
   let out = escapeHtml(text).replace(/\uE000/g, '');
   const codes = [];
   out = out.replace(/`([^`]+)`/g, (_, code) => {
@@ -135,18 +169,25 @@ function inline(text) {
     .replace(/__([^_]+)__/g, '<strong>$1</strong>')
     .replace(/(^|[^*\w])\*([^*\n]+)\*/g, '$1<em>$2</em>')
     .replace(/!\[([^\]]*)\]\(([^\s)]+)\)/g, (match, alt, src) => {
-      const safe = safeImageSrc(src);
+      const safe = safeImageSrc(src, opts);
       if (!safe) return match;
       // El alt puede traer marcadores de codigo inline: se restauran a texto
       // plano para no meter markup dentro del atributo.
       const altText = alt.replace(/\uE000(\d+)\uE000/g, (_, idx) => codes[Number(idx)] ?? '');
-      return `<img class="md-img" src="${safe}" alt="${altText}" loading="lazy" referrerpolicy="no-referrer">`;
+      return `<img class="md-img" src="${escapeHtml(safe)}" alt="${altText}" loading="lazy" referrerpolicy="no-referrer">`;
     })
     .replace(
       /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
       '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>'
     );
-  return out.replace(/\uE000(\d+)\uE000/g, (_, idx) => `<code>${codes[Number(idx)]}</code>`);
+  return out.replace(/\uE000(\d+)\uE000/g, (_, idx) => {
+    const code = codes[Number(idx)];
+    const src = autoImageSrc(code, opts);
+    if (src) {
+      return `<img class="md-img md-img-auto" src="${escapeHtml(src)}" alt="${code}" loading="lazy" referrerpolicy="no-referrer">`;
+    }
+    return `<code>${code}</code>`;
+  });
 }
 
 const CELL_PIPE = '';
@@ -171,7 +212,7 @@ function cellAlign(cell) {
 }
 
 /** Render a Markdown string to safe HTML. */
-export function renderMarkdown(text) {
+export function renderMarkdown(text, opts = {}) {
   const lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n');
   const out = [];
   let paragraph = [];
@@ -179,7 +220,7 @@ export function renderMarkdown(text) {
 
   const flush = () => {
     if (paragraph.length) {
-      out.push(`<p>${inline(paragraph.join(' '))}</p>`);
+      out.push(`<p>${inline(paragraph.join(' '), opts)}</p>`);
       paragraph = [];
     }
   };
@@ -218,7 +259,7 @@ export function renderMarkdown(text) {
     if (heading) {
       flush();
       const level = heading[1].length;
-      out.push(`<h${level}>${inline(heading[2])}</h${level}>`);
+      out.push(`<h${level}>${inline(heading[2], opts)}</h${level}>`);
       i += 1;
       continue;
     }
@@ -243,7 +284,7 @@ export function renderMarkdown(text) {
       const cols = Math.max(header.length, aligns.length);
       const attr = (idx) => (aligns[idx] ? ` style="text-align:${aligns[idx]}"` : '');
       const cells = (row, tag) =>
-        Array.from({ length: cols }, (_, idx) => `<${tag}${attr(idx)}>${inline(row[idx] ?? '')}</${tag}>`).join('');
+        Array.from({ length: cols }, (_, idx) => `<${tag}${attr(idx)}>${inline(row[idx] ?? '', opts)}</${tag}>`).join('');
       out.push(
         `<div class="table-wrap"><table><thead><tr>${cells(header, 'th')}</tr></thead><tbody>` +
           rows.map((row) => `<tr>${cells(row, 'td')}</tr>`).join('') +
@@ -259,7 +300,7 @@ export function renderMarkdown(text) {
         quote.push(lines[i].replace(/^\s*>\s?/, ''));
         i += 1;
       }
-      out.push(`<blockquote>${renderMarkdown(quote.join('\n'))}</blockquote>`);
+      out.push(`<blockquote>${renderMarkdown(quote.join('\n'), opts)}</blockquote>`);
       continue;
     }
 
@@ -270,7 +311,7 @@ export function renderMarkdown(text) {
         items.push(lines[i].replace(/^\s*([-*+])\s+/, ''));
         i += 1;
       }
-      out.push(`<ul>${items.map((item) => `<li>${inline(item)}</li>`).join('')}</ul>`);
+      out.push(`<ul>${items.map((item) => `<li>${inline(item, opts)}</li>`).join('')}</ul>`);
       continue;
     }
 
@@ -281,7 +322,7 @@ export function renderMarkdown(text) {
         items.push(lines[i].replace(/^\s*\d+[.)]\s+/, ''));
         i += 1;
       }
-      out.push(`<ol>${items.map((item) => `<li>${inline(item)}</li>`).join('')}</ol>`);
+      out.push(`<ol>${items.map((item) => `<li>${inline(item, opts)}</li>`).join('')}</ol>`);
       continue;
     }
 
@@ -290,6 +331,29 @@ export function renderMarkdown(text) {
   }
   flush();
   return out.join('\n');
+}
+
+/**
+ * Adjunta el fallback de las imagenes del markdown: si el archivo no existe (o
+ * la URL no carga), el `<img>` se reemplaza por su texto de referencia en vez
+ * de dejar un icono roto. CSP no permite handlers inline: se enganchan aca.
+ */
+export function enhanceImages(container) {
+  for (const img of container.querySelectorAll?.('img.md-img') ?? []) {
+    if (img.dataset.enhanced) continue;
+    img.dataset.enhanced = '1';
+    img.addEventListener('error', () => {
+      const code = document.createElement('code');
+      code.textContent = img.alt || '';
+      img.replaceWith(code);
+    });
+  }
+}
+
+/** Render + fallback de imagenes en un nodo (el camino corto para los callers). */
+export function setMarkdown(node, text, opts = {}) {
+  node.innerHTML = renderMarkdown(text, opts);
+  enhanceImages(node);
 }
 
 function cleanSpeechLine(line) {

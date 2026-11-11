@@ -630,11 +630,13 @@ export async function generateImageTool(_root, { prompt, size, model } = {}, { o
 }
 
 /**
- * Captura de pantalla con el navegador headless del sistema. La guarda en la
- * casa (`screenshots/`) y devuelve un `meta.screenshot` para que la consola la
- * muestre y Telegram la mande como foto.
+ * Captura de pantalla con el navegador headless del sistema. Sin `name` se
+ * guarda en la casa (`screenshots/`) y se muestra en la tarjeta; con `name` se
+ * guarda ademas en el workspace con ese nombre (el chat la muestra inline).
+ * Devuelve un `meta.screenshot` para que la consola la muestre y Telegram la
+ * mande como foto.
  */
-export async function screenshotTool(_root, { url, fullPage, width, height } = {}) {
+export async function screenshotTool(root, { url, fullPage, width, height, name } = {}) {
   const parsed = await checkHttpUrlResolved(url);
   if (parsed.error) return `Error: ${parsed.error}`;
   const size = {
@@ -649,25 +651,63 @@ export async function screenshotTool(_root, { url, fullPage, width, height } = {
     return `Error capturando ${parsed.url}: ${error?.message ?? error}`;
   }
 
-  let name;
+  const bytes = Math.round(shot.buffer.length / 1024);
+  const wanted = normalizeShotName(name);
+  if (name && !wanted) return 'Error: "name" inválido (usá un nombre de archivo simple, ej. "captura-desktop.png").';
+
+  if (wanted) {
+    let rel;
+    try {
+      const abs = resolveInRoot(root, wanted);
+      await mkdir(path.dirname(abs), { recursive: true });
+      await writeFile(abs, shot.buffer);
+      rel = toRel(root, abs);
+    } catch (error) {
+      return `Error guardando la captura: ${error?.message ?? error}`;
+    }
+    const errors = shot.consoleErrors ?? [];
+    return {
+      content: `Captura de ${parsed.url} → ${rel} (${size.width}x${size.height}, ${bytes} KB)${
+        errors.length
+          ? `\nErrores de consola al cargar (${errors.length}):\n${errors.slice(0, 10).map((e) => `- ${e.text}`).join('\n')}`
+          : '\nSin errores de consola al cargar.'
+      }`,
+      meta: { screenshot: { name: wanted, path: rel, url: parsed.url, width: size.width, height: size.height } },
+    };
+  }
+
+  let homeName;
   try {
     const dir = screenshotsDir();
     await mkdir(dir, { recursive: true });
-    name = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.png`;
-    await writeFile(path.join(dir, name), shot.buffer);
+    homeName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.png`;
+    await writeFile(path.join(dir, homeName), shot.buffer);
   } catch (error) {
     return `Error guardando la captura: ${error?.message ?? error}`;
   }
 
   const errors = shot.consoleErrors ?? [];
-  const head = `Captura de ${parsed.url} → capturas/${name} (${size.width}x${size.height}, ${Math.round(shot.buffer.length / 1024)} KB)`;
+  const head = `Captura de ${parsed.url} → capturas/${homeName} (${size.width}x${size.height}, ${bytes} KB)`;
   const detail = errors.length
     ? `Errores de consola al cargar (${errors.length}):\n${errors.slice(0, 10).map((e) => `- ${e.text}`).join('\n')}`
     : 'Sin errores de consola al cargar.';
   return {
     content: `${head}\n${detail}`,
-    meta: { screenshot: { name, url: parsed.url, width: size.width, height: size.height } },
+    meta: { screenshot: { name: homeName, url: parsed.url, width: size.width, height: size.height } },
   };
+}
+
+/** Nombre de archivo simple para guardar en el workspace (siempre .png). */
+function normalizeShotName(name) {
+  const base = String(name ?? '')
+    .replace(/\\/g, '/')
+    .split('/')
+    .pop()
+    .replace(/\.[a-z0-9]+$/i, '')
+    .replace(/[^\w.-]/g, '-')
+    .replace(/^[-.]+|[-.]+$/g, '');
+  if (!base || base.length > 80) return null;
+  return `${base}.png`;
 }
 
 /** Errores y mensajes de consola de una pagina (ejecutando su JS). */

@@ -258,6 +258,12 @@
 
           <div id="xp-files" class="xp-pane">
             <div id="explorer-root" class="explorer-cwd" title=""></div>
+            <div class="xp-bar" id="files-bar">
+              <button id="files-new-file" type="button" class="btn">+ archivo</button>
+              <button id="files-new-dir" type="button" class="btn">+ carpeta</button>
+              <button id="files-upload" type="button" class="btn">subir</button>
+              <input id="files-upload-input" type="file" hidden multiple aria-label="archivos a subir" />
+            </div>
             <div class="explorer-filter">
               <input id="explorer-filter" placeholder="filtrar por nombre…" aria-label="filtrar archivos por nombre" spellcheck="false" />
             </div>
@@ -331,28 +337,36 @@
           <div class="modal-card">
             <div class="row between">
               <h3 id="file-title">archivo</h3>
-              <div class="file-actions">
-                <span id="file-meta" class="muted"></span>
-                <select id="file-device" class="file-device" title="tamaño de pantalla" aria-label="tamaño de pantalla" hidden>
-                  <option value="auto">adaptable</option>
-                  <option value="390">móvil</option>
-                  <option value="768">tablet</option>
-                  <option value="1280">laptop</option>
-                  <option value="1600">pc</option>
-                </select>
-                <button id="file-max" type="button" class="btn icon" title="maximizar" aria-pressed="false" aria-label="maximizar la vista previa" hidden>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3" />
-                  </svg>
-                </button>
-                <button id="file-preview-toggle" type="button" class="btn" hidden>vista previa</button>
-                <button id="file-close" type="button" class="btn icon" title="cerrar" aria-label="cerrar">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M18 6 6 18M6 6l12 12" />
-                  </svg>
-                </button>
-              </div>
+              <button id="file-close" type="button" class="btn icon" title="cerrar" aria-label="cerrar">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
+              </button>
             </div>
+            <div class="file-actions">
+              <span id="file-meta" class="muted"></span>
+              <span class="spacer"></span>
+              <select id="file-device" class="file-device" title="tamaño de pantalla" aria-label="tamaño de pantalla" hidden>
+                <option value="auto">adaptable</option>
+                <option value="390">móvil</option>
+                <option value="768">tablet</option>
+                <option value="1280">laptop</option>
+                <option value="1600">pc</option>
+              </select>
+              <button id="file-preview-toggle" type="button" class="btn" hidden>vista previa</button>
+              <button id="file-edit" type="button" class="btn" hidden>editar</button>
+              <button id="file-save" type="button" class="btn primary" hidden>guardar</button>
+              <button id="file-download" type="button" class="btn" hidden>descargar</button>
+              <button id="file-rename" type="button" class="btn" hidden>renombrar</button>
+              <button id="file-delete" type="button" class="btn danger" hidden>eliminar</button>
+              <button id="file-max" type="button" class="btn icon" title="maximizar" aria-pressed="false" aria-label="maximizar la vista previa" hidden>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3" />
+                </svg>
+              </button>
+            </div>
+            <img id="file-image" class="file-image" alt="" hidden />
+            <textarea id="file-editor" class="file-editor" spellcheck="false" aria-label="editor de archivo" hidden></textarea>
             <div id="file-code" class="code-view">
               <pre id="file-gutter" class="code-gutter" aria-hidden="true"></pre>
               <pre id="file-content" class="file-preview"></pre>

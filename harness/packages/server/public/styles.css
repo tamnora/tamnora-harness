@@ -1665,6 +1665,50 @@ pre.code code { background: none; border: 0; padding: 0; font-size: 0.92em; }
 .tree-row .fi { width: 15px; height: 15px; flex: 0 0 auto; color: var(--muted); }
 .tree-row.dir .fi { color: var(--accent); }
 .tree-name { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* CRUD de archivos: toolbar de la carpeta raiz y acciones por carpeta. */
+#files-bar { padding: 4px 10px 8px; gap: 6px; }
+#files-bar .btn { padding: 5px 10px; font-size: 11.5px; min-height: 28px; }
+.tree-actions {
+  margin-left: auto;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0;
+}
+.tree-row:hover .tree-actions, .tree-actions:focus-visible { opacity: 1; }
+.tree-actions:hover { background: var(--panel); color: var(--text); }
+.row-menu {
+  position: fixed;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  min-width: 180px;
+  padding: 4px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 14px 36px rgba(40, 36, 26, 0.18);
+}
+.row-menu-item {
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  font: 500 12.5px var(--sans);
+  padding: 8px 10px;
+  min-height: 32px;
+  border-radius: 7px;
+}
+.row-menu-item:hover { background: var(--theirs); }
+.row-menu-item.danger { color: var(--danger); }
 .explorer-status { padding: 6px 12px; border-top: 1px solid var(--border); color: var(--muted); font: 500 11px var(--mono); min-height: 27px; }
 .explorer-status.err { color: var(--danger); }
 
@@ -1752,7 +1796,11 @@ details.tg-help > summary {
   align-items: center;
 }
 
-.file-actions { display: flex; align-items: center; gap: 10px; }
+/* Toolbar del visor: meta a la izquierda, acciones a la derecha (wraps en móvil). */
+.file-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.file-actions .spacer { flex: 1 1 auto; min-width: 12px; }
+.file-actions .btn { padding: 6px 12px; min-height: 30px; }
+#file-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file-modal { width: min(880px, calc(100vw - 40px)); }
 .file-preview {
   margin: 0;
@@ -1826,6 +1874,35 @@ details.tg-help > summary {
 
 .file-frame { border: 0; background: #fff; height: 100%; width: 100%; }
 
+/* imagen del workspace en el visor (se sirve desde /api/files/raw) */
+.file-image {
+  display: block;
+  max-height: 62vh;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  align-self: center;
+  background: var(--theirs);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px;
+}
+.file-editor {
+  width: 100%;
+  min-height: 50vh;
+  max-height: 62vh;
+  resize: vertical;
+  padding: 12px 14px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font: 500 12.5px var(--mono);
+  line-height: 1.55;
+  tab-size: 2;
+}
+.file-editor:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+
 dialog.file-modal.preview-maximized {
   width: 100vw;
   max-width: 100vw;
@@ -1840,6 +1917,8 @@ dialog.file-modal.preview-maximized {
 .file-modal.preview-maximized .modal-card { height: 100vh; height: 100dvh; }
 .file-modal.preview-maximized .file-stage,
 .file-modal.preview-maximized .file-render,
+.file-modal.preview-maximized .file-image,
+.file-modal.preview-maximized .file-editor,
 .file-modal.preview-maximized .code-view,
 .file-modal.preview-maximized .file-preview {
   flex: 1;
@@ -2224,6 +2303,20 @@ dialog.modal::backdrop { background: rgba(24, 22, 16, 0.55); backdrop-filter: bl
 .modal-card { display: flex; flex-direction: column; gap: 12px; padding: 20px; }
 .modal-card h3 { margin: 0; font: 700 17px var(--serif); letter-spacing: -0.02em; }
 .confirm-modal .modal-card { max-width: min(420px, 92vw); }
+/* Input del prompt accesible: 16px para que iOS no haga zoom al enfocar. */
+.prompt-input {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 10px 0 4px;
+  padding: 10px 12px;
+  min-height: 40px;
+  background: var(--theirs);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font: 500 16px var(--mono);
+}
+.prompt-input:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
 
 /* --- selector de modelos (busqueda + seleccion) -------------------------- */
 .model-row { display: flex; align-items: center; gap: 6px; }

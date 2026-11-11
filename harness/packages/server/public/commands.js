@@ -21,9 +21,10 @@ import {
   setSidebarOpen,
   toggleMode,
 } from './chrome.js';
+import { mdImageOpts } from './chatFormat.js';
 import { $, api, clear, el, showConfirm, state } from './core.js';
 import { setExplorerOpen } from './explorer.js';
-import { renderMarkdown } from './markdown.js';
+import { setMarkdown } from './markdown.js';
 import { openTab, syncInterruptBtn } from './sessions.js';
 import { filterSettings } from './settingsNav.js';
 import { waitServerVersion } from './system.js';
@@ -164,7 +165,7 @@ export function notify(markdown, kind = 'notice') {
   // `kind` puede traer varias clases ("notice err"): classList.add no acepta
   // espacios, asi que se agregan una por una.
   for (const cls of String(kind).split(/\s+/).filter(Boolean)) message.textEl.classList.add(cls);
-  message.textEl.innerHTML = renderMarkdown(markdown);
+  setMarkdown(message.textEl, markdown, mdImageOpts(state.cwd));
   scrollMessages();
   return message;
 }

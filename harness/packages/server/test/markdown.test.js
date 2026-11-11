@@ -33,9 +33,13 @@ test('only allows http(s) links', () => {
 
 test('renders markdown images inline from safe sources', () => {
   const html = renderMarkdown('![un gato](https://a.com/gato.png)');
-  assert.match(html, /<img class="md-img" src="https:\/\/a\.com\/gato\.png" alt="un gato" loading="lazy" referrerpolicy="no-referrer">/);
+  assert.match(
+    html,
+    /<img class="md-img" src="https:\/\/a\.com\/gato\.png" alt="un gato" loading="lazy" referrerpolicy="no-referrer">/
+  );
 
-  assert.match(renderMarkdown('![x](capturas/abc-123.png)'), /src="capturas\/abc-123\.png"/);
+  // `capturas/<nombre>` es alias de la casa: se reescribe al endpoint que sirve el archivo.
+  assert.match(renderMarkdown('![x](capturas/abc-123.png)'), /src="\/api\/screenshots\/abc-123\.png"/);
   assert.match(renderMarkdown('![x](/api/screenshots/a.png)'), /src="\/api\/screenshots\/a\.png"/);
   assert.match(
     renderMarkdown('![x](data:image/png;base64,iVBORw0KGgo=)'),
@@ -49,6 +53,41 @@ test('renders markdown images inline from safe sources', () => {
   // Fuente insegura: queda el texto literal, sin <img>.
   assert.ok(!renderMarkdown('![x](javascript:alert(1))').includes('<img'));
   assert.ok(!renderMarkdown('![x](data:text/html,x))').includes('<img'));
+});
+
+test('workspace images resolve through /api/files/raw when hay rawBase', () => {
+  const opts = { rawBase: '/api/files/raw?root=X&path=' };
+  assert.match(
+    renderMarkdown('![captura](captura-desktop.png)', opts),
+    /src="\/api\/files\/raw\?root=X&amp;path=captura-desktop\.png"/
+  );
+  assert.match(
+    renderMarkdown('![x](shots/movil.png)', opts),
+    /src="\/api\/files\/raw\?root=X&amp;path=shots%2Fmovil\.png"/
+  );
+  // Con imagePrefix (preview de un .md) la ruta se resuelve contra su carpeta.
+  assert.match(
+    renderMarkdown('![x](img/a.png)', { ...opts, imagePrefix: 'docs' }),
+    /path=docs%2Fimg%2Fa\.png/
+  );
+  // Sin rawBase no hay endpoint posible: queda el texto literal.
+  assert.ok(!renderMarkdown('![x](captura-desktop.png)').includes('<img'));
+  // Rutas que se escapan del workspace jamas renderizan.
+  assert.ok(!renderMarkdown('![x](../fuera.png)', opts).includes('<img'));
+});
+
+test('un span de codigo que es un archivo de imagen se muestra inline', () => {
+  const opts = { rawBase: '/api/files/raw?root=X&path=' };
+  const html = renderMarkdown('Quedan en `captura-desktop.png` y `notas.txt`.', opts);
+  assert.match(
+    html,
+    /<img class="md-img md-img-auto" src="\/api\/files\/raw\?root=X&amp;path=captura-desktop\.png" alt="captura-desktop\.png" loading="lazy" referrerpolicy="no-referrer">/
+  );
+  assert.match(html, /<code>notas\.txt<\/code>/);
+  // Sin rawBase el span queda como codigo (fallback textual).
+  assert.match(renderMarkdown('Quedan en `captura-desktop.png`.'), /<code>captura-desktop\.png<\/code>/);
+  // `capturas/<nombre>` es imagen de la casa y se auto-muestra tambien.
+  assert.match(renderMarkdown('Ahí está `capturas/abc-123.png`.'), /src="\/api\/screenshots\/abc-123\.png"/);
 });
 
 test('renders pipe tables with alignment and stops at the next block', () => {

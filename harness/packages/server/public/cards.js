@@ -5,8 +5,8 @@ import { api, button, el, icon, state } from './core.js';
 import { toast } from './commands.js';
 import { addMessage, chatInput, paneOf, scrollMessages, sendMessage } from './chat.js';
 import { renderChart } from './chart.js';
-import { imageName, isFailedToolText, isReadOnlyTool, toolSummary } from './chatFormat.js';
-import { renderMarkdown } from './markdown.js';
+import { imageRef, imageSrc, isFailedToolText, isReadOnlyTool, mdImageOpts, toolSummary } from './chatFormat.js';
+import { setMarkdown } from './markdown.js';
 import { summarizeArgs } from './reconcile.js';
 import { yesInput } from './chrome.js';
 import { reconcile, renderAlertSignals } from './system.js';
@@ -36,13 +36,13 @@ export function renderToolOut(node, text) {
 export const toolCardIndex = new Map();
 
 /** Muestra la imagen del tool (`screenshot` o `generate_image`) en su tarjeta (clic para ampliar). */
-export function showScreenshot(entry, name, toolName) {
-  if (!entry || !name || entry.shot) return;
+export function showScreenshot(entry, ref, toolName) {
+  if (!entry || !ref || entry.shot) return;
   entry.shot = true;
   const img = el('img', 'tool-shot');
   img.loading = 'lazy';
   img.alt = toolName === 'generate_image' ? 'imagen generada' : 'captura de pantalla';
-  img.src = `/api/screenshots/${encodeURIComponent(name)}`;
+  img.src = imageSrc(ref, state.cwd);
   img.addEventListener('click', () => window.open(img.src, '_blank'));
   entry.card.appendChild(img);
 }
@@ -61,7 +61,7 @@ export function finishToolCard(entry, data) {
     entry.truncated = true;
     entry.more.hidden = false;
   }
-  if (!failed) showScreenshot(entry, imageName(data, preview), entry.name);
+  if (!failed) showScreenshot(entry, imageRef(data, preview), entry.name);
 }
 
 export function ensureToolsToggle(message) {
@@ -443,7 +443,7 @@ export function addCompactCard(container, { text, label, running = false } = {})
     const clean = String(text ?? '').trim();
     if (clean) {
       const body = el('div', 'compact-text text');
-      body.innerHTML = renderMarkdown(clean);
+      setMarkdown(body, clean, mdImageOpts(state.cwd));
       card.append(body);
     }
   }
@@ -460,7 +460,7 @@ export function finishCompactCard(card, text) {
   const clean = String(text ?? '').trim();
   if (clean && !card.querySelector('.compact-text')) {
     const body = el('div', 'compact-text text');
-    body.innerHTML = renderMarkdown(clean);
+    setMarkdown(body, clean, mdImageOpts(state.cwd));
     card.append(body);
   }
 }
