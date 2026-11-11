@@ -102,6 +102,27 @@ Los proveedores y la seleccion activa viven en **SQLite** (tablas `providers` y
   fallback a `config.provider`/`config.model`.
 - API keys: se guardan por proveedor (`apiKey: "env:VAR"` soportado) y se devuelven
   **enmascaradas** al cliente (`apiKeyHint`).
+- **Capacidades por modelo** (`core/src/providers/capabilities.js`): cada modelo
+  trae `capabilities` (`vision`, `image`, `video`, `tts`, `stt`, `tools`,
+  `reasoning`), híbrido entre las modalidades que reporta el proveedor (las de
+  OpenRouter) y un mapa heurístico por familia de id para los que no reportan
+  nada. El picker de modelos las muestra como chips y se **busca por ellas**; el
+  pill del modelo las lista en el tooltip. Y las tools las usan para resolver
+  con **el mismo modelo del chat**: `generate_image` genera con el modelo activo
+  si tiene salida de imagen (y la voz con `POST /audio/speech` si el modelo
+  habla, ver *Voz*). El modal de proveedores **autocompleta el base URL** desde
+  el preset conocido (`data-autofill` no pisa lo que escriba el usuario), y el
+  `baseUrl` se **normaliza** (`apiRoot` en `providers/utils.js`): si el usuario
+  pega la URL completa del endpoint (`…/v1/chat/completions`) se recorta el
+  sufijo y no se arman rutas duplicadas (aplica a providers, imagen, TTS y
+  transcripción).
+- **Catálogo y selección de modelos**: el campo `modelos` de un proveedor (lista
+  manual) **suma** al catálogo del API (sin duplicar ids; es el catálogo entero
+  solo cuando el API no lista o falla) y no limita lo que se puede elegir. La
+  selección visible vive en `visibleModels` del proveedor (vacía = mostrar todo);
+  el picker **elegir modelos** tiene vistas `todos | gratis | seleccionados` más
+  las acciones `marcar todo`/`vaciar`, y `GET /api/models` devuelve `models` (el
+  catálogo completo, para buscar) y `visibleModels` (la selección).
 - **Alcance estricto** (`strictScope` en `settings`): un toggle **global y combinable**
   con cualquier modo. Cuando esta activo, `scopeDirective(true)` (`core/src/agent/scope.js`)
   agrega al system prompt una directiva para hacer **solo lo pedido** (sin refactors,
@@ -130,6 +151,8 @@ workspace no puede apuntar afuera) y permisos:
 | `ask_user` | pedir al usuario un **formulario** interactivo (preguntas con `text`/`textarea`/`select`/`confirm`); la consola lo renderiza y el submit devuelve las respuestas al modelo (`allow`) |
 | `offer_choices` | ofrecer opciones como **botones** tappables; al tocar una se manda como mensaje del usuario (entrega por cliente; `allow`) |
 | `show_plan` | mostrar un **checklist** (plan/tareas con estado `pending`/`active`/`done`); solo lectura, se reemite para actualizar (`allow`) |
+| `show_chart` | mostrar un **gráfico de datos** (barras / líneas / torta) como SVG en el chat (`labels` + `series`); solo lectura, se reemite para actualizar (`allow`) |
+| `generate_image` | generar una **imagen** desde un prompt con **el mismo modelo del chat** si tiene salida de imagen (endpoint `/images/generations` o respuesta de chat con parte de imagen); si no, cae al ajuste `app.json` → `imageGen` (con su propio modelo, clasificado igual) y en último término al default del proveedor (OpenRouter → `google/gemini-2.5-flash-image` por chat); se guarda en la casa y la consola la muestra inline; Telegram lo manda como foto (`ask`) |
 | `git_status` / `git_diff` / `git_log` | estado, diff y log (solo lectura, `allow`) |
 | `git_commit` | `add` opcional + `commit`; **no** hace push (`ask`) |
 | `memory` | memoria durable del proyecto (`.tamnora/memory/`): `read` / `write` / `search` / `list`; `write` = `ask` |
@@ -266,11 +289,12 @@ pnpm tamnora server --status   # estado   ·   --stop   ·   --reload   ·   --l
 pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nueva y el servicio de voz
 ```
 
-- **Abre el navegador**: al quedar escuchando, `tamnora server` abre la consola en
-  el navegador predeterminado (tambien si ya estaba corriendo); `--no-open` lo
-  desactiva y hay que propagarlo al hijo detached. El helper es `openBrowser`
-  (`core/src/open.js`) y es best-effort: si no hay navegador solo avisa y sigue.
-  En Windows usa `rundll32` justamente para **no** pasar la URL por un shell.
+- **Navegador opt-in**: `tamnora server` **no** abre la consola sola; `--open` la
+  abre en el navegador predeterminado al quedar escuchando (tambien si ya estaba
+  corriendo). El flag viaja al hijo detached (el hijo es quien hace `listen()`).
+  El helper es `openBrowser` (`core/src/open.js`) y es best-effort: si no hay
+  navegador solo avisa y sigue. En Windows usa `rundll32` justamente para **no**
+  pasar la URL por un shell.
 
 - **Casa de Tamnora** (`core/src/config/home.js`): `TAMNORA_HOME` (o `--home`) o el
   directorio de datos del sistema (`%APPDATA%\tamnora`, `~/Library/Application Support/tamnora`,
@@ -347,9 +371,10 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
 | `GET /api/sessions/:id/agents` | subagentes del turno (estado + resumen) |
 | `GET /api/sessions/:id/tool-result?callId=` | resultado completo de un tool-call persistido |
 | `GET /api/tts?texto=&voice=&rate=` | sintesis de voz (MP3, Edge Read Aloud) para el player de la consola |
-| `GET/PUT /api/tts/settings` | ajustes de voz (`app.json` -> `tts`: `enabled`, `voice`, `rate`, `announce`) |
+| `GET/PUT /api/tts/settings` | ajustes de voz (`app.json` -> `tts`: `enabled`, `voice`, `rate`, `announce`, `model` para sintetizar con el proveedor) |
 | `GET /api/tts/voices?filter=es-` | catalogo de voces (cacheado 10 min) |
 | `POST /api/transcribe`, `GET/PUT /api/transcribe/settings` | audio (data URL base64) -> texto (dictado), y ajustes de transcripción |
+| `GET/PUT /api/imagegen/settings` | ajustes de generación de imágenes (`app.json` → `imageGen`: `provider`, `model`, `size`) |
 | `GET/PUT /api/profile` | perfil del usuario (`app.json` -> `profile`); se inyecta en el prompt |
 | `POST /api/presence` | pestañas abiertas de la consola (habilita los avisos de Telegram) |
 | `GET /api/channels`, `PUT /api/channels/telegram`, `POST /api/channels/telegram/test` | canales de mensajería (estado, ajustes de Telegram y prueba del token) |
@@ -397,9 +422,17 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
   `/serverreload` reinicia el servidor (la consola espera y se recarga sola) y
   `/bridgereload` abre o reinicia el puente remoto de tailscale.
 - **Markdown y scroll**: `public/markdown.js` renderiza **tablas** (`|`, con
-  alineación y escape de celdas) además del resto del Markdown; los paneles de
-  chat muestran **saltos de scroll** flotantes (`#scroll-nav`, `scheduleScrollNav`
-  con `requestAnimationFrame`) cuando hay contenido para desplazar.
+  alineación y escape de celdas) e **imágenes inline** (`![alt](url)`: solo
+  http(s), `data:image/...` y rutas propias `/api/screenshots/:name` o
+  `capturas/<nombre>`; todo lo demás queda como texto) además del resto del Markdown;
+  los paneles de chat muestran **saltos de scroll** flotantes (`#scroll-nav`,
+  `scheduleScrollNav` con `requestAnimationFrame`) cuando hay contenido para
+  desplazar.
+- **Gráficos de datos**: la tool `show_chart` se dibuja como **SVG propio**
+  (`public/chart.js`, puro y testeado: barras, líneas y torta con paleta fija y
+  todo el texto escapado) en una tarjeta `.chart-card`; se reconstruye al
+  recargar desde el `tool_call` persistido. La CSP permite imágenes remotas
+  (`img-src` incluye `http:`/`https:`) para las imágenes del markdown.
 - **Módulos de la consola** (`public/`): `app.js` es solo el **entry** (imports +
   top-level wiring + `boot()`); la lógica vive en `core.js` (DOM/HTTP/`state`),
   `chrome.js`, `chat.js`, `cards.js` (tarjetas de tools/permisos/preguntas/plan),
@@ -756,6 +789,12 @@ como bag no estandar) contra el servicio Edge Read Aloud: voces neuronales grati
 sin API key ni dependencias. Salida **buffered** (`sintetizar(texto) -> Buffer`):
 las frases son cortas y el MP3 ronda los 50-150 KB.
 
+- **Motor de síntesis** (`server/src/lib/ttsEngine.js`): `sintetizarVoz(ctx, ...)`
+  usa `POST /audio/speech` del proveedor cuando el modelo **habla** (capacidad
+  `tts`, o el ajuste `app.json` -> `tts.model`); si no, o si el proveedor falla,
+  cae a Edge. Una voz de Edge que el proveedor no conoce se reintenta una vez
+  con `alloy`. El endpoint `GET /api/tts` y Telegram pasan por este helper (el
+  `doctor --voz` sigue probando Edge directo).
 - Los eventos del turno llevan `say` (la frase): `start`, `tool_call` (deduplicada y
   **como mucho una cada 20 s**, `createFiltroTools`), `done`/`aborted`/`error`.
   `say` viaja en el payload del evento, asi la consola no duplica plantillas.
@@ -858,7 +897,12 @@ HTTP y stdio. `connectMcpServer` elige el transporte (`mcpTransport`): `{ "url":
   `POST /api/mcp/import { catalog: "<id>" }` agrega uno. `GET /api/mcp/search?q=`
   busca en el registro oficial; el agente tiene `search_mcp` (read-only) y
   `install_mcp` (con `registry`). El registro oficial es
-  `registry.modelcontextprotocol.io`; no scrapear `mcpservers.org`.
+  `registry.modelcontextprotocol.io`; no scrapear `mcpservers.org`. El registro
+  devuelve **una entrada por versión publicada** del servidor, así que
+  `dedupeRegistryServers` (`mcp/registry.js`) se queda con la vigente (`isLatest`)
+  por nombre, y los resultados muestran **autor** (`publisherOf`, del namespace:
+  `io.github.x/y` → `github.com/x`), **versión**, repo, transporte y chip
+  **oficial** (estado activo en el registro).
 - **Agente**: `search_mcp`/`list_mcp` son `readOnly` (todo modo) y no instalan;
   `install_mcp`/`remove_mcp` viven en modo agente y piden permiso (`ask`). El `env`
   de los `requiredEnv` que devuelve el registro viene con placeholder `env:VAR`.
@@ -896,6 +940,12 @@ y `<cwd>/.tamnora/skills/`; las habilitadas se inyectan al system prompt (índic
 - **Busqueda**: `searchSkillsGithub` (`GET /api/skills/search?q=`) busca en GitHub
   (`filename:SKILL.md` si hay `GITHUB_TOKEN`/`GH_TOKEN`; si no, buscador de repos).
   `skills.sh` no es scrapeable (pide OIDC), asi que se resuelve por GitHub.
+- **Import remoto** (`skills/remote.js`): `fetchSkillFromGithub` resuelve el
+  `SKILL.md` con `resolveSkillDir` — el `slug` pedido, la raiz del repo, **la
+  unica skill del repo** (aunque viva en `skills/<nombre>/`, como
+  `cloudflare/security-audit-skill`) o la carpeta homonima al repo; con varias
+  skills y sin match, el error lista los slugs para instalar con
+  `owner/repo/<slug>`.
 - **Agente**: `search_skills`/`list_skills`/`skill` son read-only; `install_skill`
   (contenido, URL o `ref`) escribe en la casa y pide permiso (`ask`).
 

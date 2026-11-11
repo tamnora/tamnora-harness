@@ -12,8 +12,10 @@ con TUI, consola web, tools locales y MCP.
   saca una captura PNG o lista los errores de consola) y `preview_url`.
 - **Voz**: el agente narra su progreso, puede **leer la respuesta final** (sin
   bloques de codigo ni tablas) y mandar audio bajo pedido (`speak`,
-  `/audioresumen`). El **modo Voz** habilita **manos libres**: hablás y responde en
-  audio, como una conversacion (y solo escribe notas `.md`/`.json`).
+  `/audioresumen`). La síntesis usa el **proveedor** cuando el modelo habla y el
+  servicio Edge como respaldo. El **modo Voz** habilita **manos libres**: hablás
+  y responde en audio, como una conversacion (y solo escribe notas
+  `.md`/`.json`).
 - **Actualizar desde la consola**: la consola avisa cuando hay una version nueva
   y la instala con un click (el server se reinicia solo).
 - **Memoria y reglas**: memoria durable por proyecto (`memory`) y reglas por path
@@ -25,6 +27,13 @@ con TUI, consola web, tools locales y MCP.
 - **UI interactiva**: el agente pide un **formulario** (`ask_user`), ofrece
   **botones** (`offer_choices`) o muestra un **checklist** (`show_plan`); la
   consola los renderiza.
+- **Visualizaciones**: imágenes inline en el markdown (`![alt](url)`, solo de
+  orígenes permitidos), gráficos de datos (`show_chart`: barras, líneas o torta
+  como SVG) y generación de imágenes (`generate_image`) con el mismo modelo del
+  chat cuando sabe generar; se ven en la consola y en Telegram llegan como foto.
+- **Capacidades por modelo**: cada modelo declara qué sabe (visión, imagen,
+  video, voz, escucha, tools, razonamiento) y las tools resuelven con el mismo
+  modelo del chat cuando puede (imagen y voz).
 - **Plataforma**: hooks y plugins locales declarados en `tamnora.json`
   (`.tamnora/hooks`, `.tamnora/plugins`; nunca se cargan por presencia).
 
@@ -69,6 +78,7 @@ exactamente lo que pedis, sin refactors ni cambios fuera del pedido.
 ```bash
 tamnora server --init         # crea la casa y arranca (segundo plano)
 tamnora server --start        # arranca (default)
+tamnora server --open         # abre la consola en el navegador (opt-in)
 tamnora server --reload       # reinicia aplicando config/codigo
 tamnora server --stop
 tamnora server --status
@@ -79,8 +89,9 @@ tamnora autostart install     # arranque automatico del server
 ```
 
 `tamnora server` corre en segundo plano y **sobrevive al cierre de la consola**
-(puerto default `4517`). La configuracion de la app vive en la **casa** de
-Tamnora (override con `--home` o `TAMNORA_HOME`):
+(puerto default `4517`). El navegador **no** se abre solo: `--open` lo hace
+(también si el server ya está corriendo). La configuracion de la app vive en la
+**casa** de Tamnora (override con `--home` o `TAMNORA_HOME`):
 
 - Windows: `%APPDATA%\tamnora`
 - macOS: `~/Library/Application Support/tamnora`
@@ -110,8 +121,10 @@ principales son `chat`, `proveedores` y `ajustes`. En el chat:
 - **Actividad colapsable**: las tools de lectura (`read`, `list`, `glob`, `grep`,
   `fetch_url`, `git_*`) salen **plegadas** y al hacer click se ve el detalle
   (args + resultado); el volcado completo se pide bajo demanda.
-- **Markdown con tablas**: las respuestas renderizan tablas (`|`, con alineacion
-  y celdas saneadas) y botones flotantes para saltar al inicio/final del turno.
+- **Markdown con tablas e imágenes**: las respuestas renderizan tablas (`|`, con
+  alineacion y celdas saneadas) e imágenes inline (`![alt](url)`, solo de
+  orígenes permitidos), mas botones flotantes para saltar al inicio/final del
+  turno.
 - **Acciones por mensaje**: copiar, editar, regenerar y borrar se agrupan en un
   menu `⋮`; el indicador de "pensando/trabajando" vive en el pie (`#sb-activity`).
 - **Runs durables**: cerrar el celular o cortar la red **no cancela** el turno; al
@@ -133,7 +146,9 @@ principales son `chat`, `proveedores` y `ajustes`. En el chat:
 - **Comandos**: el input muestra un menu al escribir `/` (`/new`, `/init`, `/goal`,
   `/resumen`, `/audioresumen`, `/compact`, `/clear`, `/cwd`, `/port`, `/portkill`,
   `/help`).
-- **Capturas**: el tool `screenshot` muestra la imagen inline en su tarjeta.
+- **Capturas e imágenes**: el tool `screenshot` y el de generación de imágenes
+  (`generate_image`) muestran la imagen inline en su tarjeta, y `show_chart`
+  dibuja gráficos de datos (barras, líneas o torta) como SVG.
 
 ### Memoria, reglas y automatizacion
 
@@ -291,15 +306,18 @@ solo las "calientes" con esquema completo (`mcpMode`: `auto` | `eager` | `lazy`;
 `permissions: { "mcp__postgres__query": "allow" }`. Se ajustan en Ajustes → MCP.
 
 Desde Ajustes → MCP tambien hay un **catalogo de sugeridos** y busqueda en el
-registro oficial; se agregan deshabilitados y los prendes cuando quieras.
+registro oficial (con autor, version, repo y estado oficial por resultado, y sin
+repetir el mismo servidor por cada version publicada); se agregan deshabilitados
+y los prendes cuando quieras.
 
 ## Tools
 
 Tools locales confinadas al workspace (`read`, `list`, `glob`, `grep`, `write`,
 `edit`, `bash`, `fetch_url`), de navegador (`screenshot`, `console_errors`,
 `preview_url`), de voz (`speak`), de interfaz interactiva (`ask_user`,
-`offer_choices`, `show_plan`), de Git (`git_status`, `git_diff`, `git_log`,
-`git_commit`) y de conocimiento (`memory`, `skill`), con permisos
+`offer_choices`, `show_plan`), de visualizacion (`show_chart`, `generate_image`),
+de Git (`git_status`, `git_diff`, `git_log`, `git_commit`) y de conocimiento
+(`memory`, `skill`), con permisos
 `allow`/`ask`/`deny` por tool o por patron.
 
 `bash` esta **endurecido**: un piso de seguridad **deniega** los comandos

@@ -5,6 +5,43 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Cambios
+
+- feat(server): abrir el navegador es opt-in — `tamnora server --open`; el
+  comando ya no abre la consola solo (se quita `--no-open`)
+- feat(visualizaciones): imágenes inline en el markdown (`![alt](url)`, solo de
+  orígenes permitidos), tool `show_chart` (gráficos de barras/líneas/torta como
+  SVG en el chat) y tool `generate_image` (genera con el mismo modelo del chat
+  si tiene salida de imagen; si no, `app.json` → `imageGen` y default por
+  proveedor). La consola las muestra inline y Telegram manda la imagen como foto
+- feat(capacidades): capacidades por modelo (visión, imagen, video, voz,
+  escucha, tools, razonamiento) híbridas entre lo que reporta el proveedor y una
+  heurística por familia de id: chips en el picker de modelos, tooltip en el
+  pill y búsqueda por capacidad. La voz se sintetiza con el proveedor cuando el
+  modelo habla (`lib/ttsEngine.js`, con fallback a Edge); nuevos ajustes de
+  generación de imágenes (`GET/PUT /api/imagegen/settings`) y de modelo TTS
+  (`tts.model`)
+- feat(consola): picker de modelos con vistas `todos | gratis | seleccionados`
+  más las acciones `marcar todo`/`vaciar`; el modal de proveedores
+  autocompleta el base URL desde el preset conocido
+- feat(mcp): la búsqueda del registro oficial muestra autor, versión, repo,
+  transporte y chip `oficial` por resultado
+- fix(proveedores): el campo `modelos` (lista manual) ahora **suma** al catálogo
+  del API en vez de reemplazarlo, así el picker muestra todos los modelos del
+  proveedor (antes solo los de la lista)
+- fix(skills): la importación desde GitHub resuelve el `SKILL.md` en la raíz, en
+  la única skill del repo (p. ej. `cloudflare/security-audit-skill`) o en la
+  carpeta homónima al repo; con varias skills y sin coincidencia, el error lista
+  los slugs para instalar con `owner/repo/<slug>`
+- fix(imagen): `apiRoot` normaliza el `baseUrl` cuando se pega la URL completa
+  del endpoint como base (evita el 404 de
+  `.../chat/completions/images/generations`); aplica a providers, imagen, TTS y
+  transcripción. Los errores del proveedor muestran la URL intentada
+- fix(mcp): la búsqueda ya no repite el mismo servidor por cada versión
+  publicada en el registro (se queda con la vigente, `isLatest`)
+
 ## [0.26.1] - 2026-11-04
 
 ### Cambios
