@@ -36,6 +36,10 @@ con TUI, consola web, tools locales y MCP.
   modelo del chat cuando puede (imagen y voz).
 - **Plataforma**: hooks y plugins locales declarados en `tamnora.json`
   (`.tamnora/hooks`, `.tamnora/plugins`; nunca se cargan por presencia).
+- **Autonomía**: si al agente le falta una herramienta, **la consigue solo** —
+  busca un MCP en el registro oficial, instala uno propio, crea un plugin, una
+  skill o un subagente. Todo pasa por permiso (`ask`), con alcance global o por
+  proyecto.
 
 ## Instalacion
 
@@ -212,6 +216,35 @@ Los tres se renderizan en vivo y se reconstruyen al recargar la consola.
   propias** al agente (expuestas como `plugin__<plugin>__<tool>`, con permisos).
   Igual que los hooks, solo se cargan desde la config.
 
+### Autonomia: el agente consigue sus propias herramientas
+
+Si al agente le falta una capacidad, **no se rinde: la busca o la crea**. Las
+tools de administracion son parte de su toolbox:
+
+| Tool | Qué hace |
+|---|---|
+| `search_mcp` / `install_mcp` | busca en el registro oficial de MCP y lo instala (verifica que arranque) |
+| `install_mcp` | registra un MCP propio (JSON o `command`/`args`) |
+| `install_skill` | crea una skill (markdown) con el contenido o desde una URL |
+| `install_plugin` | crea un plugin `.mjs` con **tools propias** y lo recarga al instante |
+| `install_agent` | registra un subagente (`AGENT.md`) para delegar tareas |
+| `install_hook` | registra un hook que observa el ciclo de vida |
+
+El agent lo **anuncia** en su prompt (sabe que puede hacerlo), asi que no se
+declara bloqueado por una tool que no tiene.
+
+- **Alcance**: cada MCP/skill/subagente es `global` (todos los proyectos) o de
+  un proyecto (`scope: "project"`). Los de proyecto solo se activan en las
+  sesiones de esa carpeta.
+- **Permisos**: todo lo que instala pide permiso (`ask`). Podes preaprobar por
+  tool en Ajustes → Agente → *permisos por herramienta*, con comodines:
+  `permissions: { "install_skill": "allow", "mcp__*": "ask" }`.
+- **Sin reiniciar**: plugins y hooks se recargan en caliente
+  (`POST /api/plugins/reload`, `POST /api/hooks/reload`), asi que lo que crea el
+  agente queda disponible en el turno siguiente.
+
+Ver [`docs/autonomia.md`](docs/autonomia.md) para el diseño completo.
+
 ### Preview
 
 La consola puede levantar un dev server declarado por el proyecto en
@@ -352,6 +385,8 @@ tambien esta disponible en modo `plan` (exploracion delegada).
 - [`CHANGELOG.md`](CHANGELOG.md) — historial de versiones.
 - [`AGENTS.md`](AGENTS.md) — arquitectura del harness, tools, MCP y
   convenciones.
+- [`docs/autonomia.md`](docs/autonomia.md) — cómo el agente consigue sus propias
+  herramientas (MCPs, skills, plugins, subagentes, hooks).
 - [`harness/tamnora.example.json`](harness/tamnora.example.json) — plantilla de
   configuracion.
 - [`SECURITY.md`](SECURITY.md) — modelo de amenaza y reporte de vulnerabilidades.

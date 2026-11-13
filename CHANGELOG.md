@@ -5,6 +5,40 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Cambios
+
+- feat(autonomia): el agente puede **conseguir sus propias herramientas** —
+  busca un MCP en el registro oficial (`search_mcp`), instala uno propio
+  (`install_mcp`), crea un plugin con tools propias (`install_plugin`), una
+  skill (`install_skill`), un subagente (`install_agent`) o un hook
+  (`install_hook`). El system prompt ahora **anuncia** esa capacidad (y la
+  lista de tools locales sale del core en vez de estar hardcodeada), asi que el
+  modelo deja de declararse bloqueado por una tool que no tiene
+- feat(mcp): `install_mcp` **verifica la conexión** al registrar (devuelve
+  cuántas tools quedaron o el error real del arranque) y **absolutiza** las
+  rutas locales de `command`/`args` contra la carpeta de la sesión
+- feat(mcp): **alcance por proyecto** para los servidores guardados (`scope`
+  `global` | `project` + `cwd`): los de proyecto solo se conectan en las
+  sesiones de esa carpeta, y los globales se comparten
+- feat(skills): `install_skill` acepta `scope: "project"` (queda en
+  `<cwd>/.tamnora/skills/`) y `install_agent` registra subagentes del proyecto
+- feat(plugins): **recarga en caliente** de plugins y hooks, por proyecto
+  (`POST /api/plugins/reload`, `POST /api/hooks/reload`), sin reiniciar el
+  server; el opt-in por proyecto queda guardado en la base
+- feat(permisos): la política por tool vive tambien en la base y **pisa** la de
+  `tamnora.json`; se edita en Ajustes → Agente → *permisos por herramienta* y
+  acepta **comodines en el nombre de la tool** (`"mcp__*": "ask"`)
+- feat(cli): `run`, `repl` y `tui` ven los MCP guardados en la base (no solo
+  `tamnora.json`), cargan las skills y tienen las tools de administración
+- feat(prompt): la lista de tools locales del preamble sale de `TOOL_NAMES` (ya
+  no queda desactualizada) y, antes de cortar por no-progreso, el agente recibe
+  una ronda extra con una pista
+- fix(server): al cerrar, se **espera a que terminen los runs** antes de cerrar
+  la base (evita el `database is not open` de un run que seguía vivo)
+- fix(mcp): `reloadMcp` cerraba mal el registro y dejaba el proceso MCP vivo
+
 ## [0.27.1] - 2026-11-11
 
 ### Cambios

@@ -68,6 +68,7 @@
               <a href="#automatizacion">Tareas y deshacer</a>
               <a href="#contexto">Contexto y costo</a>
               <a href="#extensible">Hooks y plugins</a>
+              <a href="#autonomia">Autonomia</a>
               <a href="#ui-interactiva">UI interactiva</a>
               <a href="#tools">Tools y permisos</a>
               <a href="#mcp">MCP</a>
@@ -351,6 +352,83 @@ daily 09:00       # todos los días a las 9
   name: "deploy",
   tools: [{ name: "status", description: "estado del deploy", handler: () => "ok" }]
 };</code></pre>
+                <p>
+                  Los registros son <strong>por proyecto</strong> y <strong>recargables</strong>
+                  sin reiniciar el server: <code class="inline">POST /api/plugins/reload</code>
+                  y <code class="inline">POST /api/hooks/reload</code>. Eso permite que el
+                  agente cree su propio plugin y lo use en el turno siguiente (ver
+                  <a href="#autonomia">Autonomia</a>).
+                </p>
+              </section>
+
+              <!-- Autonomia -->
+              <section class="doc-section" id="autonomia">
+                <h2>Autonomia</h2>
+                <p>
+                  Si al agente le falta una herramienta, <strong>no se rinde: la consigue
+                  sola</strong>. El harness le da un toolbox de administracion y se lo
+                  anuncia en el prompt, asi que no se declara bloqueado por una tool que
+                  no tiene.
+                </p>
+                <ul class="checklist">
+                  <li><strong>MCP del registro oficial</strong>:
+                    <code class="inline">search_mcp</code> busca en
+                    <code class="inline">registry.modelcontextprotocol.io</code> y
+                    <code class="inline">install_mcp</code> lo instala. Es el primer
+                    camino: casi todo esta ahi.</li>
+                  <li><strong>MCP propio</strong>: si el registro no tiene lo que hace
+                    falta, el agente escribe el servidor (JSON-RPC sobre stdio) en un
+                    <code class="inline">.mjs</code> del proyecto y lo registra con
+                    <code class="inline">install_mcp</code>. Sus tools quedan como
+                    <code class="inline">mcp__&lt;servidor&gt;__&lt;tool&gt;</code>.</li>
+                  <li><strong>Plugin</strong>: una tool nativa del harness, sin proceso
+                    extra. El agente la crea con
+                    <code class="inline">install_plugin</code> y queda disponible en el
+                    turno siguiente.</li>
+                  <li><strong>Skill</strong>: instrucciones y convenciones (no codigo)
+                    con <code class="inline">install_skill</code>.</li>
+                  <li><strong>Subagente</strong> (<code class="inline">install_agent</code>)
+                    para delegar una tarea acotada con su propio toolset, y
+                    <strong>hook</strong> (<code class="inline">install_hook</code>) para
+                    observar el ciclo de vida.</li>
+                </ul>
+                <p>
+                  <strong>Verificado, nodemejado</strong>:
+                  <code class="inline">install_mcp</code> conecta el servidor despues de
+                  guardarlo y devuelve cuantas tools quedaron (o el error real del
+                  arranque), y las rutas locales de
+                  <code class="inline">command</code>/<code class="inline">args</code> se
+                  absolutizan contra la carpeta de la sesion.
+                </p>
+                <p>
+                  <strong>Alcance</strong>: cada MCP, skill o subagente es
+                  <strong>global</strong> (todos los proyectos) o de <strong>un
+                  proyecto</strong> (<code class="inline">scope: "project"</code>): los
+                  de proyecto solo se activan en las sesiones de esa carpeta. Los
+                  globales se conectan una vez y se comparten.
+                </p>
+                <p>
+                  <strong>Permisos</strong>: todo lo que instala pide permiso
+                  (<code class="inline">ask</code>). Podes preaprobar por tool en
+                  Ajustes → Agente → <em>permisos por herramienta</em>, con comodines
+                  en el nombre:
+                </p>
+                <pre class="code"><code data-lang="json">{
+  "permissions": {
+    "install_skill": "allow",
+    "install_mcp": "ask",
+    "mcp__*": "ask",
+    "plugin__*": "deny"
+  }
+}</code></pre>
+                <p>
+                  <strong>Sin reiniciar</strong>: plugins y hooks se recargan en caliente
+                  (<code class="inline">POST /api/plugins/reload</code>,
+                  <code class="inline">POST /api/hooks/reload</code>), asi que lo que
+                  crea el agente queda disponible en el turno siguiente. El opt-in se
+                  mantiene: sin patron declarado no se importa ningun modulo, asi que
+                  abrir un repo de terceros sigue siendo seguro.
+                </p>
               </section>
 
               <!-- UI interactiva -->
@@ -469,6 +547,14 @@ tamnora run "..." --yes</code></pre>
                   no puede leer), registrá un servidor MCP de navegador como Playwright desde
                   Ajustes → MCP. El catálogo oficial se consulta con el registro de MCP, no
                   scrapeando <code class="inline">mcpservers.org</code>.
+                </p>
+                <p>
+                  El <strong>agente también puede instalarlos</strong>: con
+                  <code class="inline">search_mcp</code> busca en el registro oficial y con
+                  <code class="inline">install_mcp</code> lo registra (y verifica que
+                  arranque). Cada servidor es <strong>global</strong> o de <strong>un
+                  proyecto</strong>; los de proyecto solo se conectan en las sesiones de esa
+                  carpeta. Ver <a href="#autonomia">Autonomia</a>.
                 </p>
               </section>
 

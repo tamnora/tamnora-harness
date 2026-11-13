@@ -7,6 +7,12 @@
 - **Naturaleza:** informe de diagnóstico. Los parches sugeridos son propuestas, no se aplicaron.
 - **Nota (2026-11-04):** documento histórico de la 0.21.1. Algunas features que
   menciona (p. ej. el eval y el asesor) ya no existen en 0.26.
+- **Nota (2026-11-13):** desde esta fecha, **BUG-02** (cierre de la base con runs
+  en vuelo) está corregido: `runs.cancelAll()` devuelve las promesas de los runs
+  y el cierre del server los espera antes de cerrar la base. El trabajo de
+  autonomía ([`docs/autonomia.md`](autonomia.md)) también acotó la superficie de
+  `install_*`: lo que instala el agente pasa por permisos configurables desde la
+  consola y queda acotado a un alcance (global o proyecto).
 
 ---
 

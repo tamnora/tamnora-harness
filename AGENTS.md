@@ -341,7 +341,7 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
 |---|---|
 | `GET /api/health`, `GET /api/providers`, `GET /api/models?provider=` | estado, proveedores y modelos |
 | `PUT /api/providers/:id`, `DELETE`, `POST /api/providers/:id/test` | alta/baja/edicion y prueba |
-| `GET/PUT /api/settings` | provider/model activos y límites (`maxRounds`/`maxTokens`/`maxDurationMs`/`maxOutputTokens`) y `promptCaching` |
+| `GET/PUT /api/settings` | provider/model activos, límites (`maxRounds`/`maxTokens`/`maxDurationMs`/`maxOutputTokens`), `promptCaching` y la **política de permisos** por tool (`permissions`) |
 | `GET /api/auth/me`, `POST /api/auth/login`, `POST /api/auth/logout` | sesión de la consola (cookie firmada; `/api/auth/me` la consulta) |
 | `GET/POST /api/sessions`, `GET/DELETE /api/sessions/:id` | sesiones + mensajes (`POST` acepta `cwd`) |
 | `POST /api/sessions/:id/truncate` | borra desde `fromId` (editar/regenerar/borrar en la consola) |
@@ -352,10 +352,10 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
 | `GET /api/projects`, `DELETE /api/projects?cwd=` | proyectos recientes y borrado de todas las sesiones de uno |
 | `GET/POST /api/schedules`, `PUT/DELETE /api/schedules/:id`, `POST /api/schedules/:id/toggle`, `POST /api/schedules/:id/run` | tareas programadas (CRUD + on/off + correr ahora) |
 | `GET/PUT /api/memory`, `GET/PUT/DELETE /api/memory/:name` | memoria durable del proyecto (índice + un tema por archivo) |
-| `GET/POST /api/skills`, `GET/PUT/DELETE /api/skills/:id`, `POST /api/skills/:id/toggle`, `POST /api/skills/import` | skills (CRUD, on/off, importar por ref/URL de skills.sh) |
-| `GET /api/agents`, `GET/PUT/DELETE /api/agents/:id`, `POST /api/agents/:id/toggle` | subagentes (CRUD, on/off; `AGENT.md` en la casa o en `.tamnora/agents`) |
-| `GET /api/mcp`, `PUT/DELETE /api/mcp/servers/:id`, `POST /api/mcp/reload` | servidores MCP guardados (editar/borrar y recargar) |
-| `GET /api/hooks`, `GET /api/plugins` | hooks y plugins locales cargados (solo lectura) |
+| `GET/POST /api/skills`, `GET/PUT/DELETE /api/skills/:id`, `POST /api/skills/:id/toggle`, `POST /api/skills/import` | skills (CRUD, on/off, importar por ref/URL de skills.sh; `?cwd=` acota al proyecto) |
+| `GET /api/agents`, `GET/PUT/DELETE /api/agents/:id`, `POST /api/agents/:id/toggle` | subagentes (CRUD, on/off; `AGENT.md` en la casa o en `.tamnora/agents`; `?cwd=` acota al proyecto) |
+| `GET /api/mcp`, `PUT/DELETE /api/mcp/servers/:id`, `POST /api/mcp/reload` | servidores MCP guardados (editar/borrar y recargar; `?cwd=` acota a los que aplican a esa carpeta) |
+| `GET /api/hooks`, `GET /api/plugins`, `POST /api/hooks/reload`, `POST /api/plugins/reload` | hooks y plugins locales cargados (solo lectura) y recarga en caliente |
 | `GET /api/search?q=` | busca en titulos de sesion y contenido de mensajes (para la command palette) |
 | `GET /api/folders` / `POST /api/folders` | navegador y creacion de carpetas (solo loopback) |
 | `GET /api/files`, `GET /api/files/content`, `GET /api/files/raw` | explorador del workspace: listado, preview de texto y archivo en crudo (imágenes y svg inline, con CSP propia; `download=1` para bajar cualquier tipo) |
@@ -596,7 +596,9 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
   `repeatLimit` veces, default 3, deja de ejecutarse; 2 rondas sin llamadas nuevas
   cortan con `stopReason: 'no_progress'`) y presupuestos opcionales `maxTokens` /
   `maxDurationMs` (`stopReason: 'budget'`). Al cortar, una **ronda final** sin tools
-  pide un resumen (`wrappedUp: true`) para no quedar sin respuesta. La consola ofrece
+  pide un resumen (`wrappedUp: true`) para no quedar sin respuesta. Antes de cortar por
+  no-progreso se da **una ronda extra** con una pista (`NO_PROGRESS_HINT`): si te falta
+  una capacidad, pedila o instalala; si no, respondé. La consola ofrece
   el boton **Continuar** (`continuable` en el evento `done`); en TUI/Telegram se
   responde "continua". `maxRounds`/`maxTokens`/`maxDurationMs`/`maxOutputTokens` se
   pueden fijar en `tamnora.json` o persistir desde `PUT /api/settings` (pestaña
@@ -697,20 +699,27 @@ tailscale), ese loopback apunta al dispositivo, así que hay que publicar el pue
 
 - **Hooks** (`core/src/hooks/index.js` + `server/src/lib/hooks.js`): módulos `.mjs`
   que observan el ciclo de vida. Solo se cargan los **patrones declarados en
-  `config.hooks[]`** (p. ej. `"hooks": [".tamnora/hooks/*.mjs"]`); la mera
-  presencia de archivos en el `cwd` **no ejecuta nada**, así que abrir un repo de
-  terceros es seguro. Exportan `{ name?, events: { '<tipo>': fn } }` o una función
+  `config.hooks[]`** (p. ej. `"hooks": [".tamnora/hooks/*.mjs"]`) o los **patrones
+  guardados por proyecto** en la base (`projectHookPatterns`); la mera presencia de
+  archivos en el `cwd` **no ejecuta nada**, así que abrir un repo de terceros es
+  seguro. Exportan `{ name?, events: { '<tipo>': fn } }` o una función
   (wildcard `*`). Eventos: `run.start`/`run.end`, `tool.before`/`tool.after`,
-  `session.compacting`/`session.compacted`. `ctx.hooks.dispatch(event)`
-  los corre **aislados** (uno que tira no rompe el run) y con los datos redactados
-  (`redactDeep`). `GET /api/hooks`.
+  `session.compacting`/`session.compacted`. El runner los corre **aislados** (uno que
+  tira no rompe el run) y con los datos redactados (`redactDeep`).
+  `GET /api/hooks`, `POST /api/hooks/reload`.
 - **Plugins** (`core/src/plugins/index.js` + `server/src/lib/plugins.js`): módulos
   `.mjs` que exportan
   `{ name, tools: [{ name, description, parameters, required, handler(args, ctx) }] }`.
-  Igual que los hooks, solo se cargan desde `config.plugins[]` (p. ej.
-  `"plugins": [".tamnora/plugins/*.mjs"]`), nunca por presencia. Se exponen como
+  Igual que los hooks, solo se cargan desde `config.plugins[]` o de los patrones
+  guardados por proyecto (`projectPluginPatterns`), nunca por presencia. Se exponen como
   `plugin__<plugin>__<tool>` (solo en modo agente) y pasan por permisos
-  (`permissions[<tool>]`, default `ask`). `GET /api/plugins`.
+  (`permissions[<tool>]`, default `ask`). `GET /api/plugins`,
+  `POST /api/plugins/reload`.
+- **Por proyecto y recargables**: el registro de plugins y el de hooks son **por
+  carpeta** (los patrones son relativos al `cwd`) y se **recargan sin reiniciar el
+  server** (`ctx.reloadPlugins(cwd)` / `ctx.reloadHooks(cwd)`, exposed en
+  `POST /api/plugins/reload` y `POST /api/hooks/reload`). Por eso el agente puede
+  crear un plugin o un hook y usarlo en el turno siguiente.
 
 ### Perfil del usuario
 
@@ -944,6 +953,49 @@ HTTP y stdio. `connectMcpServer` elige el transporte (`mcpTransport`): `{ "url":
   por tool: `permissions: { "mcp__postgres__query": "allow" }`. En headless/subagentes
   (`yes:false`, sin `onAsk`) se deniegan salvo que la config las habilite; Telegram y
   la consola preguntan con sus botones.
+- **Alcance (global o proyecto)**: un MCP guardado tiene `scope` (`global` default, o
+  `project` para la carpeta desde la que se instalo) y `cwd`. Los de alcance `project`
+  **solo** se conectan en sesiones de esa carpeta: el registro global se comparte y
+  el de proyecto se arma aparte (`server.js`: `globalRegistry` + `projectRegistries`).
+  `GET /api/mcp?cwd=<dir>` acota la lista a los que aplican a esa carpeta. El merge
+  (`core/src/mcp/merge.js`: `mergeMcpServers`) es **compartido por el server y el CLI**.
+
+## Autonomia: que el agente pueda conseguir herramientas
+
+El agente puede **instalar y crear** herramientas sin que el usuario las monte a
+mano. Todo pasa por permisos (`ask` por default), pero el usuario puede preaprobar
+por tool desde Ajustes → Agente → *permisos por herramienta*.
+
+- **Bloque de capacidades** (`core/src/agent/capabilities.js`:
+  `buildCapabilitiesBlock`): el system prompt le dice al modelo **que puede
+  conseguir una tool si le falta** (MCP del registro, MCP propio, plugin, skill,
+  subagente, hook) y cuando conviene cada una. Sin esto la autonomia existe pero
+  no se anuncia y el modelo se declara bloqueado. Es **por modo**: en Plan/Voz solo
+  se promete lo que esta expuesto (`list_mcp`, `search_mcp`, `list_skills`,
+  `search_skills`, `skill`). Los subagentes **no** lo reciben (no tienen las tools
+  de administracion).
+- **Tools de administracion** (`server/src/lib/agentTools.js`): `list_mcp`,
+  `search_mcp`, `install_mcp`, `remove_mcp`, `list_skills`, `search_skills`, `skill`,
+  `install_skill`, `memory`, `install_plugin`, `install_agent`, `install_hook`. Las
+  de escritura (las `install_*`) solo en modo agente.
+  - `install_mcp` **verifica la conexion**: tras registrar, conecta y devuelve
+    cuantas tools quedaron (o el error real del arranque). Las rutas locales de
+    `command`/`args` se **absolutizan** contra la carpeta de la sesion (si no, el
+    MCP stdio las resuelve contra el cwd del proceso del server).
+  - `install_skill` acepta `scope: project` (queda en `<cwd>/.tamnora/skills/`) o
+    `global` (en la casa, para todos los proyectos).
+  - `install_plugin` / `install_hook` escriben el `.mjs` en el proyecto, **habilitan
+    los patrones** de ese proyecto en la base y **recargan**: la tool queda
+    disponible en el turno siguiente.
+- **Politica de permisos desde la consola**: `permissions` vive en la base
+  (setting `permissions`) y **pisa** lo de `tamnora.json` (`ctx.effectivePermissions()`).
+  Se edita con `PUT /api/settings { permissions }` o en Ajustes → Agente. Una clave
+  con **comodin en el nombre de la tool** matchea (`"mcp__*": "allow"`,
+  `"plugin__*": "deny"`): lo resuelve `evaluatePermission` (`core/src/tools/permissions.js`).
+- **Paridad CLI ↔ Server**: el CLI (`run`, `repl`, `tui`) ve los MCP guardados en la
+  base (ademas de `tamnora.json`), carga las **skills** (indice + tool `skill`) y
+  tiene las tools de administracion (`cli/src/lib/adminTools.js`), con recarga del
+  registro MCP en caliente (`cli/src/lib/toolset.js`).
 
 ## Skills
 

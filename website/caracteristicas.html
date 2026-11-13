@@ -64,6 +64,7 @@
               <button class="tab-btn" type="button" data-tab="memoria">Memoria</button>
               <button class="tab-btn" type="button" data-tab="tareas">Automatización</button>
               <button class="tab-btn" type="button" data-tab="extensible">Extensible</button>
+              <button class="tab-btn" type="button" data-tab="autonomia">Autonomía</button>
             </div>
 
             <!-- Agente -->
@@ -330,6 +331,34 @@
                 </div>
               </div>
             </div>
+
+            <!-- Autonomía -->
+            <div class="tab-panel" data-panel="autonomia">
+              <div class="panel-card">
+                <div>
+                  <h3>Si le falta una tool, la consigue solo</h3>
+                  <p>
+                    El agente tiene un toolbox de administración y lo conoce: busca un MCP
+                    en el registro oficial, instala uno propio o crea un plugin, una skill
+                    o un subagente. Todo pasa por permiso y queda global o por proyecto.
+                  </p>
+                  <ul class="checklist">
+                    <li><strong>Del registro oficial</strong>: <code class="inline">search_mcp</code> + <code class="inline">install_mcp</code>, con verificación de que el servidor arranque.</li>
+                    <li><strong>MCP propio</strong>: escribe el servidor y lo registra; sus tools quedan como <code class="inline">mcp__&lt;servidor&gt;__&lt;tool&gt;</code>.</li>
+                    <li><strong>Plugin, skill, subagente o hook</strong>: creados por el agente y recargados al instante, sin reiniciar el server.</li>
+                    <li><strong>Permisos por herramienta</strong>: preaprobá <code class="inline">install_skill</code> o <code class="inline">mcp__*</code> desde Ajustes.</li>
+                  </ul>
+                </div>
+                <div class="terminal" aria-hidden="true">
+                  <div class="terminal-bar"><i></i><i></i><i></i></div>
+                  <div class="t-line c-muted">$ instalá el MCP de postgres</div>
+                  <div class="t-line c-ok">✓ registrado y conectado: 12 tools</div>
+                  <div class="t-line">scope: project → solo esta carpeta</div>
+                  <div class="t-line c-info">permiso install_mcp → ask</div>
+                  <div class="t-line c-muted">recargado: disponible en el turno siguiente</div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -420,6 +449,7 @@
               <div class="tags"><span class="tag">voz</span><span class="tag">tts</span></div>
             </article>
 
+            <article class="feature-card" data-reveal data-delay="0">
               <div class="icon">❖</div>
               <h3>Memoria</h3>
               <p>Memoria durable por proyecto y reglas por path: el agente recuerda y aplica
@@ -465,6 +495,15 @@
               <p>Skills on-demand, auto-compactación, <code>max_tokens</code> por ronda y prompt
                 caching para sesiones largas y baratas.</p>
               <div class="tags"><span class="tag">compact</span><span class="tag">caching</span></div>
+            </article>
+
+            <article class="feature-card" data-reveal data-delay="90">
+              <div class="icon">⚡</div>
+              <h3>Autonomía</h3>
+              <p>Si le falta una herramienta, <strong>la consigue solo</strong>: busca un MCP en el
+                registro oficial, instala uno propio o crea un plugin, una skill o un
+                subagente. Todo con permiso y global o por proyecto.</p>
+              <div class="tags"><span class="tag">install_mcp</span><span class="tag">install_plugin</span></div>
             </article>
           </div>
         </div>

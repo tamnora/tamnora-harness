@@ -35,10 +35,19 @@ asi que se lo debe tratar como codigo con acceso a tu usuario.
   shell, y los resultados MCP se **redactan** (`redactSecrets`) por si devuelven un
   token. No pases credenciales en los argumentos de las tools: van por `env`.
 - **Hooks y plugins**: son **opt-in explicito**. Solo se ejecutan los modulos
-  `.mjs` cuyos patrones declares en `hooks[]`/`plugins[]` de `tamnora.json`; la
+  `.mjs` cuyos patrones declares en `hooks[]`/`plugins[]` de `tamnora.json` o en los
+  patrones por proyecto guardados en la base; la
   presencia de `.tamnora/hooks` o `.tamnora/plugins` en un proyecto **no** ejecuta
   nada. Aun asi, un hook/plugin corre con tus privilegios: revisalo antes de
   declararlo.
+- **Instalacion autonoma**: el agente puede **instalar y crear** herramientas
+  (MCPs, skills, plugins, subagentes y hooks) cuando le faltan. Todo eso pasa por
+  el control de permisos (`ask` por default) y lo podes preaprobar o bloquear por
+  tool desde Ajustes → Agente (con comodines: `"mcp__*": "deny"`). Como un MCP o
+  un plugin **ejecutan codigo con tus privilegios**, conviene dejar las
+  instalaciones en `ask` (o denegar las que no te interesen) y revisar el alcance:
+  un servidor MCP puede quedar **global** (vale para todos tus proyectos) o de
+  **un proyecto** (`scope: "project"`), que es lo mas cerrado.
 - **Salidas HTTP**: `fetch_url`, `screenshot` y `console_errors` bloquean loopback,
   redes privadas, link-local, CGNAT y rangos IPv6 internos (incluido
   IPv4-mapped), y **revalidan el host en cada redirect**. `preview_url` es la
