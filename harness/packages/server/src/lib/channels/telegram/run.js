@@ -68,7 +68,7 @@ export async function run(T, chatId, input, images = []) {
 
   let mcp = null;
   try {
-    mcp = await T.ctx.getMcp();
+    mcp = await T.ctx.getMcp(cwd);
   } catch {
     mcp = null;
   }
@@ -88,7 +88,7 @@ export async function run(T, chatId, input, images = []) {
   const local = createTools({
     root: cwd,
     enabled: mode.tools ?? undefined,
-    permissions: T.ctx.config.permissions,
+    permissions: T.ctx.effectivePermissions?.() ?? T.ctx.config?.permissions ?? {},
     yes: false,
     onAsk,
     mcp,
@@ -98,10 +98,11 @@ export async function run(T, chatId, input, images = []) {
   });
   const exposeAdmin = !mode.tools;
   const admin = T.ctx.agentTools;
+  const projectPlugins = (await T.ctx.getPlugins?.(cwd)) ?? null;
   const { definitions, execute } = combineToolset({
     local,
     admin,
-    plugins: exposeAdmin ? T.ctx.plugins : null,
+    plugins: exposeAdmin ? projectPlugins : null,
     exposeAdmin,
     approve: onAsk,
   });

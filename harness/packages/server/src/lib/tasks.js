@@ -132,10 +132,13 @@ export function createSubagentTool(ctx, options) {
     });
     // Un subagente con skills declaradas ve solo esas skills (arbol de contexto
     // acotado); sin declaracion hereda el bloque general.
-    const skillsText = spec ? skillsBlockFor(ctx, spec.skills) : undefined;
+    const skillsText = spec ? skillsBlockFor(ctx, spec.skills, cwd) : undefined;
     const basePrompt = await ctx.systemPromptFor(cwd, {
       skillsText: spec ? skillsText : undefined,
       agentsText: '',
+      // Un subagente no tiene las tools de administracion: no hay que
+      // anunciarle que puede instalar MCPs o skills.
+      capabilityText: '',
     });
     const systemPrompt = buildSubagentPrompt(
       {

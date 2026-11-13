@@ -1,8 +1,9 @@
-import { loadInstructions, loadRules, buildStaticRulesBlock, memoryPrompt } from './core.js';
+import { loadInstructions, loadRules, buildStaticRulesBlock, memoryPrompt, TOOL_NAMES } from './core.js';
 
 export const DEFAULT_SYSTEM_PROMPT =
   'Eres Tamnora, un asistente útil. Responde en el idioma del usuario y usa las herramientas cuando aporten valor.';
 
+/** La lista de tools sale del core: si se agrega una tool, el prompt la nombra. */
 function workspacePreamble(cwd) {
   return [
     'Eres Tamnora, un agente de código local que trabaja sobre una carpeta de trabajo.',
@@ -10,8 +11,11 @@ function workspacePreamble(cwd) {
     `Carpeta de trabajo: ${cwd}`,
     '',
     'Reglas:',
-    '- Tus herramientas locales son read, list, glob, grep, write, edit, bash, fetch_url y git_status/git_diff/git_log/git_commit. Las de archivos usan rutas relativas a la carpeta de trabajo; bash se ejecuta ahí.',
+    `- Tus herramientas locales son: ${TOOL_NAMES.join(', ')}.`,
+    '- Las de archivos usan rutas relativas a la carpeta de trabajo; bash se ejecuta ahí.',
     '- Con fetch_url podés abrir una URL http(s) y leer su contenido (docs, APIs, archivos remotos): no digas que no podés acceder a la web.',
+    '- screenshot y console_errors abren la URL en un navegador headless (sirven para webs con JavaScript); preview_url le pide al cliente que la abra.',
+    '- ask_user te deja preguntarle al usuario con un formulario; offer_choices le ofrece opciones; show_plan y show_chart muestran un checklist o un gráfico.',
     '- No podés salir de la carpeta de trabajo.',
     '- Antes de afirmar algo sobre el proyecto, inspeccionalo con las herramientas (list, glob, grep, read). No inventes archivos ni contenido.',
     '- write, edit y bash pueden requerir aprobación del usuario; si una llamada se deniega, explicá qué querías hacer en vez de reintentar en bucle.',
@@ -36,10 +40,22 @@ function workspacePreamble(cwd) {
  * @param {() => string} [opts.agentsText] - subagent catalog block, re-read on every call
  * @param {() => string} [opts.mcpText] - MCP tool index block, re-read on every call
  * @param {() => string} [opts.scopeText] - strict-scope block, re-read on every call
+ * @param {() => string} [opts.capabilityText] - capabilities block (how to get a missing tool)
  * @param {string[]} [opts.ruleFiles] - glob patterns of project rule files
  * @param {boolean} [opts.memory] - inject the project memory block
  */
-export function createPromptBuilder({ cwd, files, profileText, skillsText, agentsText, mcpText, scopeText, ruleFiles = [], memory = false }) {
+export function createPromptBuilder({
+  cwd,
+  files,
+  profileText,
+  skillsText,
+  agentsText,
+  mcpText,
+  scopeText,
+  capabilityText,
+  ruleFiles = [],
+  memory = false,
+}) {
   const cache = new Map();
 
   async function buildFor(workspace) {
@@ -64,13 +80,26 @@ export function createPromptBuilder({ cwd, files, profileText, skillsText, agent
     // de otros subagentes: las tools no se heredan automáticamente.
     const skillsSource = overrides.skillsText !== undefined ? overrides.skillsText : skillsText;
     const extra =
-      typeof skillsSource === 'function' ? String(skillsSource() ?? '').trim() : String(skillsSource ?? '').trim();
+      typeof skillsSource === 'function'
+        ? String(skillsSource(workspace) ?? '').trim()
+        : String(skillsSource ?? '').trim();
     if (extra) parts.push(extra);
     const agentsSource = overrides.agentsText !== undefined ? overrides.agentsText : agentsText;
-    const agents = typeof agentsSource === 'function' ? String(agentsSource() ?? '').trim() : String(agentsSource ?? '').trim();
+    const agents =
+      typeof agentsSource === 'function'
+        ? String(agentsSource(workspace) ?? '').trim()
+        : String(agentsSource ?? '').trim();
     if (agents) parts.push(agents);
-    const mcp = typeof mcpText === 'function' ? String(mcpText() ?? '').trim() : '';
+    const mcp = typeof mcpText === 'function' ? String(mcpText(workspace) ?? '').trim() : '';
     if (mcp) parts.push(mcp);
+    // El bloque de capacidades depende del modo: en Plan/Voz las tools de
+    // administracion no estan, asi que no se prometen.
+    const capabilitySource = overrides.capabilityText !== undefined ? overrides.capabilityText : capabilityText;
+    const capability =
+      typeof capabilitySource === 'function'
+        ? String(capabilitySource() ?? '').trim()
+        : String(capabilitySource ?? '').trim();
+    if (capability) parts.push(capability);
     if (memory) {
       const mem = memoryPrompt(key);
       if (mem) parts.push(mem);

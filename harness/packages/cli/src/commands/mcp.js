@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { loadConfig, buildMcpRegistry, mcpTransport, Store, databasePath } from '../lib/core.js';
+import { loadConfig, buildMcpRegistry, mcpTransport, Store, databasePath, mergeMcpServers } from '../lib/core.js';
 import { parse } from '../lib/util.js';
 import { color } from '../ui/color.js';
 
@@ -10,23 +10,12 @@ const OPTIONS = {
 };
 
 /** Servidores de `tamnora.json` + los guardados desde la consola (gana la base). */
-function mergedServers(config, store) {
-  const fromConfig = Array.isArray(config.mcp) ? config.mcp : [];
-  const fromStore = store.listMcpServers().map((row) => ({
-    id: row.id,
-    name: row.name ?? row.id,
-    type: row.transport ?? 'stdio',
-    command: row.command ?? undefined,
-    args: Array.isArray(row.config?.args) ? row.config.args : [],
-    url: row.url ?? undefined,
-    env: row.config?.env ?? undefined,
-    inheritEnv: row.config?.inheritEnv === true,
-    enabled: row.enabled !== false,
-  }));
-  const byId = new Map();
-  for (const server of fromConfig) if (server?.id) byId.set(server.id, server);
-  for (const server of fromStore) byId.set(server.id, server);
-  return [...byId.values()].filter((server) => server.enabled !== false);
+function mergedServers(config, store, cwd = null) {
+  return mergeMcpServers({
+    configServers: config.mcp,
+    storeServers: store.listMcpServers(),
+    cwd,
+  }).filter((server) => server.enabled !== false);
 }
 
 export async function mcpCommand(argv) {

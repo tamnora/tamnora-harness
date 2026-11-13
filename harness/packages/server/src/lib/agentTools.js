@@ -1,8 +1,10 @@
 // Tools de administracion que el agente puede usar desde el chat: registrar
-// MCP, instalar skills (contenido o URL) y listarlos. Pasarlas por permisos
-// porque instalar MCP/skills puede ejecutar codigo.
+// MCP, instalar skills (contenido o URL), crear plugins, subagentes y hooks.
+// Pasarlas por permisos porque instalar MCP/skills puede ejecutar codigo.
 
 import path from 'node:path';
+import { existsSync } from 'node:fs';
+import { mkdir, writeFile } from 'node:fs/promises';
 import {
   parseSkillMarkdown,
   parseSkillRef,
@@ -22,8 +24,10 @@ import {
   readMemoryTopic,
   writeMemory,
   searchMemory,
+  resolveMode,
 } from './core.js';
 import { SKILL_ID_PATTERN, skillsView, writeSkill, setSkillEnabled, findSkill } from './skills.js';
+import { EXTENSION_SETTINGS, addProjectPattern } from './extensions.js';
 
 function sanitizeId(value) {
   return String(value ?? '')
@@ -34,6 +38,11 @@ function sanitizeId(value) {
 }
 
 const MCP_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,39}$/i;
+const AGENT_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,39}$/i;
+
+/** Patron de plugins/hooks dentro del proyecto (los declares por proyecto). */
+const PLUGIN_PATTERN = '.tamnora/plugins/*.mjs';
+const HOOK_PATTERN = '.tamnora/hooks/*.mjs';
 
 function definition(name, description, parameters, required = []) {
   return { type: 'function', function: { name, description, parameters: { type: 'object', properties: parameters, required } } };
@@ -49,7 +58,7 @@ const DEFINITIONS = [
   ),
   definition(
     'install_mcp',
-    'Registra un servidor MCP. stdio: pasá command (y args). http: pasá url. Para webs con JavaScript/Cloudflare (que fetch_url no lee) instalá un MCP de navegador, ej. command "npx" args ["-y","@playwright/mcp@latest"].',
+    'Registra un servidor MCP y verifica que arranque. stdio: pasá command (y args). http: pasá url. Para webs con JavaScript/Cloudflare (que fetch_url no lee) instalá un MCP de navegador, ej. command "npx" args ["-y","@playwright/mcp@latest"]. Con scope "project" el servidor solo queda activo en esta carpeta.',
     {
       id: { type: 'string', description: 'Id corto, ej. "echo"' },
       name: { type: 'string' },
@@ -62,6 +71,7 @@ const DEFINITIONS = [
       inheritEnv: { type: 'boolean', description: 'Heredar process.env (solo MCPs de confianza; default false)' },
       url: { type: 'string', description: 'Para http' },
       enabled: { type: 'boolean' },
+      scope: { type: 'string', enum: ['global', 'project'], description: 'global (default) o project (solo esta carpeta)' },
     },
     []
   ),
@@ -81,7 +91,7 @@ const DEFINITIONS = [
   ),
   definition(
     'install_skill',
-    'Crea o actualiza una skill en la casa. Pasá "content" (markdown, opcionalmente con frontmatter) o "url" para descargarla.',
+    'Crea o actualiza una skill. Pasá "content" (markdown, opcionalmente con frontmatter) o "url" para descargarla. Con scope "project" queda en la carpeta actual; con "global" (default) en la casa, para todos los proyectos.',
     {
       id: { type: 'string', description: 'Slug de la skill, ej. "revisar-pr"' },
       name: { type: 'string' },
@@ -90,8 +100,45 @@ const DEFINITIONS = [
       url: { type: 'string', description: 'URL para descargar el contenido' },
       ref: { type: 'string', description: 'URL/id de skills.sh (https://skills.sh/owner/repo/skill)' },
       enabled: { type: 'boolean' },
+      scope: { type: 'string', enum: ['global', 'project'], description: 'global (default) o project (solo esta carpeta)' },
     },
     []
+  ),
+  definition(
+    'install_plugin',
+    'Crea un plugin: un módulo .mjs en .tamnora/plugins/ que agrega herramientas propias. Debe exportar { name?, tools: [{ name, description, parameters, required?, handler(args, ctx) }] }. Habilita los plugins del proyecto y recarga al instante: las tools quedan como plugin__<plugin>__<tool>.',
+    {
+      id: { type: 'string', description: 'Id del plugin, ej. "mi-tool"' },
+      content: { type: 'string', description: 'Código .mjs completo del plugin' },
+      name: { type: 'string' },
+    },
+    ['id', 'content']
+  ),
+  definition(
+    'install_agent',
+    'Registra un subagente (AGENT.md) en la carpeta actual, para delegar una tarea acotada con su propio toolset. Frontmatter: name, description, mode (plan|agent|voice), tools, skills, maxRounds.',
+    {
+      id: { type: 'string', description: 'Id del subagente, ej. "revisor"' },
+      name: { type: 'string' },
+      description: { type: 'string' },
+      mode: { type: 'string', enum: ['plan', 'agent', 'voice'] },
+      tools: { type: 'array', items: { type: 'string' } },
+      skills: { type: 'array', items: { type: 'string' } },
+      maxRounds: { type: 'number' },
+      body: { type: 'string', description: 'Instrucciones del subagente (markdown)' },
+    },
+    ['id', 'body']
+  ),
+  definition(
+    'install_hook',
+    'Registra un hook: un módulo .mjs en .tamnora/hooks/ que observa el ciclo de vida. Debe exportar { name?, events: { "run.start": fn, "tool.before": fn, ... } } (o una función para todos los eventos). Habilita los hooks del proyecto y recarga al instante.',
+    {
+      id: { type: 'string', description: 'Id del hook, ej. "auditar"' },
+      content: { type: 'string', description: 'Código .mjs completo del hook' },
+      name: { type: 'string' },
+      events: { type: 'array', items: { type: 'string' }, description: 'Eventos a observar (informativo)' },
+    },
+    ['id', 'content']
   ),
   definition(
     'memory',
@@ -125,11 +172,67 @@ async function fetchText(url) {
 }
 
 function decisionFor(ctx, name, args) {
-  const perms = ctx.config.permissions ?? {};
+  const perms = ctx.effectivePermissions?.() ?? ctx.config.permissions ?? {};
   const value = perms[name];
   if (value === 'allow' || value === 'ask' || value === 'deny') return value;
   if (name === 'memory') return String(args?.action ?? 'read').toLowerCase() === 'write' ? 'ask' : 'allow';
   return name.startsWith('list_') || name.startsWith('search_') || name === 'skill' ? 'allow' : 'ask';
+}
+
+/**
+ * Convierte a absoluta una ruta relativa al proyecto, si el archivo existe.
+ * Sin esto, los `args` de un MCP stdio se resuelven contra el cwd del proceso
+ * del server, no contra la carpeta de la sesion.
+ */
+function resolveLocalPath(value, baseCwd) {
+  const text = String(value ?? '');
+  if (!text || !baseCwd) return text;
+  if (path.isAbsolute(text)) return text;
+  if (!/[\\/]/.test(text)) return text;
+  try {
+    const full = path.resolve(baseCwd, text);
+    return existsSync(full) ? full : text;
+  } catch {
+    return text;
+  }
+}
+
+/** Normaliza command/args de un MCP stdio contra la carpeta del proyecto. */
+function normalizeMcpPaths(cfg, baseCwd) {
+  if (!cfg || cfg.type === 'http' || !baseCwd) return cfg;
+  const command = resolveLocalPath(cfg.command, baseCwd);
+  const args = (cfg.args ?? []).map((arg) => resolveLocalPath(arg, baseCwd));
+  return { ...cfg, command, args };
+}
+
+/** Conecta el servidor y devuelve el estado real (ok / error / nº de tools). */
+async function verifyMcp(ctx, id, cwd) {
+  try {
+    const registry = await ctx.getMcp(cwd);
+    if (!registry) return { ok: false, error: 'el server tiene los MCP desactivados', tools: 0 };
+    const failure = (registry.errors ?? []).find((item) => item.server?.id === id);
+    if (failure) return { ok: false, error: failure.error, tools: 0 };
+    const tools = (registry.tools ?? []).filter((tool) => tool.server === id);
+    if (!tools.length) return { ok: false, error: 'el servidor arrancó pero no expuso ninguna tool', tools: 0 };
+    return { ok: true, error: '', tools: tools.length };
+  } catch (error) {
+    return { ok: false, error: error?.message ?? String(error), tools: 0 };
+  }
+}
+
+/** Escribe un markdown con frontmatter simple (skills, agentes). */
+async function writeMarkdownFile(file, { name, description, when, mode, tools, skills, maxRounds, body }) {
+  const lines = ['---', `name: ${name}`];
+  if (description) lines.push(`description: ${description}`);
+  if (when) lines.push(`when: ${when}`);
+  if (mode) lines.push(`mode: ${mode}`);
+  if (maxRounds > 0) lines.push(`maxRounds: ${Math.round(maxRounds)}`);
+  if (Array.isArray(tools)) lines.push(`tools: ${tools.join(', ')}`);
+  if (Array.isArray(skills)) lines.push(`skills: ${skills.join(', ')}`);
+  lines.push('---', '', String(body ?? '').trim(), '');
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, lines.join('\n'), 'utf8');
+  return file;
 }
 
 /**
@@ -157,6 +260,7 @@ export function createAgentTools(ctx) {
           name: s.name,
           transport: s.url ? 'http' : 'stdio',
           enabled: s.enabled !== false,
+          scope: s.scope ?? 'global',
           source: s.source ?? 'config',
         })), null, 2);
 
@@ -174,6 +278,8 @@ export function createAgentTools(ctx) {
       }
 
       case 'install_mcp': {
+        const scope = args.scope === 'project' ? 'project' : 'global';
+        let cfg = null;
         if (args.registry || args.name) {
           let server;
           try {
@@ -182,75 +288,75 @@ export function createAgentTools(ctx) {
             return `No se pudo consultar el registro MCP: ${error.message}`;
           }
           if (!server) return 'No encontré ese servidor en el registro oficial.';
-          const cfg = registryServerToConfig(server);
-          ctx.store.saveMcpServer({
-            id: cfg.id,
-            name: cfg.name,
-            transport: cfg.type === 'http' ? 'http' : 'stdio',
-            command: cfg.command ?? null,
-            url: cfg.url ?? null,
-            enabled: true,
-            config: { args: cfg.args ?? [], env: cfg.env ?? null, inheritEnv: cfg.inheritEnv === true },
-          });
-          await ctx.reloadMcp();
-          const required = (cfg.requiredEnv ?? []).length ? ` Requiere env: ${cfg.requiredEnv.join(', ')}.` : '';
-          return `MCP "${cfg.id}" importado del registro oficial.${required}`;
-        }
-        if (args.json || args.config) {
-          let cfg;
+          cfg = registryServerToConfig(server);
+        } else if (args.json || args.config) {
           try {
             cfg = normalizeMcpConfig(args.json ?? args.config, args.id);
           } catch (error) {
             return `Config MCP inválida: ${error.message}`;
           }
-          if (!MCP_ID_PATTERN.test(cfg.id)) return 'Id de MCP inválido.';
-          ctx.store.saveMcpServer({
-            id: cfg.id,
-            name: cfg.name,
-            transport: cfg.type === 'http' ? 'http' : 'stdio',
-            command: cfg.command ?? null,
-            url: cfg.url ?? null,
-            enabled: cfg.enabled !== false,
-            config: { args: cfg.args ?? [], env: cfg.env ?? null, inheritEnv: cfg.inheritEnv === true },
-          });
-          await ctx.reloadMcp();
-          return `MCP "${cfg.id}" importado.`;
-        }
-
-        const id = String(args.id ?? '').trim();
-        if (!MCP_ID_PATTERN.test(id)) return 'Id de MCP inválido.';
-        const transport = args.transport === 'http' || (!args.command && args.url) ? 'http' : 'stdio';
-        const command = String(args.command ?? '').trim();
-        const url = String(args.url ?? '').trim();
-        if (transport === 'stdio' && !command) return 'Un MCP stdio necesita "command".';
-        if (transport === 'http' && !url) return 'Un MCP http necesita "url".';
-        ctx.store.saveMcpServer({
-          id,
-          name: String(args.name ?? id).trim() || id,
-          transport,
-          command: transport === 'stdio' ? command : null,
-          url: transport === 'http' ? url : null,
-          enabled: args.enabled !== false,
-          config: {
-            args: Array.isArray(args.args) ? args.args : [],
+        } else {
+          const id = String(args.id ?? '').trim();
+          if (!MCP_ID_PATTERN.test(id)) return 'Id de MCP inválido.';
+          const transport = args.transport === 'http' || (!args.command && args.url) ? 'http' : 'stdio';
+          const command = String(args.command ?? '').trim();
+          const url = String(args.url ?? '').trim();
+          if (transport === 'stdio' && !command) return 'Un MCP stdio necesita "command".';
+          if (transport === 'http' && !url) return 'Un MCP http necesita "url".';
+          cfg = {
+            id,
+            name: String(args.name ?? id).trim() || id,
+            type: transport,
+            command: transport === 'stdio' ? command : undefined,
+            args: Array.isArray(args.args) ? args.args.map(String) : [],
+            url: transport === 'http' ? url : undefined,
             env: args.env ?? null,
             inheritEnv: args.inheritEnv === true,
+            enabled: args.enabled !== false,
+          };
+        }
+        if (!MCP_ID_PATTERN.test(cfg.id)) return 'Id de MCP inválido.';
+        // Las rutas locales se absolutizan contra la carpeta de la sesion: si no,
+        // el MCP stdio las resuelve contra el cwd del proceso del server.
+        const normalized = normalizeMcpPaths(cfg, cwd);
+        ctx.store.saveMcpServer({
+          id: normalized.id,
+          name: normalized.name,
+          transport: normalized.type === 'http' ? 'http' : 'stdio',
+          command: normalized.command ?? null,
+          url: normalized.url ?? null,
+          enabled: normalized.enabled !== false,
+          scope,
+          cwd: scope === 'project' ? cwd ?? null : null,
+          config: {
+            args: normalized.args ?? [],
+            env: normalized.env ?? null,
+            inheritEnv: normalized.inheritEnv === true,
           },
         });
-        await ctx.reloadMcp();
-        return `MCP "${id}" registrado (${transport}).`;
+        await ctx.reloadMcp(cwd);
+        const check = await verifyMcp(ctx, normalized.id, cwd);
+        const where = scope === 'project' ? ` (solo este proyecto)` : '';
+        if (!check.ok) {
+          return `MCP "${normalized.id}" registrado${where} pero NO se pudo conectar: ${check.error}. Revisá el comando, los args y el env.`;
+        }
+        const required = Object.entries(normalized.env ?? {})
+          .filter(([, value]) => String(value ?? '').startsWith('env:'))
+          .map(([key]) => key);
+        const extra = required.length ? ` Requerí env: ${required.join(', ')}.` : '';
+        return `MCP "${normalized.id}" registrado${where} y conectado: ${check.tools} tools disponibles.${extra}`;
       }
 
       case 'remove_mcp': {
         const id = String(args.id ?? '').trim();
         if (!ctx.store.listMcpServers().some((s) => s.id === id)) return `No hay un MCP guardado con id "${id}".`;
         ctx.store.deleteMcpServer(id);
-        await ctx.reloadMcp();
+        await ctx.reloadMcp(cwd);
         return `MCP "${id}" eliminado.`;
       }
 
       case 'list_skills':
-        return JSON.stringify(skillsView(ctx).map(({ id, name, enabled, description }) => ({ id, name, enabled, description })), null, 2);
+        return JSON.stringify(skillsView(ctx, cwd).map(({ id, name, enabled, description }) => ({ id, name, enabled, description })), null, 2);
 
       case 'search_skills': {
         const query = String(args.query ?? '').trim();
@@ -267,12 +373,13 @@ export function createAgentTools(ctx) {
 
       case 'skill': {
         const id = String(args.name ?? args.id ?? '').trim();
-        const skill = findSkill(ctx, id);
+        const skill = findSkill(ctx, id, cwd);
         if (!skill) return `No existe la skill "${id}".`;
         return `# ${skill.name || skill.id}\n\n${skill.body}`;
       }
 
       case 'install_skill': {
+        const scope = args.scope === 'project' ? 'project' : 'global';
         const ref = parseSkillRef(args.ref ?? args.url ?? '');
         if (ref && (args.ref || (args.url && !/\.md(\?|$)/i.test(String(args.url))))) {
           let remote;
@@ -283,7 +390,11 @@ export function createAgentTools(ctx) {
           }
           const imported = sanitizeId(remote.slug || ref.slug || ref.repo);
           if (!SKILL_ID_PATTERN.test(imported)) return 'No se pudo derivar un id de skill válido.';
-          await writeSkillFiles(path.join(homeDir(), 'skills', imported), remote.files);
+          const dir =
+            scope === 'project' && cwd
+              ? path.join(cwd, '.tamnora', 'skills', imported)
+              : path.join(homeDir(), 'skills', imported);
+          await writeSkillFiles(dir, remote.files);
           setSkillEnabled(ctx.store, imported, true);
           return `Skill "${imported}" importada desde ${remote.source}.`;
         }
@@ -300,14 +411,76 @@ export function createAgentTools(ctx) {
         }
         if (!content.trim()) return 'Pasá "content" (markdown) o "url".';
         const parsed = parseSkillMarkdown(content, id);
-        await writeSkill(id, {
+        const payload = {
           name: args.name || parsed.name || id,
           description: args.description || parsed.description,
           when: parsed.when,
           body: parsed.body || content,
-        });
+        };
+        if (scope === 'project') {
+          if (!cwd) return 'No hay carpeta de trabajo para instalar la skill del proyecto.';
+          const file = path.join(cwd, '.tamnora', 'skills', id, 'SKILL.md');
+          await writeMarkdownFile(file, payload);
+          setSkillEnabled(ctx.store, id, true);
+          return `Skill "${id}" instalada en el proyecto.`;
+        }
+        await writeSkill(id, payload);
         if (args.enabled === false) setSkillEnabled(ctx.store, id, false);
         return `Skill "${id}" instalada.`;
+      }
+
+      case 'install_plugin': {
+        const id = String(args.id ?? '').trim();
+        if (!/^[a-z0-9][a-z0-9_-]{0,39}$/i.test(id)) return 'Id de plugin inválido (a-z, 0-9, - y _).';
+        if (!cwd) return 'No hay carpeta de trabajo para instalar el plugin.';
+        const content = String(args.content ?? '');
+        if (!content.trim()) return 'Pasá "content" con el código .mjs del plugin.';
+        const file = path.join(cwd, '.tamnora', 'plugins', `${id}.mjs`);
+        await mkdir(path.dirname(file), { recursive: true });
+        await writeFile(file, content, 'utf8');
+        addProjectPattern(ctx.store, EXTENSION_SETTINGS.plugins, cwd, PLUGIN_PATTERN);
+        const loaded = await ctx.reloadPlugins(cwd);
+        const names = loaded.list().filter((tool) => tool.plugin === id).map((tool) => tool.name);
+        if (!names.length) {
+          return `Plugin "${id}" escrito en ${file}, pero nocargo ninguna tool. Revisa que exporte { tools: [{ name, description, parameters, handler }] } y que el handler sea una funcion.`;
+        }
+        return `Plugin "${id}" instalado. Tools: ${names.join(', ')}.`;
+      }
+
+      case 'install_agent': {
+        const id = String(args.id ?? '').trim();
+        if (!AGENT_ID_PATTERN.test(id)) return 'Id de subagente inválido (a-z, 0-9, - y _).';
+        if (!cwd) return 'No hay carpeta de trabajo para instalar el subagente.';
+        const mode = args.mode ? resolveMode(String(args.mode)).id : 'plan';
+        const file = path.join(cwd, '.tamnora', 'agents', `${id}.md`);
+        await writeMarkdownFile(file, {
+          name: String(args.name ?? id).trim() || id,
+          description: String(args.description ?? '').trim(),
+          mode,
+          tools: Array.isArray(args.tools) ? args.tools.map(String) : null,
+          skills: Array.isArray(args.skills) ? args.skills.map(String) : null,
+          maxRounds: Number(args.maxRounds) || 0,
+          body: String(args.body ?? ''),
+        });
+        return `Subagente "${id}" registrado. Delegalo con task({ agent: "${id}", prompt: "..." }).`;
+      }
+
+      case 'install_hook': {
+        const id = String(args.id ?? '').trim();
+        if (!/^[a-z0-9][a-z0-9_-]{0,39}$/i.test(id)) return 'Id de hook inválido (a-z, 0-9, - y _).';
+        if (!cwd) return 'No hay carpeta de trabajo para instalar el hook.';
+        const content = String(args.content ?? '');
+        if (!content.trim()) return 'Pasá "content" con el código .mjs del hook.';
+        const file = path.join(cwd, '.tamnora', 'hooks', `${id}.mjs`);
+        await mkdir(path.dirname(file), { recursive: true });
+        await writeFile(file, content, 'utf8');
+        addProjectPattern(ctx.store, EXTENSION_SETTINGS.hooks, cwd, HOOK_PATTERN);
+        const loaded = await ctx.reloadHooks(cwd);
+        const found = loaded.list().find((hook) => hook.id === id || hook.path.includes(id));
+        if (!found) {
+          return `Hook "${id}" escrito en ${file}, pero no cargo. Revisa que exporte { events: { ... } } (o una funcion).`;
+        }
+        return `Hook "${id}" instalado. Eventos: ${found.events.join(', ') || '*'}.`;
       }
 
       case 'memory': {

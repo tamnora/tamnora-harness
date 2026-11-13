@@ -19,6 +19,7 @@ export { diffLines, diffRows } from './tools/diff.js';
 export { isGitRepo, gitStatus, gitDiff } from './git/index.js';
 export { summarizeToolCall, previewToolResult } from './tools/labels.js';
 export { MODES, MODE_IDS, resolveMode } from './agent/modes.js';
+export { buildCapabilitiesBlock } from './agent/capabilities.js';
 export { STRICT_SCOPE_PROMPT, scopeDirective } from './agent/scope.js';
 export { withRetry, isRetryableError, isAbortError } from './providers/resilience.js';
 export {
@@ -101,6 +102,8 @@ export {
   writeSkillFiles,
   buildSkillsPrompt,
   buildSkillsIndex,
+  skillRoots,
+  loadAllSkills,
 } from './skills/index.js';
 export {
   AGENT_FILE,
@@ -152,6 +155,7 @@ export {
   publisherOf,
 } from './mcp/registry.js';
 export { MCP_CATALOG, mcpCatalogEntry } from './mcp/catalog.js';
+export { mergeMcpServers, normMcpDir } from './mcp/merge.js';
 export {
   parseTailscaleStatus,
   probeTailscale,

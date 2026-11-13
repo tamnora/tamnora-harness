@@ -221,10 +221,13 @@ export function registerChat(route, ctx) {
 
     let mcp = null;
     try {
-      mcp = await ctx.getMcp();
+      mcp = await ctx.getMcp(sessionCwd);
     } catch (error) {
       ctx.runs.emit(sessionId, 'warning', { message: `MCP: ${error?.message ?? error}` });
     }
+
+    // Plugins del proyecto de la sesion (pueden estar deshabilitados).
+    const projectPlugins = await ctx.getPlugins(sessionCwd);
 
     // `body.tools` acota pero nunca amplia: se intersecta con las tools del modo
     // (un request no puede pedir `bash` en modo Plan).
@@ -256,7 +259,7 @@ export function registerChat(route, ctx) {
     const local = createTools({
       root: sessionCwd,
       enabled,
-      permissions: ctx.config.permissions,
+      permissions: ctx.effectivePermissions(),
       writeExtensions: mode.writeExtensions,
       yes: autoApprove,
       onAsk,
@@ -278,13 +281,13 @@ export function registerChat(route, ctx) {
       model,
       parentMode: mode,
       effort,
-      agents: enabledAgents(ctx),
-      permissions: ctx.config.permissions,
+      agents: enabledAgents(ctx, sessionCwd),
+      permissions: ctx.effectivePermissions(),
       mcp,
       mcpMode: ctx.effectiveMcpMode(),
       mcpPinned: ctx.effectiveMcpPinned(),
       signal: ctx.runs.signal(sessionId),
-      exclude: [...admin.definitions.map((d) => d.function.name), ...(ctx.plugins?.list?.().map((t) => t.name) ?? [])],
+      exclude: [...admin.definitions.map((d) => d.function.name), ...projectPlugins.list().map((t) => t.name)],
       emit: emitAgent,
     });
     const approve = autoApprove ? async () => true : (name, args) => onAsk(name, args);
@@ -292,7 +295,7 @@ export function registerChat(route, ctx) {
       local,
       admin,
       tasks,
-      plugins: exposeAdmin ? ctx.plugins : null,
+      plugins: exposeAdmin ? projectPlugins : null,
       exposeAdmin,
       approve,
     });
@@ -331,7 +334,7 @@ export function registerChat(route, ctx) {
     const onLifecycle = combineLifecycle([
       createRulesInjector({ cwd: sessionCwd, patterns: ctx.config.rules ?? [] }),
       createCheckpointer(ctx, { sessionId, cwd: sessionCwd, turnId: userMessageId }),
-      ctx.hooks ? (event) => ctx.hooks.dispatch(event) : null,
+      async (event) => (await ctx.getHooks(sessionCwd)).dispatch(event),
     ]);
 
     (async () => {

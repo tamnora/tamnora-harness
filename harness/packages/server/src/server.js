@@ -15,11 +15,14 @@ import {
   buildMcpIndex,
   useLazyMcp,
   MCP_AUTO_THRESHOLD,
+  mergeMcpServers,
+  normMcpDir,
   readPackageVersion,
   scopeDirective,
   normalizeEffort,
+  buildCapabilitiesBlock,
 } from './lib/core.js';
-import { sendJson, sendError } from './lib/http.js';
+import { sendJson, sendError, readJson } from './lib/http.js';
 import { requireTrustedHost, requireSameOrigin } from './lib/workspace.js';
 import { applySecurityHeaders, cspMode } from './lib/securityHeaders.js';
 import { createPromptBuilder, DEFAULT_SYSTEM_PROMPT } from './lib/prompt.js';
@@ -62,8 +65,8 @@ import { registerState } from './routes/state.js';
 import { registerPresence } from './routes/presence.js';
 import { registerSchedules } from './routes/schedules.js';
 import { createScheduler } from './lib/scheduler.js';
-import { createHookRunner } from './lib/hooks.js';
-import { createPlugins } from './lib/plugins.js';
+import { createHookRegistry } from './lib/hooks.js';
+import { createPluginRegistry } from './lib/plugins.js';
 
 const VERSION = readPackageVersion();
 
@@ -110,51 +113,99 @@ export async function createTamnoraServer({
   const setAutoApprove = (sessionId, value) => (value ? autoApproved.add(sessionId) : autoApproved.delete(sessionId));
 
   // MCP servers come from tamnora.json plus the ones saved from the console;
-  // the store wins on id collisions.
-  const mergedMcpServers = () => {
-    const fromConfig = Array.isArray(config.mcp) ? config.mcp : [];
-    const fromStore = store.listMcpServers().map((row) => ({
-      id: row.id,
-      name: row.name ?? row.id,
-      type: row.transport ?? 'stdio',
-      command: row.command ?? undefined,
-      args: Array.isArray(row.config?.args) ? row.config.args : [],
-      url: row.url ?? undefined,
-      env: row.config?.env ?? undefined,
-      inheritEnv: row.config?.inheritEnv === true,
-      enabled: row.enabled !== false,
-      source: 'store',
-    }));
-    const byId = new Map();
-    for (const server of fromConfig) if (server?.id) byId.set(server.id, { ...server, source: 'config' });
-    for (const server of fromStore) byId.set(server.id, server);
-    return [...byId.values()];
+  // the store wins on id collisions. Un servidor de alcance `project` solo
+  // aplica a la carpeta desde la que se instalo.
+  const mergedMcpServers = (cwd = null) =>
+    mergeMcpServers({ configServers: config.mcp, storeServers: store.listMcpServers(), cwd });
+
+  // Registro global (servidores de alcance `global`) + registro por proyecto
+  // (los de alcance `project` de esa carpeta). Los globales se conectan una
+  // sola vez y se comparten entre sesiones.
+  const globalRegistry = { promise: null, meta: null };
+  const projectRegistries = new Map(); // cwd -> { promise, meta }
+
+  const buildRegistry = async (servers) => {
+    const registry = await buildMcpRegistry(servers);
+    return { registry, meta: { total: registry.definitions.length, tools: registry.tools ?? [] } };
   };
 
-  let mcpPromise = null;
-  let mcpMeta = null;
-  const getMcp = async () => {
+  const globalServers = () => mergedMcpServers().filter((s) => s.scope !== 'project' && s.enabled !== false);
+  const projectServers = (cwd) =>
+    mergedMcpServers(cwd).filter((s) => s.scope === 'project' && s.enabled !== false);
+
+  const getGlobalRegistry = async () => {
     if (!loadMcp) return null;
-    const servers = mergedMcpServers().filter((s) => s.enabled !== false);
+    const servers = globalServers();
     if (!servers.length) return null;
-    if (!mcpPromise) {
-      mcpPromise = buildMcpRegistry(servers).then((registry) => {
-        mcpMeta = { total: registry.definitions.length, index: buildMcpIndex(registry.tools ?? []) };
-        return registry;
-      });
-    }
-    return mcpPromise;
+    if (!globalRegistry.promise) globalRegistry.promise = buildRegistry(servers);
+    const { registry, meta } = await globalRegistry.promise;
+    globalRegistry.meta = meta;
+    return registry;
   };
 
-  const reloadMcp = async () => {
-    const registry = mcpPromise ? await mcpPromise.catch(() => null) : null;
-    try {
-      registry?.close?.();
-    } catch {
-      // ignore MCP shutdown errors
+  const getProjectRegistry = async (cwd) => {
+    if (!loadMcp || !cwd) return null;
+    const key = normMcpDir(cwd);
+    const servers = projectServers(cwd);
+    if (!servers.length) return null;
+    if (!projectRegistries.has(key)) projectRegistries.set(key, { promise: buildRegistry(servers), meta: null });
+    const entry = projectRegistries.get(key);
+    const { registry, meta } = await entry.promise;
+    entry.meta = meta;
+    return registry;
+  };
+
+  /** Une el registro global con el del proyecto (si hay). */
+  const composeMcp = (global, project) => {
+    if (!project) return global;
+    if (!global) return project;
+    return {
+      definitions: [...global.definitions, ...project.definitions],
+      tools: [...(global.tools ?? []), ...(project.tools ?? [])],
+      sessions: [...(global.sessions ?? []), ...(project.sessions ?? [])],
+      errors: [...(global.errors ?? []), ...(project.errors ?? [])],
+      handles: (name) => global.handles(name) || project.handles(name),
+      call: async (name, args) =>
+        global.handles(name) ? global.call(name, args) : project.call(name, args),
+      close: () => {
+        global.close?.();
+        project.close?.();
+      },
+    };
+  };
+
+  const getMcp = async (cwd = null) => {
+    if (!loadMcp) return null;
+    const [global, project] = await Promise.all([getGlobalRegistry(), getProjectRegistry(cwd)]);
+    return composeMcp(global, project);
+  };
+
+  const reloadMcp = async (cwd = null) => {
+    // La promesa guarda `{ registry, meta }`: hay que desenrollar para
+    // llegar a `close()` (si no, el proceso MCP queda vivo).
+    const close = async (entry) => {
+      const built = entry?.promise ? await entry.promise.catch(() => null) : null;
+      const registry = built?.registry ?? built;
+      try {
+        registry?.close?.();
+      } catch {
+        // ignore MCP shutdown errors
+      }
+    };
+    if (cwd) {
+      const key = normMcpDir(cwd);
+      const entry = projectRegistries.get(key);
+      projectRegistries.delete(key);
+      await close(entry);
+      return;
     }
-    mcpPromise = null;
-    mcpMeta = null;
+    await close(globalRegistry);
+    globalRegistry.promise = null;
+    globalRegistry.meta = null;
+    for (const [key, entry] of projectRegistries) {
+      projectRegistries.delete(key);
+      await close(entry);
+    }
   };
 
   const customProviderDefs = () =>
@@ -185,6 +236,12 @@ export async function createTamnoraServer({
   const effectiveMaxDurationMs = () => settingNumber('maxDurationMs', config.maxDurationMs);
   const effectiveMaxOutputTokens = () => settingNumber('maxOutputTokens', config.maxOutputTokens);
   const effectiveStrictScope = () => store.getSetting('strictScope') === true;
+  // Politica de permisos: lo guardado en la base pisa lo de `tamnora.json`,
+  // asi el usuario puede ajustar la politica desde la consola.
+  const effectivePermissions = () => ({
+    ...(config.permissions ?? {}),
+    ...(store.getSetting('permissions') ?? {}),
+  });
   const effectiveEffort = () => normalizeEffort(store.getSetting('activeEffort') ?? config.effort);
   const effectivePromptCaching = () => {
     const stored = store.getSetting('promptCaching');
@@ -203,11 +260,12 @@ export async function createTamnoraServer({
   };
   // Indice de tools MCP (para carga diferida con `mcp_call`): solo si el modo
   // es diferido y el registro ya se conecto. Se rearma con cada `reloadMcp`.
-  const mcpText = () => {
-    if (!mcpMeta?.index) return '';
-    const total = mcpMeta.total;
-    if (!useLazyMcp(effectiveMcpMode(), total, MCP_AUTO_THRESHOLD)) return '';
-    return mcpMeta.index;
+  const mcpText = (dir = null) => {
+    const projectMeta = dir ? projectRegistries.get(normMcpDir(dir))?.meta : null;
+    const tools = [...(globalRegistry.meta?.tools ?? []), ...(projectMeta?.tools ?? [])];
+    if (!tools.length) return '';
+    if (!useLazyMcp(effectiveMcpMode(), tools.length, MCP_AUTO_THRESHOLD)) return '';
+    return buildMcpIndex(tools);
   };
 
   const ctx = {
@@ -232,6 +290,7 @@ export async function createTamnoraServer({
     effectiveMaxOutputTokens,
     effectiveStrictScope,
     effectiveEffort,
+    effectivePermissions,
     effectivePromptCaching,
     effectiveMcpMode,
     effectiveMcpPinned,
@@ -268,32 +327,40 @@ export async function createTamnoraServer({
     },
   };
 
+  // Hooks locales (opt-in explicito: solo los patrones de `config.hooks[]` o
+  // los guardados por proyecto). Observan el ciclo de vida.
+  ctx.hookRegistry = createHookRegistry(ctx, config.hooks ?? []);
+  ctx.hooks = await ctx.hookRegistry.get(cwd);
+
+  // Plugins locales: tools propias del usuario (`config.plugins[]` o los
+  // habilitados por proyecto). Se recargan sin reiniciar el server.
+  ctx.pluginRegistry = createPluginRegistry(ctx, config.plugins ?? []);
+  ctx.plugins = await ctx.pluginRegistry.get(cwd);
+  ctx.pluginsEnabled = (dir) => ctx.pluginRegistry.enabled(dir);
+  ctx.hooksEnabled = (dir) => ctx.hookRegistry.enabled(dir);
+  ctx.getPlugins = (dir) => ctx.pluginRegistry.get(dir);
+  ctx.getHooks = (dir) => ctx.hookRegistry.get(dir);
+  ctx.reloadPlugins = (dir) => ctx.pluginRegistry.reload(dir);
+  ctx.reloadHooks = (dir) => ctx.hookRegistry.reload(dir);
+  ctx.dispatchHooks = async (dir, event) => (await ctx.getHooks(dir)).dispatch(event);
+  if (ctx.plugins.count) {
+    process.stderr.write(`tamnora: ${ctx.plugins.count} tool(s) de plugin cargadas desde config.plugins\n`);
+  }
+
   ctx.systemPromptFor = createPromptBuilder({
     cwd,
     files: config.instructions,
     profileText: () => profilePrompt(resolveProfile(ctx.app)),
-    skillsText: () => skillsBlock(ctx),
-    agentsText: () => agentsIndexPrompt(ctx),
-    mcpText: () => ctx.mcpText(),
+    skillsText: (dir) => skillsBlock(ctx, dir),
+    agentsText: (dir) => agentsIndexPrompt(ctx, dir),
+    mcpText: (dir) => ctx.mcpText(dir),
     scopeText: () => scopeDirective(ctx.effectiveStrictScope()),
+    capabilityText: () => buildCapabilitiesBlock({ mode: ctx.effectiveMode(), plugins: ctx.pluginsEnabled(ctx.cwd) }),
     ruleFiles: config.rules ?? [],
     memory: config.memory?.enabled !== false,
   });
   ctx.systemPrompt = (await ctx.systemPromptFor(cwd)) || DEFAULT_SYSTEM_PROMPT;
   ctx.agentTools = createAgentTools(ctx);
-
-  // Hooks locales (opt-in explicito: solo los patrones de `config.hooks[]`).
-  // Observan el ciclo de vida.
-  ctx.hooks = await createHookRunner(ctx, config.hooks ?? []);
-  if (ctx.hooks.count) {
-    process.stderr.write(`tamnora: ${ctx.hooks.count} hook(s) cargados desde config.hooks\n`);
-  }
-
-  // Plugins locales: tools propias del usuario (solo `config.plugins[]`).
-  ctx.plugins = await createPlugins(ctx, config.plugins ?? []);
-  if (ctx.plugins.count) {
-    process.stderr.write(`tamnora: ${ctx.plugins.count} tool(s) de plugin cargadas desde config.plugins\n`);
-  }
 
   // Canales de mensajeria (Telegram via long polling) si hay token.
   const channels = createChannelsManager(ctx, {
@@ -349,12 +416,30 @@ export async function createTamnoraServer({
   registerPresence(route, ctx);
   registerSchedules(route, ctx);
 
-  route('GET', '/api/hooks', ({ res }) => {
-    sendJson(res, 200, { hooks: ctx.hooks?.list?.() ?? [] });
+  route('GET', '/api/hooks', async ({ res, query }) => {
+    const target = query.get('cwd') || cwd;
+    const hooks = await ctx.getHooks(target);
+    sendJson(res, 200, { hooks: hooks.list(), patterns: ctx.hookRegistry.patternsFor(target) });
   });
 
-  route('GET', '/api/plugins', ({ res }) => {
-    sendJson(res, 200, { plugins: ctx.plugins?.list?.() ?? [] });
+  route('POST', '/api/hooks/reload', async ({ req, res }) => {
+    const body = await readJson(req).catch(() => ({}));
+    const target = body?.cwd || cwd;
+    const hooks = await ctx.reloadHooks(target);
+    sendJson(res, 200, { hooks: hooks.list(), patterns: ctx.hookRegistry.patternsFor(target) });
+  });
+
+  route('GET', '/api/plugins', async ({ res, query }) => {
+    const target = query.get('cwd') || cwd;
+    const plugins = await ctx.getPlugins(target);
+    sendJson(res, 200, { plugins: plugins.list(), patterns: ctx.pluginRegistry.patternsFor(target) });
+  });
+
+  route('POST', '/api/plugins/reload', async ({ req, res }) => {
+    const body = await readJson(req).catch(() => ({}));
+    const target = body?.cwd || cwd;
+    const plugins = await ctx.reloadPlugins(target);
+    sendJson(res, 200, { plugins: plugins.list(), patterns: ctx.pluginRegistry.patternsFor(target) });
   });
 
   function matchRoute(method, pathname) {
@@ -455,14 +540,16 @@ export async function createTamnoraServer({
   const close = async () => {
     approvals.cancelAll();
     questions.cancelAll();
-    runs.cancelAll();
+    // Los runs se cancelan pero **terminan en otro tick**: si se cierra la base
+    // antes, el run que sigue vivo escribe sobre una base cerrada
+    // ("database is not open"). Se espera a que todos terminen.
+    const idle = runs.cancelAll();
     ctx.scheduler?.stop();
     channels.stop();
     preview.close();
     procs.close();
     try {
-      const registry = mcpPromise ? await mcpPromise : null;
-      registry?.close?.();
+      await reloadMcp();
     } catch {
       // ignore MCP shutdown errors
     }
@@ -471,6 +558,11 @@ export async function createTamnoraServer({
     for (const socket of sockets) socket.destroy();
     sockets.clear();
     await new Promise((resolve) => server.close(() => resolve()));
+    // Con tope: si un run no se desenrolla, el cierre no puede quedar colgado.
+    await Promise.race([
+      Promise.all(idle),
+      new Promise((resolve) => setTimeout(resolve, 3000)),
+    ]);
     await new Promise((resolve) => setTimeout(resolve, 50));
     try {
       store.close();

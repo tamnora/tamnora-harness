@@ -1,8 +1,13 @@
 // Plugins: agregan herramientas propias al agente (`.tamnora/plugins/*.mjs` o
 // las rutas de `config.plugins`). Corren codigo del usuario, asi que pasan por
 // permisos (default `ask`).
+//
+// El registro es **por proyecto** (los patrones son relativos al cwd) y
+// **recargable**: un plugin nuevo (o editado) entra en el turno siguiente sin
+// reiniciar el server.
 
 import { loadPlugins } from './core.js';
+import { EXTENSION_SETTINGS, projectPatterns } from './extensions.js';
 
 function normalizeName(value) {
   return String(value ?? '')
@@ -11,15 +16,8 @@ function normalizeName(value) {
     .slice(0, 64);
 }
 
-/** Crea el toolset de plugins. `execute(name, args, { approve })`. */
-export async function createPlugins(ctx, patterns = []) {
-  let plugins = [];
-  try {
-    plugins = await loadPlugins(ctx.cwd, patterns);
-  } catch {
-    plugins = [];
-  }
-
+/** Un conjunto de plugins ya cargado (inmutable): lo que consume el toolset. */
+function buildSet(ctx, plugins) {
   const tools = [];
   const used = new Set();
   for (const plugin of plugins) {
@@ -52,7 +50,7 @@ export async function createPlugins(ctx, patterns = []) {
   async function execute(name, args = {}, { approve } = {}) {
     const tool = byName.get(name);
     if (!tool) return `Herramienta desconocida: ${name}`;
-    const decision = (ctx.config.permissions ?? {})[tool.name] ?? 'ask';
+    const decision = (ctx.effectivePermissions?.() ?? ctx.config.permissions ?? {})[tool.name] ?? 'ask';
     if (decision === 'deny') return `Permiso denegado para "${name}".`;
     if (decision === 'ask') {
       const ok = approve ? await approve(name, args) : false;
@@ -72,5 +70,48 @@ export async function createPlugins(ctx, patterns = []) {
     execute,
     count: tools.length,
     list: () => tools.map(({ name, source, plugin, description }) => ({ name, source, plugin, description })),
+  };
+}
+
+/**
+ * Registro de plugins del server.
+ *
+ * @param {object} ctx
+ * @param {string[]} [basePatterns] - `config.plugins[]` (patrones globales)
+ */
+export function createPluginRegistry(ctx, basePatterns = []) {
+  const cache = new Map(); // cwd -> Promise<set>
+
+  const patternsFor = (cwd) => [
+    ...basePatterns,
+    ...projectPatterns(ctx.store, EXTENSION_SETTINGS.plugins, cwd),
+  ];
+
+  async function load(cwd) {
+    let plugins = [];
+    try {
+      plugins = await loadPlugins(cwd, patternsFor(cwd));
+    } catch {
+      plugins = [];
+    }
+    return buildSet(ctx, plugins);
+  }
+
+  async function get(cwd) {
+    const key = String(cwd || ctx.cwd);
+    if (!cache.has(key)) cache.set(key, load(key));
+    return cache.get(key);
+  }
+
+  async function reload(cwd) {
+    cache.delete(String(cwd || ctx.cwd));
+    return get(cwd);
+  }
+
+  return {
+    get,
+    reload,
+    patternsFor,
+    enabled: (cwd) => patternsFor(cwd).length > 0,
   };
 }

@@ -1,7 +1,8 @@
 import path from 'node:path';
-import { loadConfig, loadInstructions, Store, createTools, buildMcpRegistry, scopeDirective, normalizeEffort } from '../lib/core.js';
+import { loadConfig, loadInstructions, Store, scopeDirective, normalizeEffort } from '../lib/core.js';
 import { parse, databasePath, num } from '../lib/util.js';
-import { buildSystemPrompt, runTurn, createPrinter, resolveCliProvider, mcpSettings, mcpIndexBlock } from '../lib/runtime.js';
+import { buildSystemPrompt, runTurn, createPrinter, resolveCliProvider } from '../lib/runtime.js';
+import { createCliToolset } from '../lib/toolset.js';
 import { color } from '../ui/color.js';
 
 const OPTIONS = {
@@ -50,14 +51,6 @@ export async function runCommand(argv) {
   }
 
   // Local, workspace-scoped tools (combined with any configured MCP servers).
-  let mcp = null;
-  if (Array.isArray(config.mcp) && config.mcp.length) {
-    try {
-      mcp = await buildMcpRegistry(config.mcp);
-    } catch (err) {
-      process.stderr.write(color.yellow(`MCP: ${err.message}\n`));
-    }
-  }
   const enabled = values['no-tools']
     ? []
     : values.tools
@@ -65,15 +58,13 @@ export async function runCommand(argv) {
       : Array.isArray(config.tools) && config.tools.length
         ? config.tools
         : undefined;
-  const { mode: mcpMode, pinned: mcpPinned } = mcpSettings(store, config);
-  const { definitions: toolDefs, execute } = createTools({
-    root: cwd,
+  const toolset = await createCliToolset({
+    cwd,
+    config,
+    store,
     enabled,
     permissions: config.permissions,
     yes: Boolean(values.yes),
-    mcp,
-    mcpMode,
-    mcpPinned,
   });
 
   let sessionId = values.session;
@@ -113,7 +104,7 @@ export async function runCommand(argv) {
       customProviders,
       systemPrompt: buildSystemPrompt(
         instructions,
-        [values.system, mcpIndexBlock(mcp, { mode: mcpMode }), scopeDirective(strict)].filter(Boolean).join('\n\n')
+        [values.system, toolset.mcpBlock(), toolset.skillsBlock(), scopeDirective(strict)].filter(Boolean).join('\n\n')
       ),
       history,
       input: prompt,
@@ -124,8 +115,8 @@ export async function runCommand(argv) {
       promptCaching: config.promptCaching === true,
       reasoningEffort: effort,
       signal: controller.signal,
-      tools: toolDefs,
-      execute,
+      tools: toolset.definitions,
+      execute: toolset.execute,
       onEvent: printer.onEvent,
     });
     printer.finish();
@@ -160,7 +151,7 @@ export async function runCommand(argv) {
     return 1;
   } finally {
     process.removeListener('SIGINT', onSigint);
-    mcp?.close?.();
+    toolset.close();
     store.close();
   }
 }

@@ -16,8 +16,9 @@ function cleanList(value) {
 }
 
 export function registerAgents(route, ctx) {
-  route('GET', '/api/agents', ({ res }) => {
-    sendJson(res, 200, { agents: agentsView(ctx) });
+  route('GET', '/api/agents', ({ res, query }) => {
+    const cwd = query.get('cwd') || ctx.cwd;
+    sendJson(res, 200, { agents: agentsView(ctx, cwd) });
   });
 
   route('GET', '/api/agents/:id', ({ res, params }) => {

@@ -1,7 +1,8 @@
 import path from 'node:path';
-import { loadConfig, loadInstructions, Store, buildMcpRegistry, resolveMode, scopeDirective, normalizeEffort } from '../lib/core.js';
+import { loadConfig, loadInstructions, Store, resolveMode, scopeDirective, normalizeEffort } from '../lib/core.js';
 import { parse, databasePath, num } from '../lib/util.js';
-import { buildSystemPrompt, resolveCliProvider, mcpSettings, mcpIndexBlock } from '../lib/runtime.js';
+import { buildSystemPrompt, resolveCliProvider } from '../lib/runtime.js';
+import { createCliToolset } from '../lib/toolset.js';
 import { runTui } from '../tui/app.js';
 import { color } from '../ui/color.js';
 
@@ -48,17 +49,6 @@ export async function tuiCommand(argv) {
   }
 
   const instructions = await loadInstructions(cwd, config.instructions);
-  let mcp = null;
-  if (Array.isArray(config.mcp) && config.mcp.length) {
-    try {
-      mcp = await buildMcpRegistry(config.mcp);
-    } catch (err) {
-      process.stderr.write(color.yellow(`MCP: ${err.message}\n`));
-    }
-  }
-  const { mode: mcpMode, pinned: mcpPinned } = mcpSettings(store, config);
-  const mcpBlock = mcpIndexBlock(mcp, { mode: mcpMode });
-
   const baseEnabled = values['no-tools']
     ? []
     : values.tools
@@ -66,20 +56,39 @@ export async function tuiCommand(argv) {
       : Array.isArray(config.tools) && config.tools.length
         ? config.tools
         : undefined;
+  const toolset = await createCliToolset({
+    cwd,
+    config,
+    store,
+    enabled: baseEnabled,
+    permissions: config.permissions,
+    yes: Boolean(values.yes),
+  });
 
   const mode = resolveMode(values.mode || store.getSetting('activeMode') || 'agent');
   let strict = values.strict ? true : values['no-strict'] ? false : store.getSetting('strictScope') === true;
   const effort = normalizeEffort(values.effort ?? store.getSetting('activeEffort') ?? config.effort);
   const enabledFor = (m) =>
     m.tools ? (baseEnabled ? baseEnabled.filter((tool) => m.tools.includes(tool)) : m.tools) : baseEnabled;
+  // El modo inicial recorta las tools locales (y deja solo las de
+  // administracion que leen, si el modo restringe el toolset).
+  await toolset.setEnabled(enabledFor(mode), { readOnly: Boolean(mode.tools) });
   const promptFor = (m) =>
     buildSystemPrompt(
       instructions,
-      [values.system, m.systemPrompt, mcpBlock, scopeDirective(strict)].filter(Boolean).join('\n\n')
+      [values.system, m.systemPrompt, toolset.mcpBlock(), toolset.skillsBlock(), scopeDirective(strict)]
+        .filter(Boolean)
+        .join('\n\n')
     );
   const modeContext = (id) => {
     const m = resolveMode(id);
-    return { label: m.label, enabled: enabledFor(m), systemPrompt: promptFor(m), writeExtensions: m.writeExtensions };
+    return {
+      label: m.label,
+      enabled: enabledFor(m),
+      systemPrompt: promptFor(m),
+      writeExtensions: m.writeExtensions,
+      tools: m.tools ?? null,
+    };
   };
 
   const sessionId = store.createSession({ title: 'Consola', provider: providerId, model, cwd });
@@ -109,11 +118,9 @@ export async function tuiCommand(argv) {
       root: cwd,
       enabled: enabledFor(mode),
       permissions: config.permissions,
-      mcp,
-      mcpMode,
-      mcpPinned,
       yes: Boolean(values.yes),
     },
+    cliToolset: toolset,
     store,
     sessionId,
   });

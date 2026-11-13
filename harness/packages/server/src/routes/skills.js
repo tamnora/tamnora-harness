@@ -52,8 +52,9 @@ export function registerSkills(route, ctx) {
     sendJson(res, 200, { installed: id, source: remote.source, skills: skillsView(ctx) });
   });
 
-  route('GET', '/api/skills', ({ res }) => {
-    sendJson(res, 200, { skills: skillsView(ctx) });
+  route('GET', '/api/skills', ({ res, query }) => {
+    const cwd = query.get('cwd') || ctx.cwd;
+    sendJson(res, 200, { skills: skillsView(ctx, cwd) });
   });
 
   route('GET', '/api/skills/catalog', ({ res }) => {

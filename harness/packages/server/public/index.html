@@ -513,6 +513,20 @@
             <button type="button" id="agent-settings-open" class="btn">abrir en ventana</button>
             <button type="button" id="agent-providers" class="btn">gestionar proveedores</button>
           </div>
+          <details class="catalog">
+            <summary>permisos por herramienta</summary>
+            <p class="muted verify-line">
+              Qué puede hacer el agente sin preguntarte. <code>allow</code> lo hace directo, <code>ask</code> te
+              consulta y <code>deny</code> lo bloquea. Pisable con un comodín en el nombre
+              (ej. <code>mcp__*</code>).
+            </p>
+            <div id="permissions-list" class="providers"></div>
+            <div class="row between settings-actions">
+              <button type="button" id="permissions-reset" class="btn">volver a los defaults</button>
+              <button type="button" id="permissions-save" class="btn primary">guardar</button>
+            </div>
+            <div id="permissions-status" class="summary"></div>
+          </details>
         </div>
 
         <div class="panel ajustes-panel" id="ajustes-panel-perfil" data-panel="perfil" role="tabpanel" aria-labelledby="ajustes-tab-perfil">
@@ -606,6 +620,18 @@
           <details class="catalog">
             <summary>sugeridos</summary>
             <ul id="mcp-catalog" class="providers"></ul>
+          </details>
+          <details class="catalog">
+            <summary>extensiones del proyecto (plugins y hooks)</summary>
+            <p class="muted verify-line">
+              Módulos <code>.mjs</code> propios del proyecto. El agente los puede crear con
+              <code>install_plugin</code> / <code>install_hook</code>; quedan cargados al instante.
+            </p>
+            <div class="row">
+              <button id="ext-reload" class="btn">recargar extensiones</button>
+              <span id="ext-status" class="summary"></span>
+            </div>
+            <ul id="ext-list" class="providers"></ul>
           </details>
         </div>
 
@@ -1023,6 +1049,12 @@
           <textarea id="mf-env" rows="3" spellcheck="false" placeholder="API_KEY=env:MY_API_KEY"></textarea>
         </label>
         <label class="check" id="mf-inherit-field"><input id="mf-inherit-env" type="checkbox" /> heredar todo el entorno (<code>inheritEnv</code>, solo MCPs de confianza)</label>
+        <label class="field"><span>alcance</span>
+          <select id="mf-scope">
+            <option value="global">global (todos los proyectos)</option>
+            <option value="project">solo este proyecto</option>
+          </select>
+        </label>
         <label class="check"><input id="mf-enabled" type="checkbox" checked /> habilitado</label>
         <div class="row between settings-actions">
           <button type="button" id="mf-cancel" class="btn">cancelar</button>

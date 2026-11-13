@@ -16,6 +16,11 @@ export const WRAP_UP_PROMPT =
 const NO_PROGRESS_MESSAGE =
   'No repitas la misma herramienta con los mismos argumentos: no produce cambios. Usá el resultado anterior o probá otra estrategia.';
 
+// Cuando el modelo se queda sin llamadas nuevas, en vez de cortar de una, se
+// le recuerda que puede conseguir herramientas nuevas (y que responda).
+const NO_PROGRESS_HINT =
+  'No avanzaste: no pediste ninguna herramienta nueva. Si te falta una capacidad, pedila o instalala (si el harness lo permite) antes de rendirte; si ya no podés avanzar, respondé al usuario con lo que tengas.';
+
 /**
  * Provider-agnostic agent loop. Runs the model, executes any tool calls it
  * requests, feeds the results back, and repeats until the model answers
@@ -88,6 +93,7 @@ export async function runAgent({
   const fingerprints = new Map();
   const unlimited = !(maxRounds > 0);
   let noProgressStreak = 0;
+  let hinted = false;
   let roundsRun = 0;
   let stopReason = 'max_rounds';
   let content = '';
@@ -264,12 +270,18 @@ export async function runAgent({
     }
 
     noProgressStreak = newCalls === 0 ? noProgressStreak + 1 : 0;
-    if (noProgressStreak >= NO_PROGRESS_LIMIT) {
-      stopReason = 'no_progress';
-      break;
-    }
     if (budgetExceeded()) {
       stopReason = 'budget';
+      break;
+    }
+    if (noProgressStreak >= NO_PROGRESS_LIMIT) {
+      // Una ronda mas con la pista: si el modelo no avanza, recien ahi se corta.
+      if (!hinted) {
+        hinted = true;
+        transient.push({ role: 'system', content: NO_PROGRESS_HINT });
+        continue;
+      }
+      stopReason = 'no_progress';
       break;
     }
   }

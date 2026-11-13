@@ -15,9 +15,9 @@ export function allSkills(cwd) {
   return allDefinitions(cwd, { kind: 'skills', load: loadSkills, merge: mergeSkills });
 }
 
-export function skillsView(ctx) {
+export function skillsView(ctx, cwd = ctx.cwd) {
   const disabled = disabledDefinitionIds(ctx.store, 'skills');
-  return allSkills(ctx.cwd).map((s) => ({
+  return allSkills(cwd).map((s) => ({
     id: s.id,
     name: s.name || s.id,
     description: s.description || '',
@@ -27,30 +27,30 @@ export function skillsView(ctx) {
   }));
 }
 
-export function findSkill(ctx, id) {
-  return allSkills(ctx.cwd).find((s) => s.id === id) ?? null;
+export function findSkill(ctx, id, cwd = ctx.cwd) {
+  return allSkills(cwd).find((s) => s.id === id) ?? null;
 }
 
-export function enabledSkills(ctx) {
+export function enabledSkills(ctx, cwd = ctx.cwd) {
   const disabled = disabledDefinitionIds(ctx.store, 'skills');
-  return allSkills(ctx.cwd)
+  return allSkills(cwd)
     .filter((s) => !disabled.has(s.id))
     .map((s) => ({ id: s.id, name: s.name || s.id, description: s.description, when: s.when, body: s.body }));
 }
 
-export function skillsPrompt(ctx) {
-  return buildSkillsPrompt(enabledSkills(ctx));
+export function skillsPrompt(ctx, cwd = ctx.cwd) {
+  return buildSkillsPrompt(enabledSkills(ctx, cwd));
 }
 
 /** Índice compacto de skills (para carga on-demand con la tool `skill`). */
-export function skillsIndexPrompt(ctx) {
-  return buildSkillsIndex(enabledSkills(ctx));
+export function skillsIndexPrompt(ctx, cwd = ctx.cwd) {
+  return buildSkillsIndex(enabledSkills(ctx, cwd));
 }
 
 /** Bloque de skills según `config.skills.mode`: `lazy` (default) o `eager`. */
-export function skillsBlock(ctx) {
+export function skillsBlock(ctx, cwd = ctx.cwd) {
   const eager = ctx.config?.skills?.mode === 'eager';
-  return eager ? skillsPrompt(ctx) : skillsIndexPrompt(ctx);
+  return eager ? skillsPrompt(ctx, cwd) : skillsIndexPrompt(ctx, cwd);
 }
 
 /**
@@ -58,10 +58,10 @@ export function skillsBlock(ctx) {
  * significa "sin restricción" (todas las habilitadas); un array vacío no
  * inyecta skills.
  */
-export function skillsBlockFor(ctx, ids = null) {
-  if (!Array.isArray(ids)) return skillsBlock(ctx);
+export function skillsBlockFor(ctx, ids = null, cwd = ctx.cwd) {
+  if (!Array.isArray(ids)) return skillsBlock(ctx, cwd);
   const wanted = new Set(ids.map(String));
-  const selected = enabledSkills(ctx).filter((skill) => wanted.has(skill.id));
+  const selected = enabledSkills(ctx, cwd).filter((skill) => wanted.has(skill.id));
   if (!selected.length) return '';
   return ctx.config?.skills?.mode === 'eager' ? buildSkillsPrompt(selected) : buildSkillsIndex(selected);
 }

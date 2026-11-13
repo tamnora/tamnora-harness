@@ -1560,6 +1560,17 @@ pre.code code { background: none; border: 0; padding: 0; font-size: 0.92em; }
 }
 .providers li.muted:hover { border: 0; }
 
+/* Permisos por herramienta: fila con el nombre de la tool y su politica. */
+.providers .perm-row { gap: 10px; }
+.providers .perm-row .pid { flex: 0 0 auto; font-family: var(--mono); font-size: 12px; }
+.providers .perm-row .pmeta { white-space: normal; }
+.providers .perm-select {
+  flex: 0 0 auto;
+  min-width: 116px;
+  min-height: 34px;
+  font-size: 13px;
+}
+
 .summary { color: var(--muted); }
 .summary.ok { color: var(--ok); }
 .summary.err { color: var(--danger); }

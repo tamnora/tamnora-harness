@@ -2,7 +2,7 @@
 // subagentes). La creacion de tools y el onEvent de cada canal siguen siendo
 // propios (los canales de salida son distintos); lo combinable vive aca.
 
-import { summarizeToolCall, previewToolResult, liveHistory } from './core.js';
+import { summarizeToolCall, previewToolResult, liveHistory, buildCapabilitiesBlock } from './core.js';
 
 const FAILED_RE = /^Error|^Permiso denegado/i;
 
@@ -91,7 +91,11 @@ export function buildUserMessage(input, images = []) {
  * objetivo/resumen de la sesion + historial + mensaje del usuario.
  */
 export async function composeAgentMessages({ ctx, cwd, mode, history = [], userMessage, sessionRecord = null }) {
-  const basePrompt = await ctx.systemPromptFor(cwd);
+  const basePrompt = await ctx.systemPromptFor(cwd, {
+    // El bloque de capacidades depende del modo: en Plan/Voz no se prometen
+    // tools de administracion que no estan expuestas.
+    capabilityText: () => buildCapabilitiesBlock({ mode: mode.id, plugins: ctx.pluginsEnabled?.(cwd) ?? false }),
+  });
   const goal = sessionRecord?.meta?.goal;
   const summary = sessionRecord?.meta?.summary;
   // Historial vigente: sin el asesor y sin lo ya resumido (si hay cursor).

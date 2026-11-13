@@ -66,6 +66,8 @@ CREATE TABLE IF NOT EXISTS mcp_servers (
   command TEXT,
   url TEXT,
   enabled INTEGER,
+  scope TEXT,
+  cwd TEXT,
   config TEXT
 );
 
@@ -122,6 +124,12 @@ function migrate(db) {
 
   const providers = db.prepare('PRAGMA table_info(providers)').all().map((c) => c.name);
   if (!providers.includes('visible_models')) db.exec('ALTER TABLE providers ADD COLUMN visible_models TEXT');
+
+  // Alcance de los servidores MCP: `global` (vale para todos los proyectos) o
+  // `project` (solo para la carpeta con la que se instalo).
+  const mcp = db.prepare('PRAGMA table_info(mcp_servers)').all().map((c) => c.name);
+  if (!mcp.includes('scope')) db.exec("ALTER TABLE mcp_servers ADD COLUMN scope TEXT DEFAULT 'global'");
+  if (!mcp.includes('cwd')) db.exec('ALTER TABLE mcp_servers ADD COLUMN cwd TEXT');
 }
 
 const now = () => Date.now();
@@ -394,11 +402,12 @@ export class Store {
   saveMcpServer(server) {
     this.db
       .prepare(
-        `INSERT INTO mcp_servers (id, name, transport, command, url, enabled, config)
-         VALUES (?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO mcp_servers (id, name, transport, command, url, enabled, scope, cwd, config)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            name = excluded.name, transport = excluded.transport, command = excluded.command,
-           url = excluded.url, enabled = excluded.enabled, config = excluded.config`
+           url = excluded.url, enabled = excluded.enabled, scope = excluded.scope,
+           cwd = excluded.cwd, config = excluded.config`
       )
       .run(
         server.id,
@@ -407,6 +416,8 @@ export class Store {
         server.command ?? null,
         server.url ?? null,
         server.enabled === false ? 0 : 1,
+        server.scope === 'project' ? 'project' : 'global',
+        server.cwd ?? null,
         json(server.config)
       );
   }

@@ -1,16 +1,9 @@
 import path from 'node:path';
 import readline from 'node:readline';
-import {
-  loadConfig,
-  loadInstructions,
-  Store,
-  createTools,
-  buildMcpRegistry,
-  scopeDirective,
-  normalizeEffort,
-} from '../lib/core.js';
+import { loadConfig, loadInstructions, Store, scopeDirective, normalizeEffort } from '../lib/core.js';
 import { parse, databasePath, num } from '../lib/util.js';
-import { buildSystemPrompt, runTurn, createPrinter, resolveCliProvider, mcpSettings, mcpIndexBlock } from '../lib/runtime.js';
+import { buildSystemPrompt, runTurn, createPrinter, resolveCliProvider } from '../lib/runtime.js';
+import { createCliToolset } from '../lib/toolset.js';
 import { color } from '../ui/color.js';
 
 const OPTIONS = {
@@ -38,8 +31,12 @@ export async function replCommand(argv) {
   const store = new Store(databasePath());
   let strict = values.strict ? true : values['no-strict'] ? false : store.getSetting('strictScope') === true;
   let effort = normalizeEffort(values.effort ?? store.getSetting('activeEffort') ?? config.effort);
+  let toolset = null;
   const buildPrompt = () =>
-    buildSystemPrompt(instructions, [systemExtra, mcpBlock, scopeDirective(strict)].filter(Boolean).join('\n\n'));
+    buildSystemPrompt(
+      instructions,
+      [systemExtra, mcpBlock, toolset?.skillsBlock?.(), scopeDirective(strict)].filter(Boolean).join('\n\n')
+    );
   const resolved = resolveCliProvider(store, config, { provider: values.provider, model: values.model });
   let providerId = resolved.providerId;
   let model = resolved.model;
@@ -72,16 +69,6 @@ export async function replCommand(argv) {
       );
     });
 
-  let mcp = null;
-  if (Array.isArray(config.mcp) && config.mcp.length) {
-    try {
-      mcp = await buildMcpRegistry(config.mcp);
-    } catch (err) {
-      process.stdout.write(color.yellow(`MCP: ${err.message}\n`));
-    }
-  }
-  const { mode: mcpMode, pinned: mcpPinned } = mcpSettings(store, config);
-  mcpBlock = mcpIndexBlock(mcp, { mode: mcpMode });
   const enabled = values['no-tools']
     ? []
     : values.tools
@@ -89,17 +76,16 @@ export async function replCommand(argv) {
       : Array.isArray(config.tools) && config.tools.length
         ? config.tools
         : undefined;
-  const { definitions: toolDefs, execute } = createTools({
-    root: cwd,
+  toolset = await createCliToolset({
+    cwd,
+    config,
+    store,
     enabled,
     permissions: config.permissions,
     yes: Boolean(values.yes),
     onAsk,
-    mcp,
-    mcpMode,
-    mcpPinned,
   });
-
+  mcpBlock = toolset.mcpBlock();
   process.stdout.write(color.dim(`Tamnora REPL · ${providerId}/${model}${effort ? ` · esfuerzo ${effort}` : ''}\n`));
   process.stdout.write(color.dim(`workspace ${cwd}\n`));
   process.stdout.write(color.dim(`session ${sessionId} · /help para comandos · Ctrl+C para salir\n\n`));
@@ -183,8 +169,8 @@ export async function replCommand(argv) {
         maxOutputTokens: config.maxOutputTokens,
         promptCaching: config.promptCaching === true,
         reasoningEffort: effort,
-        tools: toolDefs,
-        execute,
+        tools: toolset.definitions,
+        execute: toolset.execute,
         onEvent: printer.onEvent,
       });
       printer.finish();
@@ -203,7 +189,7 @@ export async function replCommand(argv) {
   return new Promise((resolve) => {
     rl.on('close', () => {
       store.close();
-      mcp?.close?.();
+      toolset?.close?.();
       process.stdout.write('\n');
       resolve(0);
     });

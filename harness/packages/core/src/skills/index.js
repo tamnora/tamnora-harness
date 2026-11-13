@@ -6,6 +6,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseFrontmatter } from '../frontmatter.js';
+import { homeDir } from '../config/home.js';
 
 /** Parse a SKILL.md: frontmatter `--- key: value ---` plus body. */
 export function parseSkillMarkdown(text, fallbackId = '') {
@@ -47,6 +48,16 @@ export function mergeSkills(rootLists = []) {
   const byId = new Map();
   for (const list of rootLists) for (const skill of list) byId.set(skill.id, skill);
   return [...byId.values()];
+}
+
+/** Raices de skills, de menor a mayor prioridad: la casa y el proyecto. */
+export function skillRoots(cwd) {
+  return [path.join(homeDir(), 'skills'), path.join(String(cwd ?? ''), '.tamnora', 'skills')];
+}
+
+/** Skills de la casa + del proyecto (el proyecto gana en las colisiones). */
+export function loadAllSkills(cwd) {
+  return mergeSkills(skillRoots(cwd).map((root) => loadSkills(root)));
 }
 
 /** Escribe los archivos de una skill en `dir` (con guarda de traversal). */

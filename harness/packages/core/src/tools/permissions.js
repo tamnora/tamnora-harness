@@ -127,20 +127,27 @@ export function bashGuard(command) {
 const RANK = { allow: 0, ask: 1, deny: 2 };
 
 /**
- * Decide the permission for a tool call.
+ * Decide la permission para un tool call.
+ *
+ * La politica se busca por nombre exacto de tool. Si no hay, se prueban las
+ * claves con comodin (`"mcp__*": "allow"`, `"plugin__*": "deny"`), que matchean
+ * contra el **nombre de la tool** (no contra sus argumentos).
+ *
  * @returns {'allow'|'ask'|'deny'}
  */
 export function evaluatePermission(name, args = {}, permissions = {}) {
-  const value = permissions[name] ?? DEFAULT_PERMISSIONS[name] ?? 'ask';
+  let value = permissions[name];
+  if (value === undefined) value = toolNamePattern(name, permissions);
+  const policy = value ?? DEFAULT_PERMISSIONS[name] ?? 'ask';
   let decision = 'ask';
 
-  if (typeof value === 'string') {
-    decision = value;
-  } else if (value && typeof value === 'object') {
+  if (typeof policy === 'string') {
+    decision = policy;
+  } else if (policy && typeof policy === 'object') {
     const subject = subjectFor(name, args);
     let fallback = 'ask';
     let matched = false;
-    for (const [pattern, d] of Object.entries(value)) {
+    for (const [pattern, d] of Object.entries(policy)) {
       if (pattern === '*') {
         fallback = d;
         continue;
@@ -160,4 +167,14 @@ export function evaluatePermission(name, args = {}, permissions = {}) {
     if (guard && RANK[guard] > RANK[decision]) decision = guard;
   }
   return decision;
+}
+
+/** Valor de una clave de politica que matchea el nombre de la tool (`mcp__*`). */
+function toolNamePattern(name, permissions = {}) {
+  for (const [pattern, value] of Object.entries(permissions)) {
+    if (!pattern.includes('*') || pattern === '*') continue;
+    if (typeof value !== 'string') continue;
+    if (matchPattern(pattern, name)) return value;
+  }
+  return undefined;
 }

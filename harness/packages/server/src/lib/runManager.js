@@ -98,14 +98,17 @@ export function createRunManager({ store }) {
     runs.get(sessionId)?.controller.abort();
   }
 
+  /**
+   * Cancela todos los runs. **No** vacia el mapa: cada run se desenrolla solo
+   * (el abort llega al provider y a las tools) y termina llamando a `finish()`.
+   * Devuelve las promesas de los runs, para que el cierre del server pueda
+   * esperar a que terminen antes de cerrar la base (si no, un run vivo escribe
+   * sobre una base ya cerrada).
+   */
   function cancelAll() {
     const active = [...runs.values()];
     for (const run of active) run.controller.abort();
-    runs.clear();
-    for (const run of active) {
-      announce(run.sessionId, 'end', { durationMs: Date.now() - run.startedAt, reason: 'shutdown' });
-      settleIdle(run.sessionId);
-    }
+    return active.map((run) => waitForIdle(run.sessionId));
   }
 
   /**

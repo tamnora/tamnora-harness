@@ -27,6 +27,7 @@ export function runTui({
   promptCaching,
   reasoningEffort,
   toolOptions,
+  cliToolset,
   store,
   sessionId,
 }) {
@@ -91,14 +92,22 @@ export function runTui({
 
   const buildTools = () =>
     createTools({ ...toolOptions, enabled: modeEnabled, writeExtensions: activeMode.writeExtensions, onAsk });
-  let toolset = buildTools();
+  // Con el toolset del CLI (MCP de la base + tools de administracion) se
+  // recalcula el set de tools al cambiar de modo.
+  let toolset = cliToolset ?? buildTools();
 
   function setMode(id) {
     mode = id;
     activeMode = readMode(id);
     modePrompt = activeMode.systemPrompt ?? systemPrompt;
     modeEnabled = activeMode.enabled;
-    toolset = buildTools();
+    if (cliToolset) {
+      // Los modos con lista de tools (plan/voz) dejan solo las tools de
+      // administracion que solo leen.
+      cliToolset.setEnabled(modeEnabled, { readOnly: Boolean(activeMode.tools) });
+    } else {
+      toolset = buildTools();
+    }
     onModeChange?.(id);
   }
 
@@ -382,6 +391,7 @@ export function runTui({
     process.stdout.off('resize', draw);
     process.stdin.pause();
     toolOptions.mcp?.close?.();
+    cliToolset?.close?.();
     store.close?.();
     process.stdout.write(screen.disableBracketedPaste + screen.showCursor + screen.leaveAltScreen);
     resolveExit(code);

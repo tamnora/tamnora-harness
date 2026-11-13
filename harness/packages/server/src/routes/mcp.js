@@ -24,13 +24,15 @@ function safeTransport(server) {
   }
 }
 
-function listServers(ctx) {
-  return ctx.mergedMcpServers().map((server) => ({
+function listServers(ctx, cwd = null) {
+  return ctx.mergedMcpServers(cwd).map((server) => ({
     id: server.id,
     name: server.name ?? server.id,
     transport: safeTransport(server),
     enabled: server.enabled !== false,
     source: server.source ?? 'config',
+    scope: server.scope ?? 'global',
+    cwd: server.cwd ?? null,
     command: server.command ?? null,
     args: Array.isArray(server.args) ? server.args : [],
     url: server.url ?? null,
@@ -53,7 +55,7 @@ function mergeEnv(existing, incoming) {
   return result;
 }
 
-function parseServer(body, id, existing = null) {
+function parseServer(body, id, existing = null, ctx = null) {
   const transport = body.transport === 'http' ? 'http' : 'stdio';
   const command = String(body.command ?? '').trim();
   const url = String(body.url ?? '').trim();
@@ -64,6 +66,7 @@ function parseServer(body, id, existing = null) {
     : String(body.args ?? '')
         .split(/\s+/)
         .filter(Boolean);
+  const scope = body.scope === 'project' ? 'project' : 'global';
   return {
     id,
     name: String(body.name ?? id).trim() || id,
@@ -71,6 +74,8 @@ function parseServer(body, id, existing = null) {
     command: transport === 'stdio' ? command : null,
     url: transport === 'http' ? url : null,
     enabled: body.enabled !== false,
+    scope,
+    cwd: scope === 'project' ? body.cwd ?? existing?.cwd ?? ctx?.cwd ?? null : null,
     config: {
       args,
       env: mergeEnv(existing, body.env),
@@ -84,13 +89,16 @@ function parseServer(body, id, existing = null) {
 
 export function registerMcp(route, ctx) {
   route('GET', '/api/mcp', async ({ res, query }) => {
-    const servers = listServers(ctx);
+    // `?cwd=` acota a los servidores que aplican a esa carpeta (los de alcance
+    // `project` solo valen para la suya).
+    const target = query.get('cwd') || null;
+    const servers = listServers(ctx, target);
     const mode = ctx.effectiveMcpMode();
     const pinned = ctx.effectiveMcpPinned();
     let toolCount = null;
 
     if (query.get('connect')) {
-      const connectable = ctx.mergedMcpServers().filter((s) => s.enabled !== false);
+      const connectable = ctx.mergedMcpServers(target).filter((s) => s.enabled !== false);
       const registry = await buildMcpRegistry(connectable);
       try {
         toolCount = registry.definitions.length;
@@ -220,7 +228,7 @@ export function registerMcp(route, ctx) {
     const existing = ctx.mergedMcpServers().find((s) => s.id === id) ?? null;
     let record;
     try {
-      record = parseServer(body, id, existing);
+      record = parseServer(body, id, existing, ctx);
     } catch (error) {
       return sendError(res, 400, error.message);
     }

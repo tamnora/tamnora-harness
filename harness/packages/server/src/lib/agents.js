@@ -14,9 +14,9 @@ export function allAgents(cwd) {
   return allDefinitions(cwd, { kind: 'agents', load: loadAgents, merge: mergeAgents });
 }
 
-export function agentsView(ctx) {
+export function agentsView(ctx, cwd = ctx.cwd) {
   const disabled = disabledDefinitionIds(ctx.store, 'agents');
-  return allAgents(ctx.cwd).map((agent) => ({
+  return allAgents(cwd).map((agent) => ({
     id: agent.id,
     name: agent.name || agent.id,
     description: agent.description || '',
@@ -32,17 +32,17 @@ export function agentsView(ctx) {
   }));
 }
 
-export function findAgent(ctx, id) {
-  return allAgents(ctx.cwd).find((agent) => agent.id === id) ?? null;
+export function findAgent(ctx, id, cwd = ctx.cwd) {
+  return allAgents(cwd).find((agent) => agent.id === id) ?? null;
 }
 
-export function enabledAgents(ctx) {
+export function enabledAgents(ctx, cwd = ctx.cwd) {
   const disabled = disabledDefinitionIds(ctx.store, 'agents');
-  return allAgents(ctx.cwd).filter((agent) => !disabled.has(agent.id));
+  return allAgents(cwd).filter((agent) => !disabled.has(agent.id));
 }
 
-export function agentsIndexPrompt(ctx) {
-  return buildAgentsIndex(enabledAgents(ctx));
+export function agentsIndexPrompt(ctx, cwd = ctx.cwd) {
+  return buildAgentsIndex(enabledAgents(ctx, cwd));
 }
 
 export async function writeAgent(id, data) {

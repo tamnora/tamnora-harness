@@ -199,6 +199,8 @@ export async function testProvider() {
 export const mcpListEl = $('#mcp-list');
 export const mcpSearchResultsEl = $('#mcp-search-results');
 export const mcpCatalogEl = $('#mcp-catalog');
+export const extListEl = $('#ext-list');
+export const extStatusEl = $('#ext-status');
 export const mcpModal = $('#mcp-modal');
 export const mcpForm = $('#mcp-form');
 export const mcpModeEl = $('#mcp-mode');
@@ -352,6 +354,88 @@ export function setStatus(node, text, cls = '') {
   setSummaryText(elNode, text, cls);
 }
 
+/* --- permisos por herramienta ---------------------------------------------- */
+
+export const permissionsListEl = $('#permissions-list');
+export const permissionsStatusEl = $('#permissions-status');
+
+// Tools con politica editable. Las de administracion son las que permiten
+// instalar cosas: son las que conviene poder preaprobar.
+const PERMISSION_TOOLS = [
+  ['write', 'escribir archivos'],
+  ['edit', 'editar archivos'],
+  ['bash', 'ejecutar comandos'],
+  ['git_commit', 'commitear'],
+  ['generate_image', 'generar imagenes'],
+  ['install_mcp', 'instalar servidores MCP'],
+  ['install_skill', 'instalar skills'],
+  ['install_plugin', 'instalar plugins'],
+  ['install_agent', 'instalar subagentes'],
+  ['install_hook', 'instalar hooks'],
+  ['mcp__*', 'todas las tools MCP'],
+  ['plugin__*', 'todas las tools de plugin'],
+];
+
+const PERMISSION_VALUES = ['', 'allow', 'ask', 'deny'];
+const PERMISSION_LABELS = { '': 'default', allow: 'permitir', ask: 'preguntar', deny: 'bloquear' };
+
+/** Estado actual del formulario (tool -> policy). */
+let permissionDraft = {};
+
+export function renderPermissions(permissions = {}) {
+  if (!permissionsListEl) return;
+  permissionDraft = { ...permissions };
+  clear(permissionsListEl);
+  for (const [name, label] of PERMISSION_TOOLS) {
+    const li = el('li', 'perm-row');
+    li.append(el('span', 'pid', name), el('span', 'pmeta grow', label));
+    const select = el('select', 'perm-select');
+    for (const value of PERMISSION_VALUES) {
+      const option = el('option', '', PERMISSION_LABELS[value]);
+      option.value = value;
+      if ((permissions[name] ?? '') === value) option.selected = true;
+      select.appendChild(option);
+    }
+    select.setAttribute('aria-label', `permiso de ${name}`);
+    select.addEventListener('change', () => {
+      if (select.value) permissionDraft[name] = select.value;
+      else delete permissionDraft[name];
+    });
+    li.appendChild(select);
+    permissionsListEl.appendChild(li);
+  }
+}
+
+export async function refreshPermissions() {
+  const data = await api('/api/settings').catch(() => null);
+  if (!data?.settings) return;
+  renderPermissions(data.settings.permissions ?? {});
+}
+
+export async function savePermissions() {
+  if (!permissionsStatusEl) return;
+  setStatus(permissionsStatusEl, 'guardando…');
+  try {
+    const data = await api('/api/settings', { method: 'PUT', body: { permissions: permissionDraft } });
+    renderPermissions(data?.settings?.permissions ?? {});
+    setStatus(permissionsStatusEl, 'guardado', 'ok');
+  } catch (error) {
+    setStatus(permissionsStatusEl, error?.message ?? 'no se pudo guardar', 'err');
+  }
+}
+
+export async function resetPermissions() {
+  if (!permissionsStatusEl) return;
+  setStatus(permissionsStatusEl, 'volviendo a los defaults…');
+  try {
+    const data = await api('/api/settings', { method: 'PUT', body: { permissions: {} } });
+    renderPermissions(data?.settings?.permissions ?? {});
+    setStatus(permissionsStatusEl, 'listo', 'ok');
+  } catch (error) {
+    setStatus(permissionsStatusEl, error?.message ?? 'no se pudo guardar', 'err');
+  }
+}
+
 export async function refreshMcp({ connect = false } = {}) {
   const data = await api(`/api/mcp${connect ? '?connect=1' : ''}`).catch(() => null);
   if (!data) return;
@@ -377,7 +461,12 @@ export async function refreshMcp({ connect = false } = {}) {
     const title = el('div');
     title.append(el('span', 'pid', s.id), document.createTextNode(' '), el('span', 'pmeta', s.name || ''));
     const detail = s.transport === 'http' ? s.url || '' : `${s.command || ''} ${(s.args || []).join(' ')}`.trim();
-    const parts = [s.transport, detail || '(sin destino)', s.source === 'config' ? 'tamnora.json' : 'guardado'];
+    const parts = [
+      s.transport,
+      detail || '(sin destino)',
+      s.source === 'config' ? 'tamnora.json' : 'guardado',
+      s.scope === 'project' ? 'solo este proyecto' : 'global',
+    ];
     if (connect) {
       if (s.ok === false) parts.push(`error: ${s.error}`);
       else parts.push(`${(s.tools || []).length} tools`);
@@ -416,6 +505,7 @@ export function openMcpForm(server = null) {
     .map(([key, value]) => `${key}=${value ?? ''}`)
     .join('\n');
   $('#mf-inherit-env').checked = server?.inheritEnv === true;
+  $('#mf-scope').value = server?.scope === 'project' ? 'project' : 'global';
   $('#mf-enabled').checked = server ? server.enabled !== false : true;
   syncMcpFormFields();
   setStatus('#mf-status', '');
@@ -437,6 +527,7 @@ export async function toggleMcp(server) {
       url: server.url,
       env: server.env,
       enabled: !server.enabled,
+      scope: server.scope ?? 'global',
     },
     errorLabel: 'actualizar MCP',
     refresh: refreshMcp,
@@ -448,6 +539,60 @@ export async function removeMcp(id) {
     confirmText: `¿Eliminar el servidor MCP "${id}"?`,
     refresh: refreshMcp,
   });
+}
+
+/* --- extensiones del proyecto (plugins y hooks) ---------------------------- */
+
+/** Lista los plugins y hooks cargados del proyecto actual. */
+export async function refreshExtensions() {
+  if (!extListEl) return;
+  const cwd = state.cwd || '';
+  const [plugins, hooks] = await Promise.all([
+    api(`/api/plugins${cwd ? `?cwd=${encodeURIComponent(cwd)}` : ''}`).catch(() => null),
+    api(`/api/hooks${cwd ? `?cwd=${encodeURIComponent(cwd)}` : ''}`).catch(() => null),
+  ]);
+  clear(extListEl);
+  const pluginList = plugins?.plugins ?? [];
+  const hookList = hooks?.hooks ?? [];
+  if (!pluginList.length && !hookList.length) {
+    extListEl.appendChild(
+      emptyState('Sin extensiones', 'El agente puede crear plugins y hooks con install_plugin e install_hook.')
+    );
+    return;
+  }
+  for (const plugin of pluginList) {
+    const li = el('li', 'active');
+    li.appendChild(el('span', 'pdot on'));
+    const main = el('div', 'grow');
+    main.append(el('div', '', plugin.name), el('div', 'pmeta', plugin.plugin));
+    li.appendChild(main);
+    extListEl.appendChild(li);
+  }
+  for (const hook of hookList) {
+    const li = el('li', '');
+    li.appendChild(el('span', 'pdot'));
+    const main = el('div', 'grow');
+    main.append(el('div', '', hook.id), el('div', 'pmeta', (hook.events || []).join(', ') || '*'));
+    li.appendChild(main);
+    extListEl.appendChild(li);
+  }
+}
+
+/** Recarga plugins y hooks del proyecto (sin reiniciar el server). */
+export async function reloadExtensions() {
+  if (!extStatusEl) return;
+  setStatus(extStatusEl, 'recargando…');
+  const cwd = state.cwd || '';
+  try {
+    await Promise.all([
+      api('/api/plugins/reload', { method: 'POST', body: { cwd } }),
+      api('/api/hooks/reload', { method: 'POST', body: { cwd } }),
+    ]);
+    await refreshExtensions();
+    setStatus(extStatusEl, 'listo', 'ok');
+  } catch (error) {
+    setStatus(extStatusEl, error?.message ?? 'no se pudo recargar', 'err');
+  }
 }
 
 export function parseEnv(text) {
@@ -475,6 +620,7 @@ export async function submitMcp(event) {
     env: parseEnv($('#mf-env').value),
     inheritEnv: $('#mf-inherit-env').checked,
     enabled: $('#mf-enabled').checked,
+    scope: $('#mf-scope').value === 'project' ? 'project' : 'global',
   };
   try {
     await api(`/api/mcp/servers/${encodeURIComponent(id)}`, { method: 'PUT', body });
@@ -486,7 +632,10 @@ export async function submitMcp(event) {
 }
 
 export async function refreshSkills() {
-  const data = await api('/api/skills').catch(() => null);
+  // Las skills del proyecto se listan con el `cwd` de la sesion: las que creo
+  // el agente (o el usuario) viven en `<cwd>/.tamnora/skills/`.
+  const cwd = state.cwd || '';
+  const data = await api(`/api/skills${cwd ? `?cwd=${encodeURIComponent(cwd)}` : ''}`).catch(() => null);
   if (!data) return;
   clear(skillListEl);
   if (!data.skills.length) {
@@ -576,7 +725,8 @@ export async function submitSkill(event) {
 
 export async function refreshAgents() {
   if (!agentListEl) return;
-  const data = await api('/api/agents').catch(() => null);
+  const cwd = state.cwd || '';
+  const data = await api(`/api/agents${cwd ? `?cwd=${encodeURIComponent(cwd)}` : ''}`).catch(() => null);
   if (!data) return;
   clear(agentListEl);
   if (!data.agents.length) {

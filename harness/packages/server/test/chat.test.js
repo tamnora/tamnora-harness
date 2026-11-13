@@ -545,7 +545,9 @@ test('the agent can delegate to a subagent with the task tool', async () => {
   const provider = {
     id: 'multi',
     async streamChat(_config, { messages, onEvent }) {
-      const isSub = messages.some((m) => m.role === 'system' && /subagente/i.test(String(m.content)));
+      // El prompt del subagente arranca con "Sos el subagente": un match laxo
+      // (la palabra "subagente") choca con el prompt del agente principal.
+      const isSub = messages.some((m) => m.role === 'system' && /Sos el subagente/.test(String(m.content)));
       if (isSub) {
         onEvent?.({ type: 'text', delta: 'resumen', full: 'resumen subagente' });
         return { content: 'resumen subagente', reasoning: '', toolCalls: [] };

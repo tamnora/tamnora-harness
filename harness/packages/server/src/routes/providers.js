@@ -91,6 +91,7 @@ export function registerProviders(route, ctx) {
     strictScope: ctx.effectiveStrictScope(),
     mcpMode: ctx.effectiveMcpMode(),
     mcpPinned: ctx.effectiveMcpPinned(),
+    permissions: ctx.effectivePermissions(),
     appearance: resolveAppearance(ctx.app),
   });
 
@@ -129,6 +130,24 @@ export function registerProviders(route, ctx) {
       app.appearance = sanitizeAppearance(body.appearance, resolveAppearance(app));
       writeApp(app);
       ctx.app = app;
+    }
+    if (body.permissions !== undefined) {
+      // Politica de permisos por tool: `allow` | `ask` | `deny`. Una clave con
+      // comodin matchea el nombre de la tool (`mcp__*`). Lo guardado pisa lo de
+      // `tamnora.json`.
+      const raw = body.permissions;
+      const entries = raw && typeof raw === 'object' && !Array.isArray(raw) ? Object.entries(raw) : [];
+      const clean = {};
+      for (const [key, value] of entries) {
+        const name = String(key ?? '').trim();
+        const policy = String(value ?? '').trim();
+        if (!name) continue;
+        // Una politica vacia ("default") saca la entrada: la tool vuelve al
+        // default de `tamnora.json` o al del harness.
+        if (policy === 'allow' || policy === 'ask' || policy === 'deny') clean[name] = policy;
+        else if (policy && typeof value === 'object') clean[name] = value;
+      }
+      ctx.store.setSetting('permissions', clean);
     }
     sendJson(res, 200, { settings: settingsView() });
   });

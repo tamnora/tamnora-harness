@@ -163,9 +163,14 @@ import {
   refreshLimits,
   refreshMcp,
   refreshMcpCatalog,
+  refreshPermissions,
   refreshProviders,
   refreshSkillCatalog,
+  refreshExtensions,
+  reloadExtensions,
+  resetPermissions,
   saveMemoryIndex,
+  savePermissions,
   scheduleForm,
   scheduleModal,
   scheduleTypeFields,
@@ -589,6 +594,9 @@ trModeEl?.addEventListener('change', syncTranscribeMode);
 
 trTestBtn?.addEventListener('click', toggleTrTest);
 
+$('#permissions-save')?.addEventListener('click', savePermissions);
+$('#permissions-reset')?.addEventListener('click', resetPermissions);
+
 perfil.add?.addEventListener('click', () => addPerfilFieldRow());
 perfil.save?.addEventListener('click', submitProfile);
 
@@ -624,6 +632,8 @@ if (mcpListEl) {
   });
   refreshMcpCatalog();
   refreshSkillCatalog();
+  refreshExtensions();
+  $('#ext-reload')?.addEventListener('click', reloadExtensions);
   $('#mcp-reload').addEventListener('click', () => refreshMcp({ connect: true }));
   mcpModeEl?.addEventListener('change', async () => {
     try {
@@ -878,6 +888,7 @@ async function boot() {
   }
   refreshUpdate();
   await refreshProviders();
+  await refreshPermissions();
   await loadModes();
   await loadModels();
   await refreshTranscribe();

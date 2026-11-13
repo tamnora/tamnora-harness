@@ -42,7 +42,7 @@ async function runAgentSchedule(ctx, schedule) {
 
   let mcp = null;
   try {
-    mcp = await ctx.getMcp();
+    mcp = await ctx.getMcp(cwd);
   } catch (error) {
     process.stderr.write(`tamnora: MCP no disponible en la tarea programada: ${error?.message ?? error}\n`);
     mcp = null;
@@ -59,7 +59,7 @@ async function runAgentSchedule(ctx, schedule) {
   const local = createTools({
     root: cwd,
     enabled: mode.tools ?? undefined,
-    permissions: ctx.config.permissions,
+    permissions: ctx.effectivePermissions(),
     writeExtensions: mode.writeExtensions,
     yes: true,
     mcp,
@@ -70,6 +70,7 @@ async function runAgentSchedule(ctx, schedule) {
   });
   const exposeAdmin = !mode.tools;
   const admin = ctx.agentTools;
+  const projectPlugins = await ctx.getPlugins(cwd);
   const emit = (type, data, agentId = null) => ctx.runs.emit(sessionId, type, data, { agentId });
   const tasks = createSubagentTool(ctx, {
     sessionId,
@@ -79,7 +80,7 @@ async function runAgentSchedule(ctx, schedule) {
     parentMode: mode,
     effort: ctx.effectiveEffort?.() ?? '',
     agents: enabledAgents(ctx),
-    permissions: ctx.config.permissions,
+    permissions: ctx.effectivePermissions(),
     mcp,
     mcpMode: ctx.effectiveMcpMode(),
     mcpPinned: ctx.effectiveMcpPinned(),
@@ -91,7 +92,7 @@ async function runAgentSchedule(ctx, schedule) {
     local,
     admin,
     tasks,
-    plugins: exposeAdmin ? ctx.plugins : null,
+    plugins: exposeAdmin ? projectPlugins : null,
     exposeAdmin,
     approve: async () => true,
   });
