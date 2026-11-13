@@ -157,9 +157,107 @@ function autoImageSrc(code, opts) {
   return safeImageSrc(value, opts);
 }
 
+const ENTITIES = { '&amp;': '&', '&quot;': '"', '&#39;': "'", '&lt;': '<', '&gt;': '>' };
+
+/** Deshace las entidades que aplico `escapeHtml` (para volver a la URL real). */
+function decodeEntities(text) {
+  return String(text ?? '').replace(/&(amp|quot|#39|lt|gt);/g, (match, name) => ENTITIES[`&${name};`] ?? match);
+}
+
+/** Solo http(s): ningun otro esquema (javascript:, data:, file:) se vuelve enlace. */
+export function isSafeLinkUrl(url) {
+  return /^https?:\/\/[^\s<>]+$/i.test(String(url ?? '').trim());
+}
+
+/**
+ * Quita la puntuacion que en realidad es del texto y no de la URL: el punto
+ * final de una frase, el parentesis que cierra la enumeracion, la coma, etc.
+ * Los parentesis balanceados se conservan (las URLs de Wikipedia los tienen).
+ */
+function trimUrl(url) {
+  let out = String(url ?? '');
+  for (;;) {
+    const last = out[out.length - 1];
+    if (!last) break;
+    if ('.,;:!?\'"<>'.includes(last)) {
+      out = out.slice(0, -1);
+      continue;
+    }
+    if (last === ')') {
+      const opens = (out.match(/\(/g) ?? []).length;
+      const closes = (out.match(/\)/g) ?? []).length;
+      if (closes > opens) {
+        out = out.slice(0, -1);
+        continue;
+      }
+    }
+    break;
+  }
+  return out;
+}
+
+/** Enlace para una URL suelta: `target=_blank` para que no se vaya la conversacion. */
+function linkHtml(url, label) {
+  const raw = trimUrl(decodeEntities(url).trim());
+  const href = /^www\./i.test(raw) ? `https://${raw}` : raw;
+  if (!isSafeLinkUrl(href)) return null;
+  const text = label ?? raw;
+  return `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(text)}</a>`;
+}
+
+// URL suelta en texto plano: `http(s)://…` o `www.…`.
+export const BARE_URL_RE = /(?:https?:\/\/|www\.)[^\s<>"'`]+/gi;
+
+/**
+ * Convierte las URLs sueltas en enlaces. Solo toca el texto fuera de las
+ * etiquetas: los `href` que ya construimos no se vuelven a procesar.
+ */
+function autolink(html) {
+  return html
+    .split(/(<[^>]*>)/g)
+    .map((part, index) => (index % 2 === 1 ? part : part.replace(BARE_URL_RE, (match) => linkHtml(match) ?? match)))
+    .join('');
+}
+
+/**
+ * Vuelve clickeables las URLs de un texto ya pintado (los mensajes del
+ * usuario van como texto plano, sin markdown). Arma nodos, nunca HTML: el
+ * texto del usuario no puede meter etiquetas.
+ */
+export function linkifyElement(node) {
+  if (!node?.childNodes) return;
+  for (const child of [...node.childNodes]) {
+    if (child.nodeType !== 3) continue;
+    const text = child.nodeValue ?? '';
+    if (!/(?:https?:\/\/|www\.)/i.test(text)) continue;
+    const fragment = document.createDocumentFragment();
+    let last = 0;
+    for (const match of text.matchAll(BARE_URL_RE)) {
+      const raw = trimUrl(match[0]);
+      const href = /^www\./i.test(raw) ? `https://${raw}` : raw;
+      if (!isSafeLinkUrl(href)) continue;
+      const start = match.index;
+      if (start > last) fragment.appendChild(document.createTextNode(text.slice(last, start)));
+      const anchor = document.createElement('a');
+      anchor.href = href;
+      anchor.target = '_blank';
+      anchor.rel = 'noopener noreferrer';
+      anchor.textContent = raw;
+      fragment.appendChild(anchor);
+      last = start + raw.length;
+    }
+    if (!fragment.childNodes.length) continue;
+    if (last < text.length) fragment.appendChild(document.createTextNode(text.slice(last)));
+    child.replaceWith(fragment);
+  }
+}
+
 function inline(text, opts = {}) {
-  let out = escapeHtml(text).replace(/\uE000/g, '');
+  // Los marcadores internos se borran del texto: si no, el modelo podria
+  // forjarlos y meter HTML en el chat.
+  let out = escapeHtml(text).replace(/[\uE000\uE001]/g, '');
   const codes = [];
+  const links = [];
   out = out.replace(/`([^`]+)`/g, (_, code) => {
     codes.push(code);
     return `\uE000${codes.length - 1}\uE000`;
@@ -175,17 +273,24 @@ function inline(text, opts = {}) {
       // plano para no meter markup dentro del atributo.
       const altText = alt.replace(/\uE000(\d+)\uE000/g, (_, idx) => codes[Number(idx)] ?? '');
       return `<img class="md-img" src="${escapeHtml(safe)}" alt="${altText}" loading="lazy" referrerpolicy="no-referrer">`;
-    })
-    .replace(
-      /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
-      '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>'
-    );
+    });
+  // Los enlaces del markdown pasan por un marcador: asi el texto del enlace no
+  // vuelve al autolink (que lo convertiria en un enlace dentro del enlace).
+  out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, label, href) => {
+    links.push(`<a href="${href}" target="_blank" rel="noopener noreferrer">${label}</a>`);
+    return `\uE001${links.length - 1}\uE001`;
+  });
+  out = autolink(out);
+  out = out.replace(/\uE001(\d+)\uE001/g, (_, idx) => links[Number(idx)] ?? '');
   return out.replace(/\uE000(\d+)\uE000/g, (_, idx) => {
     const code = codes[Number(idx)];
     const src = autoImageSrc(code, opts);
     if (src) {
       return `<img class="md-img md-img-auto" src="${escapeHtml(src)}" alt="${code}" loading="lazy" referrerpolicy="no-referrer">`;
     }
+    // Una URL escrita entre comillas simples tambien es clickeable.
+    const link = linkHtml(code);
+    if (link) return link;
     return `<code>${code}</code>`;
   });
 }

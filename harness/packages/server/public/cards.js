@@ -3,6 +3,7 @@
 
 import { api, button, el, icon, state } from './core.js';
 import { toast } from './commands.js';
+import { enhanceArtifacts } from './artifacts.js';
 import { addMessage, chatInput, paneOf, scrollMessages, sendMessage } from './chat.js';
 import { renderChart } from './chart.js';
 import { imageRef, imageSrc, isFailedToolText, isReadOnlyTool, mdImageOpts, toolSummary } from './chatFormat.js';
@@ -35,7 +36,13 @@ export function renderToolOut(node, text) {
 
 export const toolCardIndex = new Map();
 
-/** Muestra la imagen del tool (`screenshot` o `generate_image`) en su tarjeta (clic para ampliar). */
+/**
+ * Muestra la imagen del tool (`screenshot` o `generate_image`).
+ *
+ * Va **fuera** de la tarjeta: la tarjeta es un `<details>` que arranca
+ * colapsado, asi que una imagen escondida ahi es una imagen que el usuario no
+ * ve. El agente mostro una captura o genero una imagen: se ve en el chat.
+ */
 export function showScreenshot(entry, ref, toolName) {
   if (!entry || !ref || entry.shot) return;
   entry.shot = true;
@@ -44,7 +51,8 @@ export function showScreenshot(entry, ref, toolName) {
   img.alt = toolName === 'generate_image' ? 'imagen generada' : 'captura de pantalla';
   img.src = imageSrc(ref, state.cwd);
   img.addEventListener('click', () => window.open(img.src, '_blank'));
-  entry.card.appendChild(img);
+  const host = entry.card.parentElement ?? entry.card;
+  host.insertBefore(img, entry.card);
 }
 
 /** Cierra la tarjeta de un tool-call (evento tool_result o mensaje persistido). */
@@ -444,6 +452,7 @@ export function addCompactCard(container, { text, label, running = false } = {})
     if (clean) {
       const body = el('div', 'compact-text text');
       setMarkdown(body, clean, mdImageOpts(state.cwd));
+      enhanceArtifacts(body);
       card.append(body);
     }
   }
@@ -461,6 +470,7 @@ export function finishCompactCard(card, text) {
   if (clean && !card.querySelector('.compact-text')) {
     const body = el('div', 'compact-text text');
     setMarkdown(body, clean, mdImageOpts(state.cwd));
+    enhanceArtifacts(body);
     card.append(body);
   }
 }

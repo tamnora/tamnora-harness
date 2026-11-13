@@ -15,6 +15,8 @@ function workspacePreamble(cwd) {
     '- Las de archivos usan rutas relativas a la carpeta de trabajo; bash se ejecuta ahí.',
     '- Con fetch_url podés abrir una URL http(s) y leer su contenido (docs, APIs, archivos remotos): no digas que no podés acceder a la web.',
     '- screenshot y console_errors abren la URL en un navegador headless (sirven para webs con JavaScript); preview_url le pide al cliente que la abra.',
+    '- Para mostrar un dibujo, un grafico o una maqueta en el chat, pegalo en un bloque de codigo ```svg o ```html: la consola lo renderiza en el mensaje. Las imagenes del workspace se muestran inline cuando las referencias por ruta (por ejemplo `grafico.png`).',
+    '- Escribi las URLs completas y literales (http:// o https://): el usuario las ve clickeables y las abre en una pestana nueva.',
     '- ask_user te deja preguntarle al usuario con un formulario; offer_choices le ofrece opciones; show_plan y show_chart muestran un checklist o un gráfico.',
     '- No podés salir de la carpeta de trabajo.',
     '- Antes de afirmar algo sobre el proyecto, inspeccionalo con las herramientas (list, glob, grep, read). No inventes archivos ni contenido.',

@@ -818,7 +818,7 @@ body.resizing * { cursor: col-resize !important; }
   font: 600 12px var(--sans);
 }
 .tool-card > .tool-audio-btn:hover { background: var(--theirs); }
-.tool-card > .tool-shot {
+.tool-shot {
   display: block;
   max-width: calc(100% - 28px);
   max-height: 420px;
@@ -1044,6 +1044,71 @@ body.resizing * { cursor: col-resize !important; }
   border: 1px solid var(--border);
   border-radius: 8px;
 }
+
+/* artefactos: un bloque svg/html renderizado en el chat --------------------- */
+.artifact {
+  margin: 10px 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--solid, var(--panel));
+}
+.artifact-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 11px;
+  border-bottom: 1px solid var(--border);
+  background: var(--theirs);
+}
+.artifact-tag {
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.artifact-actions { display: flex; gap: 8px; }
+.artifact-btn {
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  padding: 4px 2px;
+  min-height: 28px;
+}
+.artifact-btn:hover { color: var(--text); }
+.artifact-preview { padding: 10px; }
+.artifact-img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  border-radius: 8px;
+  background: #fff;
+}
+.artifact-frame {
+  display: block;
+  width: 100%;
+  height: 420px;
+  border: 0;
+  border-radius: 8px;
+  background: #fff;
+}
+.artifact-source { border-top: 1px solid var(--border); }
+.artifact-source > summary {
+  cursor: pointer;
+  padding: 6px 11px;
+  color: var(--muted);
+  font-size: 11px;
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+}
+.artifact-source[open] > summary { border-bottom: 1px solid var(--border); }
+.artifact-source pre.code { max-height: 320px; }
 
 /* activity indicators ------------------------------------------------------ */
 .activity { display: flex; align-items: center; gap: 9px; margin-top: 10px; color: var(--muted); font-size: 12.5px; }
@@ -1374,7 +1439,12 @@ details.reasoning .body { color: var(--muted); white-space: pre-wrap; margin-top
 .text ul, .text ol { margin: 0 0 10px; padding-left: 22px; }
 .text li { margin: 3px 0; }
 .text blockquote { margin: 0 0 10px; padding-left: 12px; border-left: 2px solid var(--border); color: var(--muted); }
-.text a { color: var(--accent); }
+.text a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
 .text hr { border: 0; border-top: 1px solid var(--border); margin: 14px 0; }
 .text .table-wrap, .agent-text .table-wrap { overflow-x: auto; margin: 0 0 10px; }
 .text table, .agent-text table { border-collapse: collapse; width: 100%; font-size: 0.95em; }
@@ -2445,6 +2515,8 @@ dialog.modal::backdrop { background: rgba(24, 22, 16, 0.55); backdrop-filter: bl
 @media (pointer: coarse), (max-width: 480px) {
   .btn,
   .ctrl-pill,
+  .artifact-btn,
+  .artifact-source > summary,
   select,
   input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']) {
     min-height: 40px;

@@ -39,8 +39,9 @@ import {
 } from './chatFormat.js';
 
 import { $, api, button, clear, el, icon, openStream, showConfirm, state, storage, streamPost } from './core.js';
+import { enhanceArtifacts } from './artifacts.js';
 import { isLocalHost, loadPreview, localPortOf, openRemoteTunnel, setExplorerMode } from './explorer.js';
-import { setMarkdown } from './markdown.js';
+import { setMarkdown, linkifyElement } from './markdown.js';
 import { followRun } from './runStream.js';
 import {
   closeTab,
@@ -395,7 +396,12 @@ export function setActivity(message, kind) {
 export function setText(message, text) {
   const value = String(text ?? '');
   if (message.role === 'assistant') setMarkdown(message.textEl, value, mdImageOpts(state.cwd));
-  else message.textEl.textContent = value;
+  else {
+    message.textEl.textContent = value;
+    // Los mensajes del usuario van como texto plano, pero las URLs se hacen
+    // clickeables: si pego un link, quiero abrirlo.
+    linkifyElement(message.textEl);
+  }
   scrollMessages(paneOf(message));
 }
 
@@ -437,6 +443,9 @@ export function renderStored(message, pane) {
     appendImages(bubble, userImages(message.content));
   } else if (message.role === 'assistant') {
     const bubble = addMessage('assistant', typeof message.content === 'string' ? message.content : '', pane);
+    // El replay de la sesion no tiene eventos: los artefactos (svg/html) se
+    // dibujan aca, cuando el mensaje ya esta completo.
+    enhanceArtifacts(bubble.textEl);
     if (message.mode) setMessageMode(bubble, message.mode);
     if (message.id) {
       bubble.id = message.id;
@@ -780,6 +789,8 @@ export function handleChatEvent(event, data, turn) {
       agent.glyph.textContent = data.status === 'error' ? '✗' : '✓';
       agent.statusEl.textContent = data.status;
       if (data.content && !agent.sawText) agent.textEl.textContent = data.content;
+      // El subagente ya termino: sus artefactos (svg/html) se renderizan.
+      enhanceArtifacts(agent.textEl);
     }
   } else if (event === 'start') {
     if (data.cwd) setCwd(data.cwd);
@@ -919,6 +930,10 @@ export function handleChatEvent(event, data, turn) {
         setText(turn.assistant(), '(sin texto)');
       }
     }
+    // El mensaje ya esta completo: ahora si se pueden renderizar los
+    // artefactos (svg/html). Durante el streaming no, para no recargar el
+    // preview en cada fragmento.
+    enhanceArtifacts(turn.assistant().textEl);
     renderCompletion(turn.active, data);
     if (data.continuable) addContinueButton(turn, data);
     updateStatus({ rounds: data.rounds, stopReason: data.stopReason });

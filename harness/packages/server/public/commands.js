@@ -22,6 +22,7 @@ import {
   toggleMode,
 } from './chrome.js';
 import { mdImageOpts } from './chatFormat.js';
+import { enhanceArtifacts } from './artifacts.js';
 import { $, api, clear, el, showConfirm, state } from './core.js';
 import { setExplorerOpen } from './explorer.js';
 import { setMarkdown } from './markdown.js';
@@ -166,6 +167,7 @@ export function notify(markdown, kind = 'notice') {
   // espacios, asi que se agregan una por una.
   for (const cls of String(kind).split(/\s+/).filter(Boolean)) message.textEl.classList.add(cls);
   setMarkdown(message.textEl, markdown, mdImageOpts(state.cwd));
+  enhanceArtifacts(message.textEl);
   scrollMessages();
   return message;
 }
