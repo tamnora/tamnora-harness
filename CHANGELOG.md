@@ -9,6 +9,18 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
 ### Cambios
 
+- feat(consola): **artefactos en el chat** — un bloque de código `svg` o `html`
+  en la respuesta se renderiza en el mensaje, sin escribir un archivo ni
+  levantar un servidor: el SVG se ve como imagen y el HTML en un iframe
+  sandbox. El código original queda a mano ("ver código") y hay un botón
+  **abrir** en pestaña nueva
+- feat(consola): las **URLs son clickeables** — las que escribe el agente (o el
+  usuario) se vuelven enlaces y abren en una pestaña nueva, también cuando
+  están dentro de un span de código (`\`http://127.0.0.1:8000/x\``)
+- feat(consola): la imagen de `screenshot` / `generate_image` se ve **fuera** de
+  la tarjeta de la tool (que arrancaba colapsada: la imagen quedaba escondida)
+- feat(prompt): el agente sabe que puede renderizar un `svg`/`html` en el chat y
+  que las URLs literales se abren con un click
 - feat(autonomia): el agente puede **conseguir sus propias herramientas** —
   busca un MCP en el registro oficial (`search_mcp`), instala uno propio
   (`install_mcp`), crea un plugin con tools propias (`install_plugin`), una

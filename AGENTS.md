@@ -446,6 +446,27 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
   los paneles de chat muestran **saltos de scroll** flotantes (`#scroll-nav`,
   `scheduleScrollNav` con `requestAnimationFrame`) cuando hay contenido para
   desplazar.
+- **URLs clickeables**: el renderer convierte las URLs sueltas (`http://`,
+  `https://`, `www.`) en enlaces, **también dentro de un span de código**
+  (`\`http://127.0.0.1:8000/x\``), con `target="_blank"` +
+  `rel="noopener noreferrer"`: el click normal abre una pestaña nueva y el
+  Ctrl/Cmd+click la abre en segundo plano (nativo del navegador). Solo
+  `http(s)`: `javascript:`, `data:` y compañía nunca se vuelven enlace. Los
+  mensajes del **usuario** (que van como texto plano) también se linkifican
+  (`linkifyElement`, que arma nodos y nunca HTML).
+- **Artefactos en el chat** (`public/artifacts.js`): un bloque de código `svg` o
+  `html` se **renderiza en el mensaje**, sin archivo ni servidor: el SVG se
+  muestra como `<img>` con una data URL (dentro de un `<img>` el SVG es inerte y
+  su `<style>` no toca la consola) y el HTML va en un `<iframe sandbox>`
+  (origen opaco, sin formularios ni navegación superior). El código original
+  queda a mano en un `<details>` ("ver código") y hay un botón **abrir** (blob
+  URL en pestaña nueva). El saneado (`sanitizeSvg`) le saca scripts, `on*`,
+  `foreignObject` y enlaces `javascript:`. Se dibuja cuando el mensaje ya está
+  completo (`enhanceArtifacts` en el evento `done` y en el replay de la sesión),
+  nunca durante el streaming, para no recargar el preview en cada fragmento.
+- **Las imágenes de las tools se ven**: la imagen de `screenshot` /
+  `generate_image` se inserta **fuera** de la tarjeta (que es un `<details>`
+  colapsado: una imagen escondida ahí es una imagen que el usuario no ve).
 - **Gráficos de datos**: la tool `show_chart` se dibuja como **SVG propio**
   (`public/chart.js`, puro y testeado: barras, líneas y torta con paleta fija y
   todo el texto escapado) en una tarjeta `.chart-card`; se reconstruye al
@@ -454,7 +475,8 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
 - **Módulos de la consola** (`public/`): `app.js` es solo el **entry** (imports +
   top-level wiring + `boot()`); la lógica vive en `core.js` (DOM/HTTP/`state`),
   `chrome.js`, `chat.js`, `cards.js` (tarjetas de tools/permisos/preguntas/plan),
-  `chatFormat.js` (formato puro, testeado), `sessions.js`, `commands.js`,
+  `chatFormat.js` (formato puro, testeado), `artifacts.js` (svg/html renderizados
+  en el mensaje), `sessions.js`, `commands.js`,
   `voice.js`, `settings.js`, `settingsNav.js` (mapa de secciones de ajustes, puro),
   `explorer.js` y `system.js`; `boot.js` (y `landing/boot.js`) aplican tema/fuentes
   antes del primer paint. `core.js` no importa de
