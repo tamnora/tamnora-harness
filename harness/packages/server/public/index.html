@@ -276,8 +276,10 @@
               <input id="preview-url" placeholder="http://127.0.0.1:5173" aria-label="URL de la vista previa" spellcheck="false" />
               <button id="preview-open" class="btn" type="button">abrir</button>
               <button id="preview-tunnel" class="btn" type="button" title="Exponer el puerto en el tailnet (privado)">túnel</button>
+              <button id="preview-newtab" class="btn" type="button" hidden title="abrir en una pestaña nueva">↗</button>
               <button id="preview-close" class="btn danger" type="button" hidden title="Cerrar el túnel/exposición remota">cerrar</button>
             </div>
+            <div id="preview-tunnels" class="chips" hidden></div>
             <div class="preview-tools">
               <select id="preview-device" title="tamaño de pantalla" aria-label="tamaño de pantalla">
                 <option value="auto">adaptable</option>
@@ -302,11 +304,12 @@
           <div id="xp-procs" class="xp-pane" hidden>
             <div class="xp-bar">
               <button id="procs-detect" class="btn" type="button">recargar</button>
+              <button id="procs-config-open" class="btn" type="button" title="crear o editar los procesos del proyecto">configurar</button>
+              <button id="procs-clean" class="btn" type="button" title="quitar de la lista los procesos detenidos">limpiar</button>
               <span id="procs-cwd" class="muted grow"></span>
             </div>
             <div id="procs-chips" class="chips"></div>
             <ul id="procs-list" class="providers"></ul>
-            <pre id="procs-log" class="procs-log"></pre>
           </div>
 
           <div id="xp-git" class="xp-pane" hidden>
@@ -393,6 +396,56 @@
             </div>
             <pre id="git-diff" class="file-preview git-diff"></pre>
           </div>
+        </dialog>
+
+        <dialog id="procs-logs-modal" class="modal file-modal">
+          <div class="modal-card">
+            <div class="row between">
+              <h3 id="procs-logs-title">logs</h3>
+              <div class="file-actions">
+                <span id="procs-logs-meta" class="muted"></span>
+                <button id="procs-logs-preview" class="btn" type="button">preview</button>
+                <button id="procs-logs-stop" class="btn danger" type="button">detener</button>
+                <button id="procs-logs-close" class="btn icon" type="button" title="cerrar" aria-label="cerrar los logs">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M18 6 6 18M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <pre id="procs-logs-body" class="procs-logs-body" role="log" aria-live="polite" aria-label="salida del proceso"></pre>
+            <div class="row between">
+              <label class="procs-logs-follow"><input id="procs-logs-follow" type="checkbox" checked /> seguir la salida</label>
+              <span id="procs-logs-state" class="muted grow"></span>
+            </div>
+          </div>
+        </dialog>
+
+        <dialog id="procs-config-modal" class="modal">
+          <form id="procs-config-form" class="modal-card">
+            <div class="row between">
+              <h3 id="procs-config-title">procesos del proyecto</h3>
+              <button type="button" id="procs-config-close" class="btn icon" title="cerrar" aria-label="cerrar la configuración">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            <p id="procs-config-help" class="muted">Cada fila es un dev server de este proyecto. Se guarda en <code>.tamnora/procs.json</code>.</p>
+            <div id="procs-config-rows" class="proc-rows"></div>
+            <div class="row">
+              <button id="procs-config-add" class="btn" type="button">+ proceso</button>
+              <button id="procs-config-suggest" class="btn" type="button" title="buscar dev servers en los package.json del proyecto">detectar</button>
+              <span id="procs-config-hint" class="muted grow"></span>
+            </div>
+            <div class="row between">
+              <span id="procs-config-status" class="muted" role="status"></span>
+              <div class="file-actions">
+                <button type="button" id="procs-config-cancel" class="btn">cancelar</button>
+                <button type="submit" class="btn primary">guardar</button>
+              </div>
+            </div>
+          </form>
         </dialog>
       </section>
 

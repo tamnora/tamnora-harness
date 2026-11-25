@@ -47,7 +47,6 @@ export function registerSessions(route, ctx) {
       return sendError(res, 400, error.message);
     }
     const meta = {};
-    if (body.goal) meta.goal = String(body.goal);
     if (body.mode) meta.mode = resolveMode(String(body.mode)).id;
     if ('effort' in body) meta.effort = normalizeEffort(body.effort);
     const id = ctx.store.createSession({
@@ -104,7 +103,6 @@ export function registerSessions(route, ctx) {
     if (body.provider) patch.provider = String(body.provider);
     if (body.model) patch.model = String(body.model);
     const meta = {};
-    if ('goal' in body) meta.goal = body.goal ? String(body.goal) : undefined;
     if ('mode' in body) meta.mode = resolveMode(String(body.mode)).id;
     if ('effort' in body) meta.effort = normalizeEffort(body.effort);
     if (Object.keys(meta).length) patch.meta = meta;

@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { DEFAULT_PROCESS_ALLOW, killPidTree } from './core.js';
+import { DEFAULT_PROCESS_ALLOW, killPidTree, killPort } from './core.js';
 
 const MAX_LOG_LINES = 400;
 const MAX_ARGS = 32;
@@ -69,6 +69,23 @@ export function createProcManager({ allow } = {}) {
       throw new Error(`Comando no permitido: ${bin}. Agregalo a processes.allow en tamnora.json.`);
     }
     const list = normalizeArgs(args);
+    const wanted = port ? Number(port) : null;
+    // Arrancar dos veces lo mismo pelea por el puerto y la segunda instancia muere
+    // con "Port already in use": mejor decirlo antes de lanzarla.
+    const running = [...procs.values()].filter((record) => record.child);
+    if (wanted) {
+      const clash = running.find((record) => record.port === wanted);
+      if (clash) {
+        throw new Error(
+          `Ya hay un proceso corriendo en el puerto ${wanted} (${clash.command} ${clash.args.join(' ')}). Detenelo primero.`
+        );
+      }
+    }
+    const same = running.find(
+      (record) =>
+        record.cwd === cwd && record.command === bin && record.args.join('\u0000') === list.join('\u0000')
+    );
+    if (same) throw new Error(`Ese proceso ya está corriendo (${same.command} ${same.args.join(' ')}).`);
     const shell = process.platform === 'win32' && !path.isAbsolute(bin);
     if (shell) {
       const bad = list.find((arg) => !SAFE_SHELL_ARG.test(arg));
@@ -111,19 +128,47 @@ export function createProcManager({ allow } = {}) {
       record.child = null;
     });
     child.on('exit', (code) => {
-      record.status = code === 0 ? 'exited' : `exit ${code}`;
+      // Un `stop()` explicito ya dejo el estado en 'stopped': el exit posterior
+      // no lo puede convertir en error (`exit null`).
+      if (record.status !== 'stopped') record.status = code === 0 ? 'exited' : `exit ${code}`;
       record.child = null;
     });
     procs.set(id, record);
     return view(record);
   }
 
-  function stop(id) {
+  /**
+   * Detiene el proceso y **libera su puerto**. Matar el arbol no alcanza: un dev
+   * server con watcher (npm -> nodemon/tsx -> server) lanza el hijo real con
+   * `detached`, y ese nieto queda escuchando aunque el padre muera. Como el
+   * puerto lo declaro el usuario para este proceso, se libera explicitamente.
+   * @returns {Promise<{ok:boolean, port:number|null, freed:number[]}>}
+   */
+  async function stop(id) {
     const record = procs.get(id);
-    if (!record) return false;
-    if (record.child) killTree(record.child);
+    if (!record) return { ok: false, port: null, freed: [] };
+    const port = record.port;
+    const child = record.child;
     record.status = 'stopped';
     record.child = null;
+    if (child) killTree(child);
+    let freed = [];
+    if (port) {
+      const result = await killPort(port).catch(() => null);
+      freed = result?.killed ?? [];
+    }
+    return { ok: true, port, freed };
+  }
+
+  /**
+   * Saca de la lista un proceso que ya no corre. Las detenidas se acumulaban y
+   * no habia forma de limpiarlas sin reiniciar el server.
+   */
+  function remove(id) {
+    const record = procs.get(id);
+    if (!record) return false;
+    if (record.child) throw new Error('El proceso sigue corriendo: detenelo antes de quitarlo de la lista.');
+    procs.delete(id);
     return true;
   }
 
@@ -138,9 +183,10 @@ export function createProcManager({ allow } = {}) {
   }
 
   function close() {
+    // Al cerrar el server no se tocan los puertos: solo se matan los hijos.
     for (const record of procs.values()) if (record.child) killTree(record.child);
     procs.clear();
   }
 
-  return { start, stop, list, logs, close, allows, allowed: [...allowed] };
+  return { start, stop, remove, list, logs, close, allows, allowed: [...allowed] };
 }

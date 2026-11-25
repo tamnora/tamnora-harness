@@ -104,13 +104,16 @@ import {
   gitEntries,
   gitFilterEl,
   gitModalEl,
+  isLocalHost,
   loadPreview,
+  localPortOf,
   openRemoteTunnel,
   pickUpload,
   previewFrame,
   previewTools,
   previewUrlInput,
   refreshExplorerMode,
+  removeStoppedProcs,
   renameCurrentFile,
   renderCodeView,
   renderGitList,
@@ -784,15 +787,34 @@ document.querySelectorAll('.xtab').forEach((tab) => tab.addEventListener('click'
 
 restorePreviewMax = () => previewTools.setMax(false);
 
-$('#preview-open')?.addEventListener('click', () => loadPreview(previewUrlInput.value));
+/**
+ * Abre una URL en la vista previa. Desde otro dispositivo un loopback
+ * (`127.0.0.1:5173`) apunta al dispositivo, no al server: se publica por túnel
+ * en vez de dejar el iframe en blanco.
+ */
+function openPreviewUrl(value) {
+  const url = String(value ?? '').trim();
+  if (!url) return setPreviewStatus('Poné una URL (p. ej. http://127.0.0.1:5173).', true);
+  const port = isLocalHost() ? 0 : localPortOf(url);
+  if (port) return openRemoteTunnel(port);
+  return loadPreview(url);
+}
+
+$('#preview-open')?.addEventListener('click', () => openPreviewUrl(previewUrlInput.value));
 previewUrlInput?.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') {
     event.preventDefault();
-    loadPreview(previewUrlInput.value);
+    openPreviewUrl(previewUrlInput.value);
   }
 });
 previewFrame?.addEventListener('load', () => {
   if (previewFrame.src) setPreviewStatus(previewFrame.src);
+  const newTab = $('#preview-newtab');
+  if (newTab) newTab.hidden = !previewFrame.src || previewFrame.src === 'about:blank';
+});
+$('#preview-newtab')?.addEventListener('click', () => {
+  const url = previewFrame?.src;
+  if (url && url !== 'about:blank') window.open(url, '_blank', 'noopener');
 });
 $('#preview-tunnel')?.addEventListener('click', () => {
   const match = String(previewUrlInput.value).match(/:(\d+)/);
@@ -815,10 +837,19 @@ $('#preview-device')?.addEventListener('change', (event) => storage.set(PREVIEW_
   previewTools.applyDevice();
   const savedUrl = storage.get(PREVIEW_URL_KEY, '');
   if (savedUrl) previewUrlInput.value = savedUrl;
-  syncPreviewTunnel({ load: true });
+  // Un loopback guardado en la tablet apunta a la tablet: cargarlo deja el iframe
+  // en blanco sin explicacion, asi que se avisa y se ofrece publicarlo.
+  const savedIsLoopback = Boolean(savedUrl) && !isLocalHost() && Boolean(localPortOf(savedUrl));
+  if (savedIsLoopback) {
+    setPreviewStatus('esa URL es de la otra máquina: tocá "túnel" para verla desde acá.');
+  } else if (savedUrl) {
+    loadPreview(savedUrl);
+  }
+  syncPreviewTunnel({ load: savedIsLoopback || !savedUrl });
 })();
 
 $('#procs-detect')?.addEventListener('click', loadProcChips);
+$('#procs-clean')?.addEventListener('click', removeStoppedProcs);
 
 gitFilterEl?.addEventListener('input', () => {
   if (explorerMode === 'git' && gitEntries.length) renderGitList();

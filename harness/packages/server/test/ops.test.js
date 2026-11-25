@@ -174,6 +174,96 @@ test('loads, runs and stops declared dev processes', async () => {
   }
 });
 
+test('guarda la config de procesos y detecta los dev servers del proyecto', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-proc-cfg-'));
+  await mkdir(path.join(cwd, 'apps', 'web'), { recursive: true });
+  await writeFile(
+    path.join(cwd, 'apps', 'web', 'package.json'),
+    JSON.stringify({ name: '@luma/web', scripts: { dev: 'vite' }, devDependencies: { vite: '^6.0.0' } })
+  );
+  await writeFile(path.join(cwd, 'pnpm-lock.yaml'), '');
+  const { instance, base } = await startServer({ cwd });
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    const cfg = await (await fetch(`${base}/api/procs/config?cwd=${encodeURIComponent(cwd)}`)).json();
+    assert.equal(cfg.exists, false);
+    assert.ok(
+      cfg.suggestions.some((s) => s.dir === 'apps/web' && s.command === 'pnpm' && s.port === 5173),
+      'sugiere el dev server del package.json con el puerto de vite'
+    );
+
+    const bad = await fetch(`${base}/api/procs/config`, {
+      method: 'PUT',
+      headers: json,
+      body: JSON.stringify({ cwd, processes: [{ command: 'pnpm', dir: '..' }] }),
+    });
+    assert.equal(bad.status, 400, 'rechaza un dir que se escapa del proyecto');
+
+    const saved = await fetch(`${base}/api/procs/config`, {
+      method: 'PUT',
+      headers: json,
+      body: JSON.stringify({
+        cwd,
+        processes: [
+          { label: 'luma-web', dir: 'apps/web', command: 'pnpm', args: ['exec', 'vite', '--host', '127.0.0.1'], port: 5173 },
+        ],
+      }),
+    });
+    assert.equal(saved.status, 200);
+
+    const after = await (await fetch(`${base}/api/procs/config?cwd=${encodeURIComponent(cwd)}`)).json();
+    assert.equal(after.exists, true);
+    assert.equal(after.processes[0].dir, 'apps/web');
+    assert.deepEqual(after.processes[0].args, ['exec', 'vite', '--host', '127.0.0.1']);
+
+    const list = await (await fetch(`${base}/api/procs`)).json();
+    assert.ok(Array.isArray(list.procs));
+
+    // Un proceso detenido se puede quitar de la lista; uno corriendo no.
+    const quiet = await (
+      await fetch(`${base}/api/procs/start`, {
+        method: 'POST',
+        headers: json,
+        body: JSON.stringify({ cwd, command: 'node', args: ['-e', 'setTimeout(function(){},4000)'] }),
+      })
+    ).json();
+    assert.equal((await fetch(`${base}/api/procs/${quiet.proc.id}`, { method: 'DELETE' })).status, 400);
+    await fetch(`${base}/api/procs/${quiet.proc.id}/stop`, { method: 'POST' });
+    assert.equal((await fetch(`${base}/api/procs/${quiet.proc.id}`, { method: 'DELETE' })).status, 200);
+    assert.equal((await fetch(`${base}/api/procs/${quiet.proc.id}`, { method: 'DELETE' })).status, 404);
+  } finally {
+    await instance.close();
+  }
+});
+
+test('el estado de un proceso arrancado sin puerto escuchando es "starting"', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-proc-state-'));
+  const { instance, base } = await startServer({ cwd });
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    const started = await (
+      await fetch(`${base}/api/procs/start`, {
+        method: 'POST',
+        headers: json,
+        body: JSON.stringify({ cwd, command: 'node', args: ['-e', 'setInterval(function(){},1000)'], port: 49873 }),
+      })
+    ).json();
+    assert.ok(started.proc, `no arranco: ${JSON.stringify(started)}`);
+
+    const list = await (await fetch(`${base}/api/procs`)).json();
+    const proc = list.procs.find((p) => p.id === started.proc.id);
+    assert.equal(proc.running, true);
+    assert.equal(proc.state, 'starting', 'vivo pero sin puerto: todavia no esta listo');
+
+    const stopped = await fetch(`${base}/api/procs/${started.proc.id}/stop`, { method: 'POST' });
+    assert.equal(stopped.status, 200);
+    const afterStop = await (await fetch(`${base}/api/procs`)).json();
+    assert.equal(afterStop.procs.find((p) => p.id === started.proc.id).state, 'stopped');
+  } finally {
+    await instance.close();
+  }
+});
+
 test('runs a console shell command and kills a port', async () => {
   const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-shell-'));
   const { instance, base } = await startServer({ cwd });

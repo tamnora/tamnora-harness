@@ -40,8 +40,8 @@ export function trimContext(messages, { maxTokens, keepLast = 8 } = {}) {
   if (estimateTokens(messages) <= maxTokens) return { messages, trimmed: 0, dropped: 0 };
 
   const out = messages.map((message) => ({ ...message }));
-  // Prefijo protegido: los system iniciales (base + objetivo + resumen de
-  // compactación). Nunca se recortan ni se descartan: son contexto esencial.
+  // Prefijo protegido: los system iniciales (base + resumen de compactación).
+  // Nunca se recortan ni se descartan: son contexto esencial.
   let head = 1;
   while (head < out.length && out[head].role === 'system') head += 1;
 

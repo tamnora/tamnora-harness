@@ -2,8 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import {
+  parseServeStatus,
   parseTailscaleStatus,
   startTunnel,
+  stopTailscalePreview,
   stopTailscaleServe,
   tailscalePreviewUrl,
 } from '../src/lib/tunnel.js';
@@ -63,6 +65,40 @@ test('tailscalePreviewUrl usa el 8443 y omite el 443', () => {
   assert.equal(tailscalePreviewUrl('pc.tailnet.ts.net'), 'https://pc.tailnet.ts.net:8443');
   assert.equal(tailscalePreviewUrl('pc.tailnet.ts.net', 9000), 'https://pc.tailnet.ts.net:9000');
   assert.equal(tailscalePreviewUrl('pc.tailnet.ts.net', 443), 'https://pc.tailnet.ts.net');
+});
+
+test('parseServeStatus lee los handlers HTTPS con su backend', () => {
+  const handlers = parseServeStatus(
+    JSON.stringify({
+      TCP: { 443: { HTTPS: true }, 8443: { HTTPS: true } },
+      Web: {
+        'pc.tailnet.ts.net:443': { Handlers: { '/': { Proxy: 'http://127.0.0.1:4517' } } },
+        'pc.tailnet.ts.net:8443': { Handlers: { '/': { Proxy: 'http://127.0.0.1:5173' } } },
+        'pc.tailnet.ts.net:10000': { Handlers: { '/': { Proxy: 'http://127.0.0.1:3000' } } },
+      },
+    })
+  );
+  assert.equal(handlers.length, 3);
+  const preview = handlers.find((h) => h.httpsPort === 8443);
+  assert.equal(preview.backendPort, 5173);
+  assert.equal(preview.host, 'pc.tailnet.ts.net');
+  assert.equal(handlers.find((h) => h.httpsPort === 443).backendPort, 4517);
+});
+
+test('parseServeStatus tolera un estado vacio o sin Web', () => {
+  assert.deepEqual(parseServeStatus(JSON.stringify({})), []);
+  assert.deepEqual(parseServeStatus('{"Web":null}'), []);
+  assert.deepEqual(parseServeStatus('{"Web":{"x.ts.net:8443":{}}}'), []);
+});
+
+test('stopTailscalePreview apaga solo el handler https indicado', async () => {
+  const calls = [];
+  const spawnImpl = (cmd, args) => {
+    calls.push({ cmd, args });
+    return fakeChild();
+  };
+  await stopTailscalePreview(10000, { spawnImpl });
+  assert.deepEqual(calls[0].args, ['serve', '--https=10000', 'off']);
 });
 
 test('qrTerminal renders a block matrix for a URL', () => {

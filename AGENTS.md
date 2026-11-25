@@ -364,7 +364,7 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
 | `GET /api/screenshots/:name` | captura PNG del tool `screenshot` (vive en la casa, no en el workspace) |
 | `GET /api/git/status`, `GET /api/git/diff?path=&staged=` | estado del arbol git y diff por archivo (solo loopback, solo lectura) |
 | `POST /api/shell` | comando de shell directo en el workspace (comando `!` de la consola; solo loopback) |
-| `GET /api/procs`, `GET /api/procs/detect?cwd=`, `POST /api/procs/start`, `GET /api/procs/:id/logs`, `POST /api/procs/:id/stop` | pestaña **procs**: procesos de dev declarados (ejecución con allowlist) |
+| `GET /api/procs`, `GET /api/procs/detect?cwd=`, `GET /api/procs/config?cwd=`, `PUT /api/procs/config`, `POST /api/procs/start`, `DELETE /api/procs/:id`, `GET /api/procs/:id/logs`, `POST /api/procs/:id/stop` | pestaña **procs**: procesos de dev declarados (ejecución con allowlist), su estado, la config del proyecto y quitar de la lista los detenidos |
 | `GET /api/ports/:port`, `POST /api/ports/kill` | estado de un puerto y matar su proceso (`/port`, `/portkill`; solo loopback) |
 | `POST /api/chat` | **SSE**: `start`, `text`, `reasoning`, `usage`, `stall`, `retry`, `trim`, `tool_call`, `tool_result`, `agent_*`, `done`, `warning`, `error` (los de progreso llevan `say`: la frase hablada); con `interrupt: true` cancela el run en curso y espera a que termine antes de arrancar el nuevo |
 | `POST /api/sessions/:id/stop` | cancela el run en curso de la sesion |
@@ -670,6 +670,20 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
   máximo 32, 1000 chars, sin NUL/saltos). En Windows, cuando el comando se lanza
   con shell, se rechazan los metacaracteres (`&`, `|`, `<`, `>`, `^`, `%`, `!` y
   comillas dobles), que era el vector de inyección.
+- **Detener libera el puerto**: `stop()` mata el árbol *y* a quien escuche en el
+  `port` declarado (`killPort`), porque un dev server con watcher
+  (`npm start` → nodemon/`tsx watch`) lanza el hijo real con `detached` y ese
+  nieto no cuelga del árbol del padre: sobrevivía a "detener" y el puerto seguía
+  tomado. La respuesta trae `port`/`freed` y la consola avisa "puerto N liberado".
+  `close()` (al apagar el server) **no** toca puertos: sólo mata los hijos.
+- **No se arranca dos veces lo mismo**: `start()` rechaza un proceso si ya hay uno
+  corriendo en ese puerto, o si comando+args+carpeta son idénticos. La ruta
+  distingue el caso: si el puerto lo ocupa un proceso del panel dice cuál y que lo
+  detengas; si lo ocupa algo ajeno, sugiere `/portkill <puerto>`. El `409` también
+  evita el `Port already in use` mudo del dev server.
+- **Quitar de la lista**: `DELETE /api/procs/:id` saca un proceso **detenido**
+  (uno corriendo devuelve 400): las filas muertas se acumulaban hasta reiniciar el
+  server. La consola ofrece *quitar* por fila y *limpiar* para todas.
 
 ### Preview remoto (vista previa)
 
@@ -680,26 +694,45 @@ tailscale), ese loopback apunta al dispositivo, así que hay que publicar el pue
 - **Provider** (`tamnora.json` -> `preview`): `tailscale` (default; privado) o
   `none`. No hay proveedor publico.
 - **Tailscale** (`startTailscalePreview`, `core/src/tunnel.js`): corre
-  `tailscale serve --bg --https=<preview.tailscalePort>` (default **8443**) al
-  puerto de dev y devuelve `https://<dns>:8443`. Usa un **puerto propio** para no
-  pisar el `serve` de la consola en 443, y el `stop` es **puntual**
-  (`tailscale serve --https=8443 off`): un `serve reset` borraria tambien el
-  bridge. Ningun stop usa `serve reset`: `tamnora bridge --stop` apaga solo el
-  handler de la consola (`stopTailscaleServe` → `tailscale serve --https=443 off`)
-  y deja el preview vivo. El provider tailscale entra por loopback, asi que los
-  guards locales (`localOk`) siguen confiando.
-- **Endpoints** (`server/src/routes/preview.js`): `GET /api/preview` (tunel
-  activo), `POST /api/preview/tunnel { port, provider }` y `DELETE
-  /api/preview/tunnel`. La ruta guarda el tunel en memoria y lo expone en el
-  `GET`, asi el cliente **recupera la URL tras un reload** (iOS descarta la
-  pagina en background y antes se perdia). `POST`/`DELETE` piden conexion local
-  (o sesion si hay usuario); remoto solo se pueden exponer puertos de procesos
-  activos.
-- **Consola**: el boton **tunel** (abre remoto al puerto del input) y **cerrar**
-  (`DELETE`) viven en el panel; el túnel activo aparece como fila en la pestaña
-  **procs** con *detener*. La URL y el tamaño elegido se persisten en
-  `localStorage`; el boton *preview* de un proc, y `preview_url` cuando la URL es
-  local, abren por tailscale si la consola es remota.
+  `tailscale serve --bg --https=<puerto del pool>` al puerto de dev y devuelve
+  `https://<dns>:<puerto>`. El pool es `preview.tailscalePorts` (default
+  **`[8443, 10000]`**; `tailscalePort` se sigue aceptando) y **443 queda
+  reservado** al `serve` de la consola: publicar el preview en 443 pisaria el
+  bridge. Cada puerto local usa un puerto HTTPS distinto, asi que se pueden
+  tener **varios dev servers expuestos a la vez**. El `stop` es **puntual**
+  (`stopTailscalePreview` → `tailscale serve --https=<p> off`): un `serve reset`
+  borraria tambien el bridge. Ningun stop usa `serve reset`: `tamnora bridge
+  --stop` apaga solo el handler de la consola (`stopTailscaleServe` →
+  `tailscale serve --https=443 off`) y deja los previews vivos. El provider
+  tailscale entra por loopback, asi que los guards locales (`localOk`) siguen
+  confiando.
+- **Puerto que no escucha en 127.0.0.1**: `tailscale serve` solo proxya a
+  `http://127.0.0.1`, asi que antes de publicar se prueba el puerto de verdad
+  (`probeLocalPort`, `core/src/procs/kill.js`, un `net.connect` de 500 ms) y se
+  responde un 502 que dice qué hacer. Sin esto un dev server en `::1` (default de
+  `localhost` en Node/Vite) o en la IP de la LAN publicaba un tunel que daba 502
+  recien al navegar.
+- **Endpoints** (`server/src/routes/preview.js`): `GET /api/preview` (lista
+  `tunnels` + `tunnel` por compatibilidad), `POST /api/preview/tunnel { port,
+  provider }` (idempotente por puerto; `409` si no queda puerto libre del pool) y
+  `DELETE /api/preview/tunnel?port=<local>` (sin `port` cierra todos; `404` si
+  ese puerto no tiene tunel). Los tuneles se guardan en `<casa>/previews.json` y
+  al arrancar se **reconcilian** contra `serve status --json`
+  (`parseServeStatus`): los handlers de tailscale sobreviven al server, y sin
+  esto quedaban huerfanos (la consola ya no los veia ni podia cerrarlos).
+  `POST`/`DELETE` piden conexion local (o sesion si hay usuario); remoto solo se
+  pueden exponer puertos de procesos activos.
+- **Consola**: el boton **tunel** abre el acceso remoto al puerto del input y
+  **cerrar** cierra todos; los tuneles activos salen como chips (`:8443 → 5173`)
+  sobre el iframe, con su `×`, y como fila en la pestaña **procs** con *detener*.
+  El boton **↗** abre la vista previa en una pestaña nueva. **abrir** (y Enter)
+  traducen un loopback a tunel cuando la consola corre en **otro dispositivo**
+  (`isLocalHost`/`localPortOf`): antes cargaba `127.0.0.1` tal cual y el iframe
+  quedaba en blanco sin aviso. Lo mismo al restaurar: una URL de loopback
+  guardada desde la tablet no se recarga, se pide tocarla con *tunel*. La URL y
+  el tamaño elegido se persisten en `localStorage`; el boton *preview* de un
+  proc, y `preview_url` cuando la URL es local, abren por tailscale si la consola
+  es remota.
 
 ### Tareas programadas y deshacer
 

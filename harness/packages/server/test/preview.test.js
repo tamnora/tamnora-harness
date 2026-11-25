@@ -4,6 +4,7 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createTamnoraServer } from '../src/index.js';
+import { pickHttpsPort, previewHttpsPorts } from '../src/routes/preview.js';
 import { setHome } from '../../core/src/index.js';
 
 async function startServer() {
@@ -68,4 +69,65 @@ test('POST /api/preview/tunnel rechaza un puerto invalido', async () => {
   } finally {
     await instance.close();
   }
+});
+
+test('dos puertos quedan expuestos a la vez y se cierra uno solo', async () => {
+  const { instance, base } = await startServer();
+  try {
+    for (const port of [5173, 3000]) {
+      const post = await fetch(`${base}/api/preview/tunnel`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ port }),
+      });
+      assert.equal(post.status, 200);
+    }
+    const all = await (await fetch(`${base}/api/preview`)).json();
+    assert.equal(all.tunnels.length, 2, 'los dos tuneles conviven');
+    assert.deepEqual(all.tunnels.map((t) => t.port).sort(), [3000, 5173]);
+
+    const del = await fetch(`${base}/api/preview/tunnel?port=5173`, { method: 'DELETE' });
+    assert.equal(del.status, 200);
+    const after = await (await fetch(`${base}/api/preview`)).json();
+    assert.equal(after.tunnels.length, 1, 'cerrar uno no voltea el otro');
+    assert.equal(after.tunnels[0].port, 3000);
+  } finally {
+    await instance.close();
+  }
+});
+
+test('exponer dos veces el mismo puerto no duplica el tunel', async () => {
+  const { instance, base } = await startServer();
+  try {
+    const body = JSON.stringify({ port: 5173 });
+    const headers = { 'Content-Type': 'application/json' };
+    await fetch(`${base}/api/preview/tunnel`, { method: 'POST', headers, body });
+    const again = await fetch(`${base}/api/preview/tunnel`, { method: 'POST', headers, body });
+    assert.equal(again.status, 200);
+    const all = await (await fetch(`${base}/api/preview`)).json();
+    assert.equal(all.tunnels.length, 1);
+  } finally {
+    await instance.close();
+  }
+});
+
+test('DELETE de un puerto sin tunel responde 404', async () => {
+  const { instance, base } = await startServer();
+  try {
+    const del = await fetch(`${base}/api/preview/tunnel?port=9999`, { method: 'DELETE' });
+    assert.equal(del.status, 404);
+  } finally {
+    await instance.close();
+  }
+});
+
+test('el pool de puertos HTTPS nunca usa 443 y no repite', async () => {
+  assert.deepEqual(previewHttpsPorts({ preview: { tailscalePorts: [8443, 10000] } }), [8443, 10000]);
+  assert.deepEqual(previewHttpsPorts({ preview: { tailscalePort: 8443 } }), [8443]);
+  assert.deepEqual(previewHttpsPorts({ preview: { tailscalePorts: [443, 443, 8443] } }), [8443]);
+  assert.deepEqual(previewHttpsPorts({}), [8443, 10000]);
+
+  assert.equal(pickHttpsPort([8443, 10000], [], []), 8443);
+  assert.equal(pickHttpsPort([8443, 10000], [8443], []), 10000);
+  assert.equal(pickHttpsPort([8443, 10000], [8443], [10000]), 0, 'sin libres devuelve 0');
 });

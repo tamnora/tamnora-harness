@@ -157,8 +157,11 @@ export {
 export { MCP_CATALOG, mcpCatalogEntry } from './mcp/catalog.js';
 export { mergeMcpServers, normMcpDir } from './mcp/merge.js';
 export {
+  parseServeStatus,
   parseTailscaleStatus,
   probeTailscale,
+  serveStatus,
+  stopTailscalePreview,
   stopTailscaleServe,
   startTailscaleServe,
   startTailscalePreview,
@@ -179,9 +182,11 @@ export {
 export { reconocerGoogle, wavToPcm } from './stt/google.js';
 export { pidAlive, killPidTree } from './pid.js';
 export { openBrowser, openerFor } from './open.js';
-export { loadProjectProcs, DEFAULT_PROCESS_ALLOW, PROCS_FILE } from './procs/project.js';
+export { loadProjectProcs, saveProjectProcs, DEFAULT_PROCESS_ALLOW, PROCS_FILE } from './procs/project.js';
+export { candidateDirs, detectProcCandidates, frameworkOf } from './procs/suggest.js';
+export { PROC_STATES, procState } from './procs/state.js';
 export { staticServerChip } from './procs/static.js';
-export { killPort, portInfo, pidsOnPort } from './procs/kill.js';
+export { killPort, portInfo, pidsOnPort, probeLocalPort } from './procs/kill.js';
 export {
   ROOT_PACKAGE_NAME,
   readPackageVersion,

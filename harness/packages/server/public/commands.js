@@ -24,7 +24,7 @@ import {
 import { mdImageOpts } from './chatFormat.js';
 import { enhanceArtifacts } from './artifacts.js';
 import { $, api, clear, el, showConfirm, state } from './core.js';
-import { setExplorerOpen } from './explorer.js';
+import { openProcsConfig, setExplorerOpen } from './explorer.js';
 import { setMarkdown } from './markdown.js';
 import { openTab, syncInterruptBtn } from './sessions.js';
 import { filterSettings } from './settingsNav.js';
@@ -148,7 +148,6 @@ export function openPalette() {
 export const COMMANDS = [
   ['/new', 'nueva sesión (elegís carpeta)'],
   ['/init', 'analizar el proyecto y crear/actualizar AGENTS.md'],
-  ['/goal <texto>', 'fijar el objetivo de la sesión'],
   ['/resumen', 'resumir la conversación (sin borrarla)'],
   ['/audioresumen', 'el resumen como audio'],
   ['/compact', 'resumir la conversación y liberar contexto'],
@@ -156,6 +155,7 @@ export const COMMANDS = [
   ['/cwd', 'mostrar la carpeta de trabajo'],
   ['/port <puerto>', 'ver si un puerto está activo (y qué PID lo usa)'],
   ['/portkill <puerto>', 'matar el proceso que escucha en un puerto'],
+  ['/procs-init', 'crear o editar los dev servers del proyecto (sin tocar el JSON)'],
   ['/serverreload', 'reiniciar el servidor (la consola se reconecta sola)'],
   ['/bridgereload', 'abrir o reiniciar el puente remoto (tailscale)'],
   ['/help', 'mostrar esta ayuda'],
@@ -248,23 +248,18 @@ export async function runCommand(name, arg) {
       else notify(`Puerto ${port}: nada escuchando.`);
       return { handled: true };
     }
+    case 'procs-init':
+    case 'procs':
+    case 'procesos': {
+      await openProcsConfig();
+      return { handled: true };
+    }
     case 'clear':
     case 'limpiar': {
       if (!state.sessionId) return needSession();
       await api(`/api/sessions/${state.sessionId}/messages`, { method: 'DELETE' }).catch(() => null);
       clear(activePane);
       activePane.appendChild(el('div', 'empty', 'Sesión vacía.'));
-      return { handled: true };
-    }
-    case 'goal': {
-      if (!state.sessionId) return needSession();
-      if (!arg) {
-        const data = await api(`/api/sessions/${state.sessionId}`).catch(() => null);
-        notify(data?.session?.goal ? `Objetivo actual: **${data.session.goal}**` : 'No hay objetivo fijado.');
-        return { handled: true };
-      }
-      await api(`/api/sessions/${state.sessionId}`, { method: 'PUT', body: { goal: arg } }).catch(() => null);
-      notify(`Objetivo de la sesión: **${arg}**`);
       return { handled: true };
     }
     case 'resumen':

@@ -1,7 +1,7 @@
 // Procesos de desarrollo declarados por el proyecto en `.tamnora/procs.json`.
 // No se autodetecta nada: el usuario declara como arrancar cada servidor.
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 export const DEFAULT_PROCESS_ALLOW = [
@@ -65,4 +65,60 @@ function readJson(file) {
   } catch {
     return null;
   }
+}
+
+const MAX_PROCESSES = 20;
+
+/** Valida una entrada de `procs.json` y la normaliza (o lanza con el motivo). */
+function normalizeProcsEntry(root, entry, index) {
+  const where = `Proceso #${index + 1}`;
+  if (!entry || typeof entry !== 'object') throw new Error(`${where}: tiene que ser un objeto.`);
+  const command = String(entry.command ?? '').trim();
+  if (!command) throw new Error(`${where}: falta "command".`);
+  if (/[\0\r\n]/.test(command)) throw new Error(`${where}: "command" tiene caracteres inválidos.`);
+
+  const label = String(entry.label ?? command).trim() || command;
+  if (label.length > 60) throw new Error(`${where}: "label" supera los 60 caracteres.`);
+
+  const rel = String(entry.dir ?? '').trim().replace(/^[/\\]+/, '');
+  const cwd = path.resolve(root, rel || '.');
+  if (!isInside(root, cwd)) throw new Error(`${where}: "dir" queda fuera del proyecto.`);
+  if (!existsSync(cwd)) throw new Error(`${where}: la carpeta "${rel || '.'}" no existe.`);
+
+  const rawArgs = entry.args ?? [];
+  if (!Array.isArray(rawArgs)) throw new Error(`${where}: "args" tiene que ser una lista.`);
+  if (rawArgs.length > 32) throw new Error(`${where}: demasiados argumentos (máximo 32).`);
+  const args = rawArgs.map((arg) => {
+    const value = String(arg);
+    if (value.length > 1000) throw new Error(`${where}: un argumento supera los 1000 caracteres.`);
+    if (/[\0\r\n]/.test(value)) throw new Error(`${where}: argumento inválido.`);
+    return value;
+  });
+
+  let port;
+  if (entry.port !== undefined && entry.port !== null && entry.port !== '') {
+    const value = Number(entry.port);
+    if (!Number.isInteger(value) || value < 1 || value > 65535) {
+      throw new Error(`${where}: "port" tiene que ser un número entre 1 y 65535.`);
+    }
+    port = value;
+  }
+
+  return { label, dir: rel || '.', command, args, ...(port ? { port } : {}) };
+}
+
+/**
+ * Escribe `<root>/.tamnora/procs.json` validando cada entrada. Es lo que usa
+ * `/procs-init` para que el usuario no tenga que editar el JSON a mano.
+ * Devuelve la lista normalizada que quedo guardada.
+ */
+export function saveProjectProcs(root, list) {
+  const resolved = path.resolve(root);
+  if (!Array.isArray(list)) throw new Error('"processes" tiene que ser una lista.');
+  if (list.length > MAX_PROCESSES) throw new Error(`Demasiados procesos (máximo ${MAX_PROCESSES}).`);
+  const processes = list.map((entry, index) => normalizeProcsEntry(resolved, entry, index));
+  const file = path.join(resolved, PROCS_FILE);
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify({ processes }, null, 2) + '\n');
+  return processes;
 }

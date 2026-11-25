@@ -1,6 +1,6 @@
 import { restorePreviewMax } from './app.js';
 import { panels, setStatusText } from './chrome.js';
-import { $, api, button, clear, el, icon, showConfirm, showPrompt, state, storage } from './core.js';
+import { $, api, button, clear, el, emptyState, icon, showConfirm, showPrompt, state, storage } from './core.js';
 import { highlight } from './markdown.js';
 
 /* --- explorer (right panel) ----------------------------------------------- */
@@ -587,28 +587,70 @@ export function localPortOf(url) {
   return match ? Number(match[1]) : 0;
 }
 
-export function setTunnelUi(tunnel) {
+export function setTunnelUi(tunnels) {
+  const list = Array.isArray(tunnels) ? tunnels : tunnelList(tunnels ? { tunnel: tunnels } : null);
   const closeBtn = $('#preview-close');
-  if (closeBtn) closeBtn.hidden = !tunnel;
-  if (tunnel) {
-    const why = tunnel.provider === 'tailscale' ? 'privado (tailscale)' : tunnel.provider ? tunnel.provider : '';
-    setPreviewStatus(`acceso remoto activo: ${tunnel.url}${why ? ` · ${why}` : ''}`);
+  if (closeBtn) closeBtn.hidden = list.length === 0;
+  const chips = $('#preview-tunnels');
+  if (chips) {
+    clear(chips);
+    chips.hidden = list.length === 0;
+    for (const tunnel of list) {
+      const chip = button(tunnelChipLabel(tunnel), () => loadPreview(tunnel.url), 'xchip');
+      chip.title = tunnel.url;
+      chips.appendChild(chip);
+      const kill = button('×', () => closeTunnel(tunnel.port), 'xchip');
+      kill.title = `cerrar el túnel del puerto ${tunnel.port}`;
+      kill.setAttribute('aria-label', kill.title);
+      chips.appendChild(kill);
+    }
   }
+  if (!list.length) return;
+  const why = list[0].provider === 'tailscale' ? 'privado (tailscale)' : list[0].provider || '';
+  setPreviewStatus(
+    list.length === 1
+      ? `acceso remoto activo: ${list[0].url}${why ? ` · ${why}` : ''}`
+      : `${list.length} accesos remotos activos${why ? ` · ${why}` : ''}`
+  );
+}
+
+/** Etiqueta corta de un tunel: `:8443 → 5173`. */
+export function tunnelChipLabel(tunnel) {
+  const https = tunnel?.httpsPort ? `:${tunnel.httpsPort}` : '';
+  return `${https} → ${tunnel?.port ?? '?'}`;
+}
+
+/** Tuneles de una respuesta de `/api/preview` (acepta el `tunnel` suelto viejo). */
+export function tunnelList(data) {
+  if (Array.isArray(data?.tunnels)) return data.tunnels;
+  return data?.tunnel ? [data.tunnel] : [];
 }
 
 export async function syncPreviewTunnel({ load = false } = {}) {
   const data = await api('/api/preview').catch(() => null);
-  const tunnel = data?.tunnel || null;
-  setTunnelUi(tunnel);
-  if (tunnel?.url && load) loadPreview(tunnel.url);
-  return tunnel;
+  const tunnels = tunnelList(data);
+  setTunnelUi(tunnels);
+  if (load && tunnels[0]?.url) loadPreview(tunnels[0].url);
+  return tunnels[0] ?? null;
+}
+
+/** Cierra el tunel de un puerto (o todos si no se pasa puerto). */
+export async function closeTunnel(port) {
+  const query = port ? `?port=${encodeURIComponent(port)}` : '';
+  const data = await api(`/api/preview/tunnel${query}`, { method: 'DELETE' }).catch(() => null);
+  if (data?.tunnels) setTunnelUi(data.tunnels);
+  return data;
 }
 
 /** Espera a que el server confirme el tunel si la respuesta del POST se corto. */
 export async function pollPreviewTunnel(tries = 5, delayMs = 1200) {
   for (let i = 0; i < tries; i++) {
     const data = await api('/api/preview').catch(() => null);
-    if (data?.tunnel?.url) return data.tunnel;
+    const tunnels = tunnelList(data);
+    if (tunnels.length) {
+      setTunnelUi(tunnels);
+      return tunnels[0];
+    }
     await new Promise((resolve) => setTimeout(resolve, delayMs));
   }
   return null;
@@ -633,10 +675,9 @@ export async function openRemoteTunnel(port) {
     // haber abierto igual el tunel, asi que lo confirmamos antes de fallar.
     const tunnel = await pollPreviewTunnel();
     if (!tunnel) return setPreviewStatus(`error: ${data.error}`, true);
-    setTunnelUi(tunnel);
     return loadPreview(tunnel.url);
   }
-  setTunnelUi(data.tunnel);
+  setTunnelUi(tunnelList(data));
   loadPreview(data.tunnel.url);
 }
 
@@ -645,8 +686,39 @@ export async function openRemoteTunnel(port) {
 export const procsListEl = $('#procs-list');
 export const procsChipsEl = $('#procs-chips');
 export const procsCwdEl = $('#procs-cwd');
-export const procsLogEl = $('#procs-log');
-export let selectedProc = null;
+
+/** Texto del estado: el color es la señal, pero el texto dice qué pasa. */
+export const PROC_STATE_LABELS = {
+  starting: 'iniciando…',
+  ready: 'puerto abierto',
+  stopped: 'detenido',
+  failed: 'error',
+};
+
+export function procStateOf(proc) {
+  return proc?.state || (proc?.running ? 'ready' : 'stopped');
+}
+
+export function procStateLabel(proc) {
+  const state = procStateOf(proc);
+  if (state === 'ready' && !proc?.port) return 'corriendo (sin puerto)';
+  return PROC_STATE_LABELS[state] || state;
+}
+
+// Mientras algo arranca se refresca solo (amarillo -> verde) sin intervención.
+let startingTicks = 0;
+
+function scheduleStateRefresh(procs) {
+  if (!procs.some((proc) => procStateOf(proc) === 'starting')) {
+    startingTicks = 0;
+    return;
+  }
+  if (startingTicks >= 40) return;
+  startingTicks += 1;
+  setTimeout(() => {
+    if (explorerMode === 'procs') refreshProcs();
+  }, 1200);
+}
 
 export async function loadProcChips() {
   clear(procsChipsEl);
@@ -663,7 +735,9 @@ export async function loadProcChips() {
     }
     procsChipsEl.appendChild(node);
   }
-  if (!data.chips.length) procsChipsEl.appendChild(el('span', 'muted', 'no hay procesos definidos en .tamnora/procs.json'));
+  if (!data.chips.length) {
+    procsChipsEl.appendChild(el('span', 'muted', 'no hay procesos definidos en .tamnora/procs.json'));
+  }
   await refreshProcs();
 }
 
@@ -676,46 +750,55 @@ export async function refreshProcs() {
     return;
   }
   if (!data.procs.length) {
-    procsListEl.appendChild(el('li', 'muted', 'sin procesos corriendo'));
+    procsListEl.appendChild(
+      emptyState('sin procesos corriendo', 'definí tus dev servers con /procs-init o con el botón configurar')
+    );
+    await renderTunnelRow();
+    return;
   }
   for (const proc of data.procs) {
-    const li = el('li', proc.running ? 'active' : '');
+    const state = procStateOf(proc);
+    const li = el('li', proc.running ? `active st-${state}` : `st-${state}`);
+    li.appendChild(el('span', `pdot st-${state}`));
     const main = el('div', 'grow');
-    main.append(
-      el('div', '', `${proc.command} ${(proc.args || []).join(' ')}`),
-      el('div', 'pmeta', `${proc.status}${proc.port ? ` · puerto ${proc.port}` : ''}`)
-    );
+    const meta = el('div', `pmeta procs-state ${state}`);
+    meta.appendChild(el('span', 'st-label', procStateLabel(proc)));
+    if (proc.port) meta.appendChild(el('span', 'procs-hint', ` · puerto ${proc.port}`));
+    main.append(el('div', '', `${proc.command} ${(proc.args || []).join(' ')}`.trim()), meta);
     li.appendChild(main);
     const actions = el('div', 'pactions');
-    actions.appendChild(button('logs', () => { selectedProc = proc.id; refreshProcLog(); }));
+    actions.appendChild(button('logs', () => openProcLogs(proc)));
     if (proc.port) actions.appendChild(button('preview', () => openProcPreview(proc.port)));
     if (proc.running) actions.appendChild(button('detener', () => stopProc(proc.id), 'btn danger'));
+    else actions.appendChild(button('quitar', () => removeProc(proc.id)));
     li.appendChild(actions);
     procsListEl.appendChild(li);
   }
   await renderTunnelRow();
+  scheduleStateRefresh(data.procs);
 }
 
 /** Fila del tunel activo: no es un proc (lo maneja la ruta preview), pero
  * conviene verlo y poder cerrarlo aca. */
 export async function renderTunnelRow() {
   const data = await api('/api/preview').catch(() => null);
-  const tunnel = data?.tunnel;
-  if (!tunnel?.url) return;
-  const li = el('li', 'active');
-  const main = el('div', 'grow');
-  main.append(
-    el('div', '', `túnel → puerto ${tunnel.port}`),
-    el('div', 'pmeta', `${tunnel.provider || ''} · ${tunnel.url}`)
-  );
-  li.appendChild(main);
-  const actions = el('div', 'pactions');
-  actions.appendChild(button('preview', () => { setExplorerMode('preview'); loadPreview(tunnel.url); }));
-  actions.appendChild(
-    button('detener', async () => { await api('/api/preview/tunnel', { method: 'DELETE' }).catch(() => null); refreshProcs(); }, 'btn danger')
-  );
-  li.appendChild(actions);
-  procsListEl.appendChild(li);
+  for (const tunnel of tunnelList(data)) {
+    if (!tunnel?.url) continue;
+    const li = el('li', 'active');
+    const main = el('div', 'grow');
+    main.append(
+      el('div', '', `túnel ${tunnelChipLabel(tunnel)}`),
+      el('div', 'pmeta', `${tunnel.provider || ''} · ${tunnel.url}`)
+    );
+    li.appendChild(main);
+    const actions = el('div', 'pactions');
+    actions.appendChild(button('preview', () => { setExplorerMode('preview'); loadPreview(tunnel.url); }));
+    actions.appendChild(
+      button('detener', async () => { await closeTunnel(tunnel.port); refreshProcs(); }, 'btn danger')
+    );
+    li.appendChild(actions);
+    procsListEl.appendChild(li);
+  }
 }
 
 /** Preview de un proc: local si la consola corre en la misma maquina, remoto
@@ -737,23 +820,217 @@ export async function startProc(chip) {
     return;
   }
   procsCwdEl.classList.remove('err');
-  selectedProc = data.proc.id;
   await refreshProcs();
-  refreshProcLog();
 }
 
 export async function stopProc(id) {
-  await api(`/api/procs/${id}/stop`, { method: 'POST' }).catch(() => null);
+  const data = await api(`/api/procs/${id}/stop`, { method: 'POST' }).catch(() => null);
+  await refreshProcs();
+  if (procsLogsProc?.id === id) closeProcLogs();
+  // El server libera el puerto declarado: si mato el proceso que lo tenia, se ve.
+  if (data?.port && data.freed?.length) {
+    procsCwdEl.classList.remove('err');
+    procsCwdEl.textContent = `puerto ${data.port} liberado (PID ${data.freed.join(', ')})`;
+  }
+}
+
+/** Saca de la lista un proceso que ya no corre (las muertas se acumulaban). */
+export async function removeProc(id) {
+  const data = await api(`/api/procs/${id}`, { method: 'DELETE' }).catch((error) => ({ error: error.message }));
+  if (data?.error) {
+    procsCwdEl.classList.add('err');
+    procsCwdEl.textContent = `error: ${data.error}`;
+    return;
+  }
   await refreshProcs();
 }
 
-export async function refreshProcLog() {
-  if (!selectedProc) return;
-  const data = await api(`/api/procs/${selectedProc}/logs`).catch(() => null);
-  if (!data) return;
-  procsLogEl.textContent = (data.logs || []).map((l) => l.text).join('').slice(-4000) || '(sin salida)';
-  procsLogEl.scrollTop = procsLogEl.scrollHeight;
+/** Limpia de una todas las filas que ya no estan corriendo. */
+export async function removeStoppedProcs() {
+  const data = await api('/api/procs').catch(() => null);
+  const stopped = (data?.procs ?? []).filter((proc) => !proc.running);
+  for (const proc of stopped) {
+    await api(`/api/procs/${proc.id}`, { method: 'DELETE' }).catch(() => null);
+  }
+  await refreshProcs();
 }
+
+/* logs en un modal: la caja chica del panel no dejaba leer nada */
+
+export const procsLogsModal = $('#procs-logs-modal');
+const procsLogsTitle = $('#procs-logs-title');
+const procsLogsMeta = $('#procs-logs-meta');
+const procsLogsBody = $('#procs-logs-body');
+const procsLogsFollow = $('#procs-logs-follow');
+const procsLogsState = $('#procs-logs-state');
+let procsLogsProc = null;
+let procsLogsTimer = null;
+
+export function openProcLogs(proc) {
+  if (!procsLogsModal || !proc) return;
+  procsLogsProc = proc;
+  procsLogsTitle.textContent = `${proc.command} ${(proc.args || []).join(' ')}`.trim();
+  procsLogsMeta.textContent = proc.port ? `puerto ${proc.port}` : '';
+  procsLogsBody.textContent = 'cargando…';
+  procsLogsState.textContent = '';
+  procsLogsModal.showModal();
+  pollProcLogs();
+  clearInterval(procsLogsTimer);
+  procsLogsTimer = setInterval(pollProcLogs, 1500);
+}
+
+export function closeProcLogs() {
+  clearInterval(procsLogsTimer);
+  procsLogsTimer = null;
+  procsLogsProc = null;
+  procsLogsModal?.close();
+}
+
+async function pollProcLogs() {
+  if (!procsLogsProc) return;
+  const data = await api(`/api/procs/${procsLogsProc.id}/logs`).catch(() => null);
+  if (!data) return;
+  const box = procsLogsBody;
+  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  const text = (data.logs || []).map((line) => line.text).join('');
+  const clean = text.trim() ? text : '(sin salida)';
+  if (box.textContent !== clean) box.textContent = clean;
+  procsLogsState.textContent = `${data.running ? 'corriendo' : 'detenido'} · ${data.status}`;
+  if (procsLogsFollow.checked && atBottom) box.scrollTop = box.scrollHeight;
+}
+
+procsLogsModal?.addEventListener('close', () => {
+  clearInterval(procsLogsTimer);
+  procsLogsTimer = null;
+  procsLogsProc = null;
+});
+
+$('#procs-logs-close')?.addEventListener('click', closeProcLogs);
+$('#procs-logs-preview')?.addEventListener('click', () => {
+  if (procsLogsProc?.port) openProcPreview(procsLogsProc.port);
+});
+$('#procs-logs-stop')?.addEventListener('click', async () => {
+  if (procsLogsProc) await stopProc(procsLogsProc.id);
+});
+
+/* /procs-init: alta y edicion de .tamnora/procs.json sin tocar el JSON */
+
+export const procsConfigModal = $('#procs-config-modal');
+const procsConfigForm = $('#procs-config-form');
+const procsConfigRows = $('#procs-config-rows');
+const procsConfigStatus = $('#procs-config-status');
+const procsConfigHint = $('#procs-config-hint');
+let procsConfigCwd = '';
+let procsConfigSuggestions = [];
+
+function setProcsConfigStatus(text, isError = false) {
+  procsConfigStatus.textContent = text;
+  procsConfigStatus.classList.toggle('err', Boolean(isError));
+}
+
+function procConfigField(name, label, { value = '', placeholder = '', type = 'text' } = {}) {
+  const wrap = el('label');
+  wrap.appendChild(el('span', '', label));
+  const input = el('input');
+  input.name = name;
+  input.value = value ?? '';
+  input.placeholder = placeholder;
+  input.type = type;
+  input.spellcheck = false;
+  input.setAttribute('aria-label', label);
+  wrap.appendChild(input);
+  return wrap;
+}
+
+export function procConfigRow(entry = {}) {
+  const row = el('div', 'proc-row');
+  row.appendChild(procConfigField('label', 'nombre', { value: entry.label, placeholder: 'luma-web' }));
+  row.appendChild(procConfigField('dir', 'carpeta', { value: entry.dir ?? '.', placeholder: 'apps/web' }));
+  row.appendChild(procConfigField('command', 'comando', { value: entry.command, placeholder: 'pnpm' }));
+  row.appendChild(
+    procConfigField('args', 'argumentos', { value: (entry.args ?? []).join(' '), placeholder: 'dev' })
+  );
+  row.appendChild(
+    procConfigField('port', 'puerto', { value: entry.port ?? '', placeholder: '5173', type: 'number' })
+  );
+  const remove = button('×', () => row.remove(), 'btn danger icon');
+  remove.title = 'quitar este proceso';
+  remove.setAttribute('aria-label', 'quitar este proceso');
+  row.appendChild(remove);
+  return row;
+}
+
+export function readProcRows() {
+  return [...procsConfigRows.querySelectorAll('.proc-row')]
+    .map((row) => {
+      const value = (name) => row.querySelector(`input[name="${name}"]`)?.value.trim() ?? '';
+      const args = value('args');
+      const port = value('port');
+      return {
+        label: value('label'),
+        dir: value('dir') || '.',
+        command: value('command'),
+        args: args ? args.split(/\s+/) : [],
+        ...(port ? { port: Number(port) } : {}),
+      };
+    })
+    .filter((entry) => entry.command);
+}
+
+export async function openProcsConfig() {
+  if (!procsConfigModal) return;
+  procsConfigCwd = state.cwd || '';
+  clear(procsConfigRows);
+  procsConfigHint.textContent = '';
+  setProcsConfigStatus('cargando…');
+  procsConfigModal.showModal();
+  const data = await api(`/api/procs/config?cwd=${encodeURIComponent(procsConfigCwd)}`).catch((error) => ({
+    error: error.message,
+  }));
+  if (data?.error) return setProcsConfigStatus(data.error, true);
+  procsConfigCwd = data.cwd || procsConfigCwd;
+  const current = data.processes ?? [];
+  procsConfigSuggestions = data.suggestions ?? [];
+  for (const entry of current.length ? current : procsConfigSuggestions) {
+    procsConfigRows.appendChild(procConfigRow(entry));
+  }
+  if (!current.length && !procsConfigSuggestions.length) procsConfigRows.appendChild(procConfigRow());
+  procsConfigHint.textContent = procsConfigSuggestions.length ? `${procsConfigSuggestions.length} detectado(s)` : '';
+  setProcsConfigStatus(current.length ? 'configuración actual' : 'sin configuración todavía');
+}
+
+function addProcSuggestions() {
+  const present = new Set(
+    readProcRows().map((entry) => `${entry.dir === '.' ? '.' : entry.dir}|${entry.command}`)
+  );
+  for (const entry of procsConfigSuggestions) {
+    if (present.has(`${entry.dir}|${entry.command}`)) continue;
+    procsConfigRows.appendChild(procConfigRow(entry));
+  }
+  setProcsConfigStatus('sugerencias agregadas: revisá los puertos');
+}
+
+$('#procs-config-open')?.addEventListener('click', () => openProcsConfig());
+$('#procs-config-close')?.addEventListener('click', () => procsConfigModal?.close());
+$('#procs-config-cancel')?.addEventListener('click', () => procsConfigModal?.close());
+$('#procs-config-add')?.addEventListener('click', () => {
+  procsConfigRows.appendChild(procConfigRow());
+  procsConfigRows.lastChild.querySelector('input')?.focus();
+});
+$('#procs-config-suggest')?.addEventListener('click', addProcSuggestions);
+
+procsConfigForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const processes = readProcRows();
+  setProcsConfigStatus('guardando…');
+  const data = await api('/api/procs/config', {
+    method: 'PUT',
+    body: { cwd: procsConfigCwd, processes },
+  }).catch((error) => ({ error: error.message }));
+  if (data?.error) return setProcsConfigStatus(data.error, true);
+  setProcsConfigStatus(`guardado · ${data.processes.length} proceso(s)`);
+  await loadProcChips();
+});
 
 /* git: estado del árbol de trabajo y diffs */
 

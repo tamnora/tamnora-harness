@@ -1834,6 +1834,56 @@ pre.code code { background: none; border: 0; padding: 0; font-size: 0.92em; }
 #xp-preview.preview-maximized .preview-stage { border-radius: 10px; }
 #procs-list { flex: 1; min-height: 0; overflow-y: auto; }
 .procs-log { margin: 0; padding: 8px 12px; height: 150px; overflow: auto; background: var(--theirs); border-top: 1px solid var(--border); font: 500 11px var(--mono); white-space: pre-wrap; word-break: break-word; }
+
+/* Estado del dev server en la tarjeta: el color es la señal y el texto dice qué pasa. */
+.providers .pdot.st-starting { background: var(--warn); animation: proc-pulse 1.4s ease-in-out infinite; }
+.providers .pdot.st-ready { background: var(--ok); }
+.providers .pdot.st-stopped { background: var(--muted); }
+.providers .pdot.st-failed { background: var(--danger); }
+@keyframes proc-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.procs-state { display: inline-flex; align-items: center; gap: 5px; }
+.procs-state .st-label { font-weight: 600; }
+.procs-state.starting .st-label { color: var(--warn); }
+.procs-state.ready .st-label { color: var(--ok); }
+.procs-state.stopped .st-label { color: var(--muted); }
+.procs-state.failed .st-label { color: var(--danger); }
+.procs-hint { color: var(--muted); font-size: 11px; }
+
+.procs-logs-body {
+  margin: 0;
+  padding: 10px 12px;
+  height: min(62vh, 620px);
+  overflow: auto;
+  background: var(--theirs);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  font: 500 12px/1.55 var(--mono);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.procs-logs-follow { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+
+#procs-config-modal { width: min(900px, calc(100vw - 40px)); }
+.proc-rows { display: flex; flex-direction: column; gap: 8px; max-height: min(52vh, 460px); overflow-y: auto; }
+.proc-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 1fr) minmax(110px, 1fr) minmax(90px, 0.8fr) minmax(160px, 1.8fr) 88px auto;
+  gap: 6px;
+  align-items: end;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--theirs);
+}
+.proc-row label { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.proc-row label > span { font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.proc-row input { min-width: 0; }
+.proc-row > .btn.icon { justify-self: end; }
+/* El formulario no entra en 6 columnas: pasa a dos por fila (el dialogo mide 900). */
+@media (max-width: 940px) {
+  .proc-row { grid-template-columns: 1fr 1fr; }
+}
+
 .git-branch { font: 700 12px var(--mono); color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .git-list { list-style: none; margin: 0; padding: 0 8px 10px; overflow-y: auto; flex: 1; min-height: 0; }
 .git-group { padding: 8px 6px 3px; color: var(--muted); font: 600 11px var(--sans); text-transform: uppercase; letter-spacing: 0.04em; }
@@ -2383,7 +2433,13 @@ dialog.modal {
 dialog.modal::backdrop { background: rgba(24, 22, 16, 0.55); backdrop-filter: blur(3px); }
 .modal-card { display: flex; flex-direction: column; gap: 12px; padding: 20px; }
 .modal-card h3 { margin: 0; font: 700 17px var(--serif); letter-spacing: -0.02em; }
-.confirm-modal .modal-card { max-width: min(420px, 92vw); }
+/*
+ * Confirmacion y prompt: el <dialog> es el que manda el ancho. Si el ancho se
+ * limitaba solo en `.modal-card`, el dialogo seguia midiendo 760px y quedaba un
+ * hueco muerto enorme al costado.
+ */
+dialog.confirm-modal { width: min(420px, calc(100vw - 40px)); }
+.confirm-modal .modal-card { max-width: none; padding: 18px 20px; }
 /* Input del prompt accesible: 16px para que iOS no haga zoom al enfocar. */
 .prompt-input {
   width: 100%;
@@ -2529,6 +2585,14 @@ dialog.modal::backdrop { background: rgba(24, 22, 16, 0.55); backdrop-filter: bl
   .back-chat { height: 36px; }
   .rail-exit { display: inline-flex; align-items: center; min-height: 36px; padding: 0 6px; }
   .panel-handle { width: 28px; }
+  /* En pantallas chicas el modal usa casi todo el ancho y las acciones se apilan:
+     con dos botones al costado el texto queda sin espacio. */
+  dialog.modal { width: calc(100vw - 20px); max-height: calc(100dvh - 32px); border-radius: 14px; }
+  .modal-card { padding: 14px; gap: 10px; }
+  .confirm-modal { width: calc(100vw - 20px); }
+  .confirm-modal .modal-card { padding: 16px; }
+  .confirm-actions { flex-direction: column-reverse; }
+  .confirm-actions .btn { width: 100%; justify-content: center; }
 }
 
 /* movimiento reducido ----------------------------------------------------------
@@ -2544,7 +2608,8 @@ dialog.modal::backdrop { background: rgba(24, 22, 16, 0.55); backdrop-filter: bl
   .add-btn.hands-free-active.listening,
   .sb-channel.retrying,
   .tool-card.running .tool-glyph,
-  .agent-card.running .agent-glyph {
+  .agent-card.running .agent-glyph,
+  .providers .pdot.st-starting {
     animation: none;
   }
 }

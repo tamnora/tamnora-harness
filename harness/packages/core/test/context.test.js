@@ -43,16 +43,16 @@ test('trimContext drops oldest groups but keeps the system and the tail', () => 
   assert.ok(result.messages.length > 4);
 });
 
-test('trimContext protege los system iniciales (objetivo y resumen)', () => {
+test('trimContext protege los system iniciales (modo y resumen)', () => {
   const messages = [
     { role: 'system', content: 'base' },
-    { role: 'system', content: 'Objetivo: X' },
+    { role: 'system', content: 'Modo plan: solo lectura' },
     { role: 'system', content: 'Resumen de la conversación anterior:\nviejo' },
     { role: 'user', content: 'u '.repeat(3000) },
     { role: 'assistant', content: 'a '.repeat(3000) },
   ];
   const result = trimContext(messages, { maxTokens: 200, keepLast: 1 });
   assert.equal(result.messages[0].content, 'base');
-  assert.equal(result.messages[1].content, 'Objetivo: X');
+  assert.equal(result.messages[1].content, 'Modo plan: solo lectura');
   assert.match(result.messages[2].content, /Resumen de la conversación anterior/);
 });

@@ -186,43 +186,6 @@ test('rewind restores files and truncates the turn', async () => {
   }
 });
 
-test('stores and injects the session goal', async () => {
-  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-goal-'));
-  let captured = null;
-  const provider = {
-    id: 'goal',
-    async streamChat(_config, opts) {
-      captured = opts.messages;
-      return { content: 'ok', reasoning: '', toolCalls: [] };
-    },
-  };
-  const { instance, base } = await startServer({ cwd, resolveProvider: () => ({ provider, config: {} }) });
-  const json = { 'Content-Type': 'application/json' };
-  try {
-    const created = await (
-      await fetch(`${base}/api/sessions`, { method: 'POST', headers: json, body: JSON.stringify({ title: 'G' }) })
-    ).json();
-    const id = created.session.id;
-    const updated = await (
-      await fetch(`${base}/api/sessions/${id}`, {
-        method: 'PUT',
-        headers: json,
-        body: JSON.stringify({ goal: 'migrar a ESM' }),
-      })
-    ).json();
-    assert.equal(updated.session.goal, 'migrar a ESM');
-
-    await (await fetch(`${base}/api/chat`, {
-      method: 'POST',
-      headers: json,
-      body: JSON.stringify({ input: 'hola', model: 'm', sessionId: id }),
-    })).text();
-    assert.ok(captured.some((m) => m.content === 'Objetivo de la sesión: migrar a ESM'));
-  } finally {
-    await instance.close();
-  }
-});
-
 test('compact summarizes and keeps the history with a marker', async () => {
   const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-compact-'));
   let compacting = false;

@@ -130,8 +130,9 @@ export async function startTailscaleServe(port, opts = {}) {
 /**
  * Publica un puerto de dev en el tailnet para el panel de vista previa, en un
  * puerto HTTPS propio (default 8443) para NO pisar el `serve` de la consola en
- * 443. El `stop` es puntual (`--https=<p> off`): un `serve reset` borraria
- * tambien el bridge de la consola.
+ * 443, y en otro (10000) para poder tener dos apps publicadas a la vez.
+ * El `stop` es puntual (`--https=<p> off`): un `serve reset` borraria tambien el
+ * bridge de la consola.
  */
 export async function startTailscalePreview(port, opts = {}) {
   const log = opts.log ?? (() => {});
@@ -149,16 +150,73 @@ export async function startTailscalePreview(port, opts = {}) {
     url,
     provider: 'tailscale',
     port,
+    httpsPort,
+    backend,
     pid: 0,
     child: null,
-    stop: () => runTailscale(['serve', `--https=${httpsPort}`, 'off']).catch(() => {}),
+    stop: () => stopTailscalePreview(httpsPort).catch(() => {}),
   };
+}
+
+/** Apaga el handler de preview de un puerto HTTPS puntual (no toca 443). */
+export function stopTailscalePreview(httpsPort, opts = {}) {
+  const port = Number(httpsPort) || 8443;
+  return runTailscale(['serve', `--https=${port}`, 'off'], {
+    timeoutMs: 30000,
+    spawnImpl: opts.spawnImpl,
+  });
 }
 
 /** Estado de Tailscale (lanza si no esta instalado o no responde). */
 export async function probeTailscale() {
   const { stdout } = await runTailscale(['status', '--json']);
   return parseTailscaleStatus(stdout);
+}
+
+/** Puerto del backend de un proxy (`http://127.0.0.1:5173` -> 5173). */
+function proxyPort(proxy) {
+  const match = String(proxy ?? '').match(/:(\d+)\/?$/);
+  return match ? Number(match[1]) : 0;
+}
+
+/**
+ * Handlers HTTPS vivos segun `tailscale serve status --json`. El formato trae
+ * `Web: { "<host>:<puerto>": { Handlers: { "<path>": { Proxy } } } }`; se parsea
+ * defensivo porque el shape cambio entre versiones del cliente.
+ * @returns {Array<{host:string,httpsPort:number,path:string,proxy:string,backendPort:number}>}
+ */
+export function parseServeStatus(json) {
+  const data = typeof json === 'string' ? JSON.parse(json) : (json ?? {});
+  const web = data?.Web;
+  if (!web || typeof web !== 'object') return [];
+  const handlers = [];
+  for (const [hostKey, entry] of Object.entries(web)) {
+    const portMatch = String(hostKey).match(/:(\d+)$/);
+    const httpsPort = portMatch ? Number(portMatch[1]) : 443;
+    const map = entry?.Handlers;
+    if (!map || typeof map !== 'object') continue;
+    for (const [path, handler] of Object.entries(map)) {
+      const proxy = String(handler?.Proxy ?? '');
+      if (!proxy) continue;
+      handlers.push({
+        host: String(hostKey).replace(/:\d+$/, ''),
+        httpsPort,
+        path,
+        proxy,
+        backendPort: proxyPort(proxy),
+      });
+    }
+  }
+  return handlers;
+}
+
+/** Handlers vivos de `tailscale serve` (lanza si tailscale no responde). */
+export async function serveStatus(opts = {}) {
+  const { stdout } = await runTailscale(['serve', 'status', '--json'], {
+    timeoutMs: opts.timeoutMs || 15000,
+    spawnImpl: opts.spawnImpl,
+  });
+  return parseServeStatus(stdout);
 }
 
 /**

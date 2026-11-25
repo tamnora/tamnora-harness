@@ -1,6 +1,8 @@
 import { spawn } from 'node:child_process';
+import { connect } from 'node:net';
 
 const RUN_TIMEOUT_MS = 8000;
+const PROBE_TIMEOUT_MS = 500;
 
 /** Run a command, resolving `{ code, stdout }` (never rejects). */
 function run(command, args, { timeout = RUN_TIMEOUT_MS } = {}) {
@@ -93,6 +95,41 @@ export async function portInfo(port) {
   const value = validPort(port);
   const pids = await pidsOnPort(value);
   return { port: value, listening: pids.length > 0, pids };
+}
+
+/**
+ * Prueba barata de "hay algo escuchando en 127.0.0.1:<port>": conecta de verdad,
+ * en vez de lanzar `netstat`/`lsof` como `pidsOnPort`. `tailscale serve` solo
+ * proxya `http://127.0.0.1`, asi que sin esto un dev server escuchando en `::1`
+ * o en la IP de la LAN da un 502 mudo al abrir el tunel.
+ * @returns {Promise<{port:number,listening:boolean,code:string}>}
+ */
+export async function probeLocalPort(port, { timeoutMs = PROBE_TIMEOUT_MS } = {}) {
+  const value = validPort(port);
+  return new Promise((resolve) => {
+    let settled = false;
+    let socket;
+    const finish = (listening, code) => {
+      if (settled) return;
+      settled = true;
+      try {
+        socket.destroy();
+      } catch {
+        // ya cerrado
+      }
+      resolve({ port: value, listening, code });
+    };
+    try {
+      socket = connect({ host: '127.0.0.1', port: value });
+    } catch (error) {
+      resolve({ port: value, listening: false, code: error.code || 'ERROR' });
+      return;
+    }
+    socket.setTimeout(timeoutMs);
+    socket.once('connect', () => finish(true, ''));
+    socket.once('timeout', () => finish(false, 'ETIMEDOUT'));
+    socket.once('error', (error) => finish(false, error.code || 'ERROR'));
+  });
 }
 
 /**
