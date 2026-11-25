@@ -108,7 +108,9 @@ export async function run(T, chatId, input, images = []) {
   });
   const { provider, config } = resolveProviderFor(T.ctx, providerId);
   const userMessage = buildUserMessage(input, images);
-  const messages = await composeAgentMessages({ ctx: T.ctx, cwd, mode, history, userMessage });
+  // `sessionRecord` es lo que aporta `meta.summary`/`meta.summaryCursor`: sin el,
+  // Telegram ignoraba el resumen de compactacion y releia el historial entero.
+  const messages = await composeAgentMessages({ ctx: T.ctx, cwd, mode, history, userMessage, sessionRecord: session });
 
   const controller = new AbortController();
   T.controllers.set(String(chatId), controller);

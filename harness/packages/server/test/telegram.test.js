@@ -129,3 +129,39 @@ test('sin proyecto elegido, el bot pregunta en qué proyecto trabajar', async ()
     ctx.store.close();
   }
 });
+
+test('el turno de Telegram inyecta el resumen de compactación de la sesión', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-tg-'));
+  const ctx = makeCtx(cwd);
+  const sessionId = preselect(ctx, cwd);
+  // Estado que deja `/compact`: resumen + cursor, sin el historial viejo.
+  ctx.store.addMessage(sessionId, { role: 'assistant', name: 'compact', mode: 'compact', content: '## Estado\nresumen viejo' });
+  ctx.store.touchSession(sessionId, { meta: { summary: 'resumen viejo', summaryCursor: 1 } });
+
+  const capturado = [];
+  ctx.resolveProvider = () => ({
+    provider: {
+      id: 'fake',
+      async streamChat(_config, opts) {
+        capturado.push(opts.messages);
+        return { content: 'ok', reasoning: '', toolCalls: [] };
+      },
+    },
+    config: {},
+  });
+
+  const mock = installFetchMock();
+  const channel = startTelegramChannel(ctx, { token: 'x', allowedChatIds: ['7'], log: () => {} });
+  try {
+    mock.updates.push({ update_id: 1, message: { chat: { id: 7 }, text: 'hola' } });
+    await waitFor(() => mock.sent.some((m) => /✓ terminado/.test(m.text ?? '')));
+    const messages = capturado.flat();
+    const resumen = messages.find((m) => m.role === 'system' && /Resumen de la conversación anterior/.test(m.content));
+    assert.ok(resumen, 'el resumen de compactación tiene que viajar en el prompt');
+    assert.match(resumen.content, /resumen viejo/);
+  } finally {
+    channel.stop();
+    mock.restore();
+    ctx.store.close();
+  }
+});
