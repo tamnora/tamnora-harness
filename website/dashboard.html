@@ -70,6 +70,7 @@
           <button class="tab-btn is-active" type="button" data-tab="resumen">◉ Resumen</button>
           <button class="tab-btn" type="button" data-tab="sesiones">⚡ Sesiones</button>
           <button class="tab-btn" type="button" data-tab="mcp">◈ MCP y proveedores</button>
+          <button class="tab-btn" type="button" data-tab="server">⌁ Server</button>
           <button class="tab-btn" type="button" data-tab="ajustes">⚙ Ajustes</button>
         </aside>
 
@@ -94,8 +95,8 @@
               </div>
               <div class="kpi" data-reveal data-delay="240">
                 <span class="kpi-label">Tools disponibles</span>
-                <b data-count="16">16</b>
-                <span class="delta down">4 piden aprobación</span>
+                <b data-count="21">21</b>
+                <span class="delta down">5 piden aprobación</span>
               </div>
             </div>
 
@@ -294,7 +295,7 @@
                 <p>Lectura de URLs (HTML→texto) y estado, diff, log y commit del workspace,
                   con commit bajo aprobación.</p>
                 <div class="tags">
-                  <span class="chip chip--ok">12 tools</span>
+                  <span class="chip chip--ok">5 tools</span>
                   <span class="tag">local</span>
                 </div>
               </article>
@@ -308,6 +309,165 @@
                   <span class="tag">mcp</span>
                 </div>
               </article>
+            </div>
+          </section>
+
+          <!-- ---------- Server ---------- -->
+          <section class="tab-panel" data-panel="server">
+            <div class="kpis">
+              <div class="kpi" data-reveal>
+                <span class="kpi-label">Puerto de la consola</span>
+                <b>4517</b>
+                <span class="delta up">127.0.0.1 · loopback</span>
+              </div>
+              <div class="kpi" data-reveal data-delay="80">
+                <span class="kpi-label">Túneles de preview</span>
+                <b data-count="2">2</b>
+                <span class="delta">:8443 · :10000</span>
+              </div>
+              <div class="kpi" data-reveal data-delay="160">
+                <span class="kpi-label">Procesos de dev</span>
+                <b data-count="2">2</b>
+                <span class="delta up">2 con el puerto libre</span>
+              </div>
+              <div class="kpi" data-reveal data-delay="240">
+                <span class="kpi-label">Daemon</span>
+                <b>3h 12m</b>
+                <span class="delta">server --init</span>
+              </div>
+            </div>
+
+            <div class="dash-cols">
+              <div class="log-card" data-reveal>
+                <div class="card-head">
+                  <div>
+                    <h2>Acceso remoto · bridge</h2>
+                    <p>Tailscale: URL privada + QR, sin exponer nada a Internet</p>
+                  </div>
+                  <span class="chip chip--ok">activo</span>
+                </div>
+
+                <div class="terminal" aria-hidden="true">
+                  <div class="terminal-bar"><i></i><i></i><i></i></div>
+                  <div class="t-line c-muted">$ tamnora bridge --start</div>
+                  <div class="t-line">→ provider <span class="c-accent">tailscale</span> · sirviendo 127.0.0.1:4517</div>
+                  <div class="t-line c-ok">✓ https://tamnora-pc.tail9c2f.ts.net</div>
+                  <div class="t-line c-info">QR en la terminal · escaneá con el celular</div>
+                  <div class="t-line c-muted">$ tamnora bridge --status</div>
+                  <div class="t-line c-ok">✓ activo · login local configurado</div>
+                </div>
+
+                <div class="run-list" style="margin-top:18px">
+                  <div class="run-item">
+                    <div class="run-top">
+                      <div>
+                        <b>Entra por loopback</b>
+                        <small>las guardas locales siguen valiendo con el bridge</small>
+                      </div>
+                      <span class="chip chip--ok">✓</span>
+                    </div>
+                  </div>
+                  <div class="run-item">
+                    <div class="run-top">
+                      <div>
+                        <b>Detener es puntual</b>
+                        <small>bridge --stop cierra el serve de la consola y deja vivos los previews</small>
+                      </div>
+                      <span class="chip chip--wait">443</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="log-card" data-reveal data-delay="120">
+                <div class="card-head">
+                  <div>
+                    <h2>Túneles y procesos</h2>
+                    <p>Un puerto HTTPS del pool por cada dev server</p>
+                  </div>
+                  <span class="chip chip--run">2 túneles</span>
+                </div>
+
+                <div class="run-list">
+                  <div class="run-item" data-reveal>
+                    <div class="run-top">
+                      <div>
+                        <b>:8443 → 5173</b>
+                        <small>frontend · vite</small>
+                      </div>
+                      <span class="chip chip--ok">publicado</span>
+                    </div>
+                  </div>
+                  <div class="run-item" data-reveal data-delay="90">
+                    <div class="run-top">
+                      <div>
+                        <b>:10000 → 3000</b>
+                        <small>backend · node</small>
+                      </div>
+                      <span class="chip chip--ok">publicado</span>
+                    </div>
+                  </div>
+                  <div class="run-item" data-reveal data-delay="180">
+                    <div class="run-top">
+                      <div>
+                        <b>procs · .tamnora/procs.json</b>
+                        <small>2 declarados · 2 corriendo</small>
+                      </div>
+                      <span class="chip chip--run">on</span>
+                    </div>
+                    <div class="progress" style="--p:100%"><i></i></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="table-card" data-reveal>
+              <div class="card-head">
+                <div>
+                  <h2>Control del server</h2>
+                  <p>Daemon en segundo plano · runtime.json + log de la casa</p>
+                </div>
+                <button class="btn btn-secondary btn-sm" id="btnBridge" type="button">Probar bridge</button>
+              </div>
+
+              <div class="table-scroll">
+                <table class="runs">
+                  <thead>
+                    <tr>
+                      <th>Comando</th>
+                      <th>Qué hace</th>
+                      <th>Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td class="mono-cell">tamnora server --init</td>
+                      <td>Crea la casa y arranca el daemon</td>
+                      <td><span class="chip chip--ok">corriendo</span></td>
+                    </tr>
+                    <tr>
+                      <td class="mono-cell">tamnora server --logs -f</td>
+                      <td>Sigue el log en vivo</td>
+                      <td><span class="chip chip--ok">ok</span></td>
+                    </tr>
+                    <tr>
+                      <td class="mono-cell">tamnora server --reload</td>
+                      <td>Reinicia y aplica config/código</td>
+                      <td><span class="chip chip--wait">manual</span></td>
+                    </tr>
+                    <tr>
+                      <td class="mono-cell">tamnora bridge --status</td>
+                      <td>Muestra la URL privada del acceso remoto</td>
+                      <td><span class="chip chip--ok">activo</span></td>
+                    </tr>
+                    <tr>
+                      <td class="mono-cell">tamnora bridge --tunnel tailscale</td>
+                      <td>Elige el proveedor del acceso remoto</td>
+                      <td><span class="chip chip--run">tailscale</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
           </section>
 

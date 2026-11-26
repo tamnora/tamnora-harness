@@ -578,6 +578,9 @@ tamnora run "..." --yes</code></pre>
                 <pre class="code"><code data-lang="bash">tamnora serve            # consola en http://127.0.0.1:4517
 tamnora server --init    # daemon en segundo plano
 tamnora server --status  # · --stop · --reload · --logs --follow
+tamnora server --init --open   # --open abre la consola al quedar escuchando
+tamnora bridge --start   # acceso remoto privado (Tailscale) + QR
+tamnora bridge --status  # · --reload · --stop
 tamnora doctor           # verifica Node, casa, puerto, base y versión nueva
 tamnora update           # busca e instala una versión nueva (reinicia el server)
 tamnora autostart install # arranque automático del server</code></pre>
@@ -612,6 +615,22 @@ tamnora autostart install # arranque automático del server</code></pre>
                   No expone nada a Internet y va tan rápido como en local. Configurá un usuario
                   (<code class="inline">tamnora user</code>) como defensa en profundidad. No hay
                   túneles públicos ni exposición a Internet.
+                </p>
+                <p>
+                  <strong>Subcomandos del bridge:</strong> <code class="inline">--start</code> (default) abre
+                  el acceso y muestra la URL con QR; <code class="inline">--status</code> dice si está
+                  activo y cuál es la URL (sin QR); <code class="inline">--reload</code> lo reinicia y
+                  <code class="inline">--stop</code> lo cierra. <code class="inline">--tunnel tailscale</code>
+                  elige el proveedor y <code class="inline">--insecure</code> permite abrirlo sin usuario
+                  configurado (no recomendado).
+                </p>
+                <p>
+                  <strong>Detener es puntual:</strong> <code class="inline">bridge --stop</code> apaga solo el
+                  handler de la consola (<code class="inline">tailscale serve --https=443 off</code>) y deja
+                  vivos los túneles de preview, que cada uno tiene su propio puerto.
+                  El server <strong>no</strong> abre el navegador solo: con
+                  <code class="inline">tamnora server --init --open</code> la consola se abre al quedar
+                  escuchando (y si ya estaba corriendo, también).
                 </p>
                 <p>
                   Desde la consola, las pestañas <em>chat</em>, <em>proveedores</em> y

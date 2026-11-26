@@ -40,7 +40,27 @@
 - [ ] Fuera de alcance por ahora: objetivo en Telegram, TUI/REPL y el scheduler (hoy solo `POST /api/chat` y `tamnora run`).
 - [x] Actualizar el sitio con server/bridge como protagonistas y una sección de mejoras futuras.
   - Commit `592b7fe`: `index.html` reorientado (hero, kicker, features, quickstart con `server --init` + `bridge`), página nueva `servidor.html` (816 líneas: piezas del server, recetas, tabla de rutas de la API, casos de uso y roadmap de 8 propuestas, con la 01 en "en diseño" justo arriba), y `servidor.html` enlazado en la nav y el pie de las 5 páginas. `pages.css` con los estilos de `pieces`, `recipe` y `roadmap`.
-- [ ] `caracteristicas.html`, `documentacion.html` y `dashboard.html`: solo ganaron el link a `servidor.html`; falta contenido propio de server/bridge en cada una.
+- [x] `caracteristicas.html`, `documentacion.html` y `dashboard.html`: contenido propio de server/bridge en cada una.
+  - `caracteristicas.html` ya lo tenía: el tab **Server** (13 viñetas con `tamnora serve`, login, runs durables, vista previa con varios túneles, procs, `tamnora bridge` con Tailscale y QR, actualización con un click). No se duplicó nada.
+  - `documentacion.html` ya tenía la sección **Server y acceso remoto**; se completó con lo que faltaba del código: `server --init --open` y `bridge --start/--status` en el bloque de comandos, más dos párrafos con los **subcomandos del bridge** (`--start`, `--status`, `--reload`, `--stop`, `--tunnel`, `--insecure`), el **stop puntual** (`tailscale serve --https=443 off`, que deja vivos los túneles de preview) y que abrir el navegador es opt-in con `--open`.
+  - `dashboard.html` no tenía nada: pestaña **Server** nueva con el puerto (4517), los túneles del pool (`:8443`, `:10000`), los procs, la tarjeta del **bridge** (URL privada + QR, entra por loopback, stop puntual) y la tabla de **control del server**. Verificado en el navegador headless (4 KPIs, 2 tarjetas, tabla, botón con su aviso, 5 pestañas, cero errores de consola y sin scroll horizontal).
 - [x] Resolver la discrepancia entre la doc de multi-túnel y la implementación de un solo túnel (o ajustar el texto o implementar el mapa `port -> httpsPort`).
   - Verificado: `harness/packages/server/src/routes/preview.js` ya implementa el mapa `port -> httpsPort` (`Map` por puerto local, pool `[8443, 10000]`, persistido en `<casa>/previews.json`). `server/test/preview.test.js` prueba dos túneles conviviendo. La doc de `caracteristicas.html` coincide con el código.
-- [ ] Verificar las cifras (tools, proveedores, secciones) antes de dejarlas en el sitio.
+- [x] Verificar las cifras (tools, proveedores, secciones) antes de dejarlas en el sitio.
+  - **Tools locales: 21** (`TOOL_NAMES` y `TOOL_DEFINITIONS`). El sitio decía 19 en la home y en características; corregido, junto con el ejemplo `✓ 21 tools disponibles` y el chip de la tarjeta *fetch_url + git tools* del dashboard (decía 12 y son 5).
+  - **Proveedores: 14** (`PROVIDERS` = OpenRouter + 11 presets de OpenAI-compatible + el genérico + Ollama). Correcto.
+  - **Secciones de ajustes: 13** (`SETTINGS_GROUPS` de `settingsNav.js`: 4 + 5 + 3 + 1). Correcto.
+  - «5 piden aprobación» (dashboard) sale de `DEFAULT_PERMISSIONS`: `ask` en `write`, `edit`, `bash`, `git_commit` y `generate_image`. `127.0.0.1:4517` coincide con el default del server.
+
+## Limpieza
+
+- [x] Temporales y basura del árbol de trabajo: `.tmp-ui-home/` (casa de pruebas con `app.json`), `.tmp-ui-shot/` (capturas y `shot.mjs`), `.tmp-obj.log`, `.playwright-mcp/` (snapshots y consolas de MCP) y la carpeta `-p/` que dejó un flag mal parseado.
+  - Todos estaban ignorados por git: nada versionado que sacar (`git ls-files` filtrado por `.tmp`/`.bak`/`.orig`/`.log` no devuelve nada).
+  - `.tamnora/` no se toca: es la casa del proyecto (`procs.json`, la base).
+  - `website/website.zip` (1,1 MB) queda a la espera de decisión: no está trackeado (`*.zip` ignorado), pero puede ser un export que convenga conservar.
+
+## Release
+
+- [x] `CHANGELOG.md` con la sección `[No publicado]` (agente por objetivo, consola, CLI, sitio y arreglos), lista para que `npm run release` la promueva.
+- [x] `pnpm lint` en verde y `pnpm test`: 621 tests, 618 pass, 0 fail, 3 skipped (los canary de red, que piden `TAMNORA_LIVE=1`).
+- [ ] Publicar: `npm run release -- minor` (lo corre el dueño: commitea, taggea, hace push y publica en npm).

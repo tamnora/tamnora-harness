@@ -323,4 +323,12 @@
     e.preventDefault();
     window.showToast && window.showToast("Cambios guardados en esta sesión.");
   });
+
+  /* =========================================================
+     7) Server / bridge (demo)
+     ========================================================= */
+  $("#btnBridge")?.addEventListener("click", () => {
+    pushLog("l-info", "bridge --status · tailscale activo · https://tamnora-pc.tail9c2f.ts.net");
+    window.showToast && window.showToast("Bridge de ejemplo: la URL privada sale en la terminal.");
+  });
 })();

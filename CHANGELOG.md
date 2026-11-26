@@ -5,6 +5,55 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Cambios
+
+- feat(objetivo): **agente por objetivo** — un loop externo del harness corre el
+  turno, **verifica** contra criterios ejecutables (`run` o `url`) y, si fallan,
+  le pasa el informe al intento siguiente: no es el modelo el que decide si
+  cumplió. `runObjective` no toca `runAgent` y `stopReason` suma
+  `objective_met`/`gave_up`
+- feat(consola): modo **Autónomo**, chip del objetivo en el composer, diálogo de
+  criterios (comando/URL) y tarjeta con ✓/✗ por criterio; la verificación queda
+  guardada como mensaje (`name: 'objective'`) y se reconstruye al recargar, sin
+  entrar al contexto del modelo
+- feat(objetivo): **frenos del loop** — `maxAttempts`, presupuesto del objetivo
+  (`maxTokens`/`maxDurationMs`) y no-progreso por huella (criterios que fallan +
+  detalle + archivos tocados). El motivo del corte viaja en el `done`
+- feat(objetivo): **cierre honesto y escalado** — `needsHuman` ofrece la decisión
+  como botones (sin pausar el run) y el cierre dice `objetivo sin cumplir` con el
+  motivo en vez de "terminado"
+- feat(objetivo): **checkpoints por intento** (`attempt` dentro de cada entrada
+  del manifiesto; la clave sigue siendo el id del mensaje, así `rewind` no cambia)
+- feat(cli): `tamnora run --goal/--criteria/--url` (repetibles); sale 0 solo si
+  el objetivo se cumplió, con `--attempts`/`--max-tokens`/`--max-minutes`
+- feat(sitio): `servidor.html` y la home reorientadas a `tamnora server` y
+  `tamnora bridge`; el dashboard suma la vista **Server** (bridge, túneles y
+  control del server) y las cifras se verificaron contra el código (21 tools
+  locales, 14 proveedores, 13 secciones de ajustes)
+
+### Arreglos
+
+- fix(objetivo): el contador `attempts` devolvía `maxAttempts + 1` al rendirse y
+  1 al abortar antes del primer intento
+- fix(objetivo): el verificador preguntaba aunque la política fuera `deny` (quedaba
+  colgado) y un fallo que no cambia por reintentar viaja con `retryable: false`
+- fix(objetivo): `continuable` daba `true` con el objetivo ya cumplido
+- fix(objetivo): un objetivo inválido por `PUT /api/sessions` es `400` en vez de
+  guardarse como `null` (un typo borraba el objetivo bueno)
+- fix(consola): el botón *guardar* del diálogo del objetivo tenía dos handlers y el
+  primero cerraba el diálogo antes de validar, así que guardar vacío cancelaba en
+  silencio
+- fix(cli): la ayuda de `tamnora server` y `tamnora bridge` coincide con el código
+  (`bridge --stop` hace `--https=443 off` puntual, no `serve reset`) y documenta
+  `--tunnel`, `--verbose`, `--force`, `--no-tunnel` y `-f`
+
+### Eliminado
+
+- temporales y basura del árbol de trabajo (`.tmp*`, `.playwright-mcp/` y capturas
+  sueltas): ya estaban ignorados por git
+
 ## [0.28.0] - 2026-11-26
 
 ### Cambios
