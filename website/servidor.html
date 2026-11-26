@@ -575,37 +575,36 @@ tamnora update --check</code></pre>
             <span class="kicker">Lo que viene</span>
             <h2 class="section-title">El siguiente salto: <span>que no se detenga</span></h2>
             <p class="lead">
-              Lo de arriba ya funciona. Esto es lo que viene: propuestas concretas, no promesas.
-              La primera es la que más cambia la experiencia.
+              Lo de arriba ya funciona. La primera ya está disponible; las demás son propuestas concretas, no promesas.
             </p>
           </div>
 
           <div class="roadmap">
-            <article class="road-card is-flagship" data-reveal>
+                        <article class="road-card is-flagship" data-reveal>
               <div class="road-num">01</div>
               <div>
                 <h3>Agente autónomo por objetivo: no para hasta lograrlo</h3>
                 <p>
-                  Hoy el agente es autónomo <em>dentro de un turno</em>: sigue hasta que el modelo
-                  deja de pedir tools, y frena por no-progreso o por presupuesto. Lo que falta es
-                  un <strong>objetivo con criterio de aceptación</strong>: definís «que
-                  <code>pnpm test</code> pase y <code>/api/health</code> responda 200», y el run
-                  entra en un bucle plan → ejecuta → <strong>verifica</strong> → si falla,
-                  diagnostica y vuelve. Solo termina cuando el criterio se cumple, cuando el
-                  objetivo es imposible (con el informe de por qué) o cuando se agota el
-                  presupuesto. El "Continuar" de hoy se vuelve automático.
+                  El modo <strong>Autónomo</strong> cambia la pregunta: en vez de «¿el modelo dijo
+                  que terminó?», el harness corre el turno y después <strong>verifica</strong>
+                  criterios ejecutables —«que <code>pnpm test</code> salga 0 y
+                  <code>/api/health</code> responda 200»—. Si alguno falla, le pasa el informe al
+                  intento siguiente y vuelve. El que decide si se cumplió es la verificación, nunca
+                  la prosa del modelo. Termina cuando los criterios pasan, cuando deja de haber
+                  progreso o cuando se agota el presupuesto, y en esos dos últimos casos te ofrece
+                  la decisión en vez de seguir gastando.
                 </p>
                 <div class="road-flow">
                   <span>objetivo  → migrar la base sin romper el endpoint /api/health</span>
                   <span>criterio  → `pnpm test` en verde  +  `curl /api/health` = 200</span>
                   <span>loop      → plan → ejecuta → VERIFICA → si falla, diagnostica y repite</span>
-                  <span>fin       → criterio cumplido · imposible (informe) · presupuesto agotado</span>
+                  <span>fin       → criterio cumplido · no hay progreso · presupuesto agotado</span>
                 </div>
                 <div class="road-tags">
-                  <span class="chip chip--run">en diseño</span>
-                  <span class="chip">server</span>
-                  <span class="chip">runAgent</span>
-                  <span class="chip">checkpoints</span>
+                  <span class="chip chip--run">disponible</span>
+                  <span class="chip">modo Autónomo</span>
+                  <span class="chip">criterios</span>
+                  <span class="chip">CLI: --goal</span>
                 </div>
               </div>
             </article>

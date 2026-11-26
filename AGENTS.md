@@ -697,7 +697,18 @@ verificacion.
 - Cada intento arranca con historial propio (no acumula el transcript anterior: el
   conocimiento que viaja es el informe) y lo suyo se persiste igual en la sesion.
 - CLI: `tamnora run "..." --goal "<texto>" --criteria "pnpm test" --url "http://…"`
-  (ambos repetibles; sale 0 solo si el objetivo se cumplio).
+  (repetibles; sale 0 solo si el objetivo se cumplio), con `--attempts <n>`,
+  `--max-tokens <n>` y `--max-minutes <n>` para el presupuesto del objetivo.
+- **Escalado**: cuando se rinde (`gave_up`), el `done` lleva `needsHuman: true` y la
+  consola ofrece la decisión con botones (`Seguir con otro enfoque` / `Revisá el
+  objetivo` / `Dejalo por ahora`). **No pausa el run**: un formulario bloqueante
+  (`ask_user`) quedaria esperando 15 min si el cliente se desconecto, asi que la
+  decision es un evento, no una espera. El cierre lo dice: el chip muestra
+  `✗ objetivo sin cumplir · <motivo>` (nunca `✓ terminado`) y `fraseFin` narra el
+  resultado en voz (`objective_met` / `gave_up`).
+- **Checkpoints por intento**: el checkpointer recibe `attempt` y lo guarda dentro
+  de cada entrada del manifiesto; la clave sigue siendo el id del mensaje, para que
+  `rewind` siga restaurando el turno entero y truncando el historial.
 
 Diseño y fases en `docs/agente-por-objetivo.md`.
 

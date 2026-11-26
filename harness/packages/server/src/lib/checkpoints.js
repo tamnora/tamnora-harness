@@ -34,8 +34,12 @@ async function writeManifest(sessionId, manifest) {
 /**
  * Handler de `onLifecycle` que, antes de un `write`/`edit`, guarda la version
  * previa del archivo (o marca que no existia) para el turno `turnId`.
+ *
+ * `attempt` marca a que intento del objetivo pertenece la escritura, **dentro** de
+ * la entrada: la clave del manifiesto sigue siendo el id del mensaje para que
+ * `rewind` siga restaurando el turno entero y truncando el historial.
  */
-export function createCheckpointer(ctx, { sessionId, cwd, turnId }) {
+export function createCheckpointer(ctx, { sessionId, cwd, turnId, attempt = 0 }) {
   if (!sessionId || !turnId) return null;
   return async function onLifecycle(event) {
     if (event?.type !== 'tool.before') return undefined;
@@ -56,6 +60,7 @@ export function createCheckpointer(ctx, { sessionId, cwd, turnId }) {
     } catch {
       entry = { path: rel, existed: false, content: null };
     }
+    if (attempt) entry.attempt = attempt;
     const manifest = await readManifest(sessionId);
     const list = manifest[turnId] ?? (manifest[turnId] = []);
     if (!list.some((item) => item.path === rel)) list.push(entry);

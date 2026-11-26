@@ -26,7 +26,7 @@ import { fraseInicio, fraseFin, fraseError, createFiltroTools } from '../lib/ann
 import { maybeAutoCompact } from '../lib/compact.js';
 import { createRulesInjector } from '../lib/rules.js';
 import { createCheckpointer } from '../lib/checkpoints.js';
-import { createObjectiveVerifier, readObjective } from '../lib/objectives.js';
+import { createAttemptFiles, createObjectiveVerifier, readObjective } from '../lib/objectives.js';
 
 /**
  * Emit streaming partials at most once per `ms` window, keeping only the
@@ -352,11 +352,14 @@ export function registerChat(route, ctx) {
     // reconexion puede reconstruir el turno desde el historial.
     const userMessageId = ctx.store.addMessage(sessionId, userMessage);
     const prefixLength = messages.length;
-    const onLifecycle = combineLifecycle([
-      createRulesInjector({ cwd: sessionCwd, patterns: ctx.config.rules ?? [] }),
-      createCheckpointer(ctx, { sessionId, cwd: sessionCwd, turnId: userMessageId }),
-      async (event) => (await ctx.getHooks(sessionCwd)).dispatch(event),
-    ]);
+    // El ciclo de vida se arma por intento: el checkpointer sabe a qué intento del
+    // objetivo pertenece cada escritura y el tracker junta los archivos tocados.
+    const makeLifecycle = (attempt) =>
+      combineLifecycle([
+        createRulesInjector({ cwd: sessionCwd, patterns: ctx.config.rules ?? [] }),
+        createCheckpointer(ctx, { sessionId, cwd: sessionCwd, turnId: userMessageId, attempt }),
+        async (event) => (await ctx.getHooks(sessionCwd)).dispatch(event),
+      ]);
 
     // El objetivo ya se validó arriba; acá solo queda persistirlo en la sesión.
     if (body.objective !== undefined) ctx.store.touchSession(sessionId, { meta: { objective } });
@@ -369,8 +372,11 @@ export function registerChat(route, ctx) {
 
       // Un intento = un turno del agente con su historial. En modo objetivo cada
       // intento suma el bloque del objetivo (y el informe del anterior).
-      const runOnce = async ({ attempt, report } = {}) => {
+      const runOnce = async ({ attempt = 1, report } = {}) => {
         const extra = objective ? buildAttemptMessages(objective, { attempt, report }) : [];
+        // Los archivos que toca el intento alimentan la huella de no-progreso.
+        const touched = createAttemptFiles();
+        const onLifecycle = combineLifecycle([makeLifecycle(attempt), touched.lifecycle]);
         const result = await runAgent({
           provider,
           config,
@@ -434,7 +440,8 @@ export function registerChat(route, ctx) {
         // se pierde y el historial muestra el trabajo real.
         ctx.store.addMessages(sessionId, added);
         toolCalls += added.filter((message) => message.role === 'tool').length;
-        return result;
+        // La huella de no-progreso necesita saber qué tocó este intento.
+        return { ...result, files: touched.files() };
       };
 
       try {
@@ -514,6 +521,8 @@ export function registerChat(route, ctx) {
             stopReason: outcome.stopReason,
             // Por qué cortó cuando no se cumplió: intentos, no-progreso o presupuesto.
             reason: outcome.reason || undefined,
+            // Se rindió: hace falta una decisión humana (la consola ofrece opciones).
+            needsHuman: outcome.stopReason === 'gave_up',
             wrappedUp: result.wrappedUp === true,
             // Un objetivo cumplido no se "continua": ya esta verificado.
             continuable: outcome.stopReason !== 'end_turn' && outcome.stopReason !== 'objective_met',

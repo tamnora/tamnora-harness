@@ -59,6 +59,11 @@ export function fraseFin({ stopReason, rounds, toolCalls, durationMs } = {}) {
   const segundos = Math.round((Number(durationMs) || 0) / 1000);
   const tiempo = segundos >= 1 ? `, ${segundos} segundo${segundos === 1 ? '' : 's'}` : '';
   if (stopReason === 'aborted') return 'Cancelado.';
+  // Objetivo: el cierre tiene que decir si se cumplio, no 'Listo'.
+  if (stopReason === 'objective_met') return 'Objetivo cumplido y verificado.';
+  if (stopReason === 'gave_up') {
+    return 'No logre cumplir el objetivo; te dejo las opciones.';
+  }
   if (['max_rounds', 'no_progress', 'budget'].includes(stopReason)) {
     return `Terminé por un corte de seguridad tras ${rounds ?? '?'} ronda${rounds === 1 ? '' : 's'}${tiempo}.`;
   }

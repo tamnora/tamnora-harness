@@ -46,6 +46,27 @@ export function createObjectiveVerifier({ root, approve, permissions = {}, signa
   };
 }
 
+/**
+ * Archivos que un intento modificó, vistos por el seam `tool.before` (las mismas
+ * escrituras de las que se guarda pre-imagen). Sin esto la huella de no-progreso
+ * solo mira los criterios y no distingue «está trabajando» de «está golpeando la
+ * misma pared»: dos intentos que fallan igual pero tocan archivos distintos son
+ * progreso.
+ */
+export function createAttemptFiles() {
+  const files = new Set();
+  return {
+    files: () => [...files],
+    lifecycle: (event) => {
+      if (event?.type !== 'tool.before') return undefined;
+      if (event.name !== 'write' && event.name !== 'edit') return undefined;
+      const rel = String(event.args?.path ?? '').trim();
+      if (rel) files.add(rel);
+      return undefined;
+    },
+  };
+}
+
 /** Normaliza lo que llega del cuerpo o de la sesion; null si no hay objetivo usable. */
 export function readObjective(raw) {
   return normalizeObjective(raw);

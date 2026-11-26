@@ -1261,6 +1261,10 @@ details.reasoning .body { color: var(--muted); white-space: pre-wrap; margin-top
 .objective-card.done { border-left-color: var(--ok); }
 .objective-card.failed { border-left-color: var(--danger); }
 .objective-head { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.objective-attempts { margin-left: auto; font: 600 11px var(--sans); opacity: 0.85; }
+.objective-limits { display: flex; flex-wrap: wrap; gap: 8px; }
+.objective-limit { display: flex; align-items: center; gap: 6px; color: var(--muted); font: 600 11px var(--sans); }
+.objective-limit .prompt-input { width: 110px; min-height: 34px; }
 .objective-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .objective-results { display: flex; flex-direction: column; gap: 3px; }
 .objective-result { display: flex; align-items: baseline; gap: 6px; }

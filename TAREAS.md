@@ -32,7 +32,12 @@
 - [x] Frenos del loop: `progressFingerprint` (criterios que fallan + detalle + archivos tocados) con `NO_PROGRESS_REPEATS = 2` → `reason: 'no_progress'`; presupuesto del objetivo (`maxTokens`/`maxDurationMs` en la declaración, acumulado entre intentos y chequeado antes del siguiente) → `reason: 'budget'`; `reason` viaja en el `done`.
   - Dos correcciones que salieron de los tests: con huella de 1 el loop cortaba runs que fallaban igual dos veces y convergían a la tercera; y la huella **no** incluye la salida cruda (un timestamp la cambiaría siempre y taparía el no-progreso).
   - El test de UI del recargado espera condiciones (`waitFor`) en vez de tiempos fijos: con la suite completa el sidebar tarda más y era intermitente.
-- [ ] Agente por objetivo, lo que falta: escalada por `ask_user` (`needs_human`) y checkpoints por intento.
+- [x] Escalado y cierre honesto: el `done` marca `needsHuman` y la consola ofrece la decisión con botones (sin pausar el run, porque el broker de preguntas espera 15 min); el chip dice `✗ objetivo sin cumplir · motivo` en vez de `✓ terminado`, y `fraseFin` narra el resultado.
+- [x] Checkpoints por intento: `attempt` dentro de cada entrada del manifiesto (la clave sigue siendo el id del mensaje para no romper `rewind`).
+- [x] Frenos declarables: campos de intentos/tokens/minutos en el diálogo y `--attempts`/`--max-tokens`/`--max-minutes` en el CLI (antes solo por JSON a mano).
+- [x] La huella de no-progreso recibe los archivos que tocó cada intento (`createAttemptFiles` en el seam `tool.before`): antes corría solo con criterios y detalle. Lo cubre `server/test/objectiveFrenos.test.js`, que distingue `reason: attempts` de `no_progress` por el camino real.
+- [x] Sitio al día: el roadmap 01 de `servidor.html` pasa de "en diseño" a "disponible" y la home suma la feature **Autónomo**.
+- [ ] Fuera de alcance por ahora: objetivo en Telegram, TUI/REPL y el scheduler (hoy solo `POST /api/chat` y `tamnora run`).
 - [x] Actualizar el sitio con server/bridge como protagonistas y una sección de mejoras futuras.
   - Commit `592b7fe`: `index.html` reorientado (hero, kicker, features, quickstart con `server --init` + `bridge`), página nueva `servidor.html` (816 líneas: piezas del server, recetas, tabla de rutas de la API, casos de uso y roadmap de 8 propuestas, con la 01 en "en diseño" justo arriba), y `servidor.html` enlazado en la nav y el pie de las 5 páginas. `pages.css` con los estilos de `pieces`, `recipe` y `roadmap`.
 - [ ] `caracteristicas.html`, `documentacion.html` y `dashboard.html`: solo ganaron el link a `servidor.html`; falta contenido propio de server/bridge en cada una.

@@ -88,6 +88,25 @@ export function showObjectiveDialog(current = null) {
     for (const criterion of seed) rows.appendChild(criterionRow(criterion));
 
     const addRow = button('+ criterio', () => rows.appendChild(criterionRow({})), 'btn');
+    // Frenos del loop: vacio = default del server (0 en presupuesto = sin tope).
+    const limits = el('div', 'objective-limits');
+    const numberField = (label, value, placeholder, field) => {
+      const wrap = el('label', 'objective-limit');
+      wrap.appendChild(el('span', '', label));
+      const input = el('input', 'prompt-input');
+      input.type = 'number';
+      input.min = '0';
+      input.placeholder = placeholder;
+      input.value = value ? String(value) : '';
+      input.dataset.field = field;
+      wrap.appendChild(input);
+      return wrap;
+    };
+    limits.append(
+      numberField('intentos', current?.maxAttempts, '2', 'maxAttempts'),
+      numberField('tokens', current?.maxTokens, 'sin tope', 'maxTokens'),
+      numberField('minutos', Math.round((current?.maxDurationMs ?? 0) / 60000) || '', 'sin tope', 'maxDurationMs'),
+    );
     const actions = el('div', 'confirm-actions');
     const cancel = button('cancelar', () => dialog.close('cancel'), 'btn');
     // Un solo handler: el `button()` de core ya lo engancha, asi que validar aca
@@ -111,7 +130,7 @@ export function showObjectiveDialog(current = null) {
     actions.append(cancel);
     if (removeAll) actions.append(removeAll);
     actions.append(save);
-    card.append(goal, rows, addRow, actions);
+    card.append(goal, rows, addRow, limits, actions);
     dialog.append(card);
 
     dialog.addEventListener('close', () => {
@@ -126,7 +145,14 @@ export function showObjectiveDialog(current = null) {
         return;
       }
       const criteria = [...rows.children].map((row) => row.read()).filter(Boolean);
-      resolve({ goal: goal.value.trim(), criteria });
+      const objective = { goal: goal.value.trim(), criteria };
+      for (const input of limits.querySelectorAll('input[data-field]')) {
+        const n = Number(input.value);
+        if (!Number.isFinite(n) || n <= 0) continue;
+        if (input.dataset.field === 'maxDurationMs') objective.maxDurationMs = Math.round(n * 60000);
+        else objective[input.dataset.field] = Math.round(n);
+      }
+      resolve(objective);
     });
 
     document.body.append(dialog);
@@ -136,11 +162,18 @@ export function showObjectiveDialog(current = null) {
 }
 
 /** Tarjeta de la verificación: un renglón por criterio con su estado. */
-export function renderObjectiveCard(container, { goal, results = [] } = {}) {
+export function renderObjectiveCard(container, { goal, results = [], attempts = 0 } = {}) {
   if (!container) return null;
   const card = el('div', 'objective-card');
   const head = el('div', 'objective-head');
   head.append(el('span', 'objective-title', goal ? `objetivo · ${goal}` : 'objetivo'));
+  const attemptsEl = el('span', 'objective-attempts');
+  head.appendChild(attemptsEl);
+  const setAttempts = (n) => {
+    const total = Number(n) || 0;
+    attemptsEl.textContent = total > 0 ? `${total} intento${total === 1 ? '' : 's'}` : '';
+  };
+  setAttempts(attempts);
   const rows = el('div', 'objective-results');
   const render = (items) => {
     clear(rows);
@@ -157,5 +190,11 @@ export function renderObjectiveCard(container, { goal, results = [] } = {}) {
   render(results);
   card.append(head, rows);
   container.appendChild(card);
-  return { card, update: (data) => render(data?.results ?? []) };
+  return {
+    card,
+    update: (data) => {
+      render(data?.results ?? []);
+      setAttempts(data?.attempts);
+    },
+  };
 }

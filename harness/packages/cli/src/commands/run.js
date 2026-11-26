@@ -31,6 +31,9 @@ const OPTIONS = {
   'no-strict': { type: 'boolean' },
   effort: { type: 'string' },
   goal: { type: 'string' },
+  attempts: { type: 'string' },
+  'max-tokens': { type: 'string' },
+  'max-minutes': { type: 'string' },
   criteria: { type: 'string', multiple: true },
   url: { type: 'string', multiple: true },
   yes: { type: 'boolean', short: 'y' },
@@ -258,7 +261,14 @@ function buildObjective(values) {
   const criteria = [];
   for (const run of values.criteria ?? []) if (String(run).trim()) criteria.push({ run: String(run).trim() });
   for (const url of values.url ?? []) if (String(url).trim()) criteria.push({ url: String(url).trim() });
-  return normalizeObjective({ goal, criteria });
+  const limits = {};
+  const attempts = num(values.attempts, 0);
+  const tokens = num(values['max-tokens'], 0);
+  const minutes = num(values['max-minutes'], 0);
+  if (attempts > 0) limits.maxAttempts = Math.round(attempts);
+  if (tokens > 0) limits.maxTokens = Math.round(tokens);
+  if (minutes > 0) limits.maxDurationMs = Math.round(minutes * 60000);
+  return normalizeObjective({ goal, criteria, ...limits });
 }
 
 function printHelp() {
@@ -277,6 +287,9 @@ Opciones:
   --strict           Hacer solo lo pedido (estricto)   --no-strict
   --effort <nivel>   Esfuerzo de razonamiento: off | low | medium | high | max
   --goal <texto>     Objetivo con criterio verificable: no termina hasta cumplirlo
+  --attempts <n>     Intentos del objetivo (default 2)
+  --max-tokens <n>   Presupuesto de tokens del objetivo entero (0 = sin tope)
+  --max-minutes <n>  Presupuesto de tiempo del objetivo, en minutos
   --criteria <cmd>   Criterio: el comando debe salir 0 (repetible)
   --url <http(s)>    Criterio: la URL debe responder 200 (repetible)
   -y, --yes          Aprobar automáticamente los permisos "ask"

@@ -786,10 +786,42 @@ export function renderCompletion(message, data) {
   const duration = formatDuration(data.durationMs);
   if (duration) parts.push(duration);
   if (data.tokens?.total_tokens) parts.push(`${Number(data.tokens.total_tokens).toLocaleString('es')} tokens`);
+  // Un objetivo que no se cumplió NO puede cerrar con "terminado": el chip tiene que
+  // decir que quedó a medias y por qué cortó.
+  const failedObjective = data.stopReason === 'gave_up';
   const cut = ['max_rounds', 'no_progress', 'budget'].includes(data.stopReason);
-  const label = cut ? (data.wrappedUp ? '⚠ corte de seguridad · resumen' : '⚠ corte de seguridad') : '✓ terminado';
-  message.tools.appendChild(el('div', cut ? 'chip warn' : 'chip ok', `${label} · ${parts.join(' · ')}`));
+  const reason = MOTIVOS[data.reason] ?? '';
+  const label = failedObjective
+    ? `✗ objetivo sin cumplir${reason ? ` · ${reason}` : ''}`
+    : cut
+      ? data.wrappedUp
+        ? '⚠ corte de seguridad · resumen'
+        : '⚠ corte de seguridad'
+      : data.stopReason === 'objective_met'
+        ? '✓ objetivo cumplido'
+        : '✓ terminado';
+  const cls = failedObjective ? 'chip err' : cut ? 'chip warn' : 'chip ok';
+  message.tools.appendChild(el('div', cls, `${label} · ${parts.join(' · ')}`));
   scrollMessages(paneOf(message));
+}
+
+/** Motivo del corte de un objetivo, en palabras. */
+const MOTIVOS = {
+  attempts: 'se agotaron los intentos',
+  no_progress: 'no hubo progreso entre intentos',
+  budget: 'se agotó el presupuesto',
+};
+
+/** Ofrece la decisión cuando el objetivo no se cumplió (no pausa el run). */
+function addObjectiveEscalation(turn, data) {
+  const attempts = Number(data.objective?.attempts) || 0;
+  const question =
+    `No se cumplió el objetivo (${attempts} intento${attempts === 1 ? '' : 's'}). ` +
+    `${MOTIVOS[data.reason] ?? 'No pude avanzar'}: ¿cómo seguimos?`;
+  addChoiceCard(turn.assistant(), {
+    question,
+    options: ['Seguir con otro enfoque', 'Revisá el objetivo y volvé a intentarlo', 'Dejalo por ahora'],
+  });
 }
 
 /** Retoma un turno cortado por límite/bucle sin tener que escribir "continúa". */
@@ -995,8 +1027,10 @@ export function handleChatEvent(event, data, turn) {
       }
       turn.objectiveCard.card.classList.toggle('failed', !data.objective.met);
       turn.objectiveCard.card.classList.toggle('done', Boolean(data.objective.met));
-      delete turn.objectiveCard.card.dataset.attempt;
+      turn.objectiveCard.update({ results: data.objective.results, attempts: data.objective.attempts });
     }
+    // Si se rindió, la decisión es del usuario: opciones, sin pausar nada.
+    if (data.needsHuman) addObjectiveEscalation(turn, data);
     if (data.continuable) addContinueButton(turn, data);
     updateStatus({ rounds: data.rounds, stopReason: data.stopReason });
     addTokens(data.tokens);
