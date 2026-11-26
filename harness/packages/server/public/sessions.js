@@ -53,6 +53,7 @@ export function registerSession(session, messages = [], tokens = { in: 0, out: 0
     model: session.model || '',
     mode: session.mode || '',
     effort: session.effort || '',
+    objective: session.objective ?? null,
     working: false,
     tokens,
     lastTurn: { prompt: 0, completion: 0 },

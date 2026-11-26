@@ -1,5 +1,16 @@
 import path from 'node:path';
-import { loadConfig, loadInstructions, Store, scopeDirective, normalizeEffort } from '../lib/core.js';
+import {
+  loadConfig,
+  loadInstructions,
+  Store,
+  scopeDirective,
+  normalizeEffort,
+  runObjective,
+  runCriterion,
+  normalizeObjective,
+  evaluatePermission,
+  buildAttemptMessages,
+} from '../lib/core.js';
 import { parse, databasePath, num } from '../lib/util.js';
 import { buildSystemPrompt, runTurn, createPrinter, resolveCliProvider } from '../lib/runtime.js';
 import { createCliToolset } from '../lib/toolset.js';
@@ -19,6 +30,9 @@ const OPTIONS = {
   strict: { type: 'boolean' },
   'no-strict': { type: 'boolean' },
   effort: { type: 'string' },
+  goal: { type: 'string' },
+  criteria: { type: 'string', multiple: true },
+  url: { type: 'string', multiple: true },
   yes: { type: 'boolean', short: 'y' },
   help: { type: 'boolean', short: 'h' },
 };
@@ -95,17 +109,28 @@ export async function runCommand(argv) {
   const strict = values.strict ? true : values['no-strict'] ? false : store.getSetting('strictScope') === true;
   const effort = normalizeEffort(values.effort ?? store.getSetting('activeEffort') ?? config.effort);
 
-  try {
-    const { result, newMessages } = await runTurn({
+  const objective = buildObjective(values);
+  if (values.goal && !objective) {
+    console.error(color.red('Error: --goal necesita al menos un --criteria <comando> o --url <http(s)> válido.'));
+    return 1;
+  }
+
+  const systemPrompt = buildSystemPrompt(
+    instructions,
+    [values.system, toolset.mcpBlock(), toolset.skillsBlock(), scopeDirective(strict)].filter(Boolean).join('\n\n')
+  );
+  const permissions = config.permissions ?? {};
+
+  // Un intento del agente. En modo objetivo cada intento suma el bloque del
+  // objetivo y, del segundo en adelante, el informe de la verificacion anterior.
+  const turn = (extra = []) =>
+    runTurn({
       providerId,
       model,
       baseUrl,
       apiKey,
       customProviders,
-      systemPrompt: buildSystemPrompt(
-        instructions,
-        [values.system, toolset.mcpBlock(), toolset.skillsBlock(), scopeDirective(strict)].filter(Boolean).join('\n\n')
-      ),
+      systemPrompt: [systemPrompt, ...extra.filter(Boolean)].join('\n\n'),
       history,
       input: prompt,
       maxRounds: num(values['max-steps'], config.maxRounds),
@@ -119,6 +144,75 @@ export async function runCommand(argv) {
       execute: toolset.execute,
       onEvent: printer.onEvent,
     });
+
+  try {
+    let result;
+    let objectiveView;
+    if (objective) {
+      const outcome = await runObjective({
+        objective,
+        runAttempt: async ({ attempt, report }) => {
+          const extra = buildAttemptMessages(objective, { attempt, report }).map((message) => message.content);
+          const { result: attemptResult, newMessages } = await turn(extra);
+          store.addMessages(sessionId, newMessages);
+          return attemptResult;
+        },
+        verify: async ({ criteria }) => {
+          const results = [];
+          for (const criterion of criteria) {
+            // Misma semantica que el resto del CLI: sin UI, `ask` se deniega salvo --yes.
+            const decision =
+              criterion.kind === 'run' ? evaluatePermission('bash', { command: criterion.run }, permissions) : 'allow';
+            const allowed = decision === 'allow' || (decision === 'ask' && Boolean(values.yes));
+            results.push(
+              allowed
+                ? await runCriterion(criterion, { root: cwd, signal: controller.signal })
+                : { error: 'permiso denegado para el comando del criterio', retryable: false }
+            );
+          }
+          return results;
+        },
+        signal: controller.signal,
+        onEvent: (event) => {
+          if (event.type === 'verify') {
+            process.stderr.write(color.dim(`\n[verificación] ${event.ok ? 'cumplido' : 'falla'}\n`));
+          }
+        },
+      });
+      printer.finish();
+      result = outcome.lastRun ?? {};
+      objectiveView = {
+        goal: objective.goal,
+        attempts: outcome.attempts,
+        met: outcome.stopReason === 'objective_met',
+        results: outcome.results,
+      };
+      process.stderr.write(`\n${outcome.report}\n`);
+      store.touchSession(sessionId, { provider: providerId, model });
+      if (values.json) {
+        process.stdout.write(
+          `${JSON.stringify(
+            {
+              output: result.content,
+              stopReason: outcome.stopReason,
+              rounds: result.rounds,
+              sessionId,
+              provider: providerId,
+              model,
+              objective: objectiveView,
+            },
+            null,
+            2
+          )}\n`
+        );
+      } else {
+        process.stderr.write(color.dim(`\nsession ${sessionId}\n`));
+      }
+      return outcome.stopReason === 'objective_met' ? 0 : 1;
+    }
+
+    const { result: single, newMessages } = await turn();
+    result = single;
     printer.finish();
     store.addMessages(sessionId, newMessages);
     store.touchSession(sessionId, { provider: providerId, model });
@@ -133,6 +227,7 @@ export async function runCommand(argv) {
             sessionId,
             provider: providerId,
             model,
+            objective: objectiveView,
           },
           null,
           2
@@ -156,6 +251,16 @@ export async function runCommand(argv) {
   }
 }
 
+/** Arma el objetivo desde `--goal` + `--criteria` (comandos) y `--url` (GET 200). */
+function buildObjective(values) {
+  const goal = typeof values.goal === 'string' ? values.goal.trim() : '';
+  if (!goal) return null;
+  const criteria = [];
+  for (const run of values.criteria ?? []) if (String(run).trim()) criteria.push({ run: String(run).trim() });
+  for (const url of values.url ?? []) if (String(url).trim()) criteria.push({ url: String(url).trim() });
+  return normalizeObjective({ goal, criteria });
+}
+
 function printHelp() {
   console.log(`Uso: tamnora run "<prompt>" [opciones]
 
@@ -171,6 +276,9 @@ Opciones:
   --no-tools         Deshabilitar todas las tools
   --strict           Hacer solo lo pedido (estricto)   --no-strict
   --effort <nivel>   Esfuerzo de razonamiento: off | low | medium | high | max
+  --goal <texto>     Objetivo con criterio verificable: no termina hasta cumplirlo
+  --criteria <cmd>   Criterio: el comando debe salir 0 (repetible)
+  --url <http(s)>    Criterio: la URL debe responder 200 (repetible)
   -y, --yes          Aprobar automáticamente los permisos "ask"
   --json             Salida JSON (sin streaming)`);
 }

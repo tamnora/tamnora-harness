@@ -21,6 +21,20 @@ export { summarizeToolCall, previewToolResult } from './tools/labels.js';
 export { MODES, MODE_IDS, resolveMode } from './agent/modes.js';
 export { buildCapabilitiesBlock } from './agent/capabilities.js';
 export { STRICT_SCOPE_PROMPT, scopeDirective } from './agent/scope.js';
+export {
+  DEFAULT_MAX_ATTEMPTS,
+  DEFAULT_CRITERION_TIMEOUT_MS,
+  normalizeCriterion,
+  normalizeObjective,
+  evaluateCriterion,
+  allPassed,
+  failingResults,
+  buildObjectivePrompt,
+  buildAttemptMessages,
+  buildReport,
+} from './agent/objective.js';
+export { runObjective, ATTEMPT_BACKOFF_MS, VERIFY_BACKOFF_MS } from './agent/runObjective.js';
+export { runCriterion } from './tools/criteria.js';
 export { withRetry, isRetryableError, isAbortError } from './providers/resilience.js';
 export {
   PROVIDERS,

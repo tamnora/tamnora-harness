@@ -32,6 +32,8 @@ export const state = {
   attachments: [],
   home: null,
   cwd: '',
+  // Objetivo con criterios verificables de la sesion activa (modo Autónomo).
+  objective: null,
   explorerOpen: false,
   sidebarOpen: true,
   panes: new Map(),

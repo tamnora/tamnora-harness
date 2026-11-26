@@ -1223,6 +1223,52 @@ details.reasoning .body { color: var(--muted); white-space: pre-wrap; margin-top
 .ctrl-pill > svg { width: 15px; height: 15px; flex: 0 0 auto; }
 .ctrl-pill .chevron { opacity: 0.55; }
 .ctrl-pill > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Objetivo verificable (modo Autónomo): chip del composer, formulario y tarjeta. */
+.ctrl-pill.set { border-color: var(--accent); color: var(--accent); }
+/* Objetivo guardado fuera de Autónomo: visible para poder quitarlo, pero apagado. */
+.ctrl-pill.idle { opacity: 0.7; }
+.objective-modal { width: min(620px, calc(100vw - 40px)); }
+.objective-form { gap: 10px; }
+.objective-rows { display: flex; flex-direction: column; gap: 8px; }
+.objective-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 2fr) minmax(0, 1fr) 40px;
+  gap: 6px;
+  align-items: center;
+}
+.objective-row .prompt-input { min-height: 34px; }
+.objective-remove {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  justify-content: center;
+  color: var(--muted);
+}
+.objective-remove:hover { color: var(--danger); border-color: var(--danger); }
+.objective-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--muted);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--theirs);
+  font: 500 12px var(--sans);
+}
+.objective-card.done { border-left-color: var(--ok); }
+.objective-card.failed { border-left-color: var(--danger); }
+.objective-head { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.objective-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.objective-results { display: flex; flex-direction: column; gap: 3px; }
+.objective-result { display: flex; align-items: baseline; gap: 6px; }
+.objective-result .objective-glyph { flex: 0 0 auto; font-weight: 700; }
+.objective-result.ok .objective-glyph { color: var(--ok); }
+.objective-result.fail .objective-glyph { color: var(--danger); }
+.objective-result .objective-label-text { color: var(--text); }
+.objective-result .objective-detail { color: var(--muted); font: 500 11px var(--mono, monospace); }
 .model-pill {
   background: transparent;
   border-color: transparent;

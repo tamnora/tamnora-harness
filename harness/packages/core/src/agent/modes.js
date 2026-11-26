@@ -9,6 +9,16 @@ export const MODES = {
     tools: null,
     systemPrompt: '',
   },
+  autonomo: {
+    id: 'autonomo',
+    label: 'Autónomo',
+    description: 'Como Build, pero corre contra un objetivo con criterios verificables: no termina hasta que la verificación los da por cumplidos.',
+    tools: null,
+    systemPrompt:
+      'Estás en modo AUTÓNOMO: trabajás contra un objetivo con criterios verificables que el harness ejecuta después de cada intento. ' +
+      'Si el pedido no trae un criterio de aceptación medible, pedí con ask_user cuál es el resultado verificable antes de tocar nada. ' +
+      'No des nada por terminado sin comprobarlo: corré los tests, leé el resultado. Si la verificación falla, diagnosticá la causa y cambiá de estrategia en vez de repetir el mismo comando.',
+  },
   plan: {
     id: 'plan',
     label: 'Plan',

@@ -29,6 +29,10 @@ Thumbs.db
 # Playwright MCP snapshots
 .playwright-mcp/
 
+# Casas temporales de pruebas manuales (.tmp-ui-home y similares): tienen app.json
+# con el secreto de sesion, no van al repo
+.tmp*/
+
 # Tamnora: estado local (SQLite, runs) y casa global
 .tamnora/
 *.db

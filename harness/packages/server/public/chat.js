@@ -54,6 +54,7 @@ import {
 import { setStatus } from './settings.js';
 import { reconcile, renderAlertSignals } from './system.js';
 import { narrar, reproducirVoz } from './voice.js';
+import { renderObjectiveCard } from './objective.js';
 import {
   addChartCard,
   addChoiceCard,
@@ -905,6 +906,25 @@ export function handleChatEvent(event, data, turn) {
     setContextUsage(data.tokens);
   } else if (event === 'warning') {
     turn.assistant().tools.appendChild(el('div', 'chip', `⚠ ${data.message}`));
+  } else if (event === 'objective') {
+    // Un intento del objetivo: la tarjeta se crea con el goal y se actualiza con
+    // cada verificacion.
+    const host = turn.assistant().tools;
+    if (data.phase === 'attempt') {
+      setActivity(turn.assistant(), 'working');
+      if (!turn.objectiveCard) turn.objectiveCard = renderObjectiveCard(host, { goal: data.goal, results: [] });
+      turn.objectiveCard.card.classList.remove('failed', 'done');
+      if (Number(data.attempt) > 1) {
+        turn.objectiveCard.card.classList.add('retry');
+        turn.objectiveCard.card.dataset.attempt = `intento ${data.attempt}/${data.attempts}`;
+      }
+    }
+  } else if (event === 'verify') {
+    const host = turn.assistant().tools;
+    if (!turn.objectiveCard) turn.objectiveCard = renderObjectiveCard(host, { results: data.results });
+    else turn.objectiveCard.update({ results: data.results });
+    turn.objectiveCard.card.classList.toggle('failed', !data.ok);
+    turn.objectiveCard.card.classList.toggle('done', Boolean(data.ok));
   } else if (event === 'error') {
     setActivity(turn.active, null);
     turn.assistant().tools.appendChild(el('div', 'chip err', `✗ ${data.message}`));
@@ -935,6 +955,19 @@ export function handleChatEvent(event, data, turn) {
     // preview en cada fragmento.
     enhanceArtifacts(turn.assistant().textEl);
     renderCompletion(turn.active, data);
+    // Cierre del objetivo: la tarjeta queda con el resultado final (tambien al
+    // reconstruir un turno viejo, donde no llegaron los eventos `verify`).
+    if (data.objective) {
+      const host = turn.assistant().tools;
+      if (!turn.objectiveCard) {
+        turn.objectiveCard = renderObjectiveCard(host, { goal: data.objective.goal, results: data.objective.results });
+      } else {
+        turn.objectiveCard.update({ results: data.objective.results });
+      }
+      turn.objectiveCard.card.classList.toggle('failed', !data.objective.met);
+      turn.objectiveCard.card.classList.toggle('done', Boolean(data.objective.met));
+      delete turn.objectiveCard.card.dataset.attempt;
+    }
     if (data.continuable) addContinueButton(turn, data);
     updateStatus({ rounds: data.rounds, stopReason: data.stopReason });
     addTokens(data.tokens);
@@ -1089,6 +1122,8 @@ export async function startTurn(sessionKey, pane, input, images, opts = {}) {
         model: owner?.model || modelSelect.value || undefined,
         mode: owner?.mode || modeSelect.value || undefined,
         effort: owner?.effort ?? undefined,
+        // El objetivo es de la sesion; si el modo activo no es Autónomo no se manda.
+        objective: (owner?.mode || modeSelect.value) === 'autonomo' ? owner?.objective ?? state.objective ?? undefined : undefined,
         yes: yesInput.checked ? true : undefined,
         contextTokens: contextTokensForRequest(),
         interrupt: opts.interrupt ? true : undefined,

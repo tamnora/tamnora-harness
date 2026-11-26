@@ -12,6 +12,7 @@ import {
 import { basename, chatInput, scheduleScrollNav, sendMessage } from './chat.js';
 import { $, api, clear, el, state, storage } from './core.js';
 import { refreshExplorerMode } from './explorer.js';
+import { objectiveLabel, showObjectiveDialog } from './objective.js';
 import { capabilityTags, pickVisible } from './modelsQuery.js';
 import { activateSession, registerSession } from './sessions.js';
 import {
@@ -159,6 +160,8 @@ export const cwdPillLabel = $('#cwd-pill-label');
 export const modePill = $('#mode-pill');
 export const modePillLabel = $('#mode-pill-label');
 export const modeMenu = $('#mode-menu');
+export const objectivePill = $('#objective-pill');
+export const objectivePillLabel = $('#objective-pill-label');
 export const modelPill = $('#model-pill');
 export const modelPillLabel = $('#model-pill-label');
 export const effortPill = $('#effort-pill');
@@ -182,14 +185,28 @@ export function renderCwdPill() {
 }
 
 // El pill de permisos resume modo + auto-aprobación en un control estilo Codex:
-// Read Only, Workspace Write, Full access y Voz (notas .md/.json).
+// Read Only, Workspace Write, Full access, Autónomo y Voz (notas .md/.json).
 export function renderModePill() {
   const plan = modeSelect.value === 'plan';
   const voice = modeSelect.value === 'voice';
-  const full = !plan && !voice && Boolean(yesInput?.checked);
+  const autonomo = modeSelect.value === 'autonomo';
+  const full = !plan && !voice && !autonomo && Boolean(yesInput?.checked);
   if (modePillLabel) {
-    modePillLabel.textContent = voice ? 'Voz' : plan ? 'Read Only' : full ? 'Full access' : 'Workspace Write';
+    modePillLabel.textContent = voice
+      ? 'Voz'
+      : plan
+        ? 'Read Only'
+        : autonomo
+          ? 'Autónomo'
+          : full
+            ? 'Full access'
+            : 'Workspace Write';
   }
+  // El objetivo se edita/borra desde el chip: se muestra en Autónomo y también en
+  // otros modos si hay uno guardado (sin esto quedaba invisible y sin forma de
+  // quitarlo). El tooltip aclara que ahí no se verifica.
+  if (objectivePill) objectivePill.hidden = !autonomo && !state.objective;
+  renderObjectivePill();
   if (!modeMenu) return;
   for (const item of modeMenu.querySelectorAll('.ctrl-menu-item')) {
     const kind = item.dataset.kind;
@@ -198,12 +215,45 @@ export function renderModePill() {
         ? plan
         : kind === 'voice'
           ? voice
-          : kind === 'full'
-            ? full
-            : !plan && !voice && !full;
+          : kind === 'autonomo'
+            ? autonomo
+            : kind === 'full'
+              ? full
+              : !plan && !voice && !autonomo && !full;
     item.classList.toggle('active', active);
     item.setAttribute('aria-checked', active ? 'true' : 'false');
   }
+}
+
+/** Objetivo de la sesión activa: el chip lo resume y su diálogo lo edita. */
+export function setObjective(value) {
+  state.objective = value && value.goal ? value : null;
+  const record = state.panes.get(state.sessionId);
+  if (record) record.objective = state.objective;
+  renderModePill();
+}
+
+export function renderObjectivePill() {
+  if (!objectivePill) return;
+  objectivePillLabel.textContent = objectiveLabel(state.objective);
+  const goal = state.objective?.goal;
+  const autonomo = modeSelect.value === 'autonomo';
+  objectivePill.title = goal
+    ? autonomo
+      ? `objetivo: ${goal}`
+      : `objetivo guardado: ${goal} · se verifica solo en modo Autónomo`
+    : 'sin objetivo: el agente corre sin verificar nada';
+  objectivePill.classList.toggle('set', Boolean(goal) && autonomo);
+  objectivePill.classList.toggle('idle', Boolean(goal) && !autonomo);
+}
+
+export async function editObjective() {
+  const next = await showObjectiveDialog(state.objective);
+  if (next === null) return;
+  const value = next === 'clear' ? null : next;
+  setObjective(value);
+  const record = state.panes.get(state.sessionId);
+  if (record) await api(`/api/sessions/${record.id}`, { method: 'PUT', body: { objective: value } }).catch(() => null);
 }
 
 export function renderModelPill() {
@@ -619,6 +669,8 @@ export async function applySessionAgent(record) {
   if (model && [...modelSelect.options].some((o) => o.value === model)) modelSelect.value = model;
   const mode = record.mode || modeSelect.value || 'agent';
   if ([...modeSelect.options].some((o) => o.value === mode)) modeSelect.value = mode;
+  // El objetivo es de la sesion: al abrirla, el chip muestra el suyo.
+  setObjective(record.objective ?? null);
   // No auto-encendemos manos libres al abrir (evita pedir el micro al recargar);
   // si la sesión no es de voz, sí apagamos.
   if (mode !== 'voice') setHandsFree(false);

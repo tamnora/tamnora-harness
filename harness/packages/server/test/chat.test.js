@@ -431,7 +431,7 @@ test('exposes modes and persists the active mode', async () => {
     const modes = await (await fetch(`${base}/api/modes`)).json();
     assert.deepEqual(
       modes.modes.map((m) => m.id),
-      ['agent', 'plan', 'voice']
+      ['agent', 'autonomo', 'plan', 'voice']
     );
     await fetch(`${base}/api/settings`, { method: 'PUT', headers: json, body: JSON.stringify({ mode: 'plan' }) });
     const settings = await (await fetch(`${base}/api/settings`)).json();

@@ -13,6 +13,7 @@ export function sessionView(session) {
     model: session.model,
     mode: session.meta?.mode ?? null,
     effort: session.meta?.effort ?? null,
+    objective: session.meta?.objective ?? null,
     cwd: session.cwd,
     hasSummary: Boolean(session.meta?.summary),
     createdAt: session.created_at,

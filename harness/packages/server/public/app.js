@@ -57,6 +57,8 @@ import {
   moreMenu,
   moreTab,
   moveAgentControls,
+  objectivePill,
+  editObjective,
   openCreateFolder,
   openFolderPicker,
   openSettingsModal,
@@ -331,6 +333,7 @@ document.addEventListener('keydown', (event) => {
 });
 
 cwdPill?.addEventListener('click', () => openFolderPicker('session'));
+objectivePill?.addEventListener('click', () => editObjective());
 modePill?.addEventListener('click', (event) => {
   event.stopPropagation();
   if (!modeMenu) return;
@@ -347,7 +350,7 @@ modeMenu?.addEventListener('click', async (event) => {
     if (yesInput) yesInput.checked = true;
   } else {
     if (yesInput) yesInput.checked = false;
-    await setMode(kind === 'read' ? 'plan' : kind === 'voice' ? 'voice' : 'agent');
+    await setMode(kind === 'read' ? 'plan' : kind === 'voice' ? 'voice' : kind === 'autonomo' ? 'autonomo' : 'agent');
   }
   renderModePill();
 });

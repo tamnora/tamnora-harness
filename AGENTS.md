@@ -182,6 +182,7 @@ workspace no puede apuntar afuera) y permisos:
 | Modo | Que permite |
 |---|---|
 | `agent` (Build) | todo el toolset; `mode.tools` es `null` (sin limite) |
+| `autonomo` (Autónomo) | igual que `agent`, pero el turno corre **contra un objetivo verificable** (ver *Agente por objetivo*): si el pedido no trae criterio de aceptación, el prompt le pide al modelo que lo pregunte con `ask_user` |
 | `plan` (Plan) | solo lectura: investiga y propone, sin modificar nada |
 | `voice` (Voz) | como `plan`, **mas `write`/`edit` pero solo `.md` y `.json`** |
 
@@ -200,8 +201,10 @@ workspace no puede apuntar afuera) y permisos:
   intersectan con las del modo padre y hereda su `writeExtensions`. Plan no
   puede delegar en un agente con escritura, ni Voz saltar su restriccion.
 - En la consola el modo se elige en el pill del composer (Read Only / Workspace
-  Write / Full access / **Voz**) o en Ajustes → Agente; `/api/modes` lista los
-  modos, asi que un modo nuevo aparece solo.
+  Write / Full access / **Autónomo** / **Voz**) o en Ajustes → Agente; `/api/modes`
+  lista los modos para el `<select>` de Ajustes. El **pill es HTML fijo**
+  (`index.html`): un modo nuevo necesita además su ítem `data-kind` y una rama en
+  `renderModePill` (`public/chrome.js`), no aparece solo.
 
 ### Esfuerzo de razonamiento
 
@@ -366,7 +369,7 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
 | `POST /api/shell` | comando de shell directo en el workspace (comando `!` de la consola; solo loopback) |
 | `GET /api/procs`, `GET /api/procs/detect?cwd=`, `GET /api/procs/config?cwd=`, `PUT /api/procs/config`, `POST /api/procs/start`, `DELETE /api/procs/:id`, `GET /api/procs/:id/logs`, `POST /api/procs/:id/stop` | pestaña **procs**: procesos de dev declarados (ejecución con allowlist), su estado, la config del proyecto y quitar de la lista los detenidos |
 | `GET /api/ports/:port`, `POST /api/ports/kill` | estado de un puerto y matar su proceso (`/port`, `/portkill`; solo loopback) |
-| `POST /api/chat` | **SSE**: `start`, `text`, `reasoning`, `usage`, `stall`, `retry`, `trim`, `tool_call`, `tool_result`, `agent_*`, `done`, `warning`, `error` (los de progreso llevan `say`: la frase hablada); con `interrupt: true` cancela el run en curso y espera a que termine antes de arrancar el nuevo |
+| `POST /api/chat` | **SSE**: `start`, `text`, `reasoning`, `usage`, `stall`, `retry`, `trim`, `tool_call`, `tool_result`, `verify`, `objective`, `agent_*`, `done`, `warning`, `error` (los de progreso llevan `say`: la frase hablada); con `interrupt: true` cancela el run en curso y espera a que termine antes de arrancar el nuevo; con `objective` corre el **agente por objetivo** (ver más abajo) |
 | `POST /api/sessions/:id/stop` | cancela el run en curso de la sesion |
 | `GET /api/sessions/:id/stream?from=` | **SSE** de reconexion: reproduce el run log y sigue en vivo (`resumed`, `idle`) |
 | `GET /api/state` | **la verdad**: snapshot chico con `running`/`awaiting` de cada sesion + permisos pendientes (sin mensajes) |
@@ -476,7 +479,8 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
   top-level wiring + `boot()`); la lógica vive en `core.js` (DOM/HTTP/`state`),
   `chrome.js`, `chat.js`, `cards.js` (tarjetas de tools/permisos/preguntas/plan),
   `chatFormat.js` (formato puro, testeado), `artifacts.js` (svg/html renderizados
-  en el mensaje), `sessions.js`, `commands.js`,
+  en el mensaje), `objective.js` (chip, formulario y tarjeta del objetivo),
+  `sessions.js`, `commands.js`,
   `voice.js`, `settings.js`, `settingsNav.js` (mapa de secciones de ajustes, puro),
   `explorer.js` y `system.js`; `boot.js` (y `landing/boot.js`) aplican tema/fuentes
   antes del primer paint. `core.js` no importa de
@@ -625,6 +629,57 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
   responde "continua". `maxRounds`/`maxTokens`/`maxDurationMs`/`maxOutputTokens` se
   pueden fijar en `tamnora.json` o persistir desde `PUT /api/settings` (pestaña
   **Límites** de la consola, donde también vive `promptCaching`).
+
+### Agente por objetivo
+
+El agente es autonomo **dentro de un turno**, pero ninguno de sus frenos mide si el
+trabajo **sirvio**. Un **objetivo** agrega un loop externo del harness que lo mide:
+corre el turno, **verifica** contra criterios ejecutables y, si alguno falla, le pasa
+el informe al intento siguiente. El modelo nunca decide si cumplio; lo decide la
+verificacion.
+
+```jsonc
+// cuerpo de POST /api/chat (o meta.objective de la sesion)
+"objective": {
+  "goal": "migrar la base sin romper /api/health",
+  "maxAttempts": 2,
+  "criteria": [
+    { "label": "los tests pasan", "run": "pnpm test", "expect": { "exitCode": 0 } },
+    { "label": "health 200", "url": "http://127.0.0.1:4517/api/health", "expect": { "status": 200 } }
+  ]
+}
+```
+
+- Un criterio es `run` (comando) **o** `url` (GET, `expect.status` 200 por defecto);
+  `expect` acepta `exitCode`, `status` y `stdout` (contiene), y todos deben cumplirse.
+  Si un criterio declara `run` y `url` a la vez se **descarta**: es ambiguo.
+- **Solo en modo `autonomo`**: pedir `objective` explícito en otro modo es un `400`
+  (contradicción: no se verificaría nada) y el objetivo guardado en la sesión se
+  **ignora** fuera de ese modo, para que volver a Build no arrastre una verificación
+  invisible. Un `objective` que no normaliza también es `400`: antes se guardaba como
+  `null` y un typo borraba el objetivo bueno.
+- En la consola: el chip del composer (al lado del de carpeta) muestra el objetivo y
+  abre el formulario (`public/objective.js`, `<dialog>` con filas `comando`/`URL`).
+  Se muestra en Autónomo y también fuera de él si hay uno guardado, con `objective:
+  null` para borrarlo. La verificación se dibuja como tarjeta con ✓/✗ por criterio
+  (eventos `verify`; el `done` la rearma con `objective.results`).
+- `runObjective` (`core/src/agent/runObjective.js`) no toca `runAgent`: lo llama en
+  serie. Los criterios son `runCriterion` (`core/src/tools/criteria.js`) y la
+  normalizacion, evaluacion e informe son puras (`core/src/agent/objective.js`).
+- **Permisos**: los comandos de los criterios pasan por `evaluatePermission('bash')`
+  igual que la tool; `allow` corre, `deny` no se ejecuta (y no se reintenta: el
+  resultado viaja con `retryable: false`) y `ask` consulta una sola vez por comando.
+- **Reintentos separados**: `withRetry` para el transporte, `[2 s, 5 s]` para un
+  criterio que falla (un dev server tarda en levantar) y `[0, 5 s]` entre intentos.
+- `stopReason` nuevos: `objective_met` (cumplido, `continuable: false`), `gave_up`
+  (se agotaron los intentos) y el `aborted` de siempre. La respuesta final es el
+  **informe de verificacion** (que se midio y que no), no la prosa del modelo.
+- Cada intento arranca con historial propio (no acumula el transcript anterior: el
+  conocimiento que viaja es el informe) y lo suyo se persiste igual en la sesion.
+- CLI: `tamnora run "..." --goal "<texto>" --criteria "pnpm test" --url "http://…"`
+  (ambos repetibles; sale 0 solo si el objetivo se cumplio).
+
+Diseño y fases en `docs/agente-por-objetivo.md`.
 
 ### Memoria y reglas por path
 

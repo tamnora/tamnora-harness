@@ -4,6 +4,23 @@ import { workspaceForRequest } from '../lib/workspace.js';
 import { sessionView, sessionState, awaitingBySession } from '../lib/sessionView.js';
 import { summarizeSession, compactSession, SUMMARY_INSTRUCTION } from '../lib/compact.js';
 import { rewindSession, checkpointTurns } from '../lib/checkpoints.js';
+import { readObjective } from '../lib/objectives.js';
+
+const OBJECTIVE_INVALID = 'Objetivo inválido: hace falta "goal" y al menos un criterio con "run" o "url".';
+
+/**
+ * Lee `objective` del cuerpo sin efectos raros: `null` lo borra y un valor que no
+ * normaliza es un 400. Antes un objetivo mal escrito se guardaba como `null`, o
+ * sea que un typo borraba el objetivo bueno que ya estaba.
+ */
+function readObjectiveBody(body) {
+  if (!('objective' in body)) return { present: false };
+  const value = body.objective;
+  if (value === null || value === undefined) return { present: true, value: null };
+  const normalized = readObjective(value);
+  if (!normalized) return { present: true, error: OBJECTIVE_INVALID };
+  return { present: true, value: normalized };
+}
 
 export function registerSessions(route, ctx) {
   route('GET', '/api/sessions', ({ res }) => {
@@ -49,6 +66,10 @@ export function registerSessions(route, ctx) {
     const meta = {};
     if (body.mode) meta.mode = resolveMode(String(body.mode)).id;
     if ('effort' in body) meta.effort = normalizeEffort(body.effort);
+    // El objetivo con criterios verificables de la sesion (lo corre el chat).
+    const objective = readObjectiveBody(body);
+    if (objective.error) return sendError(res, 400, objective.error);
+    if (objective.present) meta.objective = objective.value;
     const id = ctx.store.createSession({
       title: String(body.title || 'Nueva sesión').slice(0, 80),
       provider: body.provider || ctx.effectiveProviderId(),
@@ -105,6 +126,10 @@ export function registerSessions(route, ctx) {
     const meta = {};
     if ('mode' in body) meta.mode = resolveMode(String(body.mode)).id;
     if ('effort' in body) meta.effort = normalizeEffort(body.effort);
+    // `objective: null` lo borra: el turno siguiente vuelve a ser uno normal.
+    const objective = readObjectiveBody(body);
+    if (objective.error) return sendError(res, 400, objective.error);
+    if (objective.present) meta.objective = objective.value;
     if (Object.keys(meta).length) patch.meta = meta;
     ctx.store.touchSession(params.id, patch);
     sendJson(res, 200, { session: sessionView(ctx.store.getSession(params.id)) });

@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import {
   runAgent,
+  runObjective,
+  buildAttemptMessages,
   createTools,
   resolveMode,
   normalizeEffort,
@@ -24,6 +26,7 @@ import { fraseInicio, fraseFin, fraseError, createFiltroTools } from '../lib/ann
 import { maybeAutoCompact } from '../lib/compact.js';
 import { createRulesInjector } from '../lib/rules.js';
 import { createCheckpointer } from '../lib/checkpoints.js';
+import { createObjectiveVerifier, readObjective } from '../lib/objectives.js';
 
 /**
  * Emit streaming partials at most once per `ms` window, keeping only the
@@ -166,6 +169,24 @@ export function registerChat(route, ctx) {
     const mode = resolveMode(body.mode ?? session?.meta?.mode ?? ctx.store.getSetting('activeMode'));
     // Esfuerzo de razonamiento: cuerpo > sesión > default global/config.
     const effort = normalizeEffort(body.effort ?? session?.meta?.effort ?? ctx.effectiveEffort?.());
+    // Objetivo: se valida ANTES de arrancar el run (un objetivo mal escrito no se
+    // ignora en silencio, porque el turno correria sin verificar nada).
+    // El objetivo solo tiene sentido en modo Autónomo: pedirlo explicito en otro
+    // modo es una contradiccion (400) y el heredado de la sesion se ignora, para
+    // que volver a Build no arrastre una verificacion invisible.
+    const autonomo = mode.id === 'autonomo';
+    let objective = null;
+    if (body.objective !== undefined) {
+      objective = readObjective(body.objective);
+      if (body.objective && !objective) {
+        return sendError(res, 400, 'Objetivo inválido: hace falta "goal" y al menos un criterio con "run" o "url".');
+      }
+      if (objective && !autonomo) {
+        return sendError(res, 400, 'El objetivo con criterios solo corre en modo Autónomo: cambiá el modo o quitá el objetivo.');
+      }
+    } else if (autonomo) {
+      objective = readObjective(session?.meta?.objective);
+    }
 
     if (!sessionId) {
       try {
@@ -337,16 +358,24 @@ export function registerChat(route, ctx) {
       async (event) => (await ctx.getHooks(sessionCwd)).dispatch(event),
     ]);
 
+    // El objetivo ya se validó arriba; acá solo queda persistirlo en la sesión.
+    if (body.objective !== undefined) ctx.store.touchSession(sessionId, { meta: { objective } });
+
     (async () => {
       const startedAt = Date.now();
       const filtroTools = createFiltroTools();
       const partials = createPartialThrottle(300, (name, payload) => ctx.runs.emit(sessionId, name, payload));
-      try {
+      let toolCalls = 0;
+
+      // Un intento = un turno del agente con su historial. En modo objetivo cada
+      // intento suma el bloque del objetivo (y el informe del anterior).
+      const runOnce = async ({ attempt, report } = {}) => {
+        const extra = objective ? buildAttemptMessages(objective, { attempt, report }) : [];
         const result = await runAgent({
           provider,
           config,
           model,
-          messages,
+          messages: extra.length ? [...messages, ...extra] : messages,
           tools: definitions,
           execute,
           toolContext: { cwd: sessionCwd, sessionId },
@@ -398,30 +427,87 @@ export function registerChat(route, ctx) {
         });
         partials.flush();
 
-        const newMessages = result.messages
-          .slice(prefixLength)
+        const added = result.messages
+          .slice(prefixLength + extra.length)
           .map((message) => (message.role === 'assistant' ? { ...message, mode: mode.id } : message));
-        ctx.store.addMessages(sessionId, newMessages);
+        // Cada intento persiste lo suyo: si uno posterior se corta, el anterior no
+        // se pierde y el historial muestra el trabajo real.
+        ctx.store.addMessages(sessionId, added);
+        toolCalls += added.filter((message) => message.role === 'tool').length;
+        return result;
+      };
+
+      try {
+        const stop = ctx.runs.signal(sessionId);
+        let outcome;
+        if (objective) {
+          outcome = await runObjective({
+            objective,
+            runAttempt: ({ attempt, report }) => runOnce({ attempt, report }),
+            verify: createObjectiveVerifier({
+              root: sessionCwd,
+              approve,
+              permissions: ctx.effectivePermissions(),
+              signal: stop,
+            }),
+            signal: stop,
+            onEvent(event) {
+              partials.flush();
+              if (event.type === 'verify') {
+                ctx.runs.emit(sessionId, 'verify', {
+                  attempt: event.attempt,
+                  ok: event.ok,
+                  results: event.results,
+                });
+              } else {
+                ctx.runs.emit(sessionId, 'objective', {
+                  phase: event.phase,
+                  attempt: event.attempt,
+                  attempts: event.attempts,
+                  goal: event.goal,
+                  report: event.report,
+                });
+              }
+            },
+          });
+        } else {
+          const single = await runOnce({});
+          outcome = { stopReason: single.stopReason, lastRun: single, report: '', attempts: 1, results: [] };
+        }
+        const result = outcome.lastRun ?? {};
         const current = ctx.store.getSession(sessionId);
         const title =
           current && (!current.title || current.title === 'Nueva sesión') ? input.slice(0, 60) : undefined;
         ctx.store.touchSession(sessionId, { provider: providerId, model, title, meta: { mode: mode.id } });
-        const toolCalls = newMessages.filter((message) => message.role === 'tool').length;
         const durationMs = Date.now() - startedAt;
-        if (result.stopReason === 'aborted')
+        // Con objetivo, la respuesta final es el informe de verificacion: se agrega
+        // a lo que dijo el modelo para que se lea que se midio y que no.
+        const content = objective
+          ? [result.content, outcome.report].filter(Boolean).join('\n\n')
+          : result.content;
+        if (outcome.stopReason === 'aborted')
           ctx.runs.emit(sessionId, 'aborted', { durationMs, toolCalls, say: fraseFin({ stopReason: 'aborted' }) });
         else
           ctx.runs.emit(sessionId, 'done', {
             sessionId,
-            content: result.content,
-            rounds: result.rounds,
-            stopReason: result.stopReason,
+            content,
+            rounds: result.rounds ?? 0,
+            stopReason: outcome.stopReason,
             wrappedUp: result.wrappedUp === true,
-            continuable: result.stopReason !== 'end_turn',
+            // Un objetivo cumplido no se "continua": ya esta verificado.
+            continuable: outcome.stopReason !== 'end_turn' && outcome.stopReason !== 'objective_met',
             tokens: result.usage ?? null,
             toolCalls,
             durationMs,
-            say: fraseFin({ stopReason: result.stopReason, rounds: result.rounds, toolCalls, durationMs }),
+            objective: objective
+              ? {
+                  goal: objective.goal,
+                  attempts: outcome.attempts,
+                  met: outcome.stopReason === 'objective_met',
+                  results: outcome.results,
+                }
+              : undefined,
+            say: fraseFin({ stopReason: outcome.stopReason, rounds: result.rounds, toolCalls, durationMs }),
           });
       } catch (error) {
         partials.flush();

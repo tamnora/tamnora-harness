@@ -1,0 +1,52 @@
+// Cableado del agente por objetivo al server: quien ejecuta los criterios, con la
+// misma politica de permisos que la tool `bash`.
+
+import { evaluatePermission, normalizeObjective, runCriterion } from './core.js';
+
+/**
+ * `verify` para `runObjective`: corre los criterios en el workspace de la sesion y
+ * devuelve el resultado crudo (lo evalua `runObjective`).
+ *
+ * Los comandos pasan por la **misma politica de permisos** que la tool `bash`
+ * (`allow` corre, `deny` no se ejecuta, `ask` consulta). La decision se recuerda por
+ * comando: autorizar el objetivo se pregunta una vez, no en cada intento.
+ *
+ * @param {{root:string, approve:Function, permissions?:object, signal?:AbortSignal}} options
+ */
+export function createObjectiveVerifier({ root, approve, permissions = {}, signal }) {
+  const granted = new Map();
+
+  const allow = async (criterion) => {
+    if (granted.has(criterion.run)) return granted.get(criterion.run);
+    const decision = evaluatePermission('bash', { command: criterion.run }, permissions);
+    let allowed = false;
+    if (decision === 'allow') allowed = true;
+    else if (decision === 'ask') {
+      try {
+        allowed = (await approve('bash', { command: criterion.run, objective: true })) === true;
+      } catch {
+        allowed = false;
+      }
+    }
+    granted.set(criterion.run, allowed);
+    return allowed;
+  };
+
+  return async function verify({ criteria }) {
+    const results = [];
+    for (const criterion of criteria) {
+      const allowed = criterion.kind === 'run' ? await allow(criterion) : true;
+      results.push(
+        allowed
+          ? await runCriterion(criterion, { root, signal })
+          : { error: 'permiso denegado para el comando del criterio', retryable: false },
+      );
+    }
+    return results;
+  };
+}
+
+/** Normaliza lo que llega del cuerpo o de la sesion; null si no hay objetivo usable. */
+export function readObjective(raw) {
+  return normalizeObjective(raw);
+}
