@@ -592,6 +592,17 @@ tamnora autostart install # arranque automático del server</code></pre>
                   <code class="inline">tamnora server --start</code>.
                 </p>
                 <p>
+                  La pestaña <strong>preview</strong> embebe un dev server. Si la consola corre en la
+                  misma máquina alcanza con <code class="inline">http://127.0.0.1:5173</code>; si la abrís
+                  desde otro dispositivo, <strong>abrir</strong> (o Enter) traduce ese loopback a un
+                  <strong>túnel privado</strong> en vez de dejar el iframe en blanco. Se pueden tener
+                  <strong>varios dev servers expuestos a la vez</strong>: cada uno toma un puerto HTTPS
+                  del pool (<code class="inline">preview.tailscalePorts</code>, default
+                  <code class="inline">[8443, 10000]</code>; el 443 queda para el bridge). Los túneles
+                  activos salen como chips con su <code class="inline">×</code> y hay un botón
+                  <strong>↗</strong> para abrir la vista en una pestaña nueva.
+                </p>
+                <p>
                   Para usarlo <strong>remoto</strong>, el camino recomendado es
                   <strong>Tailscale</strong>: instalalo en esta PC y en el celular (con la misma
                   cuenta) y corré <code class="inline">tamnora bridge --start</code>. Levanta
@@ -612,7 +623,8 @@ tamnora autostart install # arranque automático del server</code></pre>
                   Transcripción y Límites.
                 </p>
                 <p>
-                  La pestaña <em>preview</em> levanta tu dev server y abre un túnel al puerto, y
+                  La pestaña <em>preview</em> levanta tu dev server y abre un túnel al puerto
+                  (varios a la vez, uno por puerto local), y
                   el visor de archivos tiene <strong>vista previa</strong> para
                   <code class="inline">.html</code> (con sus CSS, JS e imágenes) y
                   <code class="inline">.md</code>, y muestra imágenes y SVG
@@ -680,8 +692,28 @@ tamnora autostart install # arranque automático del server</code></pre>
                 <ul class="checklist">
                   <li><code class="inline">dir</code> es relativo a la raíz y <strong>no puede salirse</strong> de ella; lo que quede afuera se descarta.</li>
                   <li>El archivo <strong>no habilita nada por sí solo</strong>: al arrancar, el binario sigue pasando por la allowlist <code class="inline">processes.allow</code> y los chips no permitidos salen deshabilitados.</li>
-                  <li>Cada proceso muestra su consola de logs y un botón para <strong>verlo</strong> en la pestaña preview.</li>
+                  <li><strong>Estado por color</strong> en cada tarjeta: <em>iniciando</em> (amarillo, mientras el puerto todavía no responde), <em>puerto abierto</em> (verde), <em>detenido</em> (gris) y <em>error</em> (rojo); mientras arranca se refresca solo.</li>
+                  <li><strong>Logs en un modal</strong> completo, con refresco, opción de seguir la salida y botones de preview y detener.</li>
+                  <li><strong>Detener libera el puerto</strong> declarado, incluso si el dev server lo abrió desde un hijo desacoplado (nodemon, <code class="inline">tsx watch</code>).</li>
+                  <li>No se arranca dos veces lo mismo: si el puerto está ocupado o el comando es idéntico, la consola explica quién lo tiene y qué hacer.</li>
+                  <li><strong>Quitar</strong> saca una fila detenida y <strong>limpiar</strong> las quita todas, sin reiniciar el server.</li>
                 </ul>
+                <p>
+                  <strong>Sin editar el JSON a mano:</strong> <code class="inline">/procs-init</code> (o el botón
+                  <em>configurar</em> de la pestaña) abre un formulario con una fila por proceso y
+                  <strong>detecta</strong> los dev servers recorriendo los <code class="inline">package.json</code>
+                  del proyecto (raíz, hijos, <code class="inline">apps/</code> y <code class="inline">packages/</code>),
+                  con el puerto típico de cada framework y el gestor según el lockfile. Al guardar se
+                  valida todo del lado del server y se escribe <code class="inline">.tamnora/procs.json</code>.
+                </p>
+                <p>
+                  Si un dev server arranca escuchando en <code class="inline">::1</code> (el default de
+                  <code class="inline">localhost</code> en Node y Vite), el túnel no lo puede publicar:
+                  <code class="inline">tailscale serve</code> solo proxya <code class="inline">http://127.0.0.1</code>.
+                  Arrancalo con <code class="inline">--host 127.0.0.1</code> (por ejemplo
+                  <code class="inline">args: ["exec", "vite", "--host", "127.0.0.1"]</code>); la consola te lo
+                  avisa antes de publicar en vez de dejar un 502.
+                </p>
                 <p>
                   Los puertos se consultan y se liberan desde el chat:
                   <code class="inline">/port &lt;puerto&gt;</code> dice si está activo (y qué PID

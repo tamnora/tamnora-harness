@@ -5,6 +5,64 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Cambios
+
+- feat(preview): **varios dev servers expuestos a la vez** — cada puerto local usa
+  un puerto HTTPS propio del pool (`preview.tailscalePorts`, default
+  `[8443, 10000]`; el 443 sigue siendo del bridge). `POST /api/preview/tunnel`
+  es idempotente por puerto y responde `409` si no queda hueco; `GET
+  /api/preview` devuelve `tunnels` y `DELETE ...?port=` cierra uno solo
+- feat(preview): **abrir** y Enter traducen un loopback a túnel cuando la consola
+  corre en otro dispositivo (`127.0.0.1` en la tablet apunta a la tablet): antes
+  cargaba la URL tal cual y el iframe quedaba en blanco sin aviso. Al restaurar,
+  una URL de loopback guardada ya no se recarga sola: se pide tocar *túnel*
+- feat(preview): los túneles se guardan en `<casa>/previews.json` y se
+  **reconcilian** con `tailscale serve status --json` al arrancar
+- feat(procs): **estado por proceso** con color y texto — `iniciando` (amarillo
+  pulsante), `puerto abierto` (verde), `detenido` (gris) y `error` (rojo), con
+  refresco automático mientras arranca
+- feat(procs): **`/procs-init`** (y el botón *configurar*) editan
+  `.tamnora/procs.json` desde un formulario validado, con detección de los dev
+  servers del proyecto en los `package.json` (puerto por framework y gestor
+  según el lockfile)
+- feat(procs): **logs en un modal** completo, con refresco, *seguir la salida* y
+  botones de preview/detener (la caja de 150 px del panel no dejaba leer nada)
+- feat(procs): `DELETE /api/procs/:id` y **`quitar`** por fila +
+  **`limpiar`** para todas: las filas muertas ya no se acumulan hasta reiniciar
+- feat(consola): chips de túneles activos sobre la vista previa (con `×`), botón
+  **↗** para abrirla en una pestaña nueva y aviso *"puerto N liberado"* al detener
+
+### Arreglos
+
+- fix(procs): **detener libera el puerto declarado** — un dev server con watcher
+  (`npm start` → nodemon/`tsx watch`) lanza el hijo real con `detached`, así que
+  matar el árbol no lo alcanzaba y el puerto seguía tomado. La respuesta trae
+  `port`/`freed` y `close()` no toca puertos ajenos
+- fix(procs): no se arranca dos veces lo mismo (mismo puerto o comando+args+carpeta
+  idénticos) y el `409` distingue si el puerto lo ocupa un proceso del panel o algo
+  ajeno; el dev server ya no muere con un `Port already in use` mudo
+- fix(procs): al detener, el `exit null` posterior ya no marca el proceso como
+  `error` (el estado queda en `detenido`)
+- fix(preview): antes de publicar se prueba el puerto de verdad
+  (`probeLocalPort`): si el dev server escucha en `::1` o en la LAN, se explica
+  qué hacer en vez de devolver un 502 recién al navegar
+- fix(consola): **modales mal distribuidos** — la confirmación mandaba el ancho
+  desde la tarjeta y el `<dialog>` seguía en 760 px, dejando un hueco muerto de
+  340 px; el formulario de procs pasa a 900 px con columnas rebalanceadas y en
+  pantallas chicas el modal ocupa el ancho disponible con las acciones apiladas
+- fix(telegram): el turno **inyecta el resumen de compactación** de la sesión.
+  `composeAgentMessages` se llamaba sin `sessionRecord`, así que Telegram
+  ignoraba el resumen de `/compact` y releía el historial completo
+
+### Eliminado
+
+- **`/goal`**: el objetivo de sesión era una nota adhesiva que viajaba en cada
+  turno, no se veía en ningún lado, no se podía borrar desde la consola y solo la
+  mitad de los canales la inyectaba. El norte del trabajo lo cubren `AGENTS.md`,
+  la memoria del proyecto y el alcance estricto
+
 ## [0.27.2] - 2026-11-13
 
 ### Cambios
