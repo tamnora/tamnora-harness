@@ -8,6 +8,7 @@ import {
   evaluateCriterion,
   allPassed,
   failingResults,
+  progressFingerprint,
   buildObjectivePrompt,
   buildReport,
 } from '../src/agent/objective.js';
@@ -225,6 +226,123 @@ test('runObjective corta si abortan', async () => {
   });
   assert.equal(result.stopReason, 'aborted');
   assert.equal(result.attempts, 0);
+});
+
+test('progressFingerprint cambia con el criterio, el detalle y los archivos', () => {
+  const objective = normalizeObjective(objectiveWith([{ id: 'a', run: 'x' }, { id: 'b', run: 'y' }]));
+  const a = evaluateCriterion(objective.criteria[0], { exitCode: 0 });
+  const b = evaluateCriterion(objective.criteria[1], { exitCode: 1 });
+  const base = progressFingerprint([a, b], { files: ['src/a.js'] });
+  // Los criterios que pasan no cuentan: solo lo que sigue fallando.
+  assert.equal(base, progressFingerprint([a, b], { files: ['src/a.js'] }));
+  assert.notEqual(base, progressFingerprint([a, b], { files: ['src/b.js'] }));
+  assert.notEqual(base, progressFingerprint([a, { ...b, detail: 'otra cosa' }], { files: ['src/a.js'] }));
+  // Si el criterio que fallaba empieza a pasar, la huella cambia.
+  assert.notEqual(base, progressFingerprint([a], { files: ['src/a.js'] }));
+  // El orden no importa.
+  const c = evaluateCriterion(objective.criteria[1], { exitCode: 2 });
+  assert.equal(
+    progressFingerprint([b, c], { files: ['b.js', 'a.js'] }),
+    progressFingerprint([c, b], { files: ['a.js', 'b.js', 'a.js'] }),
+  );
+  assert.equal(progressFingerprint([]), JSON.stringify({ failing: [], touched: [] }));
+});
+
+test('runObjective corta por no-progreso antes de gastar todos los intentos', async () => {
+  const objective = objectiveWith([{ run: 'pnpm test' }], { maxAttempts: 5 });
+  const events = [];
+  let calls = 0;
+  const result = await runObjective({
+    objective,
+    runAttempt: async () => {
+      calls += 1;
+      return { content: 'intenté', files: ['src/a.js'] };
+    },
+    verify: async () => [{ exitCode: 1 }],
+    onEvent: (event) => events.push(event),
+    sleep: noSleep,
+    ...noBackoff,
+  });
+  assert.equal(result.stopReason, 'gave_up');
+  assert.equal(result.reason, 'no_progress');
+  assert.equal(result.attempts, 3, 'tres huellas iguales: no se gastan los cinco intentos');
+  assert.equal(calls, 3);
+  assert.ok(events.some((e) => e.type === 'objective' && e.phase === 'stop' && e.reason === 'no_progress'));
+});
+
+test('runObjective no corta si el intento cambia los archivos tocados', async () => {
+  const objective = objectiveWith([{ run: 'pnpm test' }], { maxAttempts: 3 });
+  let calls = 0;
+  const result = await runObjective({
+    objective,
+    runAttempt: async () => {
+      calls += 1;
+      return { files: [`src/${calls}.js`] };
+    },
+    verify: async () => [{ exitCode: 1 }],
+    sleep: noSleep,
+    ...noBackoff,
+  });
+  assert.equal(result.attempts, 3);
+  assert.equal(result.reason, 'attempts', 'con progreso distinto se agotan los intentos');
+});
+
+test('runObjective respeta el presupuesto de tokens del objetivo', async () => {
+  const objective = objectiveWith([{ run: 'pnpm test' }], { maxAttempts: 5, maxTokens: 1000 });
+  const events = [];
+  let calls = 0;
+  const result = await runObjective({
+    objective,
+    runAttempt: async () => {
+      calls += 1;
+      return { usage: { prompt_tokens: 500, completion_tokens: 100 } };
+    },
+    verify: async () => [{ exitCode: 1 }],
+    onEvent: (event) => events.push(event),
+    sleep: noSleep,
+    ...noBackoff,
+  });
+  assert.equal(result.stopReason, 'gave_up');
+  assert.equal(result.reason, 'budget');
+  // 600 del primer intento y 600 del segundo: el tercero ya no arranca.
+  assert.equal(result.tokens, 1200);
+  assert.equal(calls, 2, 'el tercer intento ya no arranca');
+  assert.ok(events.some((e) => e.phase === 'stop' && e.budget === 'tokens'));
+});
+
+test('runObjective respeta el presupuesto de tiempo con un reloj inyectado', async () => {
+  const objective = objectiveWith([{ run: 'pnpm test' }], { maxAttempts: 5, maxDurationMs: 1000 });
+  let clock = 0;
+  const result = await runObjective({
+    objective,
+    runAttempt: async () => {
+      clock += 600;
+      return {};
+    },
+    verify: async () => [{ exitCode: 1 }],
+    now: () => clock,
+    sleep: noSleep,
+    ...noBackoff,
+  });
+  assert.equal(result.reason, 'budget');
+  assert.equal(result.attempts, 2);
+});
+
+test('runObjective sin presupuesto no corta por tokens', async () => {
+  const objective = objectiveWith([{ run: 'pnpm test' }], { maxAttempts: 2 });
+  let calls = 0;
+  const result = await runObjective({
+    objective,
+    runAttempt: async () => {
+      calls += 1;
+      return { usage: { prompt_tokens: 9_000_000, completion_tokens: 9_000_000 } };
+    },
+    verify: async () => [{ exitCode: calls < 2 ? 1 : 0 }],
+    sleep: noSleep,
+    ...noBackoff,
+  });
+  assert.equal(result.stopReason, 'objective_met');
+  assert.equal(result.tokens, 36_000_000);
 });
 
 test('runObjective rechaza un objetivo sin criterios o sin funciones', async () => {

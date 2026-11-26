@@ -15,12 +15,12 @@ el modelo deja de pedir tools.
 > **chip + formulario** del objetivo (`public/objective.js`) y la **tarjeta** con
 > ✓/✗ por criterio. El CLI tiene `--goal/--criteria/--url`.
 >
-> **Lo que falta**: el hash de no-progreso entre intentos y el presupuesto del
-> objetivo (sección 4) y la escalada por `ask_user` (sección 5). Además, la tarjeta
-> **no se reconstruye al recargar la página**: `renderStored` rearma el hilo desde
-> los mensajes y no hay eventos, así que queda el informe en texto (que va en
-> `content`) pero se pierde la tarjeta. Arreglarlo pide persistir el resultado del
-> objetivo en el mensaje (columna nueva) o reconstruirlo desde el run log.
+> **Lo que falta**: la escalada por `ask_user` (sección 5) y los checkpoints por
+> intento (sección 6). El hash de no-progreso y el presupuesto del objetivo ya están
+> implementados (sección 4), y la tarjeta **sí** se reconstruye al recargar: el
+> server guarda el resultado como mensaje `name: 'objective'` y `renderStored` lo
+> dibuja, con `NON_CONTEXT_NAMES` dejándolo fuera del contexto del modelo (el mismo
+> mecanismo que la tarjeta de compactación, sin migración de esquema).
 
 ## El problema
 
@@ -112,18 +112,33 @@ Hay tres reintentos distintos y conviene no mezclarlos:
 
 ### 4. Presupuestos y las tres formas de cortar
 
-El loop no puede ser infinito; lo frenan tres cosas independientes:
+El loop no puede ser infinito; lo frenan tres cosas independientes. **Implementado**
+en `runObjective`, con `reason` en el resultado y en el evento `done` para saber cuál
+actuó:
 
-- **`maxAttempts`** (fase 1: default 2 —un intento y un reintento—; la idea es 5
-  cuando exista el escalado): techo de intentos.
-- **`maxTokens` / `maxDurationMs`**: se vuelven presupuesto **del objetivo**, no de
-  un turno. Al agotarse gana el wrap-up existente (`WRAP_UP_PROMPT`) + informe.
-- **No-progreso entre intentos**: se hashea `(criterios que fallan + salida normalizada
-  de la verificación + lista de archivos tocados)`. Si el hash se repite 2 veces, el
-  agente está dando vueltas en el mismo lugar → no es cuestión de otro intento.
+- **`maxAttempts`** (default 2, tope 10): techo de intentos. Se agota con
+  `reason: 'attempts'`.
+- **`maxTokens` / `maxDurationMs`** de la declaración del objetivo: presupuesto **del
+  objetivo**, no de un turno. Se acumulan entre intentos y se chequean **antes** de
+  arrancar el siguiente (no reemplazan el presupuesto por turno de `runAgent`, que
+  sigue actuando dentro de cada intento). Corta con `reason: 'budget'`.
+- **No-progreso entre intentos** (`progressFingerprint`): huella de `(criterios que
+  fallan + su detalle + archivos tocados)`. **Tres** intentos seguidos con la misma
+  huella cortan con `reason: 'no_progress'` (`NO_PROGRESS_REPEATS = 2`).
 
-Los `stopReason` nuevos son `objective_met`, `needs_human` y `gave_up`; el resto se
-reusa tal cual.
+Dos decisiones que costó acertar:
+
+- **No se corta a la segunda**: un intento puede fallar idéntico mientras arregla otra
+  cosa y recién el siguiente converge. Con límite 1 el loop mataba runs que iban a
+  terminar bien.
+- **La huella no incluye la salida cruda del comando**: un test que imprime duraciones
+  o timestamps cambiaría siempre la huella, y entonces el no-progreso nunca se
+  detecta. Se usa el `detail` ya normalizado del criterio (`exit 1 (esperaba 0)`) y la
+  lista de archivos, que es lo que de verdad distingue «está trabajando» de «está
+  golpeando la misma pared».
+
+Los `stopReason` son `objective_met`, `gave_up` (con `reason`) y `aborted`;
+`needs_human` queda para la fase de escalado.
 
 ### 5. Escalado a humano (`needs_human`)
 

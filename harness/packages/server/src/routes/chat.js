@@ -479,6 +479,25 @@ export function registerChat(route, ctx) {
         const title =
           current && (!current.title || current.title === 'Nueva sesión') ? input.slice(0, 60) : undefined;
         ctx.store.touchSession(sessionId, { provider: providerId, model, title, meta: { mode: mode.id } });
+        // La verificación se guarda como un mensaje propio (`name: 'objective'`): la
+        // consola la dibuja como tarjeta al recargar. `liveHistory` lo excluye del
+        // contexto del modelo (el informe ya viaja en la respuesta).
+        const objectiveView = objective
+          ? {
+              goal: objective.goal,
+              attempts: outcome.attempts,
+              met: outcome.stopReason === 'objective_met',
+              results: outcome.results,
+            }
+          : null;
+        if (objectiveView) {
+          ctx.store.addMessage(sessionId, {
+            role: 'assistant',
+            name: 'objective',
+            mode: 'objective',
+            content: JSON.stringify(objectiveView),
+          });
+        }
         const durationMs = Date.now() - startedAt;
         // Con objetivo, la respuesta final es el informe de verificacion: se agrega
         // a lo que dijo el modelo para que se lea que se midio y que no.
@@ -493,20 +512,15 @@ export function registerChat(route, ctx) {
             content,
             rounds: result.rounds ?? 0,
             stopReason: outcome.stopReason,
+            // Por qué cortó cuando no se cumplió: intentos, no-progreso o presupuesto.
+            reason: outcome.reason || undefined,
             wrappedUp: result.wrappedUp === true,
             // Un objetivo cumplido no se "continua": ya esta verificado.
             continuable: outcome.stopReason !== 'end_turn' && outcome.stopReason !== 'objective_met',
             tokens: result.usage ?? null,
             toolCalls,
             durationMs,
-            objective: objective
-              ? {
-                  goal: objective.goal,
-                  attempts: outcome.attempts,
-                  met: outcome.stopReason === 'objective_met',
-                  results: outcome.results,
-                }
-              : undefined,
+            objective: objectiveView ?? undefined,
             say: fraseFin({ stopReason: outcome.stopReason, rounds: result.rounds, toolCalls, durationMs }),
           });
       } catch (error) {

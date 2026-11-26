@@ -429,10 +429,39 @@ export function ensureReasoning(message) {
   return body;
 }
 
+/**
+ * Tarjeta de verificación reconstruida desde el historial: el server la guarda
+ * como mensaje `name: 'objective'` con el resultado en JSON. Si el JSON viene
+ * roto no se dibuja nada (nunca romper el hilo); el informe en texto sigue
+ * estando en la respuesta.
+ */
+export function renderStoredObjective(pane, content) {
+  if (!pane) return null;
+  let data = null;
+  try {
+    data = JSON.parse(typeof content === 'string' ? content : '');
+  } catch {
+    return null;
+  }
+  if (!data || typeof data !== 'object') return null;
+  const card = renderObjectiveCard(pane, {
+    goal: data.goal,
+    results: Array.isArray(data.results) ? data.results : [],
+  });
+  if (!card) return null;
+  card.card.classList.toggle('failed', data.met === false);
+  card.card.classList.toggle('done', data.met === true);
+  return card;
+}
+
 export function renderStored(message, pane) {
   if (message.agent_id) return;
   if (message.name === 'compact') {
     addCompactCard(pane, { text: typeof message.content === 'string' ? message.content : '' });
+    return;
+  }
+  if (message.name === 'objective') {
+    renderStoredObjective(pane, message.content);
     return;
   }
   if (message.role === 'user') {

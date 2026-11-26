@@ -3,6 +3,9 @@
 // usándolo. Se saltea si no hay Chrome/Edge/Chromium.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { findBrowserPath, captureScreenshot } from '../../core/src/browser/index.js';
 import { startServer } from './helpers.js';
 
@@ -115,4 +118,93 @@ test('el formulario del objetivo entra en un móvil angosto', { skip: HAY_NAVEGA
   assert.equal(resultado.desbordeDialogo, 0, 'sin scroll horizontal en 390 px');
   assert.equal(resultado.dentroDePantalla, true);
   assert.equal(resultado.cerroAlGuardar, true);
+});
+
+// Al recargar, la tarjeta no puede depender de los eventos SSE (no existen): se
+// reconstruye desde el mensaje `name: 'objective'` que guarda el server.
+const GUION_RECARGA = `(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  // Esperar condiciones, no tiempos fijos: el sidebar y el pane llegan por HTTP y
+  // con la suite completa el server puede tardar mas.
+  const waitFor = async (fn, ms = 8000) => {
+    const desde = Date.now();
+    while (Date.now() - desde < ms) {
+      const valor = fn();
+      if (valor) return valor;
+      await wait(100);
+    }
+    return null;
+  };
+  const out = {};
+  await waitFor(() => document.querySelector('.session-group'));
+  for (const group of [...document.querySelectorAll('.session-group')]) {
+    if (group.querySelector('.group-sessions')?.hidden) group.querySelector('.group-head')?.click();
+  }
+  const buscar = () => [...document.querySelectorAll('.session-item')].find((li) => li.textContent.includes('con objetivo'));
+  const item = await waitFor(buscar);
+  out.encontroSesion = Boolean(item);
+  item?.click();
+  const card = await waitFor(() => document.querySelector('.objective-card'));
+  out.tarjetas = document.querySelectorAll('.objective-card').length;
+  out.titulo = card?.querySelector('.objective-title')?.textContent ?? '';
+  out.clase = card?.className ?? '';
+  out.filas = card?.querySelectorAll('.objective-result').length ?? 0;
+  out.detalle = card?.querySelector('.objective-detail')?.textContent ?? '';
+  return out;
+})()`;
+
+test('la tarjeta del objetivo se reconstruye al recargar', { skip: HAY_NAVEGADOR ? false : 'sin navegador headless' }, async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-obj-reload-'));
+  await writeFile(path.join(cwd, 'tamnora.json'), JSON.stringify({ permissions: { bash: 'allow' } }));
+  const provider = {
+    id: 'objreload',
+    async streamChat() {
+      return { content: 'listo', reasoning: '', toolCalls: [] };
+    },
+  };
+  const { instance, base } = await startServer({ cwd, resolveProvider: () => ({ provider, config: {} }) });
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    // Un turno con objetivo deja el mensaje guardado; después se abre la consola
+    // como lo haría un reload.
+    const created = await (
+      await fetch(`${base}/api/sessions`, {
+        method: 'POST',
+        headers: json,
+        body: JSON.stringify({ title: 'con objetivo', model: 'm', cwd }),
+      })
+    ).json();
+    await fetch(`${base}/api/chat`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({
+        sessionId: created.session.id,
+        model: 'm',
+        mode: 'autonomo',
+        input: 'dejá el health en verde',
+        objective: { goal: 'el health responde', maxAttempts: 1, criteria: [{ run: 'node -e "process.exit(0)"' }] },
+      }),
+    }).then((r) => r.text());
+
+    const shot = await captureScreenshot(base, {
+      preScript: GUION_RECARGA,
+      waitMs: 500,
+      width: 1180,
+      height: 820,
+      allowPrivate: true,
+    });
+    const errores = shot.consoleErrors
+      .map((e) => e?.text ?? e?.message ?? String(e))
+      .filter((texto) => !/favicon|ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|ERR_CONNECTION|ERR_NETWORK|Failed to load resource/i.test(texto));
+    assert.deepEqual(errores, []);
+    const r = shot.preScriptResult;
+    assert.equal(r.encontroSesion, true, 'la sesión aparece en el sidebar');
+    assert.equal(r.tarjetas, 1, 'la tarjeta se dibuja desde el historial');
+    assert.match(r.titulo, /el health responde/);
+    assert.equal(r.filas, 1);
+    assert.match(r.clase, /done/, 'un objetivo cumplido se ve en verde');
+    assert.match(r.detalle, /exit 0/);
+  } finally {
+    await instance.close();
+  }
 });

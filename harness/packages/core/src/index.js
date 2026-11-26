@@ -29,11 +29,17 @@ export {
   evaluateCriterion,
   allPassed,
   failingResults,
+  progressFingerprint,
   buildObjectivePrompt,
   buildAttemptMessages,
   buildReport,
 } from './agent/objective.js';
-export { runObjective, ATTEMPT_BACKOFF_MS, VERIFY_BACKOFF_MS } from './agent/runObjective.js';
+export {
+  runObjective,
+  ATTEMPT_BACKOFF_MS,
+  VERIFY_BACKOFF_MS,
+  NO_PROGRESS_REPEATS,
+} from './agent/runObjective.js';
 export { runCriterion } from './tools/criteria.js';
 export { withRetry, isRetryableError, isAbortError } from './providers/resilience.js';
 export {

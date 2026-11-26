@@ -83,10 +83,15 @@ export function normalizeObjective(raw) {
   }
   if (!criteria.length) return null;
   const attempts = Number(raw.maxAttempts);
+  const tokens = Number(raw.maxTokens);
+  const duration = Number(raw.maxDurationMs);
   return {
     goal,
     criteria,
     maxAttempts: Number.isInteger(attempts) && attempts > 0 ? Math.min(attempts, MAX_ATTEMPTS) : DEFAULT_MAX_ATTEMPTS,
+    // Presupuesto del objetivo (no del turno): en 0 no hay tope.
+    maxTokens: Number.isFinite(tokens) && tokens > 0 ? Math.round(tokens) : 0,
+    maxDurationMs: Number.isFinite(duration) && duration > 0 ? Math.round(duration) : 0,
   };
 }
 
@@ -125,6 +130,22 @@ export function evaluateCriterion(criterion, result = {}) {
 
 export const allPassed = (results = []) => results.length > 0 && results.every((r) => r?.ok);
 export const failingResults = (results = []) => results.filter((r) => !r?.ok);
+
+/**
+ * Huella de un intento: qué criterios fallan, con qué detalle y qué archivos tocó.
+ * Si dos intentos seguidos dan la misma huella, el agente está dando vueltas en el
+ * mismo lugar y otro intento no lo va a resolver.
+ *
+ * Es deliberadamente gruesa: no incluye la salida cruda del comando (podría cambiar
+ * por ruido —timestamps, duraciones— y tapar el no-progreso real).
+ */
+export function progressFingerprint(results = [], { files = [] } = {}) {
+  const failing = failingResults(results)
+    .map((r) => `${r?.id ?? '?'}=${String(r?.detail ?? '').trim()}`)
+    .sort();
+  const touched = [...new Set((Array.isArray(files) ? files : []).map(String))].sort();
+  return JSON.stringify({ failing, touched });
+}
 
 /** Texto corto para el system prompt del intento: que tiene que lograr y como se mide. */
 export function buildObjectivePrompt(objective) {

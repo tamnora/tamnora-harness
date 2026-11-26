@@ -10,9 +10,10 @@ test('liveHistory saca al asesor y la marca de compactación, y recorta hasta el
     { id: 'd', role: 'user', content: '3' },
     { id: 'e', role: 'assistant', name: 'advisor', mode: 'summary', content: 'resumen de lo hecho' },
     { id: 'f', role: 'assistant', name: 'compact', mode: 'compact', content: 'resumen de contexto' },
+    { id: 'g', role: 'assistant', name: 'objective', mode: 'objective', content: '{"goal":"g","met":true}' },
   ];
-  // El consejo, el resumen del asesor y la marca de compactación nunca entran
-  // al contexto del modelo.
+  // El consejo, el resumen del asesor, la marca de compactación y la tarjeta del
+  // objetivo nunca entran al contexto del modelo.
   assert.deepEqual(liveHistory(history).map((m) => m.id), ['a', 'c', 'd']);
   assert.deepEqual(liveHistory(history, 'a').map((m) => m.id), ['c', 'd']);
   // Cursor inexistente: no perdemos contexto, devolvemos todo (sin asesor).

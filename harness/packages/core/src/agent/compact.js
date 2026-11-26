@@ -15,9 +15,10 @@ export const SUMMARY_INSTRUCTION =
   'Resumí la conversación para la persona: qué se pidió, qué se hizo, decisiones tomadas, archivos o comandos relevantes y el estado actual. Sé claro y conciso, en español, sin markdown pesado.';
 
 // Mensajes que existen para el usuario pero nunca entran al contexto del modelo:
-// el asesor (capa de comentario) y la marca de compactación (el resumen ya viaja
-// aparte como `meta.summary`).
-const NON_CONTEXT_NAMES = new Set(['advisor', 'compact']);
+// el asesor (capa de comentario), la marca de compactación (el resumen ya viaja
+// aparte como `meta.summary`) y el resultado de la verificación de un objetivo
+// (la consola lo dibuja como tarjeta; el informe ya va en la respuesta).
+const NON_CONTEXT_NAMES = new Set(['advisor', 'compact', 'objective']);
 
 /**
  * Historial vigente: sin los mensajes del asesor ni lo ya resumido (anterior al

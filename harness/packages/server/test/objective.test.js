@@ -304,6 +304,50 @@ test('un objetivo inválido no borra el que ya estaba guardado', async () => {
   }
 });
 
+test('la verificación queda guardada como mensaje y no viaja al modelo', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-obj-stored-'));
+  await writeFile(path.join(cwd, 'tamnora.json'), JSON.stringify({ permissions: { bash: 'allow' } }));
+  let captured = [];
+  const provider = {
+    id: 'objstored',
+    async streamChat(_config, opts) {
+      captured = opts.messages ?? [];
+      return { content: 'ok', reasoning: '', toolCalls: [] };
+    },
+  };
+  const { instance, base } = await startServer({ cwd, resolveProvider: () => ({ provider, config: {} }) });
+  try {
+    const sessionId = await makeSession(base, cwd);
+    await chatWithObjective(base, {
+      sessionId,
+      model: 'm',
+      mode: 'autonomo',
+      input: 'verificá',
+      objective: { goal: 'el health responde', maxAttempts: 1, criteria: [{ run: 'node -e "process.exit(0)"' }] },
+    });
+
+    // Queda en el historial, con su nombre: es lo que la consola dibuja al recargar.
+    const detail = await (await fetch(`${base}/api/sessions/${sessionId}`)).json();
+    const stored = detail.messages.find((m) => m.name === 'objective');
+    assert.ok(stored, 'guarda un mensaje con name "objective"');
+    const data = JSON.parse(stored.content);
+    assert.equal(data.goal, 'el health responde');
+    assert.equal(data.met, true);
+    assert.equal(data.attempts, 1);
+    assert.equal(data.results.length, 1);
+    assert.equal(data.results[0].ok, true);
+
+    // El turno siguiente NO lo manda al proveedor (si no, el modelo leería el JSON).
+    await chatWithObjective(base, { sessionId, model: 'm', mode: 'agent', input: 'seguimos' });
+    assert.ok(captured.length > 0, 'el segundo turno llegó al proveedor');
+    assert.equal(captured.filter((m) => m.name === 'objective').length, 0);
+    const leaked = captured.filter((m) => typeof m.content === 'string' && m.content.includes('"met"'));
+    assert.deepEqual(leaked, [], 'la tarjeta no entra al contexto del modelo');
+  } finally {
+    await instance.close();
+  }
+});
+
 test('un comando de criterio denegado no se ejecuta y el criterio falla', async () => {
   const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-obj-deny-'));
   await writeFile(path.join(cwd, 'tamnora.json'), JSON.stringify({ permissions: { bash: 'deny' } }));

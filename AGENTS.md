@@ -642,7 +642,9 @@ verificacion.
 // cuerpo de POST /api/chat (o meta.objective de la sesion)
 "objective": {
   "goal": "migrar la base sin romper /api/health",
-  "maxAttempts": 2,
+  "maxAttempts": 2,          // techo de intentos (default 2, tope 10)
+  "maxTokens": 0,            // presupuesto del objetivo entero (0 = sin tope)
+  "maxDurationMs": 0,        // idem, en tiempo de pared
   "criteria": [
     { "label": "los tests pasan", "run": "pnpm test", "expect": { "exitCode": 0 } },
     { "label": "health 200", "url": "http://127.0.0.1:4517/api/health", "expect": { "status": 200 } }
@@ -662,7 +664,8 @@ verificacion.
   abre el formulario (`public/objective.js`, `<dialog>` con filas `comando`/`URL`).
   Se muestra en Autónomo y también fuera de él si hay uno guardado, con `objective:
   null` para borrarlo. La verificación se dibuja como tarjeta con ✓/✗ por criterio
-  (eventos `verify`; el `done` la rearma con `objective.results`).
+  (eventos `verify`; el `done` la rearma con `objective.results`, y al recargar la
+  reconstruye `renderStored` desde el mensaje `name: 'objective'`).
 - `runObjective` (`core/src/agent/runObjective.js`) no toca `runAgent`: lo llama en
   serie. Los criterios son `runCriterion` (`core/src/tools/criteria.js`) y la
   normalizacion, evaluacion e informe son puras (`core/src/agent/objective.js`).
@@ -674,6 +677,23 @@ verificacion.
 - `stopReason` nuevos: `objective_met` (cumplido, `continuable: false`), `gave_up`
   (se agotaron los intentos) y el `aborted` de siempre. La respuesta final es el
   **informe de verificacion** (que se midio y que no), no la prosa del modelo.
+- **Tres frenos del loop** (`runObjective`), y el `done` lleva `reason` para saber
+  cual actuo (`attempts` | `no_progress` | `budget`):
+  - `maxAttempts` (default 2, tope 10).
+  - **No-progreso por huella** (`progressFingerprint` en `objective.js`): hash de
+    (criterios que fallan + su detalle + archivos tocados en el intento). Tres
+    intentos seguidos con la misma huella cortan con `reason: 'no_progress'`; no se
+    corta a la segunda porque un intento puede fallar igual mientras arregla otra
+    cosa. La huella **no** incluye la salida cruda del comando (un timestamp la
+    haria cambiar siempre y taparia el no-progreso).
+  - Presupuesto del objetivo (`maxTokens`/`maxDurationMs` de la declaracion, o los
+    que reciba `runObjective`): se acumula entre intentos y se chequea **antes** de
+    arrancar el siguiente. No reemplaza el presupuesto por turno de `runAgent`.
+- **La verificacion queda guardada como mensaje** (`role: 'assistant'`,
+  `name: 'objective'`, contenido JSON con `goal`/`attempts`/`met`/`results`): es lo
+  que la consola dibuja como tarjeta **al recargar**, donde no hay eventos SSE.
+  `NON_CONTEXT_NAMES` (`core/src/agent/compact.js`) lo excluye del contexto del
+  modelo, igual que la marca de compactación.
 - Cada intento arranca con historial propio (no acumula el transcript anterior: el
   conocimiento que viaja es el informe) y lo suyo se persiste igual en la sesion.
 - CLI: `tamnora run "..." --goal "<texto>" --criteria "pnpm test" --url "http://…"`
