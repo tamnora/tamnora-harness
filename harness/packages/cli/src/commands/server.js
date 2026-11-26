@@ -308,14 +308,16 @@ Acciones:
   --reload          Reinicia (aplica config/codigo)
   --stop            Detiene
   --status          Estado del server
-  --logs [--follow] Ultimas lineas del log
-  --stream          Corre en primer plano (debug)
+  --logs [-f]       Ultimas lineas del log (--follow / -f lo sigue)
+  --stream          Corre en primer plano (debug); --foreground es equivalente
 
 Opciones:
   --port <n>        Puerto (default: el de app.json, 4517)
   --host <addr>     Interfaz (default: 127.0.0.1)
   --dir <path>      Workspace del server
   --home <path>     Casa de Tamnora (default: TAMNORA_HOME o datos del sistema)
+  --force           Con --init: reconfigura pisando app.json
+  --no-tunnel       Con --init: deja el acceso remoto desactivado (provider none)
   --open            Abrir la consola en el navegador al arrancar (default: no abrir)
   -y, --yes         Auto-aprobar tools con permiso "ask"`);
 }

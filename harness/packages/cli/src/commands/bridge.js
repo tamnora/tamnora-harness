@@ -241,14 +241,16 @@ Da acceso remoto al server local con Tailscale (VPN privada) y muestra la URL + 
 Acciones:
   --start           Abre el acceso en segundo plano + QR (default)
   --reload          Reinicia
-  --stop            Cierra (tailscale serve reset)
+  --stop            Cierra el serve de la consola (--https=443 off)
   --status          Estado y URL
-  --foreground      Corre en primer plano (debug)
+  --foreground      Corre en primer plano (debug); --stream es equivalente
 
 Opciones:
   --port <n>        Puerto local a exponer (default: el del server)
+  --tunnel <p>      Proveedor: tailscale | ts (default: el de app.json)
   --home <path>     Casa de Tamnora (default: TAMNORA_HOME o datos del sistema)
   --insecure        Permitir el acceso sin usuario configurado (peligroso)
+  --verbose         Log detallado de tailscale en el bridge
 
 Requiere Tailscale instalado y logueado (https://tailscale.com/download) en la PC
 y en el dispositivo remoto.`);
