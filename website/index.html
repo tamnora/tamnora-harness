@@ -4,9 +4,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Tamnora Harness · Harness local para IAs, CLI-first</title>
+  <title>Tamnora Harness · Servidor local y acceso remoto privado</title>
   <meta name="description"
-    content="Tamnora Harness es un harness local para IAs: agente CLI-first en Node puro con TUI, consola web, tools confinadas al workspace, MCP y voz. Sin dependencias.">
+    content="Tamnora Harness es un harness local para IAs que corre como servicio: tamnora server levanta la consola web, la API y las tareas programadas en tu máquina, y tamnora bridge lo publica en tu red privada de Tailscale con una URL y un QR. Node puro, sin dependencias.">
   <link rel="icon" type="image/png" sizes="96x96" href="images/icons/icon-96x96.png">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/home.css">
@@ -32,6 +32,7 @@
 
         <nav class="nav" id="siteNav" aria-label="Navegación principal">
           <a href="#inicio" data-nav="index">Inicio</a>
+          <a href="servidor.html" data-nav="servidor">Servidor</a>
           <a href="caracteristicas.html" data-nav="caracteristicas">Características</a>
           <a href="documentacion.html" data-nav="documentacion">Documentación</a>
           <a href="contacto.html" data-nav="contacto">Contacto</a>
@@ -43,38 +44,38 @@
       <!-- ================= HERO ================= -->
       <section class="hero" id="inicio">
         <div class="hero-col" data-parallax="5">
-          <div class="kicker">CLI-first · Node puro</div>
+          <div class="kicker">Servidor local · acceso remoto privado</div>
 
-          <h1>Tamnora<br><span>Harness</span></h1>
+          <h1>Tu harness,<br><span>como servicio</span></h1>
 
           <p class="hero-copy">
-            Un harness local para IAs: agente CLI-first en Node puro, con TUI
-            full-screen, consola web, tools confinadas a tu workspace y MCP.
-            Sin dependencias de runtime; el estado y las
-            claves quedan en tu máquina (el modelo puede ser local o remoto).
+            <strong>tamnora server</strong> levanta el motor en tu máquina: consola web, API,
+            canales y tareas programadas. <strong>tamnora bridge</strong> lo publica en tu red
+            privada de Tailscale con una URL y un QR. Sin dependencias, sin cuentas y sin abrir
+            nada a Internet.
           </p>
 
           <div class="actions">
-            <a href="documentacion.html" class="btn btn-primary">Empezar ahora</a>
-            <a href="caracteristicas.html" class="btn btn-secondary">Conocer características</a>
+            <a href="servidor.html" class="btn btn-primary">Servidor y bridge</a>
+            <a href="documentacion.html" class="btn btn-secondary">Empezar ahora</a>
           </div>
 
           <div class="features">
             <div class="feature">
               <div class="feature-icon">◈</div>
-              <div><b>Local</b><span>Corre en tu máquina; el estado vive en tu casa de Tamnora.</span></div>
+              <div><b>Server</b><span>Daemon local con estado, logs y seis acciones.</span></div>
             </div>
             <div class="feature">
               <div class="feature-icon">↗</div>
-              <div><b>CLI-first</b><span>TUI full-screen, REPL y modo headless.</span></div>
+              <div><b>Bridge</b><span>Tailscale y QR: la consola en la tablet o el teléfono.</span></div>
+            </div>
+            <div class="feature">
+              <div class="feature-icon">✎</div>
+              <div><b>Dev servers</b><span>Cada npm run dev sale en su propio puerto HTTPS.</span></div>
             </div>
             <div class="feature">
               <div class="feature-icon">✓</div>
               <div><b>Sin dependencias</b><span>Solo módulos de Node; Node 22.5 o superior.</span></div>
-            </div>
-            <div class="feature">
-              <div class="feature-icon">✦</div>
-              <div><b>Voz</b><span>Narra el progreso, lee la respuesta y habla bajo pedido.</span></div>
             </div>
           </div>
         </div>
@@ -87,21 +88,21 @@
             </div>
 
             <p class="hero-card-lead">
-              Instalá el CLI y abrí el harness en tu terminal. Sin cuentas de Tamnora:
-              el motor y tus datos corren en tu máquina.
+              Instalá el CLI, levantá el server y abrí la consola. Cuando quieras salir
+              de la PC, el bridge está a un comando.
             </p>
 
             <pre class="hero-code"><code><span class="hc-muted">$</span> npm i -g @danieltmn/tamnora
-<span class="hc-muted">$</span> tamnora init
-<span class="hc-muted">$</span> tamnora</code></pre>
+<span class="hc-muted">$</span> tamnora server --init
+<span class="hc-muted">$</span> tamnora bridge</code></pre>
 
             <ul class="hero-points">
-              <li>Node 22.5+ · sin dependencias de runtime</li>
-              <li>Estado y claves en tu casa local</li>
               <li>Consola web en <code>127.0.0.1:4517</code></li>
+              <li>URL privada con QR (Tailscale)</li>
+              <li>Login obligatorio para el acceso remoto</li>
             </ul>
 
-            <a href="documentacion.html" class="btn btn-primary hero-card-cta">Ver la guía</a>
+            <a href="servidor.html" class="btn btn-primary hero-card-cta">Ver todo lo del servidor</a>
           </div>
         </aside>
       </section>
@@ -205,6 +206,7 @@
 
         <nav class="footer-nav" aria-label="Navegación del pie">
           <a href="index.html">Inicio</a>
+          <a href="servidor.html">Servidor</a>
           <a href="caracteristicas.html">Características</a>
           <a href="documentacion.html">Documentación</a>
           <a href="contacto.html">Contacto</a>

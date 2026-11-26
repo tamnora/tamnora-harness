@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Servidor y Bridge · Tamnora Harness</title>
+  <meta name="description"
+    content="tamnora server y tamnora bridge: la consola web como servicio local, acceso remoto privado con Tailscale, permisos compartidos entre dispositivos, túneles de dev servers y todo lo que se puede hacer —más lo que viene: un agente autónomo que no se detiene hasta cumplir el objetivo.">
+  <link rel="icon" type="image/png" sizes="96x96" href="images/icons/icon-96x96.png">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/pages.css">
+</head>
+
+<body data-page="servidor">
+  <div class="page">
+
+    <header class="site-header" id="siteHeader">
+      <div class="header-inner container">
+        <a href="index.html" class="logo">
+          <div class="logo-mark"><img src="images/icons/logo.png" alt="" width="40" height="40" decoding="async"></div>
+          <div class="logo-text">
+            <strong>Tamnora Harness</strong>
+            <small>Harness local para IAs</small>
+          </div>
+        </a>
+
+        <button class="nav-toggle" id="navToggle" type="button" aria-label="Abrir menú" aria-expanded="false"
+          aria-controls="siteNav">
+          <span></span><span></span><span></span>
+        </button>
+
+        <nav class="nav" id="siteNav" aria-label="Navegación principal">
+          <a href="index.html" data-nav="index">Inicio</a>
+          <a href="servidor.html" data-nav="servidor">Servidor</a>
+          <a href="caracteristicas.html" data-nav="caracteristicas">Características</a>
+          <a href="documentacion.html" data-nav="documentacion">Documentación</a>
+          <a href="contacto.html" data-nav="contacto">Contacto</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <!-- ================= HERO ================= -->
+      <section class="page-hero" id="inicio">
+        <span class="kicker">tamnora server + tamnora bridge</span>
+        <h1>El harness como servicio, <span>y en tu bolsillo</span></h1>
+        <p class="lead">
+          <code class="inline">tamnora server</code> levanta el motor en tu máquina: la consola
+          web, la API, los canales y las tareas programadas. <code class="inline">tamnora bridge</code>
+          lo publica en tu red privada de Tailscale con una URL y un QR. Nada sale a Internet:
+          sigue siendo tu máquina la que trabaja.
+        </p>
+        <div class="actions">
+          <a href="#hacer" class="btn btn-primary">Ver todo lo que puede hacer</a>
+          <a href="#futuro" class="btn btn-secondary">Lo que viene</a>
+        </div>
+      </section>
+
+      <!-- ================= DOS PIEZAS ================= -->
+      <section class="section section--tight" id="piezas">
+        <div class="container">
+          <div class="section-head" data-reveal>
+            <span class="kicker">Las dos piezas</span>
+            <h2 class="section-title">Un daemon local, <span>una puerta privada</span></h2>
+            <p class="lead">
+              Server y bridge son cosas distintas y se manejan por separado: uno corre el agente,
+              el otro decide desde dónde lo alcanzás.
+            </p>
+          </div>
+
+          <div class="pieces">
+            <article class="piece-card" data-reveal data-delay="0">
+              <span class="piece-tag">server</span>
+              <h3>El motor, como servicio</h3>
+              <p>
+                Arranca en segundo plano (hijo detached con su propio
+                <code>runtime.json</code> y su PID), escribe logs a la casa y atiende la consola
+                web, la API HTTP + SSE, los canales de mensajería y el scheduler. Si ya hay uno
+                corriendo, no arranca dos veces: te muestra el estado.
+              </p>
+              <pre class="code"><code>$ tamnora server --init      # crea la casa y arranca
+$ tamnora server --status
+$ tamnora server --reload
+$ tamnora server --logs --follow
+$ tamnora server --open      # abre la consola al quedar arriba</code></pre>
+            </article>
+
+            <article class="piece-card" data-reveal data-delay="120">
+              <span class="piece-tag">bridge</span>
+              <h3>La puerta, en tu tailnet</h3>
+              <p>
+                Publica la consola con <code>tailscale serve</code> en 443 y te muestra la URL
+                con un QR para escanear desde la tablet o el teléfono. Exige Tailscale conectado
+                y un usuario configurado: sin login, cualquiera de tu red tendría acceso total.
+              </p>
+              <pre class="code"><code>$ tamnora user --name daniel --password ****
+$ tamnora bridge            # URL + QR
+$ tamnora bridge --status
+$ tamnora bridge --stop     # cierra solo este handler</code></pre>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TODO LO QUE PUEDE HACER ================= -->
+      <section class="section section--tint" id="hacer">
+        <div class="container">
+          <div class="section-head" data-reveal>
+            <span class="kicker">Todo lo que podés hacer</span>
+            <h2 class="section-title">Del <span>--status</span> al agente que trabaja solo</h2>
+            <p class="lead">
+              Nueve áreas, todas sobre el mismo motor: la consola, la API y los canales ven el
+              mismo estado porque hay una sola fuente de verdad.
+            </p>
+          </div>
+
+          <div class="tabs-shell" data-tabs>
+            <div class="tab-list" role="tablist" aria-label="Áreas del servidor y el bridge">
+              <button class="tab-btn is-active" type="button" data-tab="ciclo">Ciclo de vida</button>
+              <button class="tab-btn" type="button" data-tab="consola">Consola web</button>
+              <button class="tab-btn" type="button" data-tab="permisos">Permisos</button>
+              <button class="tab-btn" type="button" data-tab="agente">El agente</button>
+              <button class="tab-btn" type="button" data-tab="remoto">Acceso remoto</button>
+              <button class="tab-btn" type="button" data-tab="preview">Dev servers</button>
+              <button class="tab-btn" type="button" data-tab="canales">Canales y voz</button>
+              <button class="tab-btn" type="button" data-tab="seguridad">Seguridad</button>
+              <button class="tab-btn" type="button" data-tab="datos">Casa y operación</button>
+            </div>
+
+            <!-- Ciclo de vida -->
+            <div class="tab-panel is-active" data-panel="ciclo">
+              <div class="panel-card">
+                <div>
+                  <h3>Un daemon con acciones claras</h3>
+                  <p>
+                    El server no es un script que queda colgado: tiene ciclo de vida, estado en
+                    disco y logs. Se maneja con seis acciones y no arranca dos veces.
+                  </p>
+                  <ul class="checklist">
+                    <li><code class="inline">--init</code> crea la casa y arranca; <code class="inline">--start</code> es el default.</li>
+                    <li><code class="inline">--stop</code>, <code class="inline">--reload</code>, <code class="inline">--status</code> y <code class="inline">--logs [--follow]</code>.</li>
+                    <li><code class="inline">--stream</code> / <code class="inline">--foreground</code> para depurar en primer plano (el hijo detached usa <code class="inline">--stream</code>).</li>
+                    <li><code class="inline">--port</code> (4517), <code class="inline">--host</code> (127.0.0.1), <code class="inline">--dir</code> (workspace), <code class="inline">--home</code> y <code class="inline">--open</code>.</li>
+                    <li>Si el puerto está ocupado, el error dice qué proceso lo tiene (<code class="inline">portHint</code>) en vez de un EADDRINUSE pelado.</li>
+                    <li><code class="inline">-y</code> / <code class="inline">--yes</code> autoaprueba los permisos <code class="inline">ask</code> en headless (el piso de <code class="inline">bash</code> nunca se autoaprueba).</li>
+                  </ul>
+                </div>
+                <div class="terminal" aria-hidden="true">
+                  <div class="terminal-bar"><i></i><i></i><i></i></div>
+                  <div class="t-line c-muted">$ tamnora server --init</div>
+                  <div class="t-line c-ok">✓ casa: %APPDATA%\tamnora</div>
+                  <div class="t-line c-ok">✓ http://127.0.0.1:4517</div>
+                  <div class="t-line">workspace: C:\proyectos\mi-app</div>
+                  <div class="t-line c-info">modelo: openrouter/anthropic/claude-sonnet-4</div>
+                  <div class="t-line c-muted">$ tamnora server --status</div>
+                  <div class="t-line c-ok">✓ corriendo (pid 8123)</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Consola web -->
+            <div class="tab-panel" data-panel="consola">
+              <div class="panel-card">
+                <div>
+                  <h3>Una consola, un solo camino de datos</h3>
+                  <p>
+                    Vanilla JS sin build, cuatro temas y CSP estricta. El chat va por SSE y cada
+                    evento se persiste, así que cerrar la pestaña no cancela el turno.
+                  </p>
+                  <ul class="checklist">
+                    <li><strong>Runs durables</strong>: se persisten en <code class="inline">session_events</code> con un cursor; al volver, la consola reconecta con <code class="inline">?from=</code> y reconstruye el turno en curso.</li>
+                    <li><strong>SSE resumible</strong>: watchdog de silencio (45 s) y reconexión con backoff <code class="inline">1, 2, 4, 8, 10 s</code>.</li>
+                    <li><strong>La verdad es <code class="inline">/api/state</code></strong>: un snapshot chico que el cliente reconcilia. Si un SSE se cae, se pierde inmediatez; no correctitud.</li>
+                    <li><strong>Encolar o interrumpir</strong>: lo que escribís espera al turno; <strong>⚡</strong> (Ctrl/Cmd+Enter) lo corta y manda el mensaje ya.</li>
+                    <li>Sesiones con su <code class="inline">cwd</code>, proveedor, modelo y modo propios: dos pestañas pueden correr con tipos distintos.</li>
+                    <li>Markdown con tablas, imágenes inline, artefactos <code class="inline">svg</code>/<code class="inline">html</code>, gráficos, explorador de archivos y ajustes con buscador (Ctrl+K).</li>
+                  </ul>
+                </div>
+                <div class="terminal" aria-hidden="true">
+                  <div class="terminal-bar"><i></i><i></i><i></i></div>
+                  <div class="t-line c-muted">$ tamnora server --open</div>
+                  <div class="t-line c-ok">✓ consola en http://127.0.0.1:4517</div>
+                  <div class="t-line">sesión mi-app · agent · openrouter</div>
+                  <div class="t-line">read  src/index.js   <span class="c-ok">allow</span></div>
+                  <div class="t-line">write src/index.js   <span class="c-warn">ask</span> → aprobado</div>
+                  <div class="t-line c-info">run persistido · event id 1042</div>
+                  <div class="t-line c-ok">↻ reconectado desde id 1042</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Permisos -->
+            <div class="tab-panel" data-panel="permisos">
+              <div class="panel-card">
+                <div>
+                  <h3>El permiso es estado, no un evento que se pierde</h3>
+                  <p>
+                    Antes, un permiso pendiente vivía solo dentro del stream de su sesión:
+                    recargar dejaba al agente trabado. Ahora se consulta, se lista y se responde
+                    desde cualquier lado.
+                  </p>
+                  <ul class="checklist">
+                    <li><strong>Banner <code class="inline">#perm-banner</code></strong> en el composer, no descartable: denegar · permitir una vez · autorizar todo.</li>
+                    <li>Se resuelve por <code class="inline">askId</code>, así que vale desde cualquier pestaña, sesión o dispositivo (tablet incluida).</li>
+                    <li>Se ve aunque estés en otra sesión: <code class="inline">document.title</code> con <code class="inline">(⚠ n)</code> y favicon con punto rojo.</li>
+                    <li>En la API: <code class="inline">GET /api/permissions</code>, <code class="inline">awaiting</code> en <code class="inline">/api/state</code> y los pendientes en el detalle de la sesión.</li>
+                    <li>Telegram pregunta con <strong>botones inline</strong> (permitir / permitir todo / denegar) y explica en una frase qué va a hacer el agente.</li>
+                    <li>El piso de seguridad de <code class="inline">bash</code> no se autoaprueba ni con <code class="inline">--yes</code>.</li>
+                  </ul>
+                </div>
+                <div class="terminal" aria-hidden="true">
+                  <div class="terminal-bar"><i></i><i></i><i></i></div>
+                  <div class="t-line c-warn">permiso pendiente · write src/app.js</div>
+                  <div class="t-line">[denegar] [permitir una vez] [autorizar todo]</div>
+                  <div class="t-line c-ok">✓ askId 7f3a resuelto desde la tablet</div>
+                  <div class="t-line">document.title → (1) Tamnora</div>
+                  <div class="t-line c-info">GET /api/permissions → 0 pendientes</div>
+                  <div class="t-line c-warn">bash rm -rf * → ask (el piso manda)</div>
+                  <div class="t-line c-muted">--yes no lo salta: sin UI que pregunte, se deniega</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- El agente -->
+            <div class="tab-panel" data-panel="agente">
+              <div class="panel-card">
+                <div>
+                  <h3>El mismo agente, con todo el contexto del proyecto</h3>
+                  <p>
+                    La consola no es un visor: el agente corre en el server con las tools
+                    confinadas al <code class="inline">cwd</code> de la sesión, los modos, la
+                    memoria y el scheduler.
+                  </p>
+                  <ul class="checklist">
+                    <li><strong>Modos</strong> <code class="inline">agent</code> / <code class="inline">plan</code> / <code class="inline">voice</code>; el cuerpo de un request no puede ampliar el toolset del modo.</li>
+                    <li><strong>Subagentes</strong> (<code class="inline">task</code>) con contexto propio; nunca amplían el modo del padre.</li>
+                    <li><strong>Memoria</strong> por proyecto, <strong>reglas por path</strong> y <strong>skills</strong> on-demand (índice en el prompt, cuerpo cuando hace falta).</li>
+                    <li><strong>MCP</strong> del registro oficial, con carga diferida (índice + router <code class="inline">mcp_call</code>) cuando hay muchas tools.</li>
+                    <li><strong>Hooks y plugins</strong> recargables en caliente, sin reiniciar el server.</li>
+                    <li><strong>Tareas programadas</strong> (<code class="inline">every</code>, <code class="inline">daily</code>, cron) de tipo agente o shell, con tick cada 30 s.</li>
+                    <li><strong>Deshacer</strong>: checkpoints por turno que restauran archivos y truncan el historial.</li>
+                    <li>Límites opcionales (<code class="inline">maxRounds</code>, tokens, duración), prompt caching y esfuerzo de razonamiento por proveedor.</li>
+                  </ul>
+                </div>
+                <div class="terminal" aria-hidden="true">
+                  <div class="terminal-bar"><i></i><i></i><i></i></div>
+                  <div class="t-line c-muted">POST /api/chat · interrupt: false</div>
+                  <div class="t-line">agent → plan → tools (read, grep, write)</div>
+                  <div class="t-line c-info">task · subagente revisor (modo plan)</div>
+                  <div class="t-line c-ok">✓ memoria: "usamos SQLite global"</div>
+                  <div class="t-line c-ok">✓ skill cargada: code-review</div>
+                  <div class="t-line c-info">schedule resumen-diario · daily 09:00</div>
+                  <div class="t-line c-muted">contexto 62% · prompt caching on</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Acceso remoto -->
+            <div class="tab-panel" data-panel="remoto">
+              <div class="panel-card">
+                <div>
+                  <h3>El bridge: tu tailnet, tu login, tu máquina</h3>
+                  <p>
+                    <code class="inline">tailscale serve</code> entra por loopback, así que los
+                    guards locales siguen confiando: los permisos y las rutas privilegiadas se
+                    comportan igual que sentado frente a la PC.
+                  </p>
+                  <ul class="checklist">
+                    <li>Publica la consola en <strong>443</strong> y devuelve la URL con un <strong>QR</strong> en la terminal.</li>
+                    <li>Requiere Tailscale conectado y un <strong>usuario</strong> configurado; <code class="inline">--insecure</code> existe pero avisa de lo que implica.</li>
+                    <li><code class="inline">--status</code>, <code class="inline">--stop</code>, <code class="inline">--reload</code>, <code class="inline">--foreground</code> y <code class="inline">--verbose</code>; el supervisor corre en segundo plano.</li>
+                    <li>El cierre es <strong>puntual</strong> (<code class="inline">--https=443 off</code>): no borra los túneles de preview.</li>
+                    <li>Desde la consola: <code class="inline">/bridgereload</code> reinicia el puente; <code class="inline">/serverreload</code> reinicia el server.</li>
+                    <li>No hay túneles públicos: si no estás en el tailnet, no hay URL.</li>
+                  </ul>
+                </div>
+                <div class="terminal" aria-hidden="true">
+                  <div class="terminal-bar"><i></i><i></i><i></i></div>
+                  <div class="t-line c-muted">$ tamnora bridge</div>
+                  <div class="t-line">→ tailscale serve --https=443</div>
+                  <div class="t-line c-ok">✓ https://mi-pc.tailXXXX.ts.net</div>
+                  <div class="t-line c-info">▄▀▄ qr · escaneá para abrir</div>
+                  <div class="t-line">red: privada (solo tus dispositivos)</div>
+                  <div class="t-line c-ok">✓ login requerido</div>
+                  <div class="t-line c-muted">$ tamnora bridge --stop</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Dev servers -->
+            <div class="tab-panel" data-panel="preview">
+              <div class="panel-card">
+                <div>
+                  <h3>Ver el <code class="inline">npm run dev</code> desde la tablet</h3>
+                  <p>
+                    El proyecto declara sus procesos en <code class="inline">.tamnora/procs.json</code>
+                    y la consola los arranca, los muestra y los publica: cada dev server sale por
+                    su propio puerto HTTPS.
+                  </p>
+                  <ul class="checklist">
+                    <li><strong>Procs</strong>: estado por color, logs en un modal, alta desde <code class="inline">/procs-init</code>. El binario pasa por la allowlist <code class="inline">processes.allow</code>.</li>
+                    <li><strong>Detener libera el puerto</strong>: mata el árbol y a quien escuche en el puerto declarado (un watcher deja nietos).</li>
+                    <li>No arranca dos veces lo mismo: si el puerto está tomado, dice quién lo tiene o sugiere <code class="inline">/portkill</code>.</li>
+                    <li><strong>Preview</strong>: <code class="inline">tailscale serve --https=&lt;puerto&gt;</code> por dev server, con pool <code class="inline">[8443, 10000]</code> y 443 reservado al bridge.</li>
+                    <li>Varios túneles a la vez, con su chip <code class="inline">:8443 → 5173 ×</code>, botón <strong>↗</strong> y reconciliación contra <code class="inline">serve status --json</code> al arrancar.</li>
+                    <li>Si el puerto no escucha en 127.0.0.1 (por ejemplo, un dev server en <code class="inline">::1</code>), responde 502 diciendo qué hacer en vez de publicar un túnel muerto.</li>
+                  </ul>
+                </div>
+                <div class="terminal" aria-hidden="true">
+                  <div class="terminal-bar"><i></i><i></i><i></i></div>
+                  <div class="t-line c-muted">$ /procs-init</div>
+                  <div class="t-line c-ok">✓ backend:3000 · frontend:5173</div>
+                  <div class="t-line">botón tunel → 5173</div>
+                  <div class="t-line c-ok">✓ https://mi-pc.tailXXXX.ts.net:8443</div>
+                  <div class="t-line c-info">chips: :8443 → 5173 ×</div>
+                  <div class="t-line">$ /port 5173 → <span class="c-ok">escuchando</span></div>
+                  <div class="t-line c-muted">$ /portkill 5173 → puerto liberado</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Canales y voz -->
+            <div class="tab-panel" data-panel="canales">
+              <div class="panel-card">
+                <div>
+                  <h3>El server también escucha por Telegram</h3>
+                  <p>
+                    Los canales son otra boca del mismo motor: el bot usa long polling, responde
+                    con las mismas tools y pide los mismos permisos.
+                  </p>
+                  <ul class="checklist">
+                    <li>Texto, imágenes y notas de voz (transcritas con el proveedor configurado).</li>
+                    <li><strong>Proyecto por chat</strong>: al arrancar pregunta en qué carpeta trabajar (<code class="inline">/proyecto</code>, <code class="inline">/proyectos</code>, <code class="inline">/new</code>).</li>
+                    <li><code class="inline">/resumen</code> en texto y <code class="inline">/audioresumen</code> como nota de voz.</li>
+                    <li><strong>Avisos con presencia</strong>: un run de la consola avisa por Telegram solo si ese proyecto está abierto como pestaña (o si hay un vínculo explícito).</li>
+                    <li><strong>Voz</strong>: voces de Edge sin API key (o el <code class="inline">/audio/speech</code> del proveedor si el modelo habla), un único reproductor con cola.</li>
+                    <li><strong>Manos libres</strong> (modo Voz) y <strong>dictado</strong> en el input: motor del server, Google o el navegador.</li>
+                  </ul>
+                </div>
+                <div class="terminal" aria-hidden="true">
+                  <div class="terminal-bar"><i></i><i></i><i></i></div>
+                  <div class="t-line c-muted">telegram · /proyecto</div>
+                  <div class="t-line">→ ¿en qué proyecto? [mi-app] [landing]</div>
+                  <div class="t-line c-warn">permiso: ejecutar un comando</div>
+                  <div class="t-line">[permitir] [permitir todo] [denegar]</div>
+                  <div class="t-line c-info">/audioresumen → nota de voz (ogg/opus)</div>
+                  <div class="t-line c-ok">✓ voz: es-AR-ElenaNeural</div>
+                  <div class="t-line c-muted">narrando el progreso · un solo reproductor</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Seguridad -->
+            <div class="tab-panel" data-panel="seguridad">
+              <div class="panel-card">
+                <div>
+                  <h3>Exponer la consola no es abrir la casa</h3>
+                  <p>
+                    El server trae autenticación propia, guards de request siempre activos y
+                    cabeceras de seguridad. El bridge agrega una capa de red privada, no la quita.
+                  </p>
+                  <ul class="checklist">
+                    <li><strong>Login</strong> con cookie de sesión firmada (HMAC, HttpOnly), CSRF por <code class="inline">x-csrf</code> y lockout por IP (rotar el usuario no lo esquiva).</li>
+                    <li><strong>Guards</strong>: las mutaciones rechazan un <code class="inline">Origin</code> ajeno y todo <code class="inline">/api/*</code> valida el <code class="inline">Host</code> contra DNS rebinding.</li>
+                    <li><code class="inline">body.yes</code> y <code class="inline">body.baseUrl</code> solo valen en conexiones locales; <code class="inline">body.tools</code> se intersecta con el modo.</li>
+                    <li><strong>CSP estricta</strong> en el HTML (<code class="inline">script-src 'self'</code>), con salida de emergencia <code class="inline">server.csp</code>.</li>
+                    <li><strong>Redacción</strong>: todo tool result pasa por <code class="inline">redactSecrets</code> antes de llegar al historial, la UI o los canales.</li>
+                    <li><code class="inline">bash</code> con piso de seguridad (aunque el permiso sea <code class="inline">allow</code>) y sin heredar variables con credenciales.</li>
+                    <li>Rutas privilegiadas solo por loopback: <code class="inline">/api/update</code>, <code class="inline">/api/files/*</code>, <code class="inline">/api/shell</code>, start de procs y túneles.</li>
+                  </ul>
+                </div>
+                <div class="terminal" aria-hidden="true">
+                  <div class="terminal-bar"><i></i><i></i><i></i></div>
+                  <div class="t-line c-muted">POST /api/chat (con cookie + x-csrf)</div>
+                  <div class="t-line c-ok">✓ origin propio · host válido</div>
+                  <div class="t-line c-err">✕ origin ajeno → 403 (CSRF drive-by)</div>
+                  <div class="t-line c-err">✕ host desconocido → 403 (rebinding)</div>
+                  <div class="t-line c-info">csp: script-src 'self'</div>
+                  <div class="t-line c-ok">✓ secrets redactados en tool results</div>
+                  <div class="t-line c-muted">scrubEnv: sin *_API_KEY ni *_TOKEN</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Casa y operación -->
+            <div class="tab-panel" data-panel="datos">
+              <div class="panel-card">
+                <div>
+                  <h3>Todo vive en la casa de Tamnora</h3>
+                  <p>
+                    Una sola base SQLite global (proveedores y claves son únicos entre
+                    proyectos), logs, checkpoints y capturas. Cambiar de máquina es copiar la
+                    casa o exportar la configuración.
+                  </p>
+                  <ul class="checklist">
+                    <li><strong>Casa</strong>: <code class="inline">TAMNORA_HOME</code> o el directorio de datos del sistema; <code class="inline">TAMNORA_DB</code> para apuntar la base a otro lado.</li>
+                    <li><code class="inline">app.json</code>, <code class="inline">tamnora.db</code>, <code class="inline">logs/</code>, <code class="inline">runtime.json</code>, <code class="inline">checkpoints/</code>, <code class="inline">screenshots/</code>.</li>
+                    <li><strong><code class="inline">tamnora doctor [--voz]</code></strong>: Node, casa, puerto, base, versión nueva y el servicio de voz.</li>
+                    <li><strong>Actualizar</strong>: <code class="inline">tamnora update</code> o el botón de la consola (lanza el update detached, espera a que el server muera, instala y relanza).</li>
+                    <li><strong>Arranque automático</strong>: <code class="inline">tamnora autostart install|remove</code> (Acceso directo + VBS, LaunchAgent o systemd user).</li>
+                    <li><strong>Portabilidad</strong>: <code class="inline">tamnora config export|import</code> con los secretos enmascarados salvo <code class="inline">--with-secrets</code>.</li>
+                  </ul>
+                </div>
+                <div class="terminal" aria-hidden="true">
+                  <div class="terminal-bar"><i></i><i></i><i></i></div>
+                  <div class="t-line c-muted">$ tamnora doctor</div>
+                  <div class="t-line c-ok">✓ node 22.5 · casa ok · puerto 4517 libre</div>
+                  <div class="t-line c-info">↑ versión nueva: 0.42.0</div>
+                  <div class="t-line c-muted">$ tamnora update</div>
+                  <div class="t-line c-ok">✓ server detenido · instalado · relanzado</div>
+                  <div class="t-line c-muted">$ tamnora config export --out tamnora.json</div>
+                  <div class="t-line c-ok">✓ claves enmascaradas (MASKED)</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= API ================= -->
+      <section class="section" id="api">
+        <div class="container">
+          <div class="section-head" data-reveal>
+            <span class="kicker">La API</span>
+            <h2 class="section-title">Todo lo de la consola <span>es una ruta</span></h2>
+            <p class="lead">
+              HTTP + SSE sin dependencias. Si la consola lo hace, la API lo expone: sirve para
+              scripts, para otro cliente o para tu propio panel.
+            </p>
+          </div>
+
+          <div class="table-card" data-reveal>
+            <div class="table-scroll">
+              <table class="runs endpoints">
+                <thead>
+                  <tr>
+                    <th>Área</th>
+                    <th>Rutas principales</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="mono-cell">Estado</td>
+                    <td><code>GET /api/health</code> · <code>GET /api/state</code> · <code>GET /api/events</code></td>
+                  </tr>
+                  <tr>
+                    <td class="mono-cell">Chat y runs</td>
+                    <td><code>POST /api/chat</code> · <code>GET /api/sessions/:id/stream</code> · <code>POST /api/sessions/:id/stop</code></td>
+                  </tr>
+                  <tr>
+                    <td class="mono-cell">Sesiones</td>
+                    <td><code>GET/POST /api/sessions</code> · <code>truncate</code> · <code>summary</code> · <code>compact</code> · <code>rewind</code></td>
+                  </tr>
+                  <tr>
+                    <td class="mono-cell">Permisos</td>
+                    <td><code>GET /api/permissions</code> · <code>POST /api/permissions/:askId</code></td>
+                  </tr>
+                  <tr>
+                    <td class="mono-cell">Proveedores</td>
+                    <td><code>GET /api/providers</code> · <code>PUT /api/providers/:id</code> · <code>GET /api/models</code> · <code>GET/PUT /api/settings</code></td>
+                  </tr>
+                  <tr>
+                    <td class="mono-cell">Extensiones</td>
+                    <td><code>/api/mcp</code> · <code>/api/skills</code> · <code>/api/agents</code> · <code>/api/memory</code> · <code>/api/hooks</code> · <code>/api/plugins</code></td>
+                  </tr>
+                  <tr>
+                    <td class="mono-cell">Automatización</td>
+                    <td><code>GET/POST /api/schedules</code> · <code>POST /api/schedules/:id/toggle</code> · <code>POST /api/schedules/:id/run</code></td>
+                  </tr>
+                  <tr>
+                    <td class="mono-cell">Máquina</td>
+                    <td><code>/api/files/*</code> · <code>/api/git/*</code> · <code>POST /api/shell</code> · <code>/api/procs/*</code> · <code>GET /api/ports/:port</code></td>
+                  </tr>
+                  <tr>
+                    <td class="mono-cell">Remoto</td>
+                    <td><code>GET /api/preview</code> · <code>POST /api/preview/tunnel</code> · <code>POST /api/bridge/reload</code></td>
+                  </tr>
+                  <tr>
+                    <td class="mono-cell">Voz</td>
+                    <td><code>GET /api/tts</code> · <code>GET/PUT /api/tts/settings</code> · <code>POST /api/transcribe</code></td>
+                  </tr>
+                  <tr>
+                    <td class="mono-cell">Sistema</td>
+                    <td><code>/api/auth/*</code> · <code>GET/POST /api/update</code> · <code>POST /api/server/restart</code> · <code>/api/channels/*</code></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= RECETAS ================= -->
+      <section class="section section--tint" id="recetas">
+        <div class="container">
+          <div class="section-head" data-reveal>
+            <span class="kicker">Recetas</span>
+            <h2 class="section-title">Los casos que <span>se repiten</span></h2>
+            <p class="lead">
+              Copiar, pegar y listo. Todo corre desde la raíz del proyecto, que es el workspace
+              que el server toma como <code class="inline">cwd</code>.
+            </p>
+          </div>
+
+          <div class="recipes">
+            <article class="recipe" data-reveal data-delay="0">
+              <h3>Levantar la consola</h3>
+              <p>Primera vez: crea la casa, pide el usuario y deja el daemon arriba.</p>
+              <pre class="code"><code>tamnora server --init
+tamnora user --name daniel --password ****
+tamnora server --open</code></pre>
+            </article>
+
+            <article class="recipe" data-reveal data-delay="90">
+              <h3>Abrirla desde la tablet</h3>
+              <p>Con Tailscale logueado en las dos puntas: URL y QR, sin abrir puertos.</p>
+              <pre class="code"><code>tamnora bridge
+# escaneá el QR y entrá con tu usuario</code></pre>
+            </article>
+
+            <article class="recipe" data-reveal data-delay="0">
+              <h3>Ver el dev server desde el teléfono</h3>
+              <p>Declará el proceso, arrancalo desde la consola y publicá su puerto.</p>
+              <pre class="code"><code># .tamnora/procs.json
+{ "processes": [
+  { "label": "frontend", "dir": ".", "command": "npm",
+    "args": ["run", "dev"], "port": 5173 }
+] }</code></pre>
+            </article>
+
+            <article class="recipe" data-reveal data-delay="90">
+              <h3>Servir otra carpeta o puerto</h3>
+              <p>El workspace se elige con <code>--dir</code>; el puerto, con <code>--port</code>.</p>
+              <pre class="code"><code>tamnora server --dir C:\proyectos\landing --port 4600
+tamnora server --status</code></pre>
+            </article>
+
+            <article class="recipe" data-reveal data-delay="0">
+              <h3>Reiniciar tras cambiar configuración</h3>
+              <p>Para aplicar código o ajustes, sin perder la casa ni los datos.</p>
+              <pre class="code"><code>tamnora server --reload
+tamnora bridge --reload</code></pre>
+            </article>
+
+            <article class="recipe" data-reveal data-delay="90">
+              <h3>Correr sin ventana</h3>
+              <p>Para el scheduler o un servidor sin TTY: los <code>ask</code> se autoaprueban.</p>
+              <pre class="code"><code>tamnora server --start --yes
+tamnora server --logs --follow</code></pre>
+            </article>
+
+            <article class="recipe" data-reveal data-delay="0">
+              <h3>Revisar por qué no arranca</h3>
+              <p>Estado, diagnóstico de entorno y las últimas líneas del log.</p>
+              <pre class="code"><code>tamnora server --status
+tamnora doctor
+tamnora server --logs</code></pre>
+            </article>
+
+            <article class="recipe" data-reveal data-delay="90">
+              <h3>Dejarlo listo al iniciar la PC</h3>
+              <p>Arranque automático del server, y actualización cuando salga una versión.</p>
+              <pre class="code"><code>tamnora autostart install
+tamnora update --check</code></pre>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= LO QUE VIENE ================= -->
+      <section class="section" id="futuro">
+        <div class="container">
+          <div class="section-head" data-reveal>
+            <span class="kicker">Lo que viene</span>
+            <h2 class="section-title">El siguiente salto: <span>que no se detenga</span></h2>
+            <p class="lead">
+              Lo de arriba ya funciona. Esto es lo que viene: propuestas concretas, no promesas.
+              La primera es la que más cambia la experiencia.
+            </p>
+          </div>
+
+          <div class="roadmap">
+            <article class="road-card is-flagship" data-reveal>
+              <div class="road-num">01</div>
+              <div>
+                <h3>Agente autónomo por objetivo: no para hasta lograrlo</h3>
+                <p>
+                  Hoy el agente es autónomo <em>dentro de un turno</em>: sigue hasta que el modelo
+                  deja de pedir tools, y frena por no-progreso o por presupuesto. Lo que falta es
+                  un <strong>objetivo con criterio de aceptación</strong>: definís «que
+                  <code>pnpm test</code> pase y <code>/api/health</code> responda 200», y el run
+                  entra en un bucle plan → ejecuta → <strong>verifica</strong> → si falla,
+                  diagnostica y vuelve. Solo termina cuando el criterio se cumple, cuando el
+                  objetivo es imposible (con el informe de por qué) o cuando se agota el
+                  presupuesto. El "Continuar" de hoy se vuelve automático.
+                </p>
+                <div class="road-flow">
+                  <span>objetivo  → migrar la base sin romper el endpoint /api/health</span>
+                  <span>criterio  → `pnpm test` en verde  +  `curl /api/health` = 200</span>
+                  <span>loop      → plan → ejecuta → VERIFICA → si falla, diagnostica y repite</span>
+                  <span>fin       → criterio cumplido · imposible (informe) · presupuesto agotado</span>
+                </div>
+                <div class="road-tags">
+                  <span class="chip chip--run">en diseño</span>
+                  <span class="chip">server</span>
+                  <span class="chip">runAgent</span>
+                  <span class="chip">checkpoints</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="road-card" data-reveal>
+              <div class="road-num">02</div>
+              <div>
+                <h3>Objetivo y "definition of done" antes de arrancar</h3>
+                <p>
+                  Al pedir algo grande, el agente propone el criterio verificable con
+                  <code class="inline">ask_user</code> y lo deja escrito en el plan. Sin criterio
+                  no hay bucle: es la diferencia entre «creo que terminé» y «está verificado».
+                </p>
+                <div class="road-tags">
+                  <span class="chip chip--wait">propuesto</span>
+                  <span class="chip">ask_user</span>
+                  <span class="chip">show_plan</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="road-card" data-reveal>
+              <div class="road-num">03</div>
+              <div>
+                <h3>Runs que sobreviven al reinicio del server</h3>
+                <p>
+                  Los runs ya son durables frente al cliente: cerrar la tablet no cancela nada.
+                  Falta que sobrevivan al <code class="inline">--reload</code> o a un crash del
+                  proceso, reanudando el bucle desde el último checkpoint con el objetivo intacto.
+                </p>
+                <div class="road-tags">
+                  <span class="chip chip--wait">propuesto</span>
+                  <span class="chip">session_events</span>
+                  <span class="chip">checkpoints</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="road-card" data-reveal>
+              <div class="road-num">04</div>
+              <div>
+                <h3>Permisos con alcance: por tiempo y por carpeta</h3>
+                <p>
+                  Hoy un permiso es «una vez» o «todo». El siguiente paso es «por 10 minutos» y
+                  «solo dentro de <code class="inline">src/</code>», para que autorizar no sea
+                  una decisión binaria y permanente.
+                </p>
+                <div class="road-tags">
+                  <span class="chip chip--wait">propuesto</span>
+                  <span class="chip">approvals</span>
+                  <span class="chip">permissions</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="road-card" data-reveal>
+              <div class="road-num">05</div>
+              <div>
+                <h3>Bridge en el arranque, no en un segundo comando</h3>
+                <p>
+                  <code class="inline">autostart</code> ya levanta el server al iniciar la PC.
+                  Falta que el bridge abra el handler y te deje la URL en el log (o en una
+                  notificación) sin tener que acordarte de correrlo.
+                </p>
+                <div class="road-tags">
+                  <span class="chip chip--wait">propuesto</span>
+                  <span class="chip">autostart</span>
+                  <span class="chip">bridge</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="road-card" data-reveal>
+              <div class="road-num">06</div>
+              <div>
+                <h3>Túneles con nombre y puerto automático</h3>
+                <p>
+                  El pool de puertos y la reconciliación ya existen. Lo que falta es que cada
+                  túnel tenga etiqueta (el proc que lo pidió), que el puerto del pool se elija
+                  solo y que se libere al reiniciar en vez de quedar reservado.
+                </p>
+                <div class="road-tags">
+                  <span class="chip chip--wait">propuesto</span>
+                  <span class="chip">preview</span>
+                  <span class="chip">tailscale</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="road-card" data-reveal>
+              <div class="road-num">07</div>
+              <div>
+                <h3>Costos por sesión, proyecto y modelo</h3>
+                <p>
+                  Los tokens de cada ronda ya se guardan. Falta el panel que los cruce con la
+                  tabla de precios del proveedor: cuánto costó el día, qué proyecto se lleva el
+                  presupuesto y un tope mensual que frene el agente.
+                </p>
+                <div class="road-tags">
+                  <span class="chip chip--wait">propuesto</span>
+                  <span class="chip">usage</span>
+                  <span class="chip">consola</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="road-card" data-reveal>
+              <div class="road-num">08</div>
+              <div>
+                <h3>Trabajos con reintentos e historial</h3>
+                <p>
+                  El scheduler corre el tick cada 30 s y ya reusa el run manager. El salto es una
+                  cola persistente: reintentos con backoff, historial de corridas y «correr de
+                  nuevo» con el mismo contexto.
+                </p>
+                <div class="road-tags">
+                  <span class="chip chip--wait">propuesto</span>
+                  <span class="chip">scheduler</span>
+                  <span class="chip">sqlite</span>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <div class="note" data-reveal>
+            <div>
+              <strong>Nada de esto está implementado hoy.</strong> Son propuestas: cada una dice
+              qué piezas ya existen en el core y qué falta. Ninguna cambia el contrato actual ni
+              abre la consola a Internet: el agente autónomo también corre dentro de tus
+              permisos, tu máquina y tu tailnet.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= CIFRAS ================= -->
+      <section class="section section--tight">
+        <div class="container">
+          <div class="stats">
+            <div class="stat" data-reveal>
+              <b data-count="6">6</b>
+              <span>Acciones del server</span>
+            </div>
+            <div class="stat" data-reveal data-delay="90">
+              <b data-count="443">443</b>
+              <span>Puerto del bridge</span>
+            </div>
+            <div class="stat" data-reveal data-delay="180">
+              <b data-count="8443">8443</b>
+              <span>Primer túnel de preview</span>
+            </div>
+            <div class="stat" data-reveal data-delay="270">
+              <b data-count="0">0</b>
+              <span>Dependencias de runtime</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= CTA ================= -->
+      <section class="section">
+        <div class="container">
+          <div class="cta-band" data-reveal="zoom">
+            <h2>Levantalo en tu máquina</h2>
+            <p>
+              Instalá el CLI, creá el usuario y abrí la consola. Si después querés trabajar desde
+              el sillón, el bridge está a un comando.
+            </p>
+            <div class="actions">
+              <a href="documentacion.html" class="btn btn-accent">Ver la guía</a>
+              <a href="caracteristicas.html" class="btn btn-ghost">Todas las características</a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-inner container">
+        <div class="footer-brand">
+          <div class="logo-mark"><img src="images/icons/logo.png" alt="" width="40" height="40" decoding="async"></div>
+          <div>
+            <strong>Tamnora Harness</strong>
+            <small>Harness local para IAs</small>
+          </div>
+        </div>
+
+        <nav class="footer-nav" aria-label="Navegación del pie">
+          <a href="index.html">Inicio</a>
+          <a href="servidor.html">Servidor</a>
+          <a href="caracteristicas.html">Características</a>
+          <a href="documentacion.html">Documentación</a>
+          <a href="contacto.html">Contacto</a>
+          <a href="dashboard.html">Consola</a>
+        </nav>
+
+        <p class="footer-copy">© <span class="js-year"></span> Tamnora Harness · Harness local para
+          IAs</p>
+      </div>
+    </footer>
+
+  </div>
+
+  <script src="js/main.js" defer></script>
+</body>
+
+</html>

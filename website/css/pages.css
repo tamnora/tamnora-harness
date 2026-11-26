@@ -1037,6 +1037,215 @@ table.runs tbody tr.row-new {
 }
 
 /* =============================================================
+   5) SERVIDOR Y BRIDGE
+   ============================================================= */
+
+/* ---------- Dos piezas (server / bridge) ---------- */
+.pieces {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.page-hero .actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 28px;
+}
+
+.piece-card {
+  position: relative;
+  overflow: hidden;
+  padding: 30px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--glass);
+  backdrop-filter: blur(14px);
+  box-shadow: var(--shadow-soft);
+  transition: transform .38s var(--ease), border-color .3s;
+}
+
+.piece-card:hover {
+  transform: translateY(-6px);
+  border-color: rgba(189, 84, 47, .3);
+}
+
+.piece-card .piece-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 500 9.5px "DM Mono", monospace;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--accent-dark);
+}
+
+.piece-card .piece-tag:before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.piece-card h3 {
+  font: 700 clamp(20px, 2.4vw, 26px) "Libre Baskerville", Georgia, serif;
+  letter-spacing: -.03em;
+  margin: 12px 0 10px;
+}
+
+.piece-card > p {
+  color: #55564e;
+  font-size: 14.5px;
+  line-height: 1.75;
+}
+
+.piece-card pre.code {
+  margin: 20px 0 0;
+  padding: 16px 18px;
+}
+
+.piece-card pre.code code {
+  font-size: 11.5px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+}
+
+/* ---------- Recetas ---------- */
+.recipes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.recipe {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: rgba(247, 242, 230, .68);
+  backdrop-filter: blur(12px);
+}
+
+.recipe h3 {
+  font: 700 16.5px "Libre Baskerville", Georgia, serif;
+  letter-spacing: -.02em;
+  margin-bottom: 6px;
+}
+
+.recipe > p {
+  font-size: 13px;
+  line-height: 1.65;
+  color: #5c5d54;
+  margin-bottom: 14px;
+}
+
+.recipe pre.code {
+  margin: 0;
+  padding: 15px 16px;
+}
+
+.recipe pre.code code {
+  font-size: 11.5px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+}
+
+/* ---------- Tabla de endpoints ---------- */
+table.endpoints td:first-child {
+  white-space: nowrap;
+}
+
+table.endpoints code {
+  font: 11.5px "DM Mono", monospace;
+  padding: 2px 6px;
+  background: rgba(43, 43, 37, .07);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--accent-dark);
+}
+
+/* ---------- Roadmap ("Lo que viene") ---------- */
+.roadmap {
+  display: grid;
+  gap: 16px;
+}
+
+.road-card {
+  display: grid;
+  grid-template-columns: 54px 1fr;
+  gap: 22px;
+  padding: 26px 28px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: rgba(247, 242, 230, .68);
+  backdrop-filter: blur(12px);
+  transition: transform .35s var(--ease), border-color .3s, box-shadow .35s var(--ease);
+}
+
+.road-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(189, 84, 47, .3);
+  box-shadow: var(--shadow-soft);
+}
+
+.road-card .road-num {
+  font: 500 12px "DM Mono", monospace;
+  color: var(--accent-dark);
+  padding-top: 3px;
+}
+
+.road-card h3 {
+  font: 700 19px "Libre Baskerville", Georgia, serif;
+  letter-spacing: -.02em;
+  margin-bottom: 8px;
+}
+
+.road-card p {
+  font-size: 13.8px;
+  line-height: 1.72;
+  color: #55564e;
+}
+
+.road-card .road-tags {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+
+.road-card.is-flagship {
+  border-color: rgba(189, 84, 47, .38);
+  background: linear-gradient(135deg, rgba(189, 84, 47, .1), rgba(247, 242, 230, .8) 55%);
+  box-shadow: var(--shadow-soft);
+}
+
+.road-card.is-flagship h3 {
+  font-size: clamp(21px, 2.4vw, 27px);
+}
+
+.road-card.is-flagship .road-num {
+  color: var(--accent);
+}
+
+.road-flow {
+  display: grid;
+  gap: 6px;
+  margin-top: 18px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: #1e1f1b;
+  color: #d9d6cc;
+  font: 12px/1.7 "DM Mono", monospace;
+  overflow-x: auto;
+}
+
+.road-flow span {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* =============================================================
    Responsive de páginas internas
    ============================================================= */
 @media (max-width: 1020px) {
@@ -1113,5 +1322,22 @@ table.runs tbody tr.row-new {
   .log-card,
   .table-card {
     padding: 20px 16px;
+  }
+
+  .road-card {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    padding: 22px 20px;
+  }
+
+  .road-card .road-num {
+    padding-top: 0;
+  }
+}
+
+@media (max-width: 1020px) {
+  .pieces,
+  .recipes {
+    grid-template-columns: 1fr;
   }
 }
