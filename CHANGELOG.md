@@ -5,6 +5,20 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Arreglos
+
+- fix(test): el test de la UI del objetivo (`objectiveUi.test.js`) era
+  **intermitente** y llegó a frenar un `npm publish`: esperaba tiempos fijos
+  (600 + 400 ms) a que la consola booteara. Ahora espera **condiciones** con tope:
+  que `loadModes()` haya cargado los modos y, como esa carga termina en paralelo
+  y puede volver a fijar el `<select>` con el valor de `settings`, el cambio a
+  Autónomo se reintenta hasta que el chip aparece. Un fallo real ahora se explica
+  solo: el mensaje dice si se agotó la espera y en qué modo quedó el `<select>`.
+  Verificado con 6 corridas en paralelo (6 Chromes y 6 servers a la vez) y con una
+  mutación a propósito en `renderModePill`, que el test sigue detectando.
+
 ## [0.29.0] - 2026-11-26
 
 

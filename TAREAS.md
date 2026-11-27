@@ -63,4 +63,10 @@
 
 - [x] `CHANGELOG.md` con la sección `[No publicado]` (agente por objetivo, consola, CLI, sitio y arreglos), lista para que `npm run release` la promueva.
 - [x] `pnpm lint` en verde y `pnpm test`: 621 tests, 618 pass, 0 fail, 3 skipped (los canary de red, que piden `TAMNORA_LIVE=1`).
-- [ ] Publicar: `npm run release -- minor` (lo corre el dueño: commitea, taggea, hace push y publica en npm).
+- [x] Publicar: `npm run release -- minor` → **v0.29.0 publicada** en npm con el tag `latest`, tag `v0.29.0` pusheado. El `prepublishOnly` falló una vez por el test intermitente del objetivo y publicó al reintentar.
+- [x] Arreglar ese test intermitente (`objectiveUi.test.js`): esperaba 600 + 400 ms fijos a que la consola booteara.
+  - Causa real: `loadModes()` llena el `<select id="mode">` y **después** hace otro fetch y vuelve a fijar el valor de `settings`, así que podía pisar el cambio a Autónomo (el test veía el `<select>` en `agent`).
+  - Ahora espera condiciones con tope y, como la carga del boot termina en paralelo, el cambio de modo se reintenta hasta que el chip aparece. El mensaje de fallo dice si se agotó la espera y en qué modo quedó el `<select>`.
+  - Verificado con **6 corridas en paralelo** (6 Chromes y 6 servers a la vez): antes fallaba 1 de 4, ahora 6 de 6 en verde. Y con una **mutación a propósito** en `renderModePill` el test sigue fallando, así que no quedó vacuo.
+  - `pnpm lint` en verde y suite completa en verde (621 tests, 618 pass, 0 fail, 3 skipped).
+- [x] Verificado en el registro npm: `latest` = **0.29.0**, con `gitHead bc69387` (el commit `chore(release): v0.29.0`) y el mismo shasum del publish. O sea que la release publicada sí es este árbol, y **no** incluye el arreglo del test (quedó sin commitear después).

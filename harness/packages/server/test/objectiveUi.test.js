@@ -13,8 +13,28 @@ const HAY_NAVEGADOR = Boolean(findBrowserPath());
 
 const GUION = `(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  // El boot de la consola es por HTTP, asi que se espera por condicion y no por un
+  // tiempo fijo: con la maquina cargada los tiempos fijos no alcanzan (asi fallaba
+  // de forma intermitente). loadModes() llena las opciones del <select id="mode">.
+  const waitFor = async (fn, ms = 10000, step = 50) => {
+    const fin = Date.now() + ms;
+    while (Date.now() < fin) {
+      try {
+        if (fn()) return true;
+      } catch (e) {
+        /* todavia no */
+      }
+      await wait(step);
+    }
+    return false;
+  };
   const out = {};
-  await wait(600);
+  // La carga inicial (auth + health + providers + modos) es lo que mas tarda con la
+  // maquina saturada: se le da un tope mucho mas alto que a las esperas de la UI.
+  out.llegoModos = await waitFor(
+    () => [...document.querySelectorAll('#mode option')].some((o) => o.value === 'autonomo'),
+    30000,
+  );
   const pill = document.getElementById('objective-pill');
   const menu = document.getElementById('mode-menu');
   const select = document.getElementById('mode');
@@ -22,16 +42,30 @@ const GUION = `(async () => {
   out.ocultoEnBuild = pill.hidden;
 
   // Cambiar a Autónomo por el mismo camino que el usuario (el <select>), que es
-  // lo que dispara setMode + renderModePill.
-  select.value = 'autonomo';
-  select.dispatchEvent(new Event('change'));
-  await wait(400);
+  // lo que dispara setMode + renderModePill. Se reintenta porque loadModes()
+  // termina en paralelo (despues de llenar las opciones hace otro fetch y vuelve a
+  // fijar el valor de settings), asi que puede pisar el cambio: es una carrera del
+  // arranque, no del control.
+  const ponerAutonomo = async (ms = 20000) => {
+    const fin = Date.now() + ms;
+    while (Date.now() < fin) {
+      if (select.value !== 'autonomo') {
+        select.value = 'autonomo';
+        select.dispatchEvent(new Event('change'));
+      }
+      await wait(100);
+      if (!pill.hidden) return true;
+    }
+    return false;
+  };
+  out.esperoChip = await ponerAutonomo();
   out.visibleEnAutonomo = !pill.hidden;
+  out.modoEnSelect = select.value;
   out.etiquetaInicial = document.getElementById('objective-pill-label').textContent;
   out.itemEnMenu = Boolean(menu && menu.querySelector('[data-kind="autonomo"]'));
 
   pill.click();
-  await wait(300);
+  await waitFor(() => document.querySelector('dialog.objective-modal')?.open);
   const dialog = document.querySelector('dialog.objective-modal');
   out.dialogoAbierto = Boolean(dialog && dialog.open);
   if (dialog) {
@@ -39,7 +73,8 @@ const GUION = `(async () => {
     const guardar = [...dialog.querySelectorAll('button')].find((b) => b.textContent.includes('guardar'));
     // Guardar vacío no debe cerrar el diálogo.
     guardar.click();
-    await wait(150);
+    // Verificacion negativa: hay que darle un plazo a que (no) pase algo.
+    await wait(400);
     out.sigueAbiertoTrasVacio = dialog.open;
 
     const goal = dialog.querySelector('.objective-form input[aria-label="objetivo"]');
@@ -51,7 +86,7 @@ const GUION = `(async () => {
     value.value = 'http://127.0.0.1:4517/api/health';
     goal.value = 'el server responde';
     guardar.click();
-    await wait(400);
+    await waitFor(() => !document.querySelector('dialog.objective-modal'));
     out.cerroAlGuardar = !document.querySelector('dialog.objective-modal');
     out.etiquetaTrasGuardar = document.getElementById('objective-pill-label').textContent;
     out.tooltip = pill.title;
@@ -62,7 +97,7 @@ const GUION = `(async () => {
 
   // Reabrir para medir el formulario (ya con datos).
   pill.click();
-  await wait(300);
+  await waitFor(() => document.querySelector('dialog.objective-modal'));
   const again = document.querySelector('dialog.objective-modal');
   if (again) {
     out.desbordeDialogo = Math.max(0, again.scrollWidth - again.clientWidth);
@@ -96,8 +131,13 @@ async function runScript(width) {
 test('el chip de objetivo aparece en Autónomo y el formulario guarda', { skip: HAY_NAVEGADOR ? false : 'sin navegador headless' }, async () => {
   const { resultado, errores } = await runScript(1280);
   assert.deepEqual(errores, [], 'la consola tiró errores al usar el objetivo');
+  assert.equal(resultado.llegoModos, true, 'el boot cargó los modos (loadModes) antes de tiempo');
   assert.equal(resultado.ocultoEnBuild, true, 'en Build sin objetivo el chip no molesta');
-  assert.equal(resultado.visibleEnAutonomo, true, 'en Autónomo el chip se muestra');
+  assert.equal(
+    resultado.visibleEnAutonomo,
+    true,
+    `en Autónomo el chip se muestra (espera agotada: ${!resultado.esperoChip}, modo en el <select>: "${resultado.modoEnSelect}")`,
+  );
   assert.equal(resultado.etiquetaInicial, 'sin objetivo');
   assert.equal(resultado.itemEnMenu, true, 'el modo Autónomo está en el menú del pill');
   assert.equal(resultado.dialogoAbierto, true, 'el chip abre el formulario');
