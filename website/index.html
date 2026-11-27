@@ -4,9 +4,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Tamnora Harness · Servidor local y acceso remoto privado</title>
+  <title>Tamnora Harness · Dejá que la IA haga el trabajo</title>
   <meta name="description"
-    content="Tamnora Harness es un harness local para IAs que corre como servicio: tamnora server levanta la consola web, la API y las tareas programadas en tu máquina, y tamnora bridge lo publica en tu red privada de Tailscale con una URL y un QR. Node puro, sin dependencias.">
+    content="Un agente de IA que corre en tu máquina, no en la nube: cada escritura o comando espera tu permiso, y desde el teléfono lo seguís con un QR por tu red privada. Node puro, sin dependencias ni cuentas.">
+  <meta property="og:title" content="Tamnora Harness · Dejá que la IA haga el trabajo">
+  <meta property="og:description"
+    content="Agente de IA local, con permisos antes de tocar tus archivos y acceso remoto privado por QR. Node puro, sin dependencias.">
+  <meta property="og:type" content="website">
   <link rel="icon" type="image/png" sizes="96x96" href="images/icons/icon-96x96.png">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/home.css">
@@ -44,20 +48,17 @@
       <!-- ================= HERO ================= -->
       <section class="hero" id="inicio">
         <div class="hero-col" data-parallax="5">
-          <div class="kicker">Servidor local · acceso remoto privado</div>
+          <div class="kicker">Node puro · sin dependencias · sin cuentas</div>
 
-          <h1>Tu harness,<br><span>como servicio</span></h1>
+          <h1>Dejá que la IA<br><span>haga el trabajo.</span></h1>
 
           <p class="hero-copy">
-            <strong>tamnora server</strong> levanta el motor en tu máquina: consola web, API,
-            canales y tareas programadas. <strong>tamnora bridge</strong> lo publica en tu red
-            privada de Tailscale con una URL y un QR. Sin dependencias, sin cuentas y sin abrir
-            nada a Internet.
+            Corre en tu máquina, no en la nube: cada escritura o comando espera tu permiso.
+            Y cuando salís, escaneás un QR y lo seguís desde el teléfono por tu red privada.
           </p>
 
           <div class="actions">
-            <a href="servidor.html" class="btn btn-primary">Servidor y bridge</a>
-            <a href="documentacion.html" class="btn btn-secondary">Empezar ahora</a>
+            <a href="#empezar" class="btn btn-primary">Instalar en 1 minuto</a>
           </div>
 
           <div class="features">
@@ -106,9 +107,175 @@
               <li>Login obligatorio para el acceso remoto</li>
             </ul>
 
-            <a href="servidor.html" class="btn btn-primary hero-card-cta">Ver todo lo del servidor</a>
+            <p class="hero-first">
+              Para el primer minuto no hace falta configurar nada más:
+              <code>tamnora run "resumí este repo y decime por dónde empezar"</code>
+              y el agente lee, propone y te pide permiso antes de tocar nada.
+            </p>
+
+            <a href="servidor.html" class="btn btn-ghost hero-card-cta">Ver todo lo del servidor</a>
           </div>
         </aside>
+      </section>
+
+      <!-- ================= HISTORIAS DE USO ================= -->
+      <section class="section">
+        <div class="container">
+          <div class="section-head center" data-reveal>
+            <span class="kicker">Para qué sirve</span>
+            <h2 class="section-title">Tres formas de usarlo <span>en un día normal</span></h2>
+          </div>
+
+          <div class="steps">
+            <article class="step" data-reveal data-delay="0">
+              <div class="step-num">01</div>
+              <h3>Dejalo trabajando mientras salís</h3>
+              <p>Pedile un refactor, cerrá la laptop y seguí desde el teléfono con
+                <code>tamnora bridge</code>. Cuando termina, revisás el resultado antes de aceptarlo.</p>
+            </article>
+
+            <article class="step" data-reveal data-delay="120">
+              <div class="step-num">02</div>
+              <h3>Un agente que no toca lo que no pediste</h3>
+              <p>Por defecto, cada escritura y cada comando pide tu aprobación; podés preaprobar
+                herramientas una a una. Con el <strong>alcance estricto</strong> el agente hace solo lo
+                que le pediste y pregunta antes de ir más allá.</p>
+            </article>
+
+            <article class="step" data-reveal data-delay="240">
+              <div class="step-num">03</div>
+              <h3>Tu proyecto y tu historial quedan en tu máquina</h3>
+              <p>Sesiones, memoria del proyecto y tareas programadas viven en tu casa local. No hay
+                backend de Tamnora que los guarde; solo sale a Internet lo que vos conectes
+                (el proveedor de modelos, o Telegram si lo activás).</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= DEMO: LA TUI TRABAJANDO ================= -->
+      <section class="section" id="verlo">
+        <div class="container">
+          <div class="section-head center" data-reveal>
+            <span class="kicker">Verlo trabajar</span>
+            <h2 class="section-title">Una tarea real, <span>con permiso en el medio</span></h2>
+            <p class="lead">
+              Los frames son la salida del renderer de la TUI, tal cual los dibuja en tu terminal.
+              El agente lee, propone el cambio, te pide permiso y recién ahí toca el archivo.
+            </p>
+          </div>
+
+          <div class="demo" data-reveal>
+            <pre class="demo-term" data-demo-term aria-label="Salida de la consola TUI"></pre>
+
+            <div class="demo-side">
+              <figure class="demo-shot">
+                <img src="images/demo/consola-web.png" width="1280" height="900" loading="lazy" decoding="async"
+                  alt="Consola web de Tamnora Harness: tarjetas de sesiones, turnos y tokens, gráfico de los últimos 14 días, tools más usadas, sesiones recientes y proyectos.">
+                <figcaption>La misma casa, desde la consola web en el navegador</figcaption>
+              </figure>
+
+              <div class="demo-phone">
+                <div class="demo-qr" data-demo-qr role="img" aria-label="QR de acceso remoto del bridge"></div>
+                <p>
+                  <b>Y el mismo agente en el teléfono</b>
+                  <code data-demo-url>https://tamnora-pc.tail9c2f.ts.net</code>
+                  Escaneás el QR de <code>tamnora bridge</code> y seguís desde la tablet o el celular, por tu
+                  red privada. No se abre nada a Internet.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <ol class="demo-steps" data-reveal>
+            <li data-demo-step>Le pedís un refactor</li>
+            <li data-demo-step>Lee el archivo y el test</li>
+            <li data-demo-step>Te pide permiso para editar</li>
+            <li data-demo-step>Aprobás y corre los tests</li>
+          </ol>
+
+          <div class="demo-bar">
+            <button type="button" class="btn btn-ghost" data-demo-play>volver a ver</button>
+            <span>Permiso <code>ask</code> antes de escribir: nada se toca sin tu <kbd>y</kbd>.</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= COMPARATIVA ================= -->
+      <section class="section section--tight" id="por-que">
+        <div class="container">
+          <div class="section-head center" data-reveal>
+            <span class="kicker">Por qué este y no otro</span>
+            <h2 class="section-title">Lo que cambia <span>respecto a las otras opciones</span></h2>
+            <p class="lead">
+              Si ya usás Claude Code, Aider o Cursor: esto no es un IDE ni un servicio en la nube,
+              es un harness local que vos controlás. Lo que sigue es verificable en el código.
+            </p>
+          </div>
+
+          <div class="compare-wrap" data-reveal>
+            <table class="compare">
+              <caption class="sr-only">Comparación de Tamnora Harness con un agente en la nube y un CLI típico</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Aspecto</th>
+                  <th scope="col">Tamnora Harness</th>
+                  <th scope="col">Agente en la nube</th>
+                  <th scope="col">CLI de agente típico</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Dónde corren las tools</td>
+                  <td class="yes">En tu máquina, confinadas al workspace</td>
+                  <td>En un contenedor del proveedor</td>
+                  <td class="yes">En tu máquina</td>
+                </tr>
+                <tr>
+                  <td>Permisos antes de escribir o ejecutar</td>
+                  <td class="yes">Sí: <code>allow</code> / <code>ask</code> / <code>deny</code> por tool, con piso de seguridad en <code>bash</code></td>
+                  <td>Los define el servicio</td>
+                  <td>Varía; normalmente todo o nada</td>
+                </tr>
+                <tr>
+                  <td>Dependencias de runtime</td>
+                  <td class="yes">0 (solo módulos de Node 22.5+)</td>
+                  <td>No aplica</td>
+                  <td class="no">Cientos de paquetes</td>
+                </tr>
+                <tr>
+                  <td>Modelo y proveedor</td>
+                  <td class="yes">14 integrados; cambiás sin tocar el flujo</td>
+                  <td class="no">El del servicio</td>
+                  <td>Uno o dos</td>
+                </tr>
+                <tr>
+                  <td>Usarlo desde el teléfono</td>
+                  <td class="yes">QR + Tailscale: red privada, nada público</td>
+                  <td class="yes">Sí, pero es su nube</td>
+                  <td class="no">No</td>
+                </tr>
+                <tr>
+                  <td>Dónde quedan sesiones e historial</td>
+                  <td class="yes">En tu casa local (SQLite)</td>
+                  <td class="no">En el proveedor</td>
+                  <td class="yes">Local</td>
+                </tr>
+                <tr>
+                  <td>Objetivo con criterios verificables</td>
+                  <td class="yes">Sí: corre, verifica y reintenta solo</td>
+                  <td class="no">No</td>
+                  <td class="no">No</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <p class="compare-note">
+            Lo que no tiene: no es un IDE, no trae autocompletado ni indexado semántico, y no hay
+            interfaz gráfica de escritorio. Si eso es lo que buscás, hay mejores opciones.
+          </p>
+        </div>
       </section>
 
       <!-- ================= CÓMO FUNCIONA ================= -->
@@ -190,9 +357,13 @@
               Sin cuentas de Tamnora ni backend propio: tus datos quedan en tu casa.
             </p>
             <div class="actions">
-              <a href="documentacion.html" class="btn btn-accent">Empezar con la guía</a>
-              <a href="caracteristicas.html" class="btn btn-ghost">Ver características</a>
+              <a href="#empezar" class="btn btn-accent">Instalar en 1 minuto</a>
+              <a href="documentacion.html" class="btn btn-ghost">Leer la guía</a>
             </div>
+            <p class="cta-proof">
+              Código abierto en <a href="https://github.com/tamnora/tamnora-harness" target="_blank" rel="noopener noreferrer">GitHub</a>.
+              Hecho por una sola persona, en Node puro.
+            </p>
           </div>
         </div>
       </section>
@@ -226,6 +397,7 @@
 
   <script src="js/main.js" defer></script>
   <script src="js/home.js" defer></script>
+  <script type="module" src="js/demo.js"></script>
 </body>
 
 </html>

@@ -5,6 +5,38 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [Unreleased]
+
+### Cambios
+
+- feat(consola): **vista resumen** (`⋮` → resumen) con los agregados reales de la
+  casa: sesiones y proyectos, turnos por día (un turno = un mensaje del usuario,
+  no una ronda del modelo), tokens, tools más usadas, sesiones recientes y el
+  desglose por carpeta. El gráfico alterna **turnos / tokens** (series diarias,
+  con cero en los días sin actividad) y el dato sale de `GET /api/summary?days=`
+- feat(sitio): la home **muestra el producto** — sección *Verlo trabajar* con los
+  frames reales de la TUI (pedido → lectura → **permiso** → aprobación), la
+  captura de la consola web y el **QR real** del bridge. Los frames los dibuja el
+  renderer del producto (`cli/src/tui/layout.js`) y el QR `qrTerminal`, no son un
+  mockup: los regenera un script cuando cambia la TUI
+- feat(sitio): **tabla comparativa honesta** (dónde corren las tools, permisos por
+  tool, 0 dependencias, 14 proveedores, acceso remoto privado, historial local,
+  objetivo verificable) más una nota con lo que el proyecto **no** tiene
+- feat(sitio): el hero pasa a una promesa concreta —*Dejá que la IA haga el
+  trabajo*— con subtítulo de 3 líneas, **un solo CTA** y el "primer minuto" en la
+  tarjeta de instalación. El titular entra en **2 líneas** en móvil (46 px) y en
+  escritorio (techo de 85 px: con más, "haga el trabajo." se partía en dos)
+- feat(sitio): `og:title`/`og:description` para que el enlace compartido muestre
+  el titular nuevo en vez del viejo
+
+### Arreglos
+
+- fix(consola): el aviso de **puerto liberado / puerto ocupado** en la pestaña
+  *procs* se escribía en el span del `cwd`, al lado de los botones: pisaba la ruta
+  del proyecto y un mensaje largo se cortaba ("puerto 8000 liberado …"). Ahora es
+  una **alerta** con estilo propio (verde al liberar, rojo al fallar) **arriba de
+  las cards**, se limpia al cambiar de proyecto y el `cwd` queda siempre visible
+
 ## [0.29.1] - 2026-11-27
 
 ### Arreglos
