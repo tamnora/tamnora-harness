@@ -7,6 +7,20 @@ function likePattern(query) {
   return `%${String(query).replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
 }
 
+/** Clave `YYYY-MM-DD` en hora local (la misma que devuelve `date(..., 'localtime')`). */
+function localDayKey(date) {
+  const pad = (value) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** Medianoche local de hoy menos `daysAgo` dias. */
+function startOfLocalDay(daysAgo = 0) {
+  const date = new Date();
+  date.setHours(0, 0, 0, 0);
+  date.setDate(date.getDate() - daysAgo);
+  return date;
+}
+
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS sessions (
   id TEXT PRIMARY KEY,
@@ -276,6 +290,89 @@ export class Store {
       )
       .all()
       .map((row) => ({ cwd: row.cwd, sessions: row.sessions, updatedAt: row.updated_at }));
+  }
+
+  /**
+   * Agregados de la casa para la vista Resumen de la consola.
+   *
+   * Un "turno" es un mensaje del usuario: las filas `assistant` cuentan una por
+   * ronda y por tool, asi que no sirven como medida de actividad. La serie de
+   * dias viene completa (con ceros) para que el grafico no saltee fechas.
+   */
+  summaryStats({ days = 14 } = {}) {
+    const span = Math.min(Math.max(Number(days) || 14, 1), 90);
+    const sessions = this.db
+      .prepare(`SELECT COUNT(*) AS total, COUNT(DISTINCT cwd) AS projects FROM sessions`)
+      .get();
+    const turns = this.db.prepare(`SELECT COUNT(*) AS total FROM messages WHERE role = 'user'`).get();
+    const tokens = this.db
+      .prepare(
+        `SELECT COALESCE(SUM(tokens_in), 0) AS input_tokens, COALESCE(SUM(tokens_out), 0) AS output_tokens
+         FROM messages`
+      )
+      .get();
+    const perDay = new Map(
+      this.db
+        .prepare(
+          `SELECT date(created_at / 1000, 'unixepoch', 'localtime') AS day, COUNT(*) AS turns
+           FROM messages WHERE role = 'user' AND created_at >= ?
+           GROUP BY day`
+        )
+        .all(startOfLocalDay(span - 1).getTime())
+        .map((row) => [row.day, row.turns])
+    );
+    // Consumo por dia: cada ronda reenvia el contexto, asi que `tokens_in` es lo
+    // facturable, no el tamano del contenido.
+    const tokensPerDay = new Map(
+      this.db
+        .prepare(
+          `SELECT date(created_at / 1000, 'unixepoch', 'localtime') AS day,
+                  COALESCE(SUM(tokens_in), 0) AS input_tokens,
+                  COALESCE(SUM(tokens_out), 0) AS output_tokens
+           FROM messages WHERE created_at >= ? GROUP BY day`
+        )
+        .all(startOfLocalDay(span - 1).getTime())
+        .map((row) => [row.day, row])
+    );
+    const series = [];
+    const tokenSeries = [];
+    for (let daysAgo = span - 1; daysAgo >= 0; daysAgo -= 1) {
+      const key = localDayKey(startOfLocalDay(daysAgo));
+      series.push({ date: key, turns: perDay.get(key) ?? 0 });
+      const day = tokensPerDay.get(key);
+      tokenSeries.push({ date: key, in: day?.input_tokens ?? 0, out: day?.output_tokens ?? 0 });
+    }
+    const turnsByCwd = new Map(
+      this.db
+        .prepare(
+          `SELECT s.cwd AS cwd, COUNT(*) AS turns
+           FROM messages m JOIN sessions s ON s.id = m.session_id
+           WHERE m.role = 'user' GROUP BY s.cwd`
+        )
+        .all()
+        .map((row) => [row.cwd ?? '', row.turns])
+    );
+    const projects = this.listProjects().map((project) => ({
+      cwd: project.cwd,
+      sessions: project.sessions,
+      updatedAt: project.updatedAt,
+      turns: turnsByCwd.get(project.cwd ?? '') ?? 0,
+    }));
+    const topTools = this.db
+      .prepare(
+        `SELECT name, COUNT(*) AS count
+         FROM messages WHERE role = 'tool' AND name IS NOT NULL AND name <> ''
+         GROUP BY name ORDER BY count DESC, name ASC LIMIT ?`
+      )
+      .all(6)
+      .map((row) => ({ name: row.name, count: row.count }));
+    return {
+      sessions: { total: sessions.total, projects: sessions.projects },
+      turns: { total: turns.total, today: series[span - 1]?.turns ?? 0, days: series },
+      tokens: { in: tokens.input_tokens, out: tokens.output_tokens, days: tokenSeries },
+      topTools,
+      projects,
+    };
   }
 
   // --- Messages -----------------------------------------------------------

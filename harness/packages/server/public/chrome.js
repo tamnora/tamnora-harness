@@ -12,6 +12,7 @@ import {
 import { basename, chatInput, scheduleScrollNav, sendMessage } from './chat.js';
 import { $, api, clear, el, state, storage } from './core.js';
 import { refreshExplorerMode } from './explorer.js';
+import { refreshSummary } from './summary.js';
 import { objectiveLabel, showObjectiveDialog } from './objective.js';
 import { capabilityTags, pickVisible } from './modelsQuery.js';
 import { activateSession, registerSession } from './sessions.js';
@@ -48,7 +49,7 @@ export const moreMenu = $('#more-menu');
 export const topbarSection = $('#topbar-section');
 export const backChat = $('#back-chat');
 
-export const TAB_LABELS = { chat: 'chat', providers: 'proveedores', ajustes: 'ajustes' };
+export const TAB_LABELS = { chat: 'chat', resumen: 'resumen', providers: 'proveedores', ajustes: 'ajustes' };
 
 export function hideMoreMenu() {
   if (moreMenu.hidden) return;
@@ -67,6 +68,7 @@ export function activateTab(name) {
   moreTab.classList.toggle('active', name !== 'chat');
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
   hideMoreMenu();
+  if (name === 'resumen') refreshSummary();
   if (name === 'providers') refreshProviders();
   if (name === 'ajustes') { setAjustesLevel('list'); refreshMcp(); refreshMcpCatalog(); refreshSkills(); refreshSkillCatalog(); refreshAgents(); refreshMemory(); refreshSchedules(); refreshChannels(); refreshLimits(); refreshVoz(); refreshTranscribe(); refreshProfile(); }
 }

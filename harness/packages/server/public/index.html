@@ -44,6 +44,7 @@
           </button>
           <div id="more-menu" class="menu-pop" role="menu" hidden>
             <button type="button" class="active" data-tab="chat" role="menuitem">chat</button>
+            <button type="button" data-tab="resumen" role="menuitem">resumen</button>
             <button type="button" data-tab="providers" role="menuitem">proveedores</button>
             <button type="button" data-tab="ajustes" role="menuitem">ajustes</button>
           </div>
@@ -456,6 +457,69 @@
             </div>
           </form>
         </dialog>
+      </section>
+
+      <section id="view-resumen" class="view">
+        <div class="panel resumen-panel">
+          <div class="resumen-top">
+            <div class="resumen-title">
+              <span class="resumen-kicker">Consola web</span>
+              <h2>Resumen de la casa</h2>
+              <p class="summary" id="summary-when">datos reales · —</p>
+            </div>
+            <button id="summary-refresh" class="btn" type="button">actualizar</button>
+          </div>
+
+          <div id="summary-cards" class="resumen-cards" role="status" aria-live="polite"></div>
+
+          <div class="card resumen-chart-card">
+            <div class="resumen-card-head">
+              <div>
+                <h3>Turnos y consumo · últimos 14 días</h3>
+                <p class="summary" id="summary-chart-note">mensajes del usuario por día · pasá el cursor por el gráfico</p>
+              </div>
+              <div class="resumen-toggle" role="group" aria-label="serie del gráfico">
+                <button type="button" id="summary-mode-turns" class="is-active" aria-pressed="true">turnos</button>
+                <button type="button" id="summary-mode-tokens" aria-pressed="false">tokens</button>
+              </div>
+            </div>
+            <div id="summary-chart" class="resumen-chart"></div>
+            <div id="summary-tip" class="resumen-tip" hidden></div>
+          </div>
+
+          <div class="resumen-cols">
+            <div class="card">
+              <div class="resumen-card-head">
+                <h3>Tools más usadas</h3>
+                <span class="summary">llamadas registradas</span>
+              </div>
+              <div id="summary-tools" class="resumen-bars"></div>
+            </div>
+            <div class="card">
+              <div class="resumen-card-head">
+                <h3>Contexto por sesión</h3>
+                <span class="summary">tokens de entrada</span>
+              </div>
+              <div id="summary-context" class="resumen-bars"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="resumen-card-head">
+              <h3>Sesiones recientes</h3>
+              <span class="summary">últimas 6</span>
+            </div>
+            <div id="summary-sessions" class="resumen-projects"></div>
+          </div>
+
+          <div class="card">
+            <div class="resumen-card-head">
+              <h3>Proyectos</h3>
+              <span class="summary">sesiones, turnos y última actividad</span>
+            </div>
+            <div id="summary-projects" class="resumen-projects"></div>
+          </div>
+        </div>
       </section>
 
       <section id="view-providers" class="view">

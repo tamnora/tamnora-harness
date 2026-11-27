@@ -132,6 +132,7 @@ import {
 import { setMarkdown } from './markdown.js';
 import { wireModelPicker } from './models.js';
 import { restoreTabs, startNewSession } from './sessions.js';
+import { wireSummary } from './summary.js';
 import {
   addPerfilFieldRow,
   agentForm,
@@ -577,6 +578,7 @@ providerModal.addEventListener('click', (event) => {
 });
 
 wireAjustesNav();
+wireSummary();
 
 $('#limits-save')?.addEventListener('click', async () => {
   const body = {

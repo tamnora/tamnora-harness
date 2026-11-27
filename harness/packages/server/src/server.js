@@ -62,6 +62,7 @@ import { registerPreview } from './routes/preview.js';
 import { registerChat } from './routes/chat.js';
 import { registerEvents } from './routes/events.js';
 import { registerState } from './routes/state.js';
+import { registerSummary } from './routes/summary.js';
 import { registerPresence } from './routes/presence.js';
 import { registerSchedules } from './routes/schedules.js';
 import { createScheduler } from './lib/scheduler.js';
@@ -413,6 +414,7 @@ export async function createTamnoraServer({
   registerChat(route, ctx);
   registerEvents(route, ctx);
   registerState(route, ctx);
+  registerSummary(route, ctx);
   registerPresence(route, ctx);
   registerSchedules(route, ctx);
 

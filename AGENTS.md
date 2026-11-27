@@ -374,6 +374,7 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
 | `GET /api/sessions/:id/stream?from=` | **SSE** de reconexion: reproduce el run log y sigue en vivo (`resumed`, `idle`) |
 | `GET /api/state` | **la verdad**: snapshot chico con `running`/`awaiting` de cada sesion + permisos pendientes (sin mensajes) |
 | `GET /api/events` | **SSE** global (uno por pestana), solo atajo de latencia: `snapshot`, `run_start`, `run_end`, `permission`, `permission_resolved` |
+| `GET /api/summary?days=` | vista **resumen** de la consola: sesiones (y proyectos), turnos por dia (un turno = un mensaje del usuario) con el delta de ayer, tokens, tools mas usadas, sesiones recientes (con su estado y tokens) y tools/proveedores del modo activo |
 | `GET /api/permissions`, `POST /api/permissions/:askId` | permisos pendientes (`?sessionId=`) y resolverlos |
 | `GET /api/sessions/:id/agents` | subagentes del turno (estado + resumen) |
 | `GET /api/sessions/:id/tool-result?callId=` | resultado completo de un tool-call persistido |
