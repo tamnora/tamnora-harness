@@ -686,6 +686,33 @@ export async function openRemoteTunnel(port) {
 export const procsListEl = $('#procs-list');
 export const procsChipsEl = $('#procs-chips');
 export const procsCwdEl = $('#procs-cwd');
+export const procsAlertEl = $('#procs-alert');
+
+const ALERT_ICONS = { ok: '✓', err: '✕', warn: '⚠', info: 'i' };
+
+/**
+ * Aviso del panel de procesos (puerto liberado u ocupado, errores al arrancar).
+ *
+ * Vive arriba de las cards y no en el span del cwd: ahi pisaba la ruta del
+ * proyecto y, al competir con los botones en la misma fila, un mensaje largo se
+ * cortaba ("puerto 8000 liberado …").
+ */
+export function setProcsAlert(kind, text) {
+  if (!procsAlertEl) return;
+  procsAlertEl.className = `procs-alert ${kind || 'info'}`;
+  clear(procsAlertEl);
+  procsAlertEl.append(
+    el('span', 'procs-alert-icon', ALERT_ICONS[kind] || ALERT_ICONS.info),
+    el('span', 'procs-alert-text', text)
+  );
+  procsAlertEl.hidden = false;
+}
+
+export function clearProcsAlert() {
+  if (!procsAlertEl) return;
+  procsAlertEl.hidden = true;
+  clear(procsAlertEl);
+}
 
 /** Texto del estado: el color es la señal, pero el texto dice qué pasa. */
 export const PROC_STATE_LABELS = {
@@ -720,9 +747,16 @@ function scheduleStateRefresh(procs) {
   }, 1200);
 }
 
+let lastProcsCwd = null;
+
 export async function loadProcChips() {
   clear(procsChipsEl);
   const cwd = state.cwd || '';
+  // Al cambiar de proyecto el aviso anterior ya no aplica.
+  if (cwd !== lastProcsCwd) {
+    lastProcsCwd = cwd;
+    clearProcsAlert();
+  }
   procsCwdEl.textContent = cwd ? `cwd: ${cwd}` : 'sin carpeta';
   const data = await api(`/api/procs/detect?cwd=${encodeURIComponent(cwd)}`).catch(() => null);
   if (!data) return;
@@ -815,11 +849,10 @@ export async function startProc(chip) {
     body: { cwd: chip.cwd || state.cwd, command: chip.command, args: chip.args, port: chip.port },
   }).catch((e) => ({ error: e.message }));
   if (data?.error) {
-    procsCwdEl.classList.add('err');
-    procsCwdEl.textContent = `error: ${data.error}`;
+    setProcsAlert('err', data.error);
     return;
   }
-  procsCwdEl.classList.remove('err');
+  clearProcsAlert();
   await refreshProcs();
 }
 
@@ -829,8 +862,7 @@ export async function stopProc(id) {
   if (procsLogsProc?.id === id) closeProcLogs();
   // El server libera el puerto declarado: si mato el proceso que lo tenia, se ve.
   if (data?.port && data.freed?.length) {
-    procsCwdEl.classList.remove('err');
-    procsCwdEl.textContent = `puerto ${data.port} liberado (PID ${data.freed.join(', ')})`;
+    setProcsAlert('ok', `puerto ${data.port} liberado (PID ${data.freed.join(', ')})`);
   }
 }
 
@@ -838,8 +870,7 @@ export async function stopProc(id) {
 export async function removeProc(id) {
   const data = await api(`/api/procs/${id}`, { method: 'DELETE' }).catch((error) => ({ error: error.message }));
   if (data?.error) {
-    procsCwdEl.classList.add('err');
-    procsCwdEl.textContent = `error: ${data.error}`;
+    setProcsAlert('err', data.error);
     return;
   }
   await refreshProcs();

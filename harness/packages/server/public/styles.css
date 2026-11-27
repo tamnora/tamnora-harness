@@ -1928,6 +1928,25 @@ pre.code code { background: none; border: 0; padding: 0; font-size: 0.92em; }
 .xp-bar input { flex: 1; min-width: 0; }
 .xp-bar .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 8px; }
+
+/* Aviso del panel procs: puerto liberado/ocupado y errores al arrancar.
+   Va arriba de las cards, con el mismo lenguaje que las alertas de permisos. */
+.procs-alert {
+  display: flex; align-items: flex-start; gap: 8px;
+  margin: 0 12px 8px; padding: 8px 11px;
+  border: 1px solid var(--border); border-left: 3px solid var(--muted);
+  border-radius: 9px; background: var(--muted-soft);
+  color: var(--text); font-size: 12.5px; line-height: 1.45;
+}
+.procs-alert[hidden] { display: none; }
+.procs-alert-icon { flex: 0 0 auto; font-weight: 700; color: var(--muted); line-height: 1.45; }
+.procs-alert-text { min-width: 0; word-break: break-word; }
+.procs-alert.ok { border-color: var(--ok); border-left-color: var(--ok); background: color-mix(in srgb, var(--ok) 9%, transparent); }
+.procs-alert.ok .procs-alert-icon { color: var(--ok); }
+.procs-alert.warn { border-color: var(--warn); border-left-color: var(--warn); background: color-mix(in srgb, var(--warn) 9%, transparent); }
+.procs-alert.warn .procs-alert-icon { color: var(--warn); }
+.procs-alert.err { border-color: var(--danger); border-left-color: var(--danger); background: color-mix(in srgb, var(--danger) 9%, transparent); }
+.procs-alert.err .procs-alert-icon { color: var(--danger); }
 .xchip { border: 1px solid var(--border); background: var(--panel); color: var(--text); border-radius: 999px; padding: 4px 10px; font: 500 11px var(--mono); cursor: pointer; }
 .xchip:hover { border-color: var(--accent); color: var(--accent); }
 .preview-tools { display: flex; align-items: center; gap: 6px; padding: 0 12px 8px; }

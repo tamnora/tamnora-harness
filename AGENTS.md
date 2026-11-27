@@ -761,7 +761,9 @@ Diseño y fases en `docs/agente-por-objetivo.md`.
   `port` declarado (`killPort`), porque un dev server con watcher
   (`npm start` → nodemon/`tsx watch`) lanza el hijo real con `detached` y ese
   nieto no cuelga del árbol del padre: sobrevivía a "detener" y el puerto seguía
-  tomado. La respuesta trae `port`/`freed` y la consola avisa "puerto N liberado".
+  tomado. La respuesta trae `port`/`freed` y la consola lo muestra como **alerta**
+  (`procs-alert`, verde) arriba de las cards, no en el span del `cwd`. Lo mismo
+  vale para el **puerto ocupado** al arrancar (el `409` se ve como alerta roja).
   `close()` (al apagar el server) **no** toca puertos: sólo mata los hijos.
 - **No se arranca dos veces lo mismo**: `start()` rechaza un proceso si ya hay uno
   corriendo en ese puerto, o si comando+args+carpeta son idénticos. La ruta
