@@ -10,6 +10,8 @@ import {
   envValue,
 } from '../lib/core.js';
 import { readJson, sendJson, sendError } from '../lib/http.js';
+import { resolveExistingDir } from '../lib/workspace.js';
+import { runAutoskill, summarizeOutput } from '../lib/autoskill.js';
 import {
   SKILL_ID_PATTERN,
   allSkills,
@@ -55,6 +57,32 @@ export function registerSkills(route, ctx) {
   route('GET', '/api/skills', ({ res, query }) => {
     const cwd = query.get('cwd') || ctx.cwd;
     sendJson(res, 200, { skills: skillsView(ctx, cwd) });
+  });
+
+  // autoskills.sh: no es una API, es un CLI de npm. Se corre en la carpeta de la
+  // sesion y se devuelve su salida. Sin `yes` va con `--dry-run`, asi el primer
+  // paso siempre muestra que instalaria antes de escribir nada.
+  route('POST', '/api/autoskill', async ({ req, res, query }) => {
+    const body = await readJson(req).catch(() => ({}));
+    const cwd = query.get('cwd') || body.cwd || ctx.cwd;
+    let root;
+    try {
+      root = resolveExistingDir(cwd);
+    } catch (error) {
+      return sendError(res, 400, error.message);
+    }
+    const yes = body.yes === true;
+    const result = runAutoskill({ cwd: root, dryRun: !yes, yes });
+    if (!result.ok) {
+      return sendJson(res, 502, { error: result.error, output: summarizeOutput(result.salida) });
+    }
+    const skills = skillsView(ctx, root);
+    sendJson(res, 200, {
+      dryRun: !yes,
+      installed: skills.length,
+      output: summarizeOutput(result.salida),
+      skills,
+    });
   });
 
   route('GET', '/api/skills/catalog', ({ res }) => {

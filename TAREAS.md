@@ -58,25 +58,24 @@
 
 ## Ideas a evaluar (anotadas 2026-12-07)
 
-- [ ] **Llamar subagentes desde el chat por nombre** (`@luke`).
-  - Hoy se delegan sólo con la tool `task({ agent: "<id>", prompt })`; el modelo decide. La idea es que un `@luke ...` en el mensaje del usuario fuerce la delegación a ese subagente.
-  - Punto de entrada: el parseo del mensaje en `routes/chat.js` (y el equivalente en `telegram/run.js`), o una mención resuelta antes de armar los mensajes. Los ids válidos están en el registro de subagentes (`core/src/agents/`), filtrado por `disabledAgents`.
-  - Ojo: `clampMode` en `server/src/lib/tasks.js` no deja que un subagente amplíe el modo del padre; una mención explícita no debe saltear esa regla.
-  - Falta definir si `@id` reemplaza el turno (sólo ese subagente responde) o si sólo agrega una instrucción al agente principal.
+- [x] **Llamar subagentes desde el chat por nombre** (`@luke`). **Hecho**: `lib/mentions.js`
+  resuelve la mención antes de abrir el SSE (si el id no existe responde 400 con los
+  habilitados, en vez de que lo tome el agente principal en silencio) y agrega una
+  directiva de sistema para delegar con `task`.
 
-- [ ] **Comando `/autoskill`** para instalar/consultar skills desde <https://autoskills.sh/>.
-  - Ya existe `search_skills` / `install_skill` (busca en GitHub: `skills.sh` no es scrapeable porque pide OIDC) y el import por `ref`/URL en `skills/remote.js`.
-  - Revisar si autoskills.sh expone API o sólo HTML; si es HTML, evaluar si se puede resolver igual que GitHub o si conviene pedirle al usuario el `owner/repo`.
-  - El comando vive en `public/commands.js` (consola) y en `telegram/commands.js`; la instalación tiene que seguir pidiendo permiso (`ask`).
+- [x] **Comando `/autoskill`** para <https://autoskills.sh/>. **Hecho**: es un CLI de npm
+  (`npx autoskills`), no una API, así que no se reimplementó: `POST /api/autoskill`
+  corre el oficial en la carpeta de la sesión, en seco (`--dry-run`) por default, y el
+  comando de la consola pide confirmación antes de instalar.
 
-- [ ] **Iniciar con Windows** (arranque automático).
-  - Verificar primero si `tamnora autostart install|remove` ya lo cubre en Windows (acceso directo + VBS en `cli/src/commands/autostart.js`). Si ya está, lo que falta es documentarlo y probarlo en una sesión real de Windows, no reimplementarlo.
-  - A definir: si arranca la consola sola o sólo el daemon, y cómo se comporta con la sesión bloqueada.
+- [x] **Iniciar con Windows** (arranque automático). **Ya existía** (`tamnora autostart
+  install`: `.vbs` + acceso directo en Startup). Lo que faltaba era poder verlo: se
+  agregó `tamnora autostart status`.
 
-- [ ] **`tamnora uninstall`**.
-  - No existe: hay `update` y `autostart remove`, pero nada que desarme la instalación.
-  - Alcance a definir: quitar el arranque automático, detener el daemon (`killPid` en `cli/src/lib/daemon.js`), borrar la casa (`TAMNORA_HOME` con `app.json`, `tamnora.db`, `logs/`, `checkpoints/`) y opcionalmente `npm uninstall -g`.
-  - Decisión de producto: la casa tiene el historial y las API keys, así que el default debería ser **no** borrarla y pedir confirmación explícita (mismo criterio que `showConfirm`).
+- [x] **`tamnora uninstall`**. **Hecho**: detiene el server y quita el arranque
+  automático; **no** borra la casa salvo `--purge` (tiene historial y API keys) y **no**
+  corre `npm uninstall -g` por su cuenta: indica el comando. Sin `--yes` sólo muestra
+  qué haría.
 
 ## Limpieza
 

@@ -11,6 +11,7 @@ import { autostartCommand } from './commands/autostart.js';
 import { doctorCommand } from './commands/doctor.js';
 import { configCommand } from './commands/config.js';
 import { dbCommand } from './commands/db.js';
+import { uninstallCommand } from './commands/uninstall.js';
 import { ensureUtf8Console } from './lib/util.js';
 import { readPackageVersion } from './lib/core.js';
 import { color } from './ui/color.js';
@@ -29,6 +30,7 @@ const COMMANDS = {
   doctor: doctorCommand,
   config: configCommand,
   db: dbCommand,
+  uninstall: uninstallCommand,
 };
 
 function readVersion() {

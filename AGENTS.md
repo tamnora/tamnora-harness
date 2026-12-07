@@ -364,6 +364,7 @@ pnpm tamnora db                 # base de la casa: tamano, ocupacion y sesiones 
 | `GET/POST /api/schedules`, `PUT/DELETE /api/schedules/:id`, `POST /api/schedules/:id/toggle`, `POST /api/schedules/:id/run` | tareas programadas (CRUD + on/off + correr ahora) |
 | `GET/PUT /api/memory`, `GET/PUT/DELETE /api/memory/:name` | memoria durable del proyecto (índice + un tema por archivo) |
 | `GET/POST /api/skills`, `GET/PUT/DELETE /api/skills/:id`, `POST /api/skills/:id/toggle`, `POST /api/skills/import` | skills (CRUD, on/off, importar por ref/URL de skills.sh; `?cwd=` acota al proyecto) |
+| `POST /api/autoskill` | corre el CLI oficial `npx autoskills` en la carpeta de la sesión: sin `yes` va con `--dry-run` y devuelve lo que instalaría (`?cwd=` acota) |
 | `GET /api/agents`, `GET/PUT/DELETE /api/agents/:id`, `POST /api/agents/:id/toggle` | subagentes (CRUD, on/off; `AGENT.md` en la casa o en `.tamnora/agents`; `?cwd=` acota al proyecto) |
 | `GET /api/mcp`, `PUT/DELETE /api/mcp/servers/:id`, `POST /api/mcp/reload` | servidores MCP guardados (editar/borrar y recargar; `?cwd=` acota a los que aplican a esa carpeta) |
 | `GET /api/hooks`, `GET /api/plugins`, `POST /api/hooks/reload`, `POST /api/plugins/reload` | hooks y plugins locales cargados (solo lectura) y recarga en caliente |
@@ -1186,6 +1187,10 @@ y `<cwd>/.tamnora/skills/`; las habilitadas se inyectan al system prompt (índic
   `owner/repo/<slug>`.
 - **Agente**: `search_skills`/`list_skills`/`skill` son read-only; `install_skill`
   (contenido, URL o `ref`) escribe en la casa y pide permiso (`ask`).
+- **`/autoskill`** (<https://autoskills.sh/>): es un **CLI de npm** (`npx autoskills`),
+  no una API, asi que no se reimplementa: `POST /api/autoskill` corre el oficial en la
+  carpeta de la sesion y devuelve su salida. Sin `yes` va con `--dry-run` (muestra que
+  instalaria); el comando de la consola pide confirmacion antes de escribir.
 
 ## Subagentes
 
@@ -1209,6 +1214,12 @@ skills: code-review, tests   # ausente/null = todas; [] = ninguna
 Instrucciones del subagente...
 ```
 
+- **Mencion explicita en el chat** (`@luke`): `server/src/lib/mentions.js` resuelve la
+  mencion **antes de abrir el SSE** (una vez abierto ya no se puede responder 400) y
+  agrega una directiva de sistema para que el turno delegue con `task` en ese
+  subagente. Un id que no existe responde 400 con los habilitados: antes lo tomaba el
+  agente principal en silencio. Se usa el **id** (no el `name` del frontmatter, que
+  puede tener espacios) y un email (`luke@ejemplo.com`) no es mencion.
 - Se listan en el system prompt del agente principal (`buildAgentsIndex`) y se
   delegan con `task({ agent: "<id>", prompt })`; sin `agent` se crea uno ad hoc
   de solo lectura. `task` expone `agent` como enum solo con los habilitados.
@@ -1301,8 +1312,13 @@ Instrucciones del subagente...
   ultima version. **Detiene el server gestionado antes de instalar** (Windows
   bloquea los archivos) y lo reinicia; avisa si `npm root -g` no coincide con la
   copia en uso (drift entre instalaciones).
-- `tamnora autostart install|remove`: arranque automatico del server (Acceso
-  directo+VBS en Windows, LaunchAgent en macOS, systemd user en Linux).
+- `tamnora autostart install|remove|status`: arranque automatico del server
+  (acceso directo + `.vbs` en Windows, LaunchAgent en macOS, systemd user en Linux).
+  `status` dice si esta instalado y donde.
+- `tamnora uninstall [--yes] [--purge] [--keep-server]`: deshace lo instalado.
+  Detiene el server y quita el arranque automatico; **no** borra la casa (tiene el
+  historial y las API keys) salvo `--purge`, y **no** corre `npm uninstall -g` por su
+  cuenta: imprime el comando. Sin `--yes` solo muestra que haria.
 - Release (solo el dueno): `npm run release -- <patch|minor|major|prerelease|X.Y.Z>`
   (`scripts/release.mjs`). Actualiza `package.json` + `CHANGELOG.md`, commitea
   `chore(release): vX.Y.Z`, taggea, hace push y publica en npm. `--dry-run`,

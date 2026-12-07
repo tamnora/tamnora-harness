@@ -12,7 +12,8 @@ import { openSse, readJson, sendJson, sendError } from '../lib/http.js';
 import { workspaceForRequest, resolveExistingDir, localOk } from '../lib/workspace.js';
 import { createSubagentTool } from '../lib/tasks.js';
 import { generateImage } from '../lib/imagegen.js';
-import { enabledAgents } from '../lib/agents.js';
+import { enabledAgents, findAgent } from '../lib/agents.js';
+import { mentionDirective, resolveMention } from '../lib/mentions.js';
 import {
   combineToolset,
   combineLifecycle,
@@ -216,6 +217,22 @@ export function registerChat(route, ctx) {
       await ctx.runs.waitForIdle(sessionId);
     }
 
+    // Mencion explicita `@subagente`: se valida ANTES de abrir el SSE, porque una
+    // vez abierto el stream ya no se puede responder 400. Si el id no existe se
+    // avisa: el usuario espera que ese subagente corra, y si no, lo tomaria el
+    // agente principal sin que se entere.
+    const mencion = resolveMention(input, (id) => Boolean(findAgent(ctx, id, sessionCwd)));
+    if (mencion?.desconocido) {
+      const disponibles = enabledAgents(ctx, sessionCwd).map((agent) => `@${agent.id}`);
+      return sendError(
+        res,
+        400,
+        disponibles.length
+          ? `No hay un subagente "${mencion.desconocido}". Habilitados: ${disponibles.join(', ')}.`
+          : `No hay un subagente "${mencion.desconocido}" (no hay subagentes habilitados).`
+      );
+    }
+
     const sse = openSse(req, res);
     ctx.runs.start(sessionId);
     const unsubscribe = ctx.runs.subscribe(sessionId, (event) => sse.event(event.type, event.data, event.id));
@@ -327,6 +344,10 @@ export function registerChat(route, ctx) {
 
     const userMessage = buildUserMessage(input, images, 'console');
 
+    // Con mencion, el turno arranca con la orden explicita de delegar: va como
+    // system para que no ensucie el historial (que se persiste tal cual).
+    const mencionExtra = mencion?.agent ? [{ role: 'system', content: mentionDirective(mencion.agent, mencion.prompt) }] : [];
+
     let sessionRecord = ctx.store.getSession(sessionId);
     const contextTokens = Number(body.contextTokens) || ctx.config.contextTokens || 0;
     // Auto-compactación: si el historial vigente ya no entra en el contexto,
@@ -381,7 +402,9 @@ export function registerChat(route, ctx) {
           provider,
           config,
           model,
-          messages: extra.length ? [...messages, ...extra] : messages,
+          // El bloque de la mencion va siempre (si hay) y el del objetivo por
+          // intento: los dos son system, no van al historial.
+          messages: [...messages, ...mencionExtra, ...extra],
           tools: definitions,
           execute,
           toolContext: { cwd: sessionCwd, sessionId },

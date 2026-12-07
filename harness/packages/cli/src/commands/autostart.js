@@ -10,7 +10,7 @@ const ICON_PATH = fileURLToPath(new URL('../../../server/public/icons/tamnora.ic
 
 const OPTIONS = { home: { type: 'string' }, help: { type: 'boolean', short: 'h' } };
 
-function autostartPath() {
+export function autostartPath() {
   if (process.platform === 'win32') {
     const appData = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
     return path.join(appData, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup', 'Tamnora.lnk');
@@ -37,8 +37,22 @@ export async function autostartCommand(argv) {
   }
   if (values.home) setHome(values.home);
   const action = String(positionals[0] || '').toLowerCase();
+  if (action === 'status' || action === 'show') {
+    const target = autostartPath();
+    const instalado = existsSync(target);
+    console.log(`autostart (${process.platform}): ${instalado ? 'instalado' : 'no instalado'}`);
+    if (instalado) {
+      console.log(`  entrada: ${target}`);
+      const vbs = path.join(homeDir(), 'autostart.vbs');
+      if (existsSync(vbs)) console.log(`  lanzador: ${vbs}`);
+      console.log(`  casa: ${homeDir()}`);
+    } else {
+      console.log('  activalo con: tamnora autostart install');
+    }
+    return 0;
+  }
   if (action !== 'install' && action !== 'remove') {
-    console.error('Uso: tamnora autostart install|remove [--home <path>]');
+    console.error('Uso: tamnora autostart install|remove|status [--home <path>]');
     return 1;
   }
 

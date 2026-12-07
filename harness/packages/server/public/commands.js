@@ -49,6 +49,7 @@ export const PALETTE_COMMANDS = [
   { id: 'theme', label: 'Cambiar tema', run: () => cycleTheme() },
   { id: 'serverreload', label: 'Reiniciar el servidor', hint: '/serverreload', run: () => runSlash('serverreload') },
   { id: 'bridgereload', label: 'Abrir el puente remoto', hint: '/bridgereload', run: () => runSlash('bridgereload') },
+  { id: 'autoskill', label: 'Instalar skills del stack (autoskills)', hint: '/autoskill', run: () => runSlash('autoskill') },
 ];
 
 export const palette = {
@@ -260,6 +261,28 @@ export async function runCommand(name, arg) {
       await api(`/api/sessions/${state.sessionId}/messages`, { method: 'DELETE' }).catch(() => null);
       clear(activePane);
       activePane.appendChild(el('div', 'empty', 'Sesión vacía.'));
+      return { handled: true };
+    }
+    case 'autoskill': {
+      if (!state.sessionId) return needSession();
+      // Primero en seco: autoskills detecta el stack y dice que instalaria.
+      notify('Detectando el stack (autoskills --dry-run)…');
+      const seco = await api('/api/autoskill', { method: 'POST', body: { dryRun: true } }).catch((error) => ({
+        error: error.message,
+      }));
+      if (seco?.error) return notify(`autoskill: ${seco.error}`, 'notice err');
+      const detalle = seco.output ? `\n\n${seco.output}` : '';
+      const ok = await showConfirm(`¿Instalar estas skills en la carpeta de la sesión?${detalle}`, {
+        title: 'autoskill',
+        confirmLabel: 'instalar',
+      });
+      if (!ok) return { handled: true };
+      notify('Instalando skills…');
+      const hecho = await api('/api/autoskill', { method: 'POST', body: { yes: true } }).catch((error) => ({
+        error: error.message,
+      }));
+      if (hecho?.error) return notify(`autoskill: ${hecho.error}`, 'notice err');
+      notify(`**autoskills**\n\n${hecho.output ?? '(sin salida)'}`);
       return { handled: true };
     }
     case 'resumen':
