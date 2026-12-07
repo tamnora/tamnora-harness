@@ -80,13 +80,23 @@ export function registerSessions(route, ctx) {
     sendJson(res, 201, { session: sessionView(ctx.store.getSession(id)) });
   });
 
-  route('GET', '/api/sessions/:id', ({ res, params }) => {
+  route('GET', '/api/sessions/:id', ({ res, params, query }) => {
     const session = ctx.store.getSession(params.id);
     if (!session) return sendError(res, 404, 'Sesión no encontrada.');
+    // Sin `limit` se devuelve el historial completo (como siempre). La consola
+    // pide una pagina: bajar el transcript entero en cada apertura era lo que
+    // mas pesaba entrando por 4G.
+    const limit = Number(query.get('limit'));
+    const page = Number.isFinite(limit) && limit > 0
+      ? ctx.store.getMessagesPage(params.id, { limit, before: query.get('before') })
+      : null;
     sendJson(res, 200, {
       session: sessionView(session),
       tokens: ctx.store.sessionTokens(params.id),
-      messages: ctx.store.getMessages(params.id),
+      messages: page ? page.messages : ctx.store.getMessages(params.id),
+      // Solo con paginacion: si quedan mensajes mas viejos y el cursor para
+      // pedirlos (rowid del mas viejo de esta pagina).
+      ...(page ? { hasMore: page.hasMore, oldestCursor: page.oldestCursor } : {}),
       running: ctx.runs?.isActive(params.id) ?? false,
       // Un permiso pendiente NO se reconstruye desde los mensajes (no son
       // mensajes), asi que va aparte: sin esto, recargar la pagina dejaba el run
@@ -106,7 +116,7 @@ export function registerSessions(route, ctx) {
     if (!ctx.store.getSession(params.id)) return sendError(res, 404, 'Sesión no encontrada.');
     const callId = String(query.get('callId') || '');
     if (!callId) return sendError(res, 400, 'Falta "callId".');
-    const message = ctx.store.getMessages(params.id).find((m) => m.tool_call_id === callId);
+    const message = ctx.store.getToolMessage(params.id, callId);
     if (!message) return sendError(res, 404, 'Resultado no encontrado.');
     const content =
       typeof message.content === 'string' ? message.content : JSON.stringify(message.content, null, 2);

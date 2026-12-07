@@ -398,3 +398,91 @@ test('truncates a session from a message id', async () => {
   }
 });
 
+
+test('GET /api/sessions/:id pagina el historial y avisa si hay mas', async () => {
+  const { instance, base } = await startServer();
+  try {
+    const created = await (
+      await fetch(`${base}/api/sessions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'larga', model: 'm' }),
+      })
+    ).json();
+    const id = created.session.id;
+    for (let i = 0; i < 12; i++) {
+      instance.store.addMessage(id, { role: i % 2 ? 'assistant' : 'user', content: `m${i}` });
+    }
+
+    // Sin `limit` sigue devolviendo todo (contrato viejo, intacto).
+    const completo = await (await fetch(`${base}/api/sessions/${id}`)).json();
+    assert.equal(completo.messages.length, 12);
+    assert.equal(completo.hasMore, undefined);
+
+    const pagina = await (await fetch(`${base}/api/sessions/${id}?limit=5`)).json();
+    assert.equal(pagina.messages.length, 5);
+    assert.equal(pagina.hasMore, true);
+    assert.equal(pagina.messages[4].content, 'm11');
+    assert.ok(Number.isFinite(pagina.oldestCursor));
+
+    const anteriores = await (
+      await fetch(`${base}/api/sessions/${id}?limit=5&before=${pagina.oldestCursor}`)
+    ).json();
+    assert.equal(anteriores.messages.length, 5);
+    assert.equal(anteriores.messages[4].content, 'm6');
+    assert.equal(anteriores.hasMore, true);
+
+    const ultimas = await (
+      await fetch(`${base}/api/sessions/${id}?limit=5&before=${anteriores.oldestCursor}`)
+    ).json();
+    assert.equal(ultimas.messages.length, 2);
+    assert.equal(ultimas.messages[0].content, 'm0');
+    assert.equal(ultimas.hasMore, false);
+  } finally {
+    await instance.close();
+  }
+});
+
+test('el detalle de un tool-result se busca por callId aunque no este en la pagina', async () => {
+  const { instance, base } = await startServer();
+  try {
+    const created = await (
+      await fetch(`${base}/api/sessions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'tools', model: 'm' }),
+      })
+    ).json();
+    const id = created.session.id;
+    // El tool-result queda al principio; despues entran 80 mensajes que lo
+    // empujan fuera de la ultima pagina.
+    instance.store.addMessage(id, {
+      role: 'assistant',
+      content: null,
+      tool_calls: [{ id: 'call-viejo', function: { name: 'read', arguments: '{}' } }],
+    });
+    instance.store.addMessage(id, {
+      role: 'tool',
+      tool_call_id: 'call-viejo',
+      name: 'read',
+      content: 'el contenido viejo',
+    });
+    for (let i = 0; i < 80; i++) {
+      instance.store.addMessage(id, { role: i % 2 ? 'assistant' : 'user', content: `relleno ${i}` });
+    }
+
+    const pagina = await (await fetch(`${base}/api/sessions/${id}?limit=10`)).json();
+    assert.equal(
+      pagina.messages.some((m) => m.tool_call_id === 'call-viejo'),
+      false,
+      'el mensaje viejo no esta en la pagina'
+    );
+
+    const detalle = await (
+      await fetch(`${base}/api/sessions/${id}/tool-result?callId=call-viejo`)
+    ).json();
+    assert.equal(detalle.content, 'el contenido viejo');
+  } finally {
+    await instance.close();
+  }
+});

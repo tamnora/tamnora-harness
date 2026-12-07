@@ -73,6 +73,13 @@ CREATE TABLE IF NOT EXISTS session_events (
 );
 CREATE INDEX IF NOT EXISTS idx_session_events ON session_events(session_id, id);
 
+-- El sidebar ordena por updated_at DESC y la vista resumen filtra por rol y
+-- fecha: sin estos indices las dos hacen un scan de las tablas mas grandes.
+CREATE INDEX IF NOT EXISTS idx_sessions_updated ON sessions(updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_messages_role ON messages(role, created_at);
+-- El detalle de un tool-result se busca por callId sin traer toda la sesion.
+CREATE INDEX IF NOT EXISTS idx_messages_call ON messages(session_id, tool_call_id);
+
 CREATE TABLE IF NOT EXISTS mcp_servers (
   id TEXT PRIMARY KEY,
   name TEXT,
@@ -148,6 +155,26 @@ function migrate(db) {
 
 const now = () => Date.now();
 const json = (value) => (value === undefined || value === null ? null : JSON.stringify(value));
+
+// Un `read` de un archivo grande o un `bash` verboso dejaban el volcado entero
+// en la base para siempre: era lo que mas engordaba el historial y lo que mas
+// pesaba al reabrir la sesion. Se guardan los primeros 32k y el resto queda
+// marcado, para que el modelo (y la consola) sepan que hay un corte.
+export const MAX_TOOL_CONTENT_CHARS = 32 * 1024;
+
+export function capToolContent(content) {
+  if (typeof content === 'string') {
+    if (content.length <= MAX_TOOL_CONTENT_CHARS) return content;
+    return `${content.slice(0, MAX_TOOL_CONTENT_CHARS)}\n\n… [resultado recortado al guardar: ${content.length} caracteres, se conservaron los primeros ${MAX_TOOL_CONTENT_CHARS}]`;
+  }
+  if (Array.isArray(content)) {
+    return content.map((part) =>
+      typeof part?.text === 'string' ? { ...part, text: capToolContent(part.text) } : part
+    );
+  }
+  return content;
+}
+
 const parseJson = (value) => {
   if (value === null || value === undefined) return null;
   try {
@@ -156,6 +183,21 @@ const parseJson = (value) => {
     return value;
   }
 };
+
+/** Fila de `messages` (sin columnas internas como el rowid del cursor). */
+function toMessage(row) {
+  const message = {
+    id: row.id,
+    role: row.role,
+    content: parseJson(row.content),
+  };
+  if (row.tool_calls) message.tool_calls = parseJson(row.tool_calls);
+  if (row.tool_call_id) message.tool_call_id = row.tool_call_id;
+  if (row.name) message.name = row.name;
+  if (row.mode) message.mode = row.mode;
+  if (row.agent_id) message.agent_id = row.agent_id;
+  return message;
+}
 
 /** Thin data-access layer over the SQLite database. */
 export class Store {
@@ -379,6 +421,9 @@ export class Store {
 
   addMessage(sessionId, message) {
     const id = randomUUID();
+    // Solo los resultados de tools se recortan: el texto del usuario y del
+    // modelo es lo que la persona escribio y tiene que volver tal cual.
+    const content = message.role === 'tool' ? capToolContent(message.content) : message.content;
     this.db
       .prepare(
         `INSERT INTO messages (id, session_id, role, content, tool_calls, tool_call_id, name, mode, agent_id, tokens_in, tokens_out, created_at)
@@ -388,7 +433,7 @@ export class Store {
         id,
         sessionId,
         message.role,
-        json(message.content),
+        json(content),
         json(message.tool_calls),
         message.tool_call_id ?? null,
         message.name ?? null,
@@ -409,19 +454,41 @@ export class Store {
     return this.db
       .prepare(`SELECT * FROM messages WHERE session_id = ? ORDER BY created_at ASC`)
       .all(sessionId)
-      .map((row) => {
-        const message = {
-          id: row.id,
-          role: row.role,
-          content: parseJson(row.content),
-        };
-        if (row.tool_calls) message.tool_calls = parseJson(row.tool_calls);
-        if (row.tool_call_id) message.tool_call_id = row.tool_call_id;
-        if (row.name) message.name = row.name;
-        if (row.mode) message.mode = row.mode;
-        if (row.agent_id) message.agent_id = row.agent_id;
-        return message;
-      });
+      .map(toMessage);
+  }
+
+  /**
+   * Ultimos `limit` mensajes, del mas viejo al mas nuevo, con `hasMore` y el
+   * cursor para pedir los anteriores. Ordena por `rowid` y no por `created_at`
+   * porque un lote inserta varios mensajes con el mismo `now()`: con
+   * `created_at` se saltearian o se repetirian los empatados en el borde.
+   */
+  getMessagesPage(sessionId, { limit = 80, before = null } = {}) {
+    const size = Math.min(Math.max(Number(limit) || 80, 1), 500);
+    const cursor = Number.isFinite(Number(before)) && before !== null ? Number(before) : null;
+    const rows = this.db
+      .prepare(
+        `SELECT rowid AS _cursor, * FROM messages
+         WHERE session_id = ? AND (? IS NULL OR rowid < ?)
+         ORDER BY rowid DESC
+         LIMIT ?`
+      )
+      .all(sessionId, cursor, cursor, size + 1);
+    const hasMore = rows.length > size;
+    const page = rows.slice(0, size).reverse();
+    return {
+      messages: page.map(toMessage),
+      hasMore,
+      oldestCursor: page.length ? page[0]._cursor : null,
+    };
+  }
+
+  /** Un mensaje de tool por su `tool_call_id` (para el detalle bajo demanda). */
+  getToolMessage(sessionId, callId) {
+    const row = this.db
+      .prepare(`SELECT * FROM messages WHERE session_id = ? AND tool_call_id = ? LIMIT 1`)
+      .get(sessionId, callId);
+    return row ? toMessage(row) : null;
   }
 
   // --- Agents (subagentes) ------------------------------------------------

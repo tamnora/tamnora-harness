@@ -126,3 +126,70 @@ test(
     }
   },
 );
+
+// Una sesion larga llega paginada: la consola baja las ultimas PAGE_SIZE y el
+// resto se pide con el boton. Se verifica que el boton cargue los viejos, en
+// orden y sin duplicar.
+const CARGAR_ANTERIORES = `(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (let i = 0; i < 40; i++) {
+    if (document.querySelector('.session-item')) break;
+    await wait(100);
+  }
+  document.querySelector('.group-head')?.click();
+  await wait(200);
+  document.querySelector('.session-item')?.click();
+  await wait(1200);
+
+  const pane = document.querySelector('#panes > .messages:not([hidden])');
+  const cuenta = () => pane.querySelectorAll(':scope > .msg').length;
+  const textos = () => [...pane.querySelectorAll(':scope > .msg .text')].map((n) => n.textContent.trim());
+  const out = { alAbrir: cuenta(), boton: Boolean(pane.querySelector('.load-older')) };
+
+  const btn = pane.querySelector('.load-older');
+  if (btn) {
+    btn.click();
+    for (let i = 0; i < 60; i++) {
+      if (cuenta() > out.alAbrir) break;
+      await wait(100);
+    }
+    await wait(300);
+    out.despues = cuenta();
+    out.primerTexto = textos()[0];
+    out.botonTrasCargar = Boolean(pane.querySelector('.load-older'));
+    // El mensaje mas viejo tiene que quedar primero y no repetirse.
+    const todos = textos();
+    out.repetidos = todos.length - new Set(todos).size;
+  }
+  return out;
+})()`;
+
+test('consola: el boton carga los mensajes anteriores sin duplicar', { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 90000 }, async () => {
+  const { instance, base } = await startServer();
+  try {
+    const id = instance.store.createSession({ title: 'sesion larga', provider: 'p', model: 'm', cwd: process.cwd() });
+    // 80 mensajes: mas que PAGE_SIZE (60), asi que hay una pagina anterior.
+    for (let i = 0; i < 80; i++) {
+      instance.store.addMessage(id, { role: i % 2 ? 'assistant' : 'user', content: `mensaje ${i}` });
+    }
+
+    const shot = await captureScreenshot(base, {
+      allowPrivate: true,
+      width: 1280,
+      height: 900,
+      waitMs: 400,
+      timeoutMs: 40000,
+      preScript: CARGAR_ANTERIORES,
+    });
+    const r = shot.preScriptResult;
+    assert.ok(r, 'el recorrido no devolvio resultado');
+    assert.equal(r.alAbrir, 60, 'la primera pagina trae PAGE_SIZE mensajes');
+    assert.equal(r.boton, true, 'con historial pendiente aparece el boton');
+    assert.equal(r.despues, 80, 'al cargar anteriores se suman los que faltaban');
+    assert.equal(r.primerTexto, 'mensaje 0', 'el mas viejo queda primero');
+    assert.equal(r.botonTrasCargar, false, 'sin historial pendiente el boton desaparece');
+    assert.equal(r.repetidos, 0, 'ningun mensaje se duplica');
+  } finally {
+    await instance.close();
+  }
+});

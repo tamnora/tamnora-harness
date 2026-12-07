@@ -44,8 +44,10 @@ import { isLocalHost, loadPreview, localPortOf, openRemoteTunnel, setExplorerMod
 import { setMarkdown, linkifyElement } from './markdown.js';
 import { followRun } from './runStream.js';
 import {
+  PAGE_SIZE,
   closeTab,
   openTab,
+  renderOlderButton,
   setWorking,
   showStandalonePermission,
   syncInterruptBtn,
@@ -282,11 +284,16 @@ export function copyMessage(message) {
 export async function renderPane(id) {
   const record = state.panes.get(id);
   if (!record) return null;
-  const detail = await api(`/api/sessions/${id}`).catch(() => null);
+  const detail = await api(`/api/sessions/${id}?limit=${PAGE_SIZE}`).catch(() => null);
   if (!detail) return null;
   record.el.replaceChildren();
   renderStoredMessages(detail.messages, record.el);
   if (!detail.messages.length) record.el.appendChild(el('div', 'empty', 'Sesión vacía.'));
+  // La pagina puede haber cambiado desde el ultimo render (mensajes nuevos),
+  // asi que el cursor de "cargar anteriores" se recalcula con lo que vino.
+  record.hasMore = Boolean(detail.hasMore);
+  record.oldestCursor = detail.oldestCursor ?? null;
+  renderOlderButton(record);
   // Los permisos pendientes no son mensajes, asi que `replaceChildren` los
   // borra. Hay que repintarlos aca: sin esto una tarjeta de permiso se ve y
   // al primer re-render (run_start, sweep, reconexion) desaparece para siempre.

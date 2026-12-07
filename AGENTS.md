@@ -353,7 +353,7 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
 | `PUT /api/providers/:id`, `DELETE`, `POST /api/providers/:id/test` | alta/baja/edicion y prueba |
 | `GET/PUT /api/settings` | provider/model activos, límites (`maxRounds`/`maxTokens`/`maxDurationMs`/`maxOutputTokens`), `promptCaching` y la **política de permisos** por tool (`permissions`) |
 | `GET /api/auth/me`, `POST /api/auth/login`, `POST /api/auth/logout` | sesión de la consola (cookie firmada; `/api/auth/me` la consulta) |
-| `GET/POST /api/sessions`, `GET/DELETE /api/sessions/:id` | sesiones + mensajes (`POST` acepta `cwd`) |
+| `GET/POST /api/sessions`, `GET/DELETE /api/sessions/:id` | sesiones + mensajes (`POST` acepta `cwd`). `GET .../:id?limit=&before=` pagina el historial (`hasMore` + `oldestCursor`); sin `limit` devuelve todo |
 | `POST /api/sessions/:id/truncate` | borra desde `fromId` (editar/regenerar/borrar en la consola) |
 | `POST /api/sessions/:id/summary` | resumen en texto **sin** tocar el historial (`/resumen`; `/audioresumen` lo reproduce) |
 | `POST /api/sessions/:id/compact` | resumen + borra el historial y lo guarda como `summary` de la sesion |
@@ -1228,6 +1228,15 @@ Instrucciones del subagente...
 
 - Estado en la base global de la casa (SQLite), fuera del repo.
 - No introducir librerias de estado global.
+- **Los resultados de tools se recortan al guardar** (`capToolContent` en
+  `storage/sqlite.js`): un `read`/`bash` verboso guardaba el volcado entero para
+  siempre y era lo que mas pesaba al reabrir una sesion. Se conservan los primeros
+  `MAX_TOOL_CONTENT_CHARS` (32 KB) y el resto queda marcado con el total, asi el
+  modelo sabe que hay un corte. El texto del usuario y del asistente **no** se toca.
+- **Historial paginado en la consola**: `getMessagesPage` ordena por `rowid` (no por
+  `created_at`, que empata dentro de un mismo lote) y devuelve `hasMore` +
+  `oldestCursor`. La consola pide la ultima pagina y el resto con *cargar
+  mensajes anteriores*. Los canales y el agente siguen usando `getMessages` completo.
 - **Export/import de configuracion** (`tamnora config`): `core/src/config/portable.js`
   arma un JSON con `app.json` + proveedores + ajustes (`exportConfig`) y lo aplica
   sobre otra instalacion (`importConfig`). Los secretos (API keys, `user`,
