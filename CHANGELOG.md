@@ -5,6 +5,23 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Arreglos
+
+- **Telegram no guardaba el mensaje del usuario**: el turno persistía con
+  `slice(messages.length)`, y el último elemento de esa lista es justamente el
+  mensaje del usuario. Las sesiones quedaban con la respuesta y los resultados
+  de tools, pero sin la pregunta (medido en una base real: 19 assistant, 26
+  tool, 0 user), y el turno siguiente no veía lo que se había pedido.
+
+### Cambios
+
+- **Origen del mensaje** (`messages.channel`): `console` | `telegram` | `cli` |
+  `scheduler`. La consola muestra un chip cuando el mensaje no se escribió ahí.
+  El historial anterior queda en `NULL` y sin chip: deducirlo de los vínculos
+  `telegram:*` sería mentir, porque el chat cambia de sesión.
+
 ## [0.29.4] - 2026-12-07
 
 ### Cambios
