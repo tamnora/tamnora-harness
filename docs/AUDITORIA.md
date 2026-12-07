@@ -43,7 +43,7 @@ El harness está **bien arquitecturado y con defensas deliberadas** (CSRF por he
 | BUG-09 | **Bajo-Medio** | Robustez | `getSessionEvents`/`getMessages` sin desempate por `rowid` → orden no determinista | `sqlite.js:331,395` |
 | BUG-10 | **Bajo** | Dead code | `asked` Set en `chat.js` se escribe y nunca se lee | `server/src/routes/chat.js:201,226,230` |
 | QUAL-01 | **Alto (deuda)** | God module | `public/app.js` 6687 líneas sin tests | `server/public/app.js` |
-| QUAL-02 | **Medio (deuda)** | Cobertura | 14 comandos del CLI sin tests; `tui/app.js` sin tests | `cli/src/commands/*` |
+| QUAL-02 | **Medio (deuda)** | Cobertura | 14 comandos del CLI sin tests | `cli/src/commands/*` |
 | QUAL-03 | **Medio (deuda)** | Errores | Errores silenciados (`loadInstructions`, reglas, scheduler, MCP, UI) | varios |
 | QUAL-04 | **Bajo (deuda)** | Migraciones | Sin `user_version`; `migrate` solo cubre columnas de `messages` | `sqlite.js:147` |
 
@@ -264,7 +264,7 @@ Es ~9× el siguiente archivo y concentra la lógica de la consola (narrativa, co
 
 **Fuerte** en core (182) e integración del server (193; `server.test.js` concentra 70). **Huecos**:
 
-- **CLI:** 14 `commands/*` y `tui/app.js` (362 líneas) sin tests; solo `tui/keys.js`, `tui/layout.js`, `lib/qr.js`, `lib/tunnel.js`.
+- **CLI:** 14 `commands/*` sin tests; solo `lib/qr.js` y `lib/tunnel.js` los tienen.
 - **`server/public/app.js`:** sin tests (el mayor hueco).
 - **Core sin test directo:** `config/identity.js` (hash/verify), `config/app.js`, `config/secrets.js`, `agent/modes.js`, `eval/judge.js`, `tools/schema.js`, `browser/index.js` (solo `findBrowserPath`; `screenshot`/`console_errors` nunca se ejercitan).
 - **Server sin test directo:** `lib/agentRun.js`, `lib/sessionView.js`, `lib/ffmpeg.js`, `lib/http.js`, `cli.js`, `static.js`.

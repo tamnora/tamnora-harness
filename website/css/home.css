@@ -172,6 +172,57 @@ h1 span {
   color: #7f8574;
 }
 
+.hero-before {
+  margin: 0 0 14px;
+  padding: 13px 15px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(245, 239, 226, .5);
+}
+
+.hero-before-title {
+  margin-bottom: 8px;
+  color: #696559;
+  font: 500 9px "DM Mono", monospace;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+}
+
+.hero-before-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 12.5px;
+}
+
+.hb-name {
+  color: #3f3e38;
+  font-weight: 600;
+}
+
+.hb-tag {
+  color: #8a8578;
+  font: 500 9.5px "DM Mono", monospace;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.hero-before-row a {
+  margin-left: auto;
+  color: var(--accent-dark);
+  font-size: 12px;
+  text-decoration: none;
+  white-space: nowrap;
+  border-bottom: 1px solid rgba(147, 64, 34, .28);
+  transition: border-color .2s;
+}
+
+.hero-before-row a:hover {
+  border-bottom-color: var(--accent-dark);
+}
+
 .hero-points {
   list-style: none;
   margin: 0 0 22px;
@@ -340,63 +391,6 @@ h1 span {
   border: 0;
 }
 
-/* ---------- Demo: la TUI trabajando (frames reales del producto) ---------- */
-.demo {
-  display: grid;
-  grid-template-columns: 1.25fr .75fr;
-  gap: 26px;
-  align-items: start;
-}
-
-.demo-term {
-  margin: 0;
-  padding: 38px 16px 16px;
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  background: #14130e;
-  color: #e6e1d4;
-  font: 12.5px/1.5 "DM Mono", ui-monospace, monospace;
-  overflow-x: auto;
-  tab-size: 2;
-  box-shadow: var(--shadow-soft);
-  position: relative;
-  min-height: 372px;
-}
-
-.demo-term::before {
-  content: "";
-  position: absolute;
-  top: 15px;
-  left: 16px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #4a4740;
-  box-shadow: 19px 0 0 #4a4740, 38px 0 0 #4a4740;
-}
-
-.demo-term > :last-child {
-  animation: demoFade .34s var(--ease) both;
-}
-
-@keyframes demoFade {
-  from { opacity: .25; }
-  to { opacity: 1; }
-}
-
-/* Colores: los mismos SGR que usa la TUI (ui/color.js). */
-.demo-term .t-b { font-weight: 700; color: #f2eee2; }
-.demo-term .t-d { color: #8f8a7c; }
-.demo-term .t-g { color: #8fbf7f; }
-.demo-term .t-c { color: #79b0b8; }
-.demo-term .t-r { color: #e0705c; }
-.demo-term .t-y { color: #d9a441; }
-
-.demo-side {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
 
 .demo-shot {
   margin: 0;
@@ -419,6 +413,12 @@ h1 span {
   color: #6d6a60;
   border-top: 1px solid var(--line);
   background: var(--glass);
+}
+
+.demo-shot--sub {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
 }
 
 .demo-phone {
@@ -468,82 +468,50 @@ h1 span {
   word-break: break-all;
 }
 
-.demo-steps {
+/* ---------- La consola en la home ---------- */
+.console-show {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
-  margin: 24px 0 0;
-  padding: 0;
+  gap: 16px;
+}
+
+.console-foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.console-points {
   list-style: none;
-  counter-reset: demo;
-}
-
-.demo-steps li {
-  position: relative;
-  padding: 11px 13px 11px 34px;
+  margin: 0;
+  padding: 15px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 16px;
   background: var(--glass);
-  color: #6d6a60;
-  font-size: 12.5px;
-  transition: .3s var(--ease);
-}
-
-.demo-steps li::before {
-  counter-increment: demo;
-  content: counter(demo);
-  position: absolute;
-  left: 11px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 17px;
-  height: 17px;
+  backdrop-filter: blur(12px);
   display: grid;
-  place-items: center;
-  border-radius: 50%;
-  border: 1px solid var(--line);
-  font: 500 10px "DM Mono", monospace;
+  gap: 10px;
 }
 
-.demo-steps li.is-active {
-  color: var(--ink);
-  border-color: rgba(189, 84, 47, .45);
-  background: rgba(189, 84, 47, .07);
+.console-points li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 9px;
+  color: #55564e;
+  font-size: 13px;
+  line-height: 1.55;
 }
 
-.demo-steps li.is-active::before {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
-
-.demo-steps li.is-done {
-  color: #4d6b45;
-  border-color: rgba(88, 116, 80, .38);
-}
-
-.demo-steps li.is-done::before {
+.console-points li::before {
   content: "✓";
-  color: #587450;
-  border-color: rgba(88, 116, 80, .5);
+  color: #66865d;
+  font-weight: 800;
 }
 
-.demo-bar {
-  display: flex;
-  gap: 14px;
-  align-items: center;
-  flex-wrap: wrap;
-  margin-top: 18px;
+.console-points b {
+  color: var(--ink);
 }
 
-.demo-bar .btn {
-  min-height: 38px;
-}
-
-.demo-bar span {
-  color: #6d6a60;
-  font-size: 12.5px;
-}
 
 /* ---------- Comparativa honesta ---------- */
 .compare {
@@ -604,12 +572,8 @@ h1 span {
 }
 
 @media (max-width: 900px) {
-  .demo {
+  .console-foot {
     grid-template-columns: 1fr;
-  }
-
-  .demo-steps {
-    grid-template-columns: repeat(2, 1fr);
   }
 
   .compare {
@@ -624,19 +588,6 @@ h1 span {
 }
 
 @media (max-width: 560px) {
-  .demo-term {
-    padding: 34px 11px 12px;
-    font-size: 10.5px;
-    min-height: 300px;
-    /* Pista de que el frame se desplaza: el borde derecho se difumina. */
-    mask-image: linear-gradient(to right, #000 92%, transparent 100%);
-    -webkit-mask-image: linear-gradient(to right, #000 92%, transparent 100%);
-  }
-
-  .demo-steps {
-    grid-template-columns: 1fr;
-  }
-
   .compare {
     min-width: 560px;
   }

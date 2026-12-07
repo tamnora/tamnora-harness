@@ -44,7 +44,7 @@
       <!-- ================= HERO DE PÁGINA ================= -->
       <section class="page-hero">
         <span class="kicker">Documentación</span>
-        <h1>Empezá en tu terminal, <span>no en el navegador</span></h1>
+        <h1>Empezá en la consola, <span>y seguí desde donde sea</span></h1>
         <p class="lead">
           Instalación, configuración de proveedores, tools y permisos, MCP,
           voz y acceso remoto. Todo lo que necesitás para correr el harness.
@@ -106,7 +106,7 @@
                     <pre class="code"><code data-lang="bash">npm i -g @danieltmn/tamnora
 
 tamnora init                 # elegí proveedor y modelo
-tamnora                      # TUI full-screen (REPL si no hay TTY)
+tamnora                      # REPL de línea en la terminal
 tamnora run "hola"           # tarea headless</code></pre>
                   </div>
 
@@ -123,7 +123,7 @@ npx @danieltmn/tamnora run "hola"</code></pre>
 cd tamnora-harness
 
 pnpm install
-pnpm tamnora        # TUI / REPL
+pnpm tamnora        # REPL de terminal
 pnpm test           # tests (node:test)
 pnpm lint           # ESLint</code></pre>
                   </div>
@@ -133,7 +133,6 @@ pnpm lint           # ESLint</code></pre>
                   <span>⚑</span>
                   <span>El CLI se llama <code class="inline">tamnora</code>. Sus subcomandos son
                     <code class="inline">run</code>, <code class="inline">repl</code>,
-                    <code class="inline">tui</code>,
                     <code class="inline">mcp</code>, <code class="inline">serve</code>,
                     <code class="inline">server</code>, <code class="inline">bridge</code>,
                     <code class="inline">init</code>, <code class="inline">user</code>,
@@ -578,7 +577,7 @@ tamnora run "..." --yes</code></pre>
                 <pre class="code"><code data-lang="bash">tamnora serve            # consola en http://127.0.0.1:4517
 tamnora server --init    # daemon en segundo plano
 tamnora server --status  # · --stop · --reload · --logs --follow
-tamnora server --init --open   # --open abre la consola al quedar escuchando
+tamnora server --init --web   # --web abre la consola al quedar escuchando
 tamnora bridge --start   # acceso remoto privado (Tailscale) + QR
 tamnora bridge --status  # · --reload · --stop
 tamnora doctor           # verifica Node, casa, puerto, base y versión nueva
@@ -629,7 +628,7 @@ tamnora autostart install # arranque automático del server</code></pre>
                   handler de la consola (<code class="inline">tailscale serve --https=443 off</code>) y deja
                   vivos los túneles de preview, que cada uno tiene su propio puerto.
                   El server <strong>no</strong> abre el navegador solo: con
-                  <code class="inline">tamnora server --init --open</code> la consola se abre al quedar
+                  <code class="inline">tamnora server --init --web</code> la consola se abre al quedar
                   escuchando (y si ya estaba corriendo, también).
                 </p>
                 <p>
@@ -905,6 +904,7 @@ tamnora autostart install # arranque automático del server</code></pre>
           <a href="servidor.html">Servidor</a>
           <a href="caracteristicas.html">Características</a>
           <a href="documentacion.html">Documentación</a>
+          <a href="terminal.html">Terminal</a>
           <a href="contacto.html">Contacto</a>
           <a href="dashboard.html">Consola</a>
         </nav>

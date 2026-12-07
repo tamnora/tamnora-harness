@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Terminal (REPL) · Tamnora Harness</title>
+  <meta name="description"
+    content="La terminal de Tamnora Harness cuando preferís el CLI: REPL de línea y tamnora run para tareas headless. La misma casa, los mismos permisos y el mismo historial que la consola web.">
+  <link rel="icon" type="image/png" sizes="96x96" href="images/icons/icon-96x96.png">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/home.css">
+</head>
+
+<body data-page="terminal">
+  <div class="page">
+
+    <header class="site-header" id="siteHeader">
+      <div class="header-inner container">
+        <a href="index.html" class="logo">
+          <div class="logo-mark"><img src="images/icons/logo.png" alt="" width="40" height="40" decoding="async"></div>
+          <div class="logo-text">
+            <strong>Tamnora Harness</strong>
+            <small>Harness local para IAs</small>
+          </div>
+        </a>
+
+        <button class="nav-toggle" id="navToggle" type="button" aria-label="Abrir menú" aria-expanded="false"
+          aria-controls="siteNav">
+          <span></span><span></span><span></span>
+        </button>
+
+        <nav class="nav" id="siteNav" aria-label="Navegación principal">
+          <a href="index.html" data-nav="index">Inicio</a>
+          <a href="servidor.html" data-nav="servidor">Servidor</a>
+          <a href="caracteristicas.html" data-nav="caracteristicas">Características</a>
+          <a href="documentacion.html" data-nav="documentacion">Documentación</a>
+          <a href="contacto.html" data-nav="contacto">Contacto</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <!-- ================= HERO DE PÁGINA ================= -->
+      <section class="page-hero">
+        <span class="kicker">La terminal</span>
+        <h1>El mismo harness, <span>sin abrir el navegador</span></h1>
+        <p class="lead">
+          La consola del server es la forma normal de usarlo, pero el CLI sigue completo: un
+          <strong>REPL de línea</strong> y <code class="inline">tamnora run</code>
+          para tareas headless. Misma casa, mismos permisos y el mismo historial de sesiones.
+        </p>
+      </section>
+
+      <!-- ================= LOS MODOS DEL CLI ================= -->
+      <section class="section" id="formas">
+        <div class="container">
+          <div class="section-head center" data-reveal>
+            <span class="kicker">Desde el CLI</span>
+            <h2 class="section-title">Dos formas de sentarte <span>frente al agente</span></h2>
+            <p class="lead">
+              Todo lo que hace la consola también está a un comando: sin navegador, en la terminal
+              que ya tenés abierta.
+            </p>
+          </div>
+
+          <div class="steps">
+            <article class="step" data-reveal data-delay="0">
+              <div class="step-num">01</div>
+              <h3>REPL de línea</h3>
+              <p><code>tamnora</code> (o <code>tamnora repl</code>) abre el prompt
+                <code>tamnora&gt;</code>: conserva el historial entre mensajes, pregunta los permisos
+                <code>ask</code> en la misma línea y acepta
+                <code>/estricto</code>, <code>/esfuerzo</code>, <code>/model</code> y compañía.
+                Con <code>--mode plan|agent|voice</code> limitás las tools del turno.</p>
+            </article>
+
+            <article class="step" data-reveal data-delay="120">
+              <div class="step-num">02</div>
+              <h3>Headless</h3>
+              <p><code>tamnora run "…"</code> para scripts y cron. En headless, los permisos
+                <code>ask</code> se deniegan salvo <code>--yes</code>.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= VOLVER A LA CONSOLA ================= -->
+      <section class="section">
+        <div class="container">
+          <div class="cta-band" data-reveal="zoom">
+            <h2>¿Y si preferís el navegador?</h2>
+            <p>
+              La consola web del server es la misma casa: sesiones, tarjetas de tools, formularios,
+              vista previa y ajustes. Se levanta con un comando y se sigue desde el teléfono.
+            </p>
+            <div class="actions">
+              <a href="servidor.html" class="btn btn-accent">Ver el server</a>
+              <a href="index.html#empezar" class="btn btn-ghost">Instalar en 1 minuto</a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-inner container">
+        <div class="footer-brand">
+          <div class="logo-mark"><img src="images/icons/logo.png" alt="" width="40" height="40" decoding="async"></div>
+          <div>
+            <strong>Tamnora Harness</strong>
+            <small>Harness local para IAs</small>
+          </div>
+        </div>
+
+        <nav class="footer-nav" aria-label="Navegación del pie">
+          <a href="index.html">Inicio</a>
+          <a href="servidor.html">Servidor</a>
+          <a href="caracteristicas.html">Características</a>
+          <a href="documentacion.html">Documentación</a>
+          <a href="terminal.html">Terminal</a>
+          <a href="contacto.html">Contacto</a>
+          <a href="dashboard.html">Consola</a>
+        </nav>
+
+        <p class="footer-copy">© <span class="js-year"></span> Tamnora Harness · Harness local para
+          IAs</p>
+      </div>
+    </footer>
+
+  </div>
+
+  <script src="js/main.js" defer></script>
+</body>
+
+</html>

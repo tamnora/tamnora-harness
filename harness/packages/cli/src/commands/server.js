@@ -45,7 +45,7 @@ const OPTIONS = {
   dir: { type: 'string' },
   home: { type: 'string' },
   force: { type: 'boolean' },
-  open: { type: 'boolean' },
+  web: { type: 'boolean' },
   yes: { type: 'boolean', short: 'y' },
   help: { type: 'boolean', short: 'h' },
 };
@@ -113,8 +113,8 @@ if (!isChild) {
     if (cur && pidAlive(cur.pid)) {
       console.log(`Tamnora ya esta corriendo (pid ${cur.pid}).`);
       printStatus(cur);
-      // Solo con --open: abrir el navegador es una decision explicita.
-      if (values.open) await openBrowser(cur.url, { log: (line) => console.warn(line) });
+      // Solo con --web: abrir el navegador es una decision explicita.
+      if (values.web) await openBrowser(cur.url, { log: (line) => console.warn(line) });
       return 0;
     }
   }
@@ -126,8 +126,8 @@ if (!foreground) {
     if (process.env.TAMNORA_HOME) args.push('--home', process.env.TAMNORA_HOME);
     if (values.yes) args.push('--yes');
     // El hijo es quien.listen() y por lo tanto quien abriria el navegador: el
-    // flag tiene que viajar con el o `--open` no serviria de nada.
-    if (values.open) args.push('--open');
+    // flag tiene que viajar con el o `--web` no serviria de nada.
+    if (values.web) args.push('--web');
     const { child, isDead } = spawnDetached(args, { envFlag: 'TAMNORA_DETACHED' });
     console.log(`Tamnora arrancando en segundo plano (pid ${child.pid})...`);
     const rt = await waitForState(() => readRuntime(), { childPid: child.pid, isDead, timeoutMs: 30000, tickMs: 400 });
@@ -191,9 +191,9 @@ log(`Tamnora escuchando en ${info.url} (workspace ${cwd})`);
 if (!instance.ctx.authEnabled) {
     log('aviso: sin usuario configurado; el server no pide login. Crea uno: tamnora user --name <n> --password <p>');
   }
-  // Abrir la consola es opt-in (`--open`). Solo cuando queda escuchando: si hubo
+  // Abrir la consola es opt-in (`--web`). Solo cuando queda escuchando: si hubo
   // EADDRINUSE ya hay una consola abierta sirviendo.
-  if (values.open) await openBrowser(info.url, { log: (line) => log(line) });
+  if (values.web) await openBrowser(info.url, { log: (line) => log(line) });
 
   return new Promise((resolve) => {
     let closing = false;
@@ -318,6 +318,6 @@ Opciones:
   --home <path>     Casa de Tamnora (default: TAMNORA_HOME o datos del sistema)
   --force           Con --init: reconfigura pisando app.json
   --no-tunnel       Con --init: deja el acceso remoto desactivado (provider none)
-  --open            Abrir la consola en el navegador al arrancar (default: no abrir)
+  --web             Abrir la consola en el navegador al arrancar (default: no abrir)
   -y, --yes         Auto-aprobar tools con permiso "ask"`);
 }

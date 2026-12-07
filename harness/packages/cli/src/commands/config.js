@@ -126,7 +126,7 @@ No incluye sesiones, historial, MCP servers ni tareas programadas.
 
   export [archivo]     Vuelca la configuracion a JSON (default: ${DEFAULT_FILE})
   import <archivo>     Aplica el JSON sobre esta instalacion
-  path                 Muestra donde vive la configuracion
+  path                 Muestra donde vive la configuracion (default sin subcomando)
 
 Opciones:
   --with-secrets       Incluye API keys y secretos reales (default: enmascarados)

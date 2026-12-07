@@ -1,6 +1,6 @@
 import path from 'node:path';
 import readline from 'node:readline';
-import { loadConfig, loadInstructions, Store, scopeDirective, normalizeEffort } from '../lib/core.js';
+import { loadConfig, loadInstructions, Store, resolveMode, scopeDirective, normalizeEffort } from '../lib/core.js';
 import { parse, databasePath, num } from '../lib/util.js';
 import { buildSystemPrompt, runTurn, createPrinter, resolveCliProvider } from '../lib/runtime.js';
 import { createCliToolset } from '../lib/toolset.js';
@@ -11,16 +11,22 @@ const OPTIONS = {
   model: { type: 'string' },
   dir: { type: 'string' },
   'max-steps': { type: 'string' },
+  mode: { type: 'string' },
   tools: { type: 'string' },
   'no-tools': { type: 'boolean' },
   strict: { type: 'boolean' },
   'no-strict': { type: 'boolean' },
   effort: { type: 'string' },
   yes: { type: 'boolean', short: 'y' },
+  help: { type: 'boolean', short: 'h' },
 };
 
 export async function replCommand(argv) {
   const { values } = parse(argv, OPTIONS);
+  if (values.help) {
+    printHelp();
+    return 0;
+  }
   const cwd = values.dir ? path.resolve(values.dir) : process.cwd();
   const config = await loadConfig(cwd);
 
@@ -31,11 +37,14 @@ export async function replCommand(argv) {
   const store = new Store(databasePath());
   let strict = values.strict ? true : values['no-strict'] ? false : store.getSetting('strictScope') === true;
   let effort = normalizeEffort(values.effort ?? store.getSetting('activeEffort') ?? config.effort);
+  const mode = resolveMode(values.mode || store.getSetting('activeMode') || 'agent');
   let toolset = null;
   const buildPrompt = () =>
     buildSystemPrompt(
       instructions,
-      [systemExtra, mcpBlock, toolset?.skillsBlock?.(), scopeDirective(strict)].filter(Boolean).join('\n\n')
+      [systemExtra, mode.systemPrompt, mcpBlock, toolset?.skillsBlock?.(), scopeDirective(strict)]
+        .filter(Boolean)
+        .join('\n\n')
     );
   const resolved = resolveCliProvider(store, config, { provider: values.provider, model: values.model });
   let providerId = resolved.providerId;
@@ -69,24 +78,34 @@ export async function replCommand(argv) {
       );
     });
 
-  const enabled = values['no-tools']
+  const baseEnabled = values['no-tools']
     ? []
     : values.tools
       ? String(values.tools).split(',').map((s) => s.trim()).filter(Boolean)
       : Array.isArray(config.tools) && config.tools.length
         ? config.tools
         : undefined;
+  const enabledFor = (m) =>
+    m.tools ? (baseEnabled ? baseEnabled.filter((tool) => m.tools.includes(tool)) : m.tools) : baseEnabled;
   toolset = await createCliToolset({
     cwd,
     config,
     store,
-    enabled,
+    enabled: baseEnabled,
     permissions: config.permissions,
     yes: Boolean(values.yes),
     onAsk,
+    writeExtensions: mode.writeExtensions,
   });
+  // El modo recorta las tools locales y deja solo las de administracion que leen
+  // (Plan, Voz). Voz ademas restringe write/edit por extension.
+  await toolset.setEnabled(enabledFor(mode), { readOnly: Boolean(mode.tools), writeExtensions: mode.writeExtensions });
   mcpBlock = toolset.mcpBlock();
-  process.stdout.write(color.dim(`Tamnora REPL · ${providerId}/${model}${effort ? ` · esfuerzo ${effort}` : ''}\n`));
+  process.stdout.write(
+    color.dim(
+      `Tamnora REPL · ${providerId}/${model}${mode.id !== 'agent' ? ` · modo ${mode.id}` : ''}${effort ? ` · esfuerzo ${effort}` : ''}\n`
+    )
+  );
   process.stdout.write(color.dim(`workspace ${cwd}\n`));
   process.stdout.write(color.dim(`session ${sessionId} · /help para comandos · Ctrl+C para salir\n\n`));
   rl.prompt();
@@ -194,4 +213,25 @@ export async function replCommand(argv) {
       resolve(0);
     });
   });
+}
+
+function printHelp() {
+  console.log(`Uso: tamnora repl [opciones]
+
+REPL de linea (prompt tamnora>). Comandos:
+  /model <id>  /provider <id>  /system <texto>  /estricto  /esfuerzo <nivel>
+  /clear  /session  /exit
+
+Opciones:
+  --provider <id>   Proveedor (por defecto: el activo)
+  --model <id>      Modelo (por defecto: el activo)
+  --dir <path>      Directorio del proyecto
+  --mode <id>       Modo de agente: agent | autonomo | plan | voice
+  --max-steps <n>   Techo de rondas de herramientas (0 = sin límite, default)
+  --tools <lista>   Tools habilitadas (coma), ej. read,list,grep
+  --no-tools        Deshabilitar todas las tools
+  --strict          Hacer solo lo pedido (estricto)
+  --no-strict       Desactivar el modo estricto
+  --effort <nivel>  Esfuerzo de razonamiento: off | low | medium | high | max
+  -y, --yes         Auto-aprobar tools con permiso "ask"`);
 }

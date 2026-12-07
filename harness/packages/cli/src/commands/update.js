@@ -77,9 +77,15 @@ export async function updateCommand(argv) {
   const { values } = parse(argv, OPTIONS);
   if (values.help) {
     console.log(
-      'Uso: tamnora update [--check] [--yes] [--no-restart]\n\n' +
+      'Uso: tamnora update [--check] [--yes] [--no-restart] [--tag <tag>]\n\n' +
         'Busca una version nueva en npm y actualiza la instalacion global.\n' +
-        'Detiene el server antes de instalar (en Windows libera los archivos) y lo reinicia al terminar.'
+        'Detiene el server antes de instalar (en Windows libera los archivos) y lo reinicia al terminar.\n\n' +
+        'Opciones:\n' +
+        '  --check          Solo informar si hay una version nueva\n' +
+        '  -y, --yes        Instalar sin pedir confirmacion\n' +
+        '  --tag <tag>      Dist-tag o version a instalar (default: latest)\n' +
+        '  --no-restart     No reiniciar el server despues de instalar\n' +
+        '  --restart        Reiniciar el server aunque no estuviera corriendo'
     );
     return 0;
   }

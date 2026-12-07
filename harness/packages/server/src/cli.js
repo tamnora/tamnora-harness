@@ -55,8 +55,8 @@ function printHelp() {
 Levanta la consola del harness (chat) en localhost.
 
 Opciones:
-  --port <n>       Puerto (default: 4517)
-  --host <addr>    Interfaz (default: 127.0.0.1)
+  --port <n>       Puerto (default: el de tamnora.json en server.port, o 4517)
+  --host <addr>    Interfaz (default: la de tamnora.json en server.host, o 127.0.0.1)
   --dir <path>     Directorio del proyecto
   --static <dir>   Servir un build estático propio en "/"
   -y, --yes        Auto-aprobar tools con permiso "ask"`);

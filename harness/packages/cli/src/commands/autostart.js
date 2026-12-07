@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { homeDir } from '../../../core/src/index.js';
+import { homeDir, setHome } from '../../../core/src/index.js';
 import { parse } from '../lib/util.js';
 
 const ICON_PATH = fileURLToPath(new URL('../../../server/public/icons/tamnora.ico', import.meta.url));
@@ -32,19 +32,20 @@ function vbsStr(s) {
 export async function autostartCommand(argv) {
   const { positionals, values } = parse(argv, OPTIONS);
   if (values.help) {
-    console.log('Uso: tamnora autostart install|remove\n\nInstala/quita el arranque automatico del server.');
+    console.log('Uso: tamnora autostart install|remove [--home <path>]\n\nInstala/quita el arranque automatico del server.');
     return 0;
   }
+  if (values.home) setHome(values.home);
   const action = String(positionals[0] || '').toLowerCase();
   if (action !== 'install' && action !== 'remove') {
-    console.error('Uso: tamnora autostart install|remove');
+    console.error('Uso: tamnora autostart install|remove [--home <path>]');
     return 1;
   }
 
   const bin = process.argv[1];
   const node = process.execPath;
   const target = autostartPath();
-  const homeArg = process.env.TAMNORA_HOME ? ` --home "${homeDir()}"` : '';
+  const homeArg = process.env.TAMNORA_HOME || values.home ? ` --home "${homeDir()}"` : '';
   const workdir = os.homedir();
 
   if (action === 'remove') {

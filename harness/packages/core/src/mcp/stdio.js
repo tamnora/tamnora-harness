@@ -87,14 +87,21 @@ export function childEnv(server = {}) {
 export async function connectMcpStdioServer(server, { signal, timeout = 30000 } = {}) {
   const command = server.command;
   if (!command) throw new Error(`MCP stdio: falta "command" en el servidor ${server.id ?? ''}`);
-  assertSafeShellArgs(server, command, server.args ?? []);
+  const args = server.args ?? [];
+  assertSafeShellArgs(server, command, args);
 
-  const child = spawn(command, server.args ?? [], {
+  // Con `shell: true` Node concatena los args sin escapar y avisa (DEP0190): se
+  // arma un unico comando string, con los args ya validados por
+  // `assertSafeShellArgs`. Mismo patron que `lib/procs.js` y `commands/update.js`.
+  const shell = shouldUseShell(server, command);
+  const [cmd, cmdArgs] = shell ? [[command, ...args].join(' '), []] : [command, args];
+
+  const child = spawn(cmd, cmdArgs, {
     cwd: server.cwd,
     env: childEnv(server),
     stdio: ['pipe', 'pipe', 'pipe'],
     windowsHide: true,
-    shell: shouldUseShell(server, command),
+    shell,
   });
 
   let buffer = '';

@@ -482,6 +482,19 @@ pre code {
   line-height: 1.7;
 }
 
+.cta-band .cta-proof {
+  position: relative;
+  margin: 22px auto 0;
+  font-size: 13px;
+  color: rgba(244, 239, 228, .6);
+}
+
+.cta-band .cta-proof a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .cta-band .actions {
   position: relative;
   display: flex;

@@ -83,7 +83,7 @@
 $ tamnora server --status
 $ tamnora server --reload
 $ tamnora server --logs --follow
-$ tamnora server --open      # abre la consola al quedar arriba</code></pre>
+$ tamnora server --web      # abre la consola al quedar arriba</code></pre>
             </article>
 
             <article class="piece-card" data-reveal data-delay="120">
@@ -141,7 +141,7 @@ $ tamnora bridge --stop     # cierra solo este handler</code></pre>
                     <li><code class="inline">--init</code> crea la casa y arranca; <code class="inline">--start</code> es el default.</li>
                     <li><code class="inline">--stop</code>, <code class="inline">--reload</code>, <code class="inline">--status</code> y <code class="inline">--logs [--follow]</code>.</li>
                     <li><code class="inline">--stream</code> / <code class="inline">--foreground</code> para depurar en primer plano (el hijo detached usa <code class="inline">--stream</code>).</li>
-                    <li><code class="inline">--port</code> (4517), <code class="inline">--host</code> (127.0.0.1), <code class="inline">--dir</code> (workspace), <code class="inline">--home</code> y <code class="inline">--open</code>.</li>
+                    <li><code class="inline">--port</code> (4517), <code class="inline">--host</code> (127.0.0.1), <code class="inline">--dir</code> (workspace), <code class="inline">--home</code> y <code class="inline">--web</code>.</li>
                     <li>Si el puerto está ocupado, el error dice qué proceso lo tiene (<code class="inline">portHint</code>) en vez de un EADDRINUSE pelado.</li>
                     <li><code class="inline">-y</code> / <code class="inline">--yes</code> autoaprueba los permisos <code class="inline">ask</code> en headless (el piso de <code class="inline">bash</code> nunca se autoaprueba).</li>
                   </ul>
@@ -179,7 +179,7 @@ $ tamnora bridge --stop     # cierra solo este handler</code></pre>
                 </div>
                 <div class="terminal" aria-hidden="true">
                   <div class="terminal-bar"><i></i><i></i><i></i></div>
-                  <div class="t-line c-muted">$ tamnora server --open</div>
+                  <div class="t-line c-muted">$ tamnora server --web</div>
                   <div class="t-line c-ok">✓ consola en http://127.0.0.1:4517</div>
                   <div class="t-line">sesión mi-app · agent · openrouter</div>
                   <div class="t-line">read  src/index.js   <span class="c-ok">allow</span></div>
@@ -509,7 +509,7 @@ $ tamnora bridge --stop     # cierra solo este handler</code></pre>
               <p>Primera vez: crea la casa, pide el usuario y deja el daemon arriba.</p>
               <pre class="code"><code>tamnora server --init
 tamnora user --name daniel --password ****
-tamnora server --open</code></pre>
+tamnora server --web</code></pre>
             </article>
 
             <article class="recipe" data-reveal data-delay="90">
@@ -797,6 +797,7 @@ tamnora update --check</code></pre>
           <a href="servidor.html">Servidor</a>
           <a href="caracteristicas.html">Características</a>
           <a href="documentacion.html">Documentación</a>
+          <a href="terminal.html">Terminal</a>
           <a href="contacto.html">Contacto</a>
           <a href="dashboard.html">Consola</a>
         </nav>

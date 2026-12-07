@@ -1,7 +1,7 @@
 # Tamnora Harness
 
 Harness local para IAs: un agente **CLI-first** (estilo opencode) en Node puro,
-con TUI, consola web, tools locales y MCP.
+con REPL de terminal, consola web, tools locales y MCP.
 
 - **Sin dependencias**: solo modulos de Node (`node:sqlite`, `node:crypto`, ...).
 - **Local**: corre en tu maquina y guarda el estado en tu casa local.
@@ -59,34 +59,34 @@ Requiere **Node.js >= 22.13** (por `node:sqlite`).
 
 ```bash
 tamnora init                  # crea la configuracion (proveedor, modelo)
-tamnora                       # consola TUI full-screen (REPL si no hay TTY)
+tamnora                       # REPL de linea en la terminal
 tamnora run "hola"            # tarea headless
 tamnora mcp [--json]          # servidores MCP: tools, recursos y prompts
 tamnora serve                 # consola web
 ```
 
-### Consola TUI
+### REPL de terminal
 
 ```bash
-tamnora                   # TUI full-screen (REPL si no hay TTY)
-tamnora tui --mode plan   # modo plan: solo lectura, sin escritura ni bash
-tamnora tui --mode voice  # modo voz: solo lectura + notas .md/.json
+tamnora                   # REPL de linea (prompt tamnora>)
+tamnora repl              # idem, explicito
 ```
 
-Atajos: `enter` enviar · `↑/↓` historial · `←/→` cursor · `home/end` inicio/fin ·
-`pgup/pgdn` scroll · `ctrl+l` limpiar · `ctrl+c` cancelar/salir · `/salir`,
-`/limpiar`. El pegado de bloques multilinea entra como un solo texto y el header
-muestra el contexto usado (`ctx <tokens>`). Las tools `write`/`edit` muestran un
-**diff lado a lado** (viejo en rojo, nuevo en verde, con numeros de linea).
-`/estricto` (o `--strict`) prende el modo **solo lo pedido**: el agente hace
-exactamente lo que pedis, sin refactors ni cambios fuera del pedido.
+Conserva el historial entre mensajes, pregunta los permisos `ask` en la misma
+linea (`[y/N]`) y entiende `/model`, `/provider`, `/system`, `/estricto`,
+`/esfuerzo`, `/clear`, `/session` y `/exit`. `/estricto` (o `--strict`) prende el
+modo **solo lo pedido**: el agente hace exactamente lo que pedis, sin refactors ni
+cambios fuera del pedido.
+
+Para trabajar con vistas, diffs y permisos con botones esta la **consola web**
+(`tamnora server`), mas abajo.
 
 ### Server como servicio
 
 ```bash
 tamnora server --init         # crea la casa y arranca (segundo plano)
 tamnora server --start        # arranca (default)
-tamnora server --open         # abre la consola en el navegador (opt-in)
+tamnora server --web          # abre la consola en el navegador (opt-in)
 tamnora server --reload       # reinicia aplicando config/codigo
 tamnora server --stop
 tamnora server --status
@@ -97,7 +97,7 @@ tamnora autostart install     # arranque automatico del server
 ```
 
 `tamnora server` corre en segundo plano y **sobrevive al cierre de la consola**
-(puerto default `4517`). El navegador **no** se abre solo: `--open` lo hace
+(puerto default `4517`). El navegador **no** se abre solo: `--web` lo hace
 (también si el server ya está corriendo). La configuracion de la app vive en la
 **casa** de Tamnora (override con `--home` o `TAMNORA_HOME`):
 
@@ -407,7 +407,7 @@ version se documenta en [`CHANGELOG.md`](CHANGELOG.md) y se publica como un tag
 
 ```bash
 pnpm install
-pnpm tamnora        # TUI / REPL
+pnpm tamnora        # REPL de terminal
 pnpm serve          # consola web
 pnpm mock           # proveedor local de prueba (OpenAI-compatible + Ollama)
 pnpm test           # tests (node:test)

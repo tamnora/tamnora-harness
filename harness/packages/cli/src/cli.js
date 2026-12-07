@@ -10,7 +10,6 @@ import { updateCommand } from './commands/update.js';
 import { autostartCommand } from './commands/autostart.js';
 import { doctorCommand } from './commands/doctor.js';
 import { configCommand } from './commands/config.js';
-import { tuiCommand } from './commands/tui.js';
 import { ensureUtf8Console } from './lib/util.js';
 import { readPackageVersion } from './lib/core.js';
 import { color } from './ui/color.js';
@@ -18,7 +17,6 @@ import { color } from './ui/color.js';
 const COMMANDS = {
   run: runCommand,
   repl: replCommand,
-  tui: tuiCommand,
   init: initCommand,
   mcp: mcpCommand,
   serve: serveCommand,
@@ -57,8 +55,7 @@ export async function runCli(argv) {
     return 1;
   }
 
-  // No subcommand → full-screen console on a TTY, else the line REPL
-  if (process.stdin.isTTY && process.stdout.isTTY) return tuiCommand(argv);
+  // No subcommand → REPL de linea
   return replCommand(argv);
 }
 
@@ -66,10 +63,10 @@ function printHelp() {
   console.log(`tamnora — harness local para IAs
 
 Uso:
-  tamnora                         Consola full-screen (REPL si no hay TTY)
+  tamnora                         REPL de linea en la terminal
   tamnora run "<prompt>"          Ejecutar una tarea headless
   tamnora mcp                     Listar servidores y herramientas MCP
-  tamnora server [--init|--start|--reload|--stop|--status|--logs]   Server en segundo plano (abre el navegador)
+  tamnora server [--init|--start|--reload|--stop|--status|--logs]   Server en segundo plano (--web abre el navegador)
   tamnora user                    Usuario local (login del server)
   tamnora bridge [--start|--reload|--stop|--status]   Acceso remoto con Tailscale + QR
   tamnora autostart install|remove    Arranque automatico del server
@@ -79,6 +76,6 @@ Uso:
   tamnora update                  Buscar/instalar una version nueva
   tamnora init                    Crear tamnora.json
 
-También: tamnora repl · tamnora tui
+También: tamnora repl
 Corré "tamnora <comando> --help" para ver las opciones de cada comando.`);
 }

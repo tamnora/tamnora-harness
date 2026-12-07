@@ -114,7 +114,7 @@ en el nombre de la tool** (no solo en los argumentos de `bash`):
 
 ### 6. Paridad CLI ↔ Server
 
-El CLI (`run`, `repl`, `tui`) ahora:
+El CLI (`run`, `repl`) ahora:
 
 - ve los MCP guardados en la base (ademas de `tamnora.json`);
 - carga las **skills** (indice en el prompt + tool `skill`);

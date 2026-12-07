@@ -9,7 +9,7 @@
 
 ```bash
 pnpm install
-pnpm tamnora        # TUI (o REPL si no hay TTY)
+pnpm tamnora        # REPL de terminal
 pnpm serve          # consola web
 pnpm mock           # proveedor local de prueba
 ```

@@ -15,7 +15,7 @@ checkpoints/rewind**.
 Que la consola web (`tamnora server`) sea la superficie más potente del harness:
 sesiones largas que no se rompen, costo controlado, memoria que persiste entre
 sesiones, automatización y capacidad de deshacer. Todo server-first, con la lógica
-pura en `core` para poder reusarla luego en CLI/TUI.
+pura en `core` para poder reusarla luego en el CLI.
 
 ## Principios
 
@@ -47,7 +47,7 @@ pura en `core` para poder reusarla luego en CLI/TUI.
    `POST /api/sessions/:id/rewind` restaura archivos **y** trunca el historial
    (flag para solo archivos).
 7. **Alcance**: server-first; la lógica pura (cron, memory, rules, compact, cache)
-   vive en `core` para reusar en CLI/TUI.
+   vive en `core` para reusar en el CLI.
 
 ## Fases
 
@@ -237,7 +237,7 @@ Observador interno en el loop del agente que expone `tool.before`, `tool.after`,
   fallback a blobs en la casa), indexada por `sessionId` + turno.
 - `POST /api/sessions/:id/rewind` con `{ turn }`: restaura y trunca el historial
   desde ese turno (reusa `deleteMessagesFrom`).
-- UI: botón "deshacer" por turno del asistente; `/undo` en TUI.
+- UI: botón "deshacer" por turno del asistente; `/undo` en el REPL.
 
 ---
 

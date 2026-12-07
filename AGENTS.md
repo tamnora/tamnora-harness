@@ -7,7 +7,7 @@
 `harness/packages/cli`; el server HTTP y la consola web en `harness/packages/server`.
 
 - `core/` — engine Node: agente, providers, tools, MCP, config, storage (SQLite).
-- `cli/` — bin `tamnora` (run | mcp | serve | init | config | REPL | TUI).
+- `cli/` — bin `tamnora` (run | mcp | serve | init | config | REPL).
 - `server/` — HTTP + SSE sin dependencias + consola web (`public/`).
 - Acceso remoto: `tamnora bridge` usa **tailscale** (`tailscale serve`; entra por
   loopback, asi que los guards locales siguen confiando) y muestra un QR
@@ -24,7 +24,7 @@ Usar **pnpm** (hay `pnpm-lock.yaml`; no usar npm ni yarn para desarrollar). Todo
 corre **desde la raiz**:
 
 ```bash
-pnpm tamnora <cmd>  # CLI/TUI del harness (run | mcp | serve | init | config | REPL · sin args = TUI)
+pnpm tamnora <cmd>  # CLI del harness (run | mcp | serve | init | config | REPL · sin args = REPL)
 pnpm serve          # consola web del harness en localhost
 pnpm mock           # proveedor local de prueba (OpenAI-compatible + Ollama)
 pnpm canary         # prueba los servicios vivos (TTS de Edge, STT de Google) contra la red real
@@ -66,8 +66,8 @@ eslint.config.js     # ESLint: consola del server (browser) y node (harness)
 ## Harness local (CLI-first)
 
 ```bash
-pnpm tamnora                      # consola TUI full-screen (REPL si no hay TTY)
-pnpm tamnora repl                 # REPL de linea
+pnpm tamnora                      # REPL de linea en la terminal
+pnpm tamnora repl                 # idem (alias explicito)
 pnpm tamnora run "hola" --provider openrouter --model <id>
 pnpm tamnora init                 # crea tamnora.json
 ```
@@ -75,20 +75,27 @@ pnpm tamnora init                 # crea tamnora.json
 - Config en `tamnora.json` (ver `harness/tamnora.example.json`) + instrucciones desde `AGENTS.md`.
 - Estado en la base global de la casa (SQLite via `node:sqlite`, sin dependencias nativas).
 
-### Consola TUI
+### REPL de terminal
 
-`harness/packages/cli/src/tui/` implementa una consola full-screen (estilo
-opencode/codex) **sin dependencias**: alt-screen, modo raw, render incremental y
-parser de teclas propio.
+`harness/packages/cli/src/commands/repl.js` es la unica entrada interactiva por
+terminal: **no** usa pantalla completa ni modo raw, va linea por linea con el
+prompt `tamnora> ` (readline, historial de 200).
 
-- `layout.js` — renderer **puro** (`render(state, {cols, rows})` → `{ frame, cursor }`).
-- `keys.js` — `parseKeys(input)` → acciones (`char`, `enter`, `backspace`, `up/down`, `interrupt`, `clear`).
-- `app.js` — loop: raw mode, resize, streaming del agente, aprobacion interactiva de permisos `ask` (`y/N`).
-- `write`/`edit` muestran un **diff lado a lado** (viejo en rojo, nuevo en verde, con numeros de linea): el TUI captura el archivo antes/despues (`readFileSync` sobre `resolveInRoot`) y lo arma con `diffRows` (`core/src/tools/diff.js`). `layout.js` lo dibuja en dos columnas; si no entra, cae al diff de una sola columna.
-- `keys.js` parsea tambien `←/→`/`home`/`end`/`delete`, `pgup/pgdn` y **bracketed paste** (`\x1b[200~…\x1b[201~]`), que entra como un solo pegado.
-- Atajos: `enter` enviar · `↑/↓` historial · `←/→` cursor · `home/end` · `pgup/pgdn` scroll · `ctrl+l` limpiar · `ctrl+c` cancelar/salir · `/salir` `/limpiar`.
-- `--mode agent|plan|voice` limita las tools y agrega el prompt del modo. El header muestra `ctx <tokens>`.
-- La terminal se restaura en `exit`/`SIGTERM`; el paste se habilita con `?2004h`.
+- Conserva el historial de la conversacion entre mensajes y lo persiste en la
+  sesion de SQLite (una sesion `REPL` por corrida).
+- Permisos `ask`: los pregunta en la misma linea con `[y/N]` (`onAsk`).
+- Comandos: `/model` `/provider` `/system` `/estricto` `/esfuerzo` `/clear` `/session` `/exit`
+  (alias `/quit`, `/effort`).
+- Flags: `--provider`, `--model`, `--dir`, `--mode`, `--max-steps`, `--tools`,
+  `--no-tools`, `--strict`, `--no-strict`, `--effort`, `-y/--yes`, `-h/--help`.
+- **`--mode agent|autonomo|plan|voice`** (default: `settings.activeMode`): recorta
+  las tools con `toolset.setEnabled(enabledFor(mode), { readOnly, writeExtensions })`
+  y suma el `systemPrompt` del modo al prompt. Plan queda sin `write`/`bash`; Voz
+  mantiene `write`/`edit` pero **solo `.md`/`.json`** (`writeExtensions` viaja hasta
+  `createTools`, donde se aplica aunque el permiso sea `allow`); el modo se fija al
+  arrancar y no cambia en caliente: no hay `/modo` en el REPL.
+- No hay diff lado a lado ni cola de mensajes: mientras el turno corre, lo que se
+  escribe se descarta.
 
 ### Proveedores y ajustes
 
@@ -97,7 +104,7 @@ Los proveedores y la seleccion activa viven en **SQLite** (tablas `providers` y
 
 - `composeProviderSettings({ providerId, stored, config, customProviders })` (en
   `config/providers.js`) mezcla el registro guardado sobre `tamnora.json`.
-- El CLI (`run`/`repl`/`tui`) y el server resuelven con `resolveCliProvider` /
+- El CLI (`run`/`repl`) y el server resuelven con `resolveCliProvider` /
   `ctx.providerSettings`: **provider y modelo activos** salen de `settings`, con
   fallback a `config.provider`/`config.model`.
 - API keys: se guardan por proveedor (`apiKey: "env:VAR"` soportado) y se devuelven
@@ -128,8 +135,8 @@ Los proveedores y la seleccion activa viven en **SQLite** (tablas `providers` y
   agrega al system prompt una directiva para hacer **solo lo pedido** (sin refactors,
   mejoras ni cambios fuera del pedido; preguntar antes de ir mas alla). Se inyecta por
   `scopeText` en `createPromptBuilder` (server) y en `buildSystemPrompt` (CLI), asi que
-  aplica a consola, Telegram, subagentes, `run`, `repl` y TUI. Se prende desde la pestaña
-  Agente de la consola, `--strict`/`--no-strict` (run/TUI/repl), `/estricto` (TUI, repl y
+  aplica a consola, Telegram, subagentes, `run` y `repl`. Se prende desde la pestaña
+  Agente de la consola, `--strict`/`--no-strict` (run/repl), `/estricto` (repl y
   Telegram) y `PUT /api/settings`.
 
 ### Tools locales
@@ -195,7 +202,7 @@ workspace no puede apuntar afuera) y permisos:
   `Error: en este modo solo se permite crear o editar .md / .json.`, **aunque** el
   permiso del usuario sea `allow`. Sin `writeExtensions`, el modo no restringe.
 - Se propaga a todos los canales que arman tools: chat HTTP, subagentes
-  (`lib/tasks.js`), scheduler (`lib/scheduler.js`) y TUI/`run`/`repl` del CLI.
+  (`lib/tasks.js`), scheduler (`lib/scheduler.js`) y `run`/`repl` del CLI.
 - **El subagente (`task`) nunca amplia el modo del padre** (`clampMode` en
   `lib/tasks.js`): aunque el modelo pida `mode: 'agent'`, sus tools se
   intersectan con las del modo padre y hereda su `writeExtensions`. Plan no
@@ -224,7 +231,7 @@ que cada adaptador traduce al parametro de su proveedor
 - Se elige desde el pill `#effort-pill` del composer, el select de **Ajustes →
   Agente**, `PUT /api/settings { effort }` (default global), `PUT
   /api/sessions/:id` (por sesion), y en el CLI con `--effort` y `/esfuerzo`
-  (REPL y TUI); el header del TUI y el REPL muestran el nivel activo.
+  (REPL); el header del REPL muestra el nivel activo.
 - `runAgent` lo reenvia a `streamChat` y a la ronda final. Los subagentes usan su
   propio `effort` (si no declaran uno, heredan el del run).
 
@@ -295,7 +302,7 @@ pnpm tamnora server --status   # estado   ·   --stop   ·   --reload   ·   --l
 pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nueva y el servicio de voz
 ```
 
-- **Navegador opt-in**: `tamnora server` **no** abre la consola sola; `--open` la
+- **Navegador opt-in**: `tamnora server` **no** abre la consola sola; `--web` la
   abre en el navegador predeterminado al quedar escuchando (tambien si ya estaba
   corriendo). El flag viaja al hijo detached (el hijo es quien hace `listen()`).
   El helper es `openBrowser` (`core/src/open.js`) y es best-effort: si no hay
@@ -626,7 +633,7 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
   pide un resumen (`wrappedUp: true`) para no quedar sin respuesta. Antes de cortar por
   no-progreso se da **una ronda extra** con una pista (`NO_PROGRESS_HINT`): si te falta
   una capacidad, pedila o instalala; si no, respondé. La consola ofrece
-  el boton **Continuar** (`continuable` en el evento `done`); en TUI/Telegram se
+  el boton **Continuar** (`continuable` en el evento `done`); en Telegram se
   responde "continua". `maxRounds`/`maxTokens`/`maxDurationMs`/`maxOutputTokens` se
   pueden fijar en `tamnora.json` o persistir desde `PUT /api/settings` (pestaña
   **Límites** de la consola, donde también vive `promptCaching`).
@@ -1088,7 +1095,7 @@ HTTP y stdio. `connectMcpServer` elige el transporte (`mcpTransport`): `{ "url":
   Se edita en la pestaña **MCP** (modo + fijas + conteo) o con `PUT /api/settings`;
   `GET /api/mcp` devuelve `mode`/`pinned`/`toolCount`/`lazy`. `buildMcpRegistry`
   ahora tambien devuelve `tools` (`name`/`server`/`serverName`/`description`) para
-  armar el indice. Aplica a consola, Telegram, subagentes, `run`, `repl`, `tui` y
+  armar el indice. Aplica a consola, Telegram, subagentes, `run`, `repl` y
   scheduler (todos leen `mcpMode`/`mcpPinned`).
 - **Permisos**: las tools MCP (y el router `mcp_call`) pasan por el **mismo control
   de permisos** que las locales (`evaluatePermission`): default **`ask`** (no
@@ -1136,7 +1143,7 @@ por tool desde Ajustes → Agente → *permisos por herramienta*.
   Se edita con `PUT /api/settings { permissions }` o en Ajustes → Agente. Una clave
   con **comodin en el nombre de la tool** matchea (`"mcp__*": "allow"`,
   `"plugin__*": "deny"`): lo resuelve `evaluatePermission` (`core/src/tools/permissions.js`).
-- **Paridad CLI ↔ Server**: el CLI (`run`, `repl`, `tui`) ve los MCP guardados en la
+- **Paridad CLI ↔ Server**: el CLI (`run`, `repl`) ve los MCP guardados en la
   base (ademas de `tamnora.json`), carga las **skills** (indice + tool `skill`) y
   tiene las tools de administracion (`cli/src/lib/adminTools.js`), con recarga del
   registro MCP en caliente (`cli/src/lib/toolset.js`).

@@ -1,7 +1,7 @@
 // Tools de administracion para el CLI: registrar MCP e instalar skills.
 //
 // Son las mismas capacidades que tiene el agente en la consola, pero como
-// tools del CLI: el `run`/`repl`/`tui` pueden buscar e instalar un MCP o una
+// tools del CLI: `run` y `repl` pueden buscar e instalar un MCP o una
 // skill sin salir de la conversacion.
 
 import path from 'node:path';

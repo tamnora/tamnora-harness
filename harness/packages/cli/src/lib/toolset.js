@@ -18,14 +18,26 @@ import { createCliAdminTools, skillsIndex } from './adminTools.js';
  * @param {object} [opts.permissions]
  * @param {boolean} [opts.yes] - autoaprobar permisos "ask"
  * @param {(name:string,args:object)=>Promise<boolean>} [opts.onAsk]
+ * @param {string[]} [opts.writeExtensions] - extensiones que el modo permite escribir
  * @param {AbortSignal} [opts.signal]
  */
-export async function createCliToolset({ cwd, config, store, enabled, permissions, yes, onAsk, signal } = {}) {
+export async function createCliToolset({
+  cwd,
+  config,
+  store,
+  enabled,
+  permissions,
+  yes,
+  onAsk,
+  writeExtensions,
+  signal,
+} = {}) {
   const { mode: mcpMode, pinned: mcpPinned } = mcpSettings(store, config);
   let mcp = null;
   let local = { definitions: [], execute: async () => '' };
   let admin = { definitions: [], handles: () => false, execute: async () => '' };
   let enabledTools = enabled;
+  let enabledExt = writeExtensions;
   // En los modos restringidos (plan/voz) solo se exponen las tools de
   // administracion que solo leen.
   let adminReadOnly = false;
@@ -73,6 +85,7 @@ export async function createCliToolset({ cwd, config, store, enabled, permission
       mcp,
       mcpMode,
       mcpPinned,
+      writeExtensions: enabledExt,
       signal,
     });
   }
@@ -99,9 +112,10 @@ export async function createCliToolset({ cwd, config, store, enabled, permission
     execute,
     rebuild,
     /** Cambia el set de tools locales (cambio de modo) y recalcula el toolset. */
-    async setEnabled(list, { readOnly = false } = {}) {
+    async setEnabled(list, { readOnly = false, writeExtensions: ext } = {}) {
       enabledTools = list;
       adminReadOnly = readOnly;
+      if (ext !== undefined) enabledExt = ext;
       await rebuild();
     },
     mcpBlock: () => mcpIndexBlock(mcp, { mode: mcpMode }),

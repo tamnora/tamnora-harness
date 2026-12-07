@@ -284,7 +284,8 @@ Opciones:
   --max-steps <n>    Techo de rondas de herramientas (0 = sin límite, default)
   --tools <lista>    Tools habilitadas (coma), ej. read,list,grep
   --no-tools         Deshabilitar todas las tools
-  --strict           Hacer solo lo pedido (estricto)   --no-strict
+  --strict           Hacer solo lo pedido (estricto)
+  --no-strict        Desactivar el modo estricto
   --effort <nivel>   Esfuerzo de razonamiento: off | low | medium | high | max
   --goal <texto>     Objetivo con criterio verificable: no termina hasta cumplirlo
   --attempts <n>     Intentos del objetivo (default 2)

@@ -97,8 +97,23 @@
               de la PC, el bridge está a un comando.
             </p>
 
+            <div class="hero-before">
+              <div class="hero-before-title">Antes de instalar</div>
+              <div class="hero-before-row">
+                <span class="hb-name">Node.js 22.5+</span>
+                <span class="hb-tag">obligatorio</span>
+                <a href="https://nodejs.org/" target="_blank" rel="noopener noreferrer" aria-label="Descargar Node.js">descargar ↗</a>
+              </div>
+              <div class="hero-before-row">
+                <span class="hb-name">Tailscale</span>
+                <span class="hb-tag">opcional</span>
+                <a href="https://tailscale.com/download" target="_blank" rel="noopener noreferrer" aria-label="Descargar Tailscale">descargar ↗</a>
+              </div>
+            </div>
+
             <pre class="hero-code"><code><span class="hc-muted">$</span> npm i -g @danieltmn/tamnora
 <span class="hc-muted">$</span> tamnora server --init
+<span class="hc-muted">$</span> tamnora server --web
 <span class="hc-muted">$</span> tamnora bridge</code></pre>
 
             <ul class="hero-points">
@@ -153,28 +168,27 @@
         </div>
       </section>
 
-      <!-- ================= DEMO: LA TUI TRABAJANDO ================= -->
+      <!-- ================= LA CONSOLA ================= -->
       <section class="section" id="verlo">
         <div class="container">
           <div class="section-head center" data-reveal>
-            <span class="kicker">Verlo trabajar</span>
-            <h2 class="section-title">Una tarea real, <span>con permiso en el medio</span></h2>
+            <span class="kicker">La consola</span>
+            <h2 class="section-title">El navegador es la consola, <span>y todo pasa ahí</span></h2>
             <p class="lead">
-              Los frames son la salida del renderer de la TUI, tal cual los dibuja en tu terminal.
-              El agente lee, propone el cambio, te pide permiso y recién ahí toca el archivo.
+              <code>tamnora server --web</code> la abre en <code>127.0.0.1:4517</code>: sesiones,
+              la tarjeta de cada tool, los permisos pendientes, el explorador del workspace y los
+              paneles de ajustes. No hace falta abrir una terminal de por medio.
             </p>
           </div>
 
-          <div class="demo" data-reveal>
-            <pre class="demo-term" data-demo-term aria-label="Salida de la consola TUI"></pre>
+          <div class="console-show" data-reveal>
+            <figure class="demo-shot">
+              <img src="images/demo/consola-chat.webp" width="1754" height="996" loading="lazy" decoding="async"
+                alt="Consola web de Tamnora Harness: sesiones por proyecto a la izquierda, el chat con sus turnos en el centro y la pestaña de vista previa a la derecha mostrando el sitio.">
+              <figcaption>Consola web · el chat con sus tarjetas, las sesiones a la izquierda y la vista previa a la derecha</figcaption>
+            </figure>
 
-            <div class="demo-side">
-              <figure class="demo-shot">
-                <img src="images/demo/consola-web.png" width="1280" height="900" loading="lazy" decoding="async"
-                  alt="Consola web de Tamnora Harness: tarjetas de sesiones, turnos y tokens, gráfico de los últimos 14 días, tools más usadas, sesiones recientes y proyectos.">
-                <figcaption>La misma casa, desde la consola web en el navegador</figcaption>
-              </figure>
-
+            <div class="console-foot">
               <div class="demo-phone">
                 <div class="demo-qr" data-demo-qr role="img" aria-label="QR de acceso remoto del bridge"></div>
                 <p>
@@ -184,19 +198,22 @@
                   red privada. No se abre nada a Internet.
                 </p>
               </div>
+
+              <ul class="console-points">
+                <li><b>Permisos en el composer.</b> Cada escritura o comando espera tu decisión, y el
+                  banner no se puede descartar.</li>
+                <li><b>Una sesión por proyecto.</b> Cada pestaña con su carpeta, su proveedor, su
+                  modelo y su modo.</li>
+                <li><b>Ajustes en un solo panel.</b> Proveedores, memoria, MCP, skills, subagentes,
+                  voz, Telegram y límites.</li>
+              </ul>
             </div>
-          </div>
 
-          <ol class="demo-steps" data-reveal>
-            <li data-demo-step>Le pedís un refactor</li>
-            <li data-demo-step>Lee el archivo y el test</li>
-            <li data-demo-step>Te pide permiso para editar</li>
-            <li data-demo-step>Aprobás y corre los tests</li>
-          </ol>
-
-          <div class="demo-bar">
-            <button type="button" class="btn btn-ghost" data-demo-play>volver a ver</button>
-            <span>Permiso <code>ask</code> antes de escribir: nada se toca sin tu <kbd>y</kbd>.</span>
+            <figure class="demo-shot demo-shot--sub">
+              <img src="images/demo/consola-web.png" width="1280" height="900" loading="lazy" decoding="async"
+                alt="Resumen de la consola: tarjetas de turnos y tokens, gráfico de los últimos 14 días, tools más usadas, sesiones recientes y proyectos.">
+              <figcaption>Resumen del trabajo · turnos, tokens y tools de los últimos 14 días</figcaption>
+            </figure>
           </div>
         </div>
       </section>
@@ -283,26 +300,28 @@
         <div class="container">
           <div class="section-head center" data-reveal>
             <span class="kicker">Cómo funciona</span>
-            <h2 class="section-title">De la terminal a la ejecución <span>en tres pasos</span></h2>
+            <h2 class="section-title">De la instalación a la consola <span>en tres pasos</span></h2>
             <p class="lead">
-              Instalás el CLI, configurás un proveedor y el harness se encarga de
-              ejecutar el agente, aplicar permisos y trazar cada ronda.
+              Instalás el CLI, levantás el server y trabajás desde el navegador. El harness se
+              encarga de ejecutar el agente, aplicar permisos y trazar cada ronda.
             </p>
           </div>
 
           <div class="steps">
             <article class="step" data-reveal data-delay="0">
               <div class="step-num">01</div>
-              <h3>Instalá y configurá</h3>
-              <p>Con <code>npm i -g @danieltmn/tamnora</code> tenés el CLI. <code>tamnora init</code>
-                define proveedor y modelo; las claves quedan en tu casa local.</p>
+              <h3>Instalá y levantá el server</h3>
+              <p>Con <code>npm i -g @danieltmn/tamnora</code> tenés el CLI. <code>tamnora server --init</code>
+                crea la casa y arranca el daemon; <code>tamnora server --web</code> abre la consola.
+                Las claves quedan en local.</p>
             </article>
 
             <article class="step" data-reveal data-delay="120">
               <div class="step-num">02</div>
-              <h3>Conversá en la terminal</h3>
-              <p><code>tamnora</code> abre la TUI full-screen (REPL si no hay TTY). El agente usa
-                tools locales con permisos <code>allow</code>, <code>ask</code> o <code>deny</code>.</p>
+              <h3>Conversá en la consola</h3>
+              <p>La consola web es la casa: sesiones por proyecto, tarjetas de cada tool, diff de
+                las escrituras y el banner de permisos <code>allow</code>, <code>ask</code> o
+                <code>deny</code>. Elegís proveedor, modelo y modo desde el composer.</p>
             </article>
 
             <article class="step" data-reveal data-delay="240">
@@ -384,6 +403,7 @@
           <a href="servidor.html">Servidor</a>
           <a href="caracteristicas.html">Características</a>
           <a href="documentacion.html">Documentación</a>
+          <a href="terminal.html">Terminal</a>
           <a href="contacto.html">Contacto</a>
           <a href="dashboard.html">Consola</a>
         </nav>

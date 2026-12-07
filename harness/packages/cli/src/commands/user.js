@@ -14,7 +14,6 @@ const OPTIONS = {
   name: { type: 'string' },
   password: { type: 'string' },
   home: { type: 'string' },
-  yes: { type: 'boolean', short: 'y' },
   help: { type: 'boolean', short: 'h' },
 };
 
@@ -131,5 +130,7 @@ server; volve a arrancarlo con \`tamnora server --start\`.
   remove             Elimina el usuario (el server deja de pedir login)
 
 Opciones:
+  --name <n>         Nombre del usuario (letras, numeros, . _ -; 1-32)
+  --password <p>     Contrasena (sin esto se pide interactiva o se genera)
   --home <path>      Casa de Tamnora (default: TAMNORA_HOME o datos del sistema)`);
 }
