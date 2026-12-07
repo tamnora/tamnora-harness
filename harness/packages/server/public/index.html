@@ -19,6 +19,19 @@
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
+    <!-- Splash de arranque: la consola se revela recien cuando `boot()` termino.
+         Antes se mostraba apenas respondia /api/auth/me, o sea a medio pintar
+         (paneles partidos, listas vacias), que en un 4G lento se ve mucho. -->
+    <div
+      id="boot-splash"
+      class="boot-splash"
+      role="status"
+      aria-live="polite"
+      aria-label="cargando la consola"
+    >
+      <img class="boot-splash-logo" src="/icons/icon-128x128.png" alt="" width="88" height="88" />
+      <p class="boot-splash-text">cargando…</p>
+    </div>
     <header class="topbar">
       <div class="brand"><span class="logo"><img src="/icons/logo.png" alt="Tamnora" /></span> <button id="back-chat" type="button" class="back-chat" title="volver al chat" aria-label="volver al chat" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg><span>chat</span></button> <span id="topbar-section" class="topbar-section">chat</span> <span class="ver">v0.29.3</span></div>
       <div class="settings">

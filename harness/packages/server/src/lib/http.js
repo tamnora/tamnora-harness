@@ -1,11 +1,39 @@
 // Small HTTP helpers: JSON bodies/responses and Server-Sent Events.
 
+import { gzipSync } from 'node:zlib';
+
+// Por debajo de esto el gzip agrega cabeceras y CPU sin ahorrar bytes.
+const GZIP_MIN_BYTES = 1024;
+
+/**
+ * Si el cliente acepta gzip. `q=0` lo prohibe explicitamente, y algunos proxies
+ * lo mandan asi; tratarlo como "no" evita responder con algo que van a rechazar.
+ */
+export function acceptsGzip(req) {
+  const header = String(req?.headers?.['accept-encoding'] ?? '');
+  if (!/\bgzip\b/i.test(header)) return false;
+  return !/\bgzip\s*;\s*q=0(?:\.0+)?\s*(?:,|$)/i.test(header);
+}
+
 export function sendJson(res, status, body) {
-  const payload = JSON.stringify(body);
-  res.writeHead(status, {
+  const payload = Buffer.from(JSON.stringify(body), 'utf8');
+  const headers = {
     'Content-Type': 'application/json; charset=utf-8',
-    'Content-Length': Buffer.byteLength(payload),
-  });
+    // El cuerpo cambia segun lo que el cliente acepte: sin esto un cache
+    // intermedio puede servir el gzip a quien no lo pidio.
+    Vary: 'Accept-Encoding',
+  };
+  // `res.req` evita cambiar la firma de sendJson en sus muchos llamadores.
+  if (payload.length >= GZIP_MIN_BYTES && acceptsGzip(res.req)) {
+    const packed = gzipSync(payload);
+    headers['Content-Encoding'] = 'gzip';
+    headers['Content-Length'] = packed.length;
+    res.writeHead(status, headers);
+    res.end(packed);
+    return;
+  }
+  headers['Content-Length'] = payload.length;
+  res.writeHead(status, headers);
   res.end(payload);
 }
 

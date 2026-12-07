@@ -65,7 +65,10 @@ export function scheduleReconcile() {
 
 export function applyState(diff) {
   for (const id of diff.gone) closeTab(id);
-  for (const id of diff.toDetach) reloadPane(id);
+  // `toDetach` NO recarga: cuando el turno termina, lo que hay que ver ya llego
+  // por el stream (o por `attachRun`). Recargar volvia a bajar el transcript
+  // entero, reconstruia el DOM y perdia la posicion del scroll, que en movil se
+  // nota y se paga con datos.
   for (const id of diff.toAttach) reloadPane(id);
   for (const askId of diff.resolvedAsks) {
     state.pendingAsks.delete(askId);

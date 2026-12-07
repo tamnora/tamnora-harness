@@ -41,6 +41,11 @@ export function registerSession(session, messages = [], tokens = { in: 0, out: 0
   const pane = document.createElement('div');
   pane.className = 'messages';
   pane.dataset.session = id;
+  // Un panel nace OCULTO y lo muestra unicamente `showPane`. Antes nacia visible
+  // y dependia de que `activateSession` llegara a llamar a `showPane`: si una
+  // request se colgaba (4G que no responde) o `renderStoredMessages` tiraba, los
+  // dos paneles quedaban lado a lado partiendo la pantalla al medio.
+  pane.hidden = true;
   panesEl.appendChild(pane);
   const record = {
     id,
@@ -64,7 +69,9 @@ export function registerSession(session, messages = [], tokens = { in: 0, out: 0
   if (!messages.length) {
     pane.appendChild(el('div', 'empty', `Sesión vacía${session.cwd ? ` en ${basename(session.cwd)}` : ''}.`));
   }
-  if (running) attachRun(id, pane);
+  // `messages` ya se pintó arriba, así que el panel está limpio: pedirle a
+  // `attachRun` que vuelva a renderizar bajaba el detalle dos veces.
+  if (running) attachRun(id, pane, { rerender: false });
   // Los permisos pendientes no son mensajes: vienen aparte en el detalle de la
   // sesion. Sin esto, recargar con un permiso en el aire dejaba el run
   // bloqueado esperando una decision que no se podia tomar.

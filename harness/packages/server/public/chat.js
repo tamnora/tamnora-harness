@@ -298,7 +298,10 @@ export async function renderPane(id) {
 export async function reloadPane(id) {
   const detail = await renderPane(id);
   const record = state.panes.get(id);
-  if (detail?.running && record && !record.working) await attachRun(id, record.el);
+  // `renderPane` acaba de pintar el transcript, asi que el panel esta limpio:
+  // dejar que `attachRun` vuelva a renderizar bajaba el detalle dos veces por
+  // enganche (lo que mas se nota entrando por 4G).
+  if (detail?.running && record && !record.working) await attachRun(id, record.el, { rerender: false });
 }
 
 export async function regenerate(message) {
@@ -1144,13 +1147,13 @@ export async function followRunSession(sessionKey, turn, { from = 0, rerender = 
  * reproduce los eventos del turno actual (asi el progreso no se pierde si el
  * telefono bloqueo la pantalla o se corto la red).
  */
-export async function attachRun(sessionKey, pane) {
+export async function attachRun(sessionKey, pane, { rerender = true } = {}) {
   const record = state.panes.get(sessionKey);
   if (record?.working) return;
   // `reconcile` puede pedirlo dos veces seguidas (sweep + canal global).
   if (controllers.has(sessionKey)) return;
   const turn = createChatTurn(pane, sessionKey);
-  await followRunSession(sessionKey, turn, { from: 0, rerender: true });
+  await followRunSession(sessionKey, turn, { from: 0, rerender });
 }
 
 export function contextTokensForRequest() {

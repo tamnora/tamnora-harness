@@ -940,4 +940,28 @@ async function boot() {
   // Latido de presencia: mantiene frescas las pestañas abiertas (TTL del server).
   setInterval(sendPresence, 30000);
 }
-boot();
+
+/**
+ * Quita el splash de arranque. La consola se revela recien aca: si se mostrara
+ * al responder /api/auth/me, entre ese momento y el fin de `boot()` se ve la UI
+ * a medio pintar (dos paneles partidos, listas vacias), que en un 4G lento
+ * dura lo que tarden las sesiones y los modelos.
+ */
+function hideBootSplash() {
+  document.getElementById('boot-splash')?.remove();
+  document.documentElement.dataset.boot = 'ok';
+}
+
+// Si algo se cuelga (una request que nunca responde) no dejamos al usuario
+// mirando el logo para siempre: a los 10 s se revela igual.
+const splashGuard = setTimeout(hideBootSplash, 10000);
+
+boot()
+  .catch((error) => {
+    hideBootSplash();
+    throw error;
+  })
+  .finally(() => {
+    clearTimeout(splashGuard);
+    hideBootSplash();
+  });

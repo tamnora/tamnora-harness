@@ -43,6 +43,40 @@
 
 html[data-auth='pending'] body { visibility: hidden; }
 
+/* Splash de arranque -----------------------------------------------------------
+   Cubre la consola desde el primer paint hasta que `boot()` termina. Es lo que
+   evita verla a medio pintar (dos paneles partidos, listas vacias): en un 4G
+   lento el hueco entre "responde /api/auth/me" y "ya cargaron sesiones y panes"
+   se veia mucho. El body arranca con `visibility: hidden`, asi que el splash es
+   el unico que la anula. */
+.boot-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 14px;
+  background: var(--bg);
+  visibility: visible;
+}
+.boot-splash-logo {
+  width: 88px;
+  height: 88px;
+  border-radius: 20px;
+  animation: boot-splash-breathe 1.8s ease-in-out infinite;
+}
+.boot-splash-text {
+  margin: 0;
+  color: var(--muted);
+  font: 500 12px var(--mono);
+  letter-spacing: 0.06em;
+}
+@keyframes boot-splash-breathe {
+  0%, 100% { opacity: 0.5; transform: scale(0.96); }
+  50% { opacity: 1; transform: scale(1); }
+}
+
 html[data-theme='paper'] {
   color-scheme: light;
   --paper: #f5efe2;
@@ -2754,7 +2788,8 @@ dialog.confirm-modal { width: min(420px, calc(100vw - 40px)); }
   .sb-channel.retrying,
   .tool-card.running .tool-glyph,
   .agent-card.running .agent-glyph,
-  .providers .pdot.st-starting {
+  .providers .pdot.st-starting,
+  .boot-splash-logo {
     animation: none;
   }
 }
