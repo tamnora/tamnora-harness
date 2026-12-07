@@ -90,7 +90,7 @@
               <section class="doc-section" id="inicio-rapido">
                 <h2>Inicio rápido</h2>
                 <p>
-                  Tamnora Harness corre con Node.js 22.5 o superior (por
+                  Tamnora Harness corre con Node.js 22.13 o superior (por
                   <code class="inline">node:sqlite</code>). Instalalo y ejecutá tu primer
                   agente en minutos:
                 </p>
@@ -136,7 +136,8 @@ pnpm lint           # ESLint</code></pre>
                     <code class="inline">mcp</code>, <code class="inline">serve</code>,
                     <code class="inline">server</code>, <code class="inline">bridge</code>,
                     <code class="inline">init</code>, <code class="inline">user</code>,
-                    <code class="inline">update</code>, <code class="inline">autostart</code> y
+                    <code class="inline">update</code>, <code class="inline">autostart</code>,
+                    <code class="inline">config</code> y
                     <code class="inline">doctor</code>.</span>
                 </div>
               </section>
@@ -180,6 +181,23 @@ tamnora user --name ana --password ****   # login local</code></pre>
                   El techo de rondas también se puede fijar con <code class="inline">--max-steps</code>
                   en <code class="inline">tamnora run</code> (<code class="inline">0</code> = sin límite, default).
                 </p>
+                <h3>Objetivo con criterios verificables</h3>
+                <p>
+                  En el modo <strong>Autónomo</strong> el turno no se da por terminado porque el
+                  modelo lo diga: el harness lo <strong>verifica</strong>. Un criterio es un comando
+                  (<code class="inline">run</code>, con el <code class="inline">exitCode</code> esperado) o
+                  una URL (<code class="inline">url</code>, con <code class="inline">status</code> 200 por
+                  defecto). Si alguno falla, el informe de la verificación viaja al intento siguiente.
+                </p>
+                <ul class="checklist">
+                  <li>Frena por intentos (<code class="inline">maxAttempts</code>, default 2), por <strong>no-progreso</strong> (tres intentos seguidos con la misma huella) o por presupuesto del objetivo (<code class="inline">maxTokens</code> / <code class="inline">maxDurationMs</code>).</li>
+                  <li>Cuando se rinde no sigue gastando: ofrece la decisión (seguir con otro enfoque, revisar el objetivo o dejarlo).</li>
+                  <li>El reporte final es el informe de la verificación, no la prosa del modelo.</li>
+                </ul>
+                <pre class="code"><code data-lang="bash">tamnora run "migrá la base sin romper /api/health" \
+  --goal "migrar la base sin romper /api/health" \
+  --criteria "pnpm test" \
+  --url "http://127.0.0.1:4517/api/health"</code></pre>
               </section>
 
               <!-- Modos -->
@@ -188,11 +206,13 @@ tamnora user --name ana --password ****   # login local</code></pre>
                 <p>
                   El modo define qué tools puede usar el agente y con qué instrucciones. Se elige
                   en el pill del composer (Read Only / Workspace Write / Full access /
-                  <strong>Voz</strong>), en Ajustes → Agente, con <code class="inline">--mode</code>
-                  en la CLI o desde <code class="inline">PUT /api/settings</code>.
+                  <strong>Autónomo</strong> / <strong>Voz</strong>), en Ajustes → Agente, con
+                  <code class="inline">--mode</code> en el REPL o desde
+                  <code class="inline">PUT /api/settings</code>.
                 </p>
                 <ul class="checklist">
                   <li><code class="inline">agent</code> (Build): todo el toolset; lee, escribe y ejecuta comandos.</li>
+                  <li><code class="inline">autonomo</code> (Autónomo): igual que Build, pero el turno corre contra un <strong>objetivo con criterios verificables</strong>: si el pedido no trae un criterio de aceptación, el agente lo pregunta con <code class="inline">ask_user</code> antes de tocar nada.</li>
                   <li><code class="inline">plan</code> (Plan): solo lectura; investiga y propone un plan sin modificar nada.</li>
                   <li><code class="inline">voice</code> (Voz): como <em>plan</em> pero con <code class="inline">write</code>/<code class="inline">edit</code> <strong>solo para <code class="inline">.md</code> y <code class="inline">.json</code></strong>; pensado para conversar por voz y tomar notas.</li>
                 </ul>
@@ -320,14 +340,17 @@ daily 09:00       # todos los días a las 9
               <section class="doc-section" id="extensible">
                 <h2>Hooks y plugins</h2>
                 <p>
-                  Extendé el harness sin tocar el core. Ambos son <strong>opt-in</strong>: solo se
-                  carga código si hay archivos.
+                  Extendé el harness sin tocar el core. Ambos son <strong>opt-in explícito</strong>:
+                  solo se carga lo que declara <code class="inline">tamnora.json</code>
+                  (<code class="inline">hooks[]</code> / <code class="inline">plugins[]</code>) o lo que
+                  quedó habilitado por proyecto. Un <code class="inline">.mjs</code> suelto en la
+                  carpeta <strong>no se ejecuta</strong>.
                 </p>
                 <h3>Hooks</h3>
                 <p>
-                  Módulos <code class="inline">.mjs</code> en
-                  <code class="inline">.tamnora/hooks/*.mjs</code> (o
-                  <code class="inline">hooks[]</code>) que exportan
+                  Módulos <code class="inline">.mjs</code> declarados en
+                  <code class="inline">hooks[]</code> (por ejemplo
+                  <code class="inline">.tamnora/hooks/*.mjs</code>) que exportan
                   <code class="inline">{ events: { '&lt;tipo&gt;': fn } }</code> o una función
                   (wildcard). Eventos: <code class="inline">run.start/end</code>,
                   <code class="inline">tool.before/after</code>,
@@ -342,9 +365,9 @@ daily 09:00       # todos los días a las 9
 };</code></pre>
                 <h3>Plugins</h3>
                 <p>
-                  Módulos <code class="inline">.mjs</code> en
-                  <code class="inline">.tamnora/plugins/*.mjs</code> (o
-                  <code class="inline">plugins[]</code>) que agregan <strong>tools propias</strong>,
+                  Módulos <code class="inline">.mjs</code> declarados en
+                  <code class="inline">plugins[]</code> (por ejemplo
+                  <code class="inline">.tamnora/plugins/*.mjs</code>) que agregan <strong>tools propias</strong>,
                   expuestas como <code class="inline">plugin__&lt;plugin&gt;__&lt;tool&gt;</code> y
                   sujetas a permisos (default <code class="inline">ask</code>).
                 </p>
@@ -472,18 +495,28 @@ daily 09:00       # todos los días a las 9
                   (<code class="inline">ask</code>).
                 </p>
                 <p>
-                  El set local incluye <code class="inline">read</code>,
-                  <code class="inline">list</code>, <code class="inline">glob</code>,
-                  <code class="inline">grep</code>, <code class="inline">write</code>,
-                  <code class="inline">edit</code>, <code class="inline">bash</code>,
-                  <code class="inline">fetch_url</code>, las de interfaz interactiva
-                  (<code class="inline">ask_user</code>, <code class="inline">offer_choices</code>,
-                  <code class="inline">show_plan</code>), las de Git
-                  (<code class="inline">git_status</code>, <code class="inline">git_diff</code>,
-                  <code class="inline">git_log</code>, <code class="inline">git_commit</code>) y las
-                  de conocimiento (<code class="inline">memory</code>, <code class="inline">skill</code>).
+                  Las <strong>21 tools locales</strong> son
+                  <code class="inline">read</code>, <code class="inline">list</code>,
+                  <code class="inline">glob</code>, <code class="inline">grep</code>,
+                  <code class="inline">write</code>, <code class="inline">edit</code>,
+                  <code class="inline">bash</code>, <code class="inline">fetch_url</code>,
+                  <code class="inline">screenshot</code>, <code class="inline">console_errors</code>,
+                  <code class="inline">preview_url</code>, <code class="inline">generate_image</code>,
+                  <code class="inline">speak</code>, <code class="inline">ask_user</code>,
+                  <code class="inline">offer_choices</code>, <code class="inline">show_plan</code>,
+                  <code class="inline">show_chart</code>, <code class="inline">git_status</code>,
+                  <code class="inline">git_diff</code>, <code class="inline">git_log</code> y
+                  <code class="inline">git_commit</code>.
+                </p>
+                <p>
+                  La consola y el CLI suman las de conocimiento y administración:
+                  <code class="inline">memory</code>, <code class="inline">skill</code>,
+                  <code class="inline">task</code> (delegar en un subagente) y las
+                  <code class="inline">search_*</code> / <code class="inline">install_*</code>.
                   <code class="inline">fetch_url</code> convierte HTML a texto y avisa cuando un
-                  sitio exige JavaScript o está detrás de Cloudflare.
+                  sitio exige JavaScript o está detrás de Cloudflare; para eso están
+                  <code class="inline">screenshot</code> y <code class="inline">console_errors</code>, que
+                  usan el navegador headless.
                 </p>
                 <p>
                   <code class="inline">bash</code> está <strong>endurecido</strong>: un piso de
@@ -638,8 +671,10 @@ tamnora autostart install # arranque automático del server</code></pre>
                   pie muestra el <strong>uso de contexto</strong> del último turno con una barra
                   de porcentaje, y <code class="inline">/new</code> abre otra sesión en la misma
                   carpeta (la carpeta predeterminada se elige en Ajustes). Ajustes reúne las
-                  pestañas Agente, Perfil, Sesiones, MCP, Skills, Memoria, Tareas, Telegram, Voz,
-                  Transcripción y Límites.
+                  <strong>13 secciones</strong>, agrupadas: <em>Trabajo</em> (Agente, Sesiones,
+                  Tareas, Límites), <em>Contexto</em> (Perfil, Memoria, Skills, Subagentes, MCP),
+                  <em>Voz y canales</em> (Voz, Transcripción, Telegram) e <em>Interfaz</em>
+                  (Apariencia), con buscador (Ctrl+K) y palette.
                 </p>
                 <p>
                   La pestaña <em>preview</em> levanta tu dev server y abre un túnel al puerto
@@ -825,7 +860,7 @@ tamnora autostart install # arranque automático del server</code></pre>
                     </button>
                     <div class="acc-panel">
                       <div class="acc-panel-inner">
-                        No. El runtime usa solo módulos de Node y requiere Node 22.5 o
+                        No. El runtime usa solo módulos de Node y requiere Node 22.13 o
                         superior. El estado se persiste con <code class="inline">node:sqlite</code>.
                       </div>
                     </div>

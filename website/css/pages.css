@@ -930,8 +930,8 @@ table.runs tbody tr.row-new {
    ============================================================= */
 .contact-grid {
   display: grid;
-  grid-template-columns: 1.15fr .85fr;
-  gap: 34px;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 18px;
   align-items: start;
 }
 

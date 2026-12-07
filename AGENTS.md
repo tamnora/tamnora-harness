@@ -1220,6 +1220,7 @@ Instrucciones del subagente...
 
 ## Entorno
 
+- **Node >= 22.13** (`package.json` → `engines.node`; lo verifica `tamnora doctor`).
 - Variables de entorno del harness se acceden con `envValue`/`getEnv` (`core/src/env.js`).
 - Las API keys nunca se hardcodean ni se commitean; van en `.tamnora/` o via `env:VAR`.
 

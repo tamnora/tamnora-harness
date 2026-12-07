@@ -82,7 +82,7 @@
                   <ul class="checklist">
                     <li>OpenRouter, OpenAI, Anthropic (Claude), Google Gemini y proveedores compatibles (DeepSeek, Groq, Mistral, xAI, Together, Fireworks, Cerebras, Perplexity), más cualquier endpoint propio y Ollama.</li>
                     <li><strong>Autónomo</strong>: sigue hasta que el modelo deja de pedir tools. Frena por <em>no-progreso</em> (llamadas repetidas) o por presupuestos (<code class="inline">maxTokens</code> / <code class="inline">maxDurationMs</code>), y cierra con un resumen (botón <strong>Continuar</strong>).</li>
-                    <li>Modos <code class="inline">agent</code>, <code class="inline">plan</code> (solo lee) y <code class="inline">voice</code> (conversación por voz + notas <code class="inline">.md</code>/<code class="inline">.json</code>).</li>
+                    <li>Modos <code class="inline">agent</code>, <code class="inline">autonomo</code> (contra un objetivo que el harness verifica), <code class="inline">plan</code> (solo lee) y <code class="inline">voice</code> (conversación por voz + notas <code class="inline">.md</code>/<code class="inline">.json</code>).</li>
                     <li><strong>Subagentes</strong> con la tool <code class="inline">task</code>: contexto y toolset propios (solo lectura por defecto) y un resumen de vuelta.</li>
                     <li>Reintentos con backoff ante 429/5xx y aviso de estancamiento.</li>
                   </ul>
@@ -405,7 +405,7 @@
             <article class="feature-card" data-reveal data-delay="0">
               <div class="icon">⇄</div>
               <h3>Multi-proveedor</h3>
-              <p>Once proveedores listos y compatibilidad OpenAI para conectar
+              <p>Catorce proveedores listos y compatibilidad OpenAI para conectar
                 cualquier endpoint propio, incluido Ollama.</p>
               <div class="tags"><span class="tag">providers</span><span class="tag">ollama</span></div>
             </article>

@@ -21,6 +21,19 @@ const OPTIONS = {
   help: { type: 'boolean', short: 'h' },
 };
 
+/** Minimo soportado (declarado en `package.json` → engines.node). */
+const MIN_NODE = [22, 13];
+
+/** Compara `[mayor, menor, parche]` contra el minimo. */
+function atLeastVersion(current = [], min = []) {
+  for (let i = 0; i < min.length; i += 1) {
+    const a = Number(current[i] ?? 0);
+    const b = Number(min[i] ?? 0);
+    if (a !== b) return a > b;
+  }
+  return true;
+}
+
 export async function doctorCommand(argv) {
   const { values } = parse(argv, OPTIONS);
   if (values.help) {
@@ -28,10 +41,10 @@ export async function doctorCommand(argv) {
     return 0;
   }
 
-  const [maj, min] = process.versions.node.split('.').map((n) => parseInt(n, 10));
-  const nodeOk = maj > 22 || (maj === 22 && min >= 13);
+  const nodeVersion = process.versions.node.split('.').map((n) => parseInt(n, 10));
+  const nodeOk = atLeastVersion(nodeVersion, MIN_NODE);
   const checks = [
-    [`Node ${process.versions.node}`, nodeOk, nodeOk ? '' : 'requiere Node >= 22.13 (node:sqlite)'],
+    [`Node ${process.versions.node}`, nodeOk, nodeOk ? '' : `requiere Node >= ${MIN_NODE.join('.')} (node:sqlite)`],
   ];
 
   const cfgOk = homeExists();

@@ -5,6 +5,32 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [Unreleased]
+
+### Cambios
+
+- feat(cli): el flag para abrir la consola se llama `tamnora server --web` (antes
+  `--open`, sin alias). El hijo detached es quien hace `listen()`, asi que el
+  flag viaja en sus argumentos: sin eso `--web` no llegaba al que abre el
+  navegador. `tamnora server --help` y la ayuda general ya lo muestran asi
+
+### Arreglos
+
+- fix(sitio): se quita el **formulario de contacto**. No enviaba nada: validaba
+  los campos y mostraba "Mensaje enviado" con un `setTimeout`, asi que los
+  reportes se perdian. La pagina queda con las tarjetas informativas y el enlace
+  a los issues del repositorio
+- fix(sitio): la documentacion vuelve a coincidir con el codigo — el modo
+  **Autónomo** (existia en el pill y en `modes.js` pero no estaba documentado),
+  el opt-in de **hooks y plugins** (decia que bastaba un `.mjs` en la carpeta;
+  solo se carga lo declarado en `hooks[]`/`plugins[]` o por proyecto), `--mode`
+  (existe en el REPL, no en `run`), las **21 tools** locales, las **13 secciones**
+  de ajustes (faltaban Subagentes y Apariencia), `tamnora config` en la lista de
+  subcomandos y la version minima de Node
+- fix(sitio): «Once proveedores» pasa a **catorce** (openrouter + 11 presets + el
+  adaptador generico + ollama), y la nota de *Lo que viene* deja de decir que
+  nada esta implementado: el agente por objetivo ya esta disponible
+
 ## [0.29.2] - 2026-11-27
 
 ### Cambios
