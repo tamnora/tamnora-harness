@@ -183,3 +183,15 @@ export function formatDuration(ms) {
   if (value <= 0) return '';
   return value >= 1000 ? `${(value / 1000).toFixed(1)}s` : `${value}ms`;
 }
+
+/**
+ * Etiqueta del canal de origen de un mensaje. Vacio para la consola y para el
+ * historial viejo (sin `channel`): ahi no hay nada que aclarar, el mensaje se
+ * escribio en la interfaz que estas mirando.
+ */
+export function channelLabel(channel) {
+  const value = String(channel ?? '').trim().toLowerCase();
+  if (!value || value === 'console') return '';
+  const nombres = { telegram: 'telegram', cli: 'terminal', scheduler: 'tarea programada' };
+  return nombres[value] ?? value;
+}

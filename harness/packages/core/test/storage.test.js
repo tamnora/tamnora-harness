@@ -133,3 +133,17 @@ test('los resultados de tool se recortan al guardar y el resto no', () => {
 
   store.close();
 });
+
+test('el canal de origen se guarda y se lee; sin el queda undefined', () => {
+  const store = new Store(':memory:');
+  const sessionId = store.createSession({ title: 'origen', provider: 'p', model: 'm' });
+  store.addMessage(sessionId, { role: 'user', content: 'desde telegram', channel: 'telegram' });
+  store.addMessage(sessionId, { role: 'user', content: 'viejo, sin canal' });
+  const [conCanal, sinCanal] = store.getMessages(sessionId);
+  assert.equal(conCanal.channel, 'telegram');
+  assert.equal('channel' in sinCanal, false, 'sin canal no se inventa uno');
+  // La paginacion tambien lo trae.
+  const page = store.getMessagesPage(sessionId, { limit: 10 });
+  assert.equal(page.messages[0].channel, 'telegram');
+  store.close();
+});

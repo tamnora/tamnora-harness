@@ -51,7 +51,7 @@ async function runAgentSchedule(ctx, schedule) {
   const signal = ctx.runs.signal(sessionId);
   const sessionRecord = ctx.store.getSession(sessionId);
   const history = ctx.store.getMessages(sessionId);
-  const userMessage = buildUserMessage(prompt);
+  const userMessage = buildUserMessage(prompt, [], 'scheduler');
   const messages = await composeAgentMessages({ ctx, cwd, mode, history, userMessage, sessionRecord });
   ctx.store.addMessage(sessionId, userMessage);
   const prefixLength = messages.length;
@@ -124,7 +124,10 @@ async function runAgentSchedule(ctx, schedule) {
         else if (event.type === 'usage') emit('usage', { tokens: event.usage });
       },
     });
-    ctx.store.addMessages(sessionId, result.messages.slice(prefixLength));
+    ctx.store.addMessages(
+      sessionId,
+      result.messages.slice(prefixLength).map((m) => ({ ...m, channel: 'scheduler' }))
+    );
     ctx.runs.emit(sessionId, 'done', {
       sessionId,
       content: result.content,

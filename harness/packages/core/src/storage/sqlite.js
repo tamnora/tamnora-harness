@@ -142,6 +142,11 @@ function migrate(db) {
   const messages = db.prepare('PRAGMA table_info(messages)').all().map((c) => c.name);
   if (!messages.includes('mode')) db.exec('ALTER TABLE messages ADD COLUMN mode TEXT');
   if (!messages.includes('agent_id')) db.exec('ALTER TABLE messages ADD COLUMN agent_id TEXT');
+  // De donde vino el mensaje: `console` | `telegram` | `cli` | `scheduler`.
+  // Queda NULL en el historial viejo: adivinarlo por los vinculos `telegram:*`
+  // seria mentir, porque el chat cambia de sesion y el pasado quedaria mal
+  // atribuido. La UI no muestra origen cuando es NULL.
+  if (!messages.includes('channel')) db.exec('ALTER TABLE messages ADD COLUMN channel TEXT');
 
   const providers = db.prepare('PRAGMA table_info(providers)').all().map((c) => c.name);
   if (!providers.includes('visible_models')) db.exec('ALTER TABLE providers ADD COLUMN visible_models TEXT');
@@ -196,6 +201,7 @@ function toMessage(row) {
   if (row.name) message.name = row.name;
   if (row.mode) message.mode = row.mode;
   if (row.agent_id) message.agent_id = row.agent_id;
+  if (row.channel) message.channel = row.channel;
   return message;
 }
 
@@ -426,8 +432,8 @@ export class Store {
     const content = message.role === 'tool' ? capToolContent(message.content) : message.content;
     this.db
       .prepare(
-        `INSERT INTO messages (id, session_id, role, content, tool_calls, tool_call_id, name, mode, agent_id, tokens_in, tokens_out, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO messages (id, session_id, role, content, tool_calls, tool_call_id, name, mode, agent_id, tokens_in, tokens_out, channel, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         id,
@@ -441,6 +447,7 @@ export class Store {
         message.agent_id ?? null,
         message.tokens_in ?? null,
         message.tokens_out ?? null,
+        message.channel ?? null,
         now()
       );
     return id;

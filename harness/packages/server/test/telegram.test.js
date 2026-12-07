@@ -263,3 +263,25 @@ test('si Telegram rechaza el HTML el aviso se reenvia sin formato', async () => 
     global.fetch = original;
   }
 });
+
+test('lo que se escribe por Telegram queda marcado como telegram', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-tg-origen-'));
+  const ctx = makeCtx(cwd);
+  const sessionId = preselect(ctx, cwd);
+  const mock = installFetchMock();
+  const channel = startTelegramChannel(ctx, { token: 'x', allowedChatIds: ['7'], log: () => {} });
+  try {
+    mock.updates.push({ update_id: 1, message: { chat: { id: 7 }, text: 'hola' } });
+    await waitFor(() => mock.sent.some((m) => /✓ terminado/.test(m.text ?? '')));
+
+    const messages = ctx.store.getMessages(sessionId);
+    const delUsuario = messages.find((m) => m.role === 'user');
+    const respuesta = messages.find((m) => m.role === 'assistant');
+    assert.ok(delUsuario, 'se guardo el mensaje del usuario');
+    assert.equal(delUsuario.channel, 'telegram', 'el mensaje del usuario dice de donde vino');
+    assert.equal(respuesta.channel, 'telegram', 'la respuesta tambien');
+  } finally {
+    channel.stop();
+    mock.restore();
+  }
+});

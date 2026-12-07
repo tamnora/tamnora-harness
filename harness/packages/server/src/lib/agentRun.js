@@ -72,8 +72,13 @@ export function resolveProviderFor(ctx, providerId, extra = {}) {
   });
 }
 
-/** Mensaje del usuario, multinodal si hay imagenes (data URLs). */
-export function buildUserMessage(input, images = []) {
+/**
+ * Mensaje del usuario para el turno. `channel` marca de donde vino (lo persiste
+ * `addMessage`): asi la consola puede distinguir un mensaje escrito por Telegram
+ * de uno escrito en el chat, aunque compartan la misma sesion.
+ */
+export function buildUserMessage(input, images = [], channel = '') {
+  const mark = channel ? { channel } : {};
   if (images.length) {
     return {
       role: 'user',
@@ -81,9 +86,10 @@ export function buildUserMessage(input, images = []) {
         { type: 'text', text: input },
         ...images.map((url) => ({ type: 'image_url', image_url: { url } })),
       ],
+      ...mark,
     };
   }
-  return { role: 'user', content: input };
+  return { role: 'user', content: input, ...mark };
 }
 
 /**

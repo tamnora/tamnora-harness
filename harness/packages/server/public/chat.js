@@ -15,6 +15,7 @@ import { hideSlashMenu, notify, onChatInputChanged, runCommand, toast } from './
 export {
   READ_ONLY_TOOLS,
   basename,
+  channelLabel,
   formatDuration,
   imageRef,
   imageSrc,
@@ -29,6 +30,7 @@ export {
 } from './chatFormat.js';
 import {
   basename,
+  channelLabel,
   formatDuration,
   isFailedToolText,
   mdImageOpts,
@@ -205,6 +207,20 @@ export function addMessage(role, text = '', pane = activePane) {
   if (text) setText(message, text);
   scrollMessages(pane);
   return message;
+}
+
+/**
+ * Marca el origen de un mensaje del usuario cuando no se escribio aca: un
+ * mensaje de Telegram se ve igual que uno propio, y sin esto no hay como saber
+ * quien lo escribio. El historial viejo (sin `channel`) no lleva marca.
+ */
+export function setMessageChannel(message, channel) {
+  const label = channelLabel(channel);
+  if (!message?.label || !label) return false;
+  const chip = el('span', 'msg-channel', label);
+  chip.title = `este mensaje se escribio desde ${label}`;
+  message.label.appendChild(chip);
+  return true;
 }
 
 export function setMessageMode(message, modeId) {
@@ -496,6 +512,9 @@ export function renderStored(message, pane) {
   }
   if (message.role === 'user') {
     const bubble = addMessage('user', userText(message.content), pane);
+    // Origen: Telegram / terminal / tarea programada. Sin `channel` (historial
+    // viejo) no se marca nada.
+    setMessageChannel(bubble, message.channel);
     if (message.id) {
       bubble.id = message.id;
       bubble.wrap.dataset.messageId = message.id;
@@ -897,7 +916,7 @@ export function handleChatEvent(event, data, turn) {
       turn.sawUser = true;
       return;
     }
-    addMessage('user', content, turn.pane);
+    setMessageChannel(addMessage('user', content, turn.pane), data?.channel);
     turn.sawUser = true;
   } else if (event === 'text') {
     turn.sawText = true;

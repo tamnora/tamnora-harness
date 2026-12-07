@@ -85,13 +85,14 @@ export async function runTurn({
   tools = [],
   toolContext = {},
   onEvent,
+  channel = 'cli',
 }) {
   const { provider, config } = resolveProviderRuntime({ providerId, apiKey, baseUrl, customProviders });
 
   const messages = [
     { role: 'system', content: systemPrompt },
     ...history,
-    { role: 'user', content: input },
+    { role: 'user', content: input, channel },
   ];
 
   const result = await runAgent({

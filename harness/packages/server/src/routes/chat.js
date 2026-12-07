@@ -238,7 +238,7 @@ export function registerChat(route, ctx) {
       cwd: sessionCwd,
       say: fraseInicio(),
     });
-    ctx.runs.emit(sessionId, 'user', { content: input });
+    ctx.runs.emit(sessionId, 'user', { content: input, channel: 'console' });
 
     let mcp = null;
     try {
@@ -325,7 +325,7 @@ export function registerChat(route, ctx) {
       baseUrl: baseUrlOverride || ctx.providerSettings(providerId).baseUrl,
     });
 
-    const userMessage = buildUserMessage(input, images);
+    const userMessage = buildUserMessage(input, images, 'console');
 
     let sessionRecord = ctx.store.getSession(sessionId);
     const contextTokens = Number(body.contextTokens) || ctx.config.contextTokens || 0;
@@ -435,7 +435,7 @@ export function registerChat(route, ctx) {
 
         const added = result.messages
           .slice(prefixLength + extra.length)
-          .map((message) => (message.role === 'assistant' ? { ...message, mode: mode.id } : message));
+          .map((message) => ({ ...message, channel: 'console', ...(message.role === 'assistant' ? { mode: mode.id } : {}) }));
         // Cada intento persiste lo suyo: si uno posterior se corta, el anterior no
         // se pierde y el historial muestra el trabajo real.
         ctx.store.addMessages(sessionId, added);

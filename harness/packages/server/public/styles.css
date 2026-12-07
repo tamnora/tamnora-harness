@@ -716,6 +716,18 @@ body.resizing * { cursor: col-resize !important; }
   padding: 0 6px;
 }
 .msg-mode[data-mode='plan'] { color: var(--warn); }
+/* Origen del mensaje cuando no se escribio en la consola (telegram, terminal,
+   tarea programada): discreto, para no competir con el contenido. */
+.msg-channel {
+  font: 500 9px var(--mono);
+  line-height: 1.5;
+  letter-spacing: 0.08em;
+  text-transform: none;
+  color: var(--info);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0 6px;
+}
 .bubble {
   min-width: 0;
   padding-left: 12px;

@@ -1246,6 +1246,13 @@ Instrucciones del subagente...
   `created_at`, que empata dentro de un mismo lote) y devuelve `hasMore` +
   `oldestCursor`. La consola pide la ultima pagina y el resto con *cargar
   mensajes anteriores*. Los canales y el agente siguen usando `getMessages` completo.
+- **Origen del mensaje** (`messages.channel`): `console` | `telegram` | `cli` |
+  `scheduler`, escrito por `buildUserMessage(input, images, channel)` y por los
+  puntos que persisten (`routes/chat.js`, `telegram/run.js`, `scheduler.js`,
+  `cli/src/lib/runtime.js`). La consola muestra un chip con el origen sólo cuando
+  **no** es `console` (`channelLabel` en `public/chatFormat.js`). El historial
+  viejo queda en `NULL` y sin chip: deducirlo de los vínculos `telegram:*` sería
+  mentir, porque el chat cambia de sesión.
 - **Export/import de configuracion** (`tamnora config`): `core/src/config/portable.js`
   arma un JSON con `app.json` + proveedores + ajustes (`exportConfig`) y lo aplica
   sobre otra instalacion (`importConfig`). Los secretos (API keys, `user`,

@@ -335,3 +335,47 @@ test('consola: un permiso resuelto desde Telegram deja de decir "requiere aproba
     await instance.close();
   }
 });
+
+// El origen del mensaje: un mensaje escrito por Telegram se ve distinto de uno
+// propio. El historial viejo (sin channel) no lleva marca.
+const CHIP_ORIGEN = `(async () => {
+  const cards = await import('/chat.js');
+  const pane = document.getElementById('messages');
+  const out = {};
+  // Se dibuja desde "SQLite" con renderStored, como al abrir una sesion.
+  cards.renderStored({ role: 'user', content: 'desde telegram', channel: 'telegram' }, pane);
+  cards.renderStored({ role: 'user', content: 'escrito aca', channel: 'console' }, pane);
+  cards.renderStored({ role: 'user', content: 'historial viejo sin canal' }, pane);
+  const labels = [...pane.querySelectorAll(':scope > .msg.user .msg-label')];
+  out.chips = labels.map((l) => {
+    const chip = l.querySelector('.msg-channel');
+    return chip ? chip.textContent.trim() : '';
+  });
+  out.total = labels.length;
+  // El chip no rompe el ancho del panel.
+  out.overflow = pane.scrollWidth - pane.clientWidth;
+  return out;
+})()`;
+
+test('consola: el mensaje de Telegram lleva el chip de origen y el de la consola no', { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 90000 }, async () => {
+  const { instance, base } = await startServer();
+  try {
+    const shot = await captureScreenshot(base, {
+      allowPrivate: true,
+      width: 1280,
+      height: 900,
+      waitMs: 400,
+      timeoutMs: 30000,
+      preScript: CHIP_ORIGEN,
+    });
+    const r = shot.preScriptResult;
+    assert.ok(r, 'el recorrido no devolvio resultado');
+    assert.equal(r.total, 3, 'se dibujaron los tres mensajes');
+    assert.equal(r.chips[0], 'telegram', 'el de Telegram se marca');
+    assert.equal(r.chips[1], '', 'el de la consola no');
+    assert.equal(r.chips[2], '', 'el historial viejo tampoco');
+    assert.equal(r.overflow, 0, 'el chip no desborda el pane');
+  } finally {
+    await instance.close();
+  }
+});

@@ -52,6 +52,28 @@
   - **Secciones de ajustes: 13** (`SETTINGS_GROUPS` de `settingsNav.js`: 4 + 5 + 3 + 1). Correcto.
   - «5 piden aprobación» (dashboard) sale de `DEFAULT_PERMISSIONS`: `ask` en `write`, `edit`, `bash`, `git_commit` y `generate_image`. `127.0.0.1:4517` coincide con el default del server.
 
+## Ideas a evaluar (anotadas 2026-12-07)
+
+- [ ] **Llamar subagentes desde el chat por nombre** (`@luke`).
+  - Hoy se delegan sólo con la tool `task({ agent: "<id>", prompt })`; el modelo decide. La idea es que un `@luke ...` en el mensaje del usuario fuerce la delegación a ese subagente.
+  - Punto de entrada: el parseo del mensaje en `routes/chat.js` (y el equivalente en `telegram/run.js`), o una mención resuelta antes de armar los mensajes. Los ids válidos están en el registro de subagentes (`core/src/agents/`), filtrado por `disabledAgents`.
+  - Ojo: `clampMode` en `server/src/lib/tasks.js` no deja que un subagente amplíe el modo del padre; una mención explícita no debe saltear esa regla.
+  - Falta definir si `@id` reemplaza el turno (sólo ese subagente responde) o si sólo agrega una instrucción al agente principal.
+
+- [ ] **Comando `/autoskill`** para instalar/consultar skills desde <https://autoskills.sh/>.
+  - Ya existe `search_skills` / `install_skill` (busca en GitHub: `skills.sh` no es scrapeable porque pide OIDC) y el import por `ref`/URL en `skills/remote.js`.
+  - Revisar si autoskills.sh expone API o sólo HTML; si es HTML, evaluar si se puede resolver igual que GitHub o si conviene pedirle al usuario el `owner/repo`.
+  - El comando vive en `public/commands.js` (consola) y en `telegram/commands.js`; la instalación tiene que seguir pidiendo permiso (`ask`).
+
+- [ ] **Iniciar con Windows** (arranque automático).
+  - Verificar primero si `tamnora autostart install|remove` ya lo cubre en Windows (acceso directo + VBS en `cli/src/commands/autostart.js`). Si ya está, lo que falta es documentarlo y probarlo en una sesión real de Windows, no reimplementarlo.
+  - A definir: si arranca la consola sola o sólo el daemon, y cómo se comporta con la sesión bloqueada.
+
+- [ ] **`tamnora uninstall`**.
+  - No existe: hay `update` y `autostart remove`, pero nada que desarme la instalación.
+  - Alcance a definir: quitar el arranque automático, detener el daemon (`killPid` en `cli/src/lib/daemon.js`), borrar la casa (`TAMNORA_HOME` con `app.json`, `tamnora.db`, `logs/`, `checkpoints/`) y opcionalmente `npm uninstall -g`.
+  - Decisión de producto: la casa tiene el historial y las API keys, así que el default debería ser **no** borrarla y pedir confirmación explícita (mismo criterio que `showConfirm`).
+
 ## Limpieza
 
 - [x] Temporales y basura del árbol de trabajo: `.tmp-ui-home/` (casa de pruebas con `app.json`), `.tmp-ui-shot/` (capturas y `shot.mjs`), `.tmp-obj.log`, `.playwright-mcp/` (snapshots y consolas de MCP) y la carpeta `-p/` que dejó un flag mal parseado.

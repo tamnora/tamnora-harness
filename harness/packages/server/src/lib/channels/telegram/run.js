@@ -107,7 +107,7 @@ export async function run(T, chatId, input, images = []) {
     approve: onAsk,
   });
   const { provider, config } = resolveProviderFor(T.ctx, providerId);
-  const userMessage = buildUserMessage(input, images);
+  const userMessage = buildUserMessage(input, images, 'telegram');
   // `sessionRecord` es lo que aporta `meta.summary`/`meta.summaryCursor`: sin el,
   // Telegram ignoraba el resumen de compactacion y releia el historial entero.
   const messages = await composeAgentMessages({ ctx: T.ctx, cwd, mode, history, userMessage, sessionRecord: session });
@@ -176,7 +176,12 @@ export async function run(T, chatId, input, images = []) {
         }
       },
     });
-    const newMessages = result.messages.slice(messages.length);
+    // `messages.length - 1` y no `messages.length`: el ultimo elemento de
+    // `messages` es el mensaje del usuario, y el slice lo estaba descartando.
+    // Por eso las sesiones de Telegram quedaban con la respuesta pero sin la
+    // pregunta, y el modelo no veia lo que se le habia pedido en el turno
+    // anterior.
+    const newMessages = result.messages.slice(messages.length - 1);
     const toolCalls = newMessages.filter((m) => m.role === 'tool').length;
     const durationMs = Date.now() - startedAt;
     let body = result.content?.trim() || full.trim();
@@ -197,7 +202,10 @@ export async function run(T, chatId, input, images = []) {
     }
     const footer = completionFooter(result.stopReason, result.rounds, toolCalls, durationMs, projectLabel(session));
     await edit(T, chatId, message.message_id, `${body}\n\n- ${footer}`);
-    T.ctx.store.addMessages(sessionId, newMessages);
+    T.ctx.store.addMessages(
+      sessionId,
+      newMessages.map((m) => ({ ...m, channel: 'telegram' }))
+    );
     T.ctx.store.touchSession(sessionId, { provider: providerId, model });
   } catch (error) {
     await edit(

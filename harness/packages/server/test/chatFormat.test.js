@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   basename,
+  channelLabel,
   formatDuration,
   imageRef,
   imageSrc,
@@ -137,4 +138,17 @@ test('formatDuration da ms cortos y segundos con decimal', () => {
   assert.equal(formatDuration(undefined), '');
   assert.equal(formatDuration(300), '300ms');
   assert.equal(formatDuration(1200), '1.2s');
+});
+
+test('channelLabel nombra el origen y calla la consola', () => {
+  assert.equal(channelLabel('telegram'), 'telegram');
+  assert.equal(channelLabel('cli'), 'terminal');
+  assert.equal(channelLabel('scheduler'), 'tarea programada');
+  // La consola es el default: no se marca nada.
+  assert.equal(channelLabel('console'), '');
+  assert.equal(channelLabel(null), '');
+  assert.equal(channelLabel(undefined), '');
+  assert.equal(channelLabel(''), '');
+  // Un canal desconocido se muestra tal cual (no se inventa una etiqueta).
+  assert.equal(channelLabel('whatsapp'), 'whatsapp');
 });
