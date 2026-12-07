@@ -89,6 +89,8 @@ test('el canal de Telegram cierra el turno y muestra el panel', async () => {
     const completion = mock.sent.find((m) => /✓ terminado/.test(m.text ?? ''));
     assert.match(completion.text, /listo/);
     assert.match(completion.text, /1 ronda/);
+    // El cierre dice en qué carpeta corrió: el chat puede apuntar a varias.
+    assert.match(completion.text, new RegExp(`\\[${path.basename(cwd)}\\] ✓ terminado`));
 
     mock.updates.push({ update_id: 2, message: { chat: { id: 7 }, text: '/menu' } });
     await waitFor(() => mock.sent.some((m) => m.text?.startsWith('⚙ Panel')));

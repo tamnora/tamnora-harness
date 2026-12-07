@@ -11,6 +11,12 @@ test('completionFooter resume el cierre del turno', () => {
   assert.equal(completionFooter('end_turn', 3, 5, 1200), '✓ terminado · 3 rondas · 5 herramientas · 1.2s');
   assert.match(completionFooter('max_rounds', 2, 2, 300), /^⚠ corte de seguridad · 2 rondas · 2 herramientas · 300ms$/);
   assert.match(completionFooter('no_progress', 2, 2, 300), /^⚠ corte de seguridad/);
+  // Con el proyecto adelante (Telegram: un chat puede apuntar a varias carpetas).
+  assert.equal(
+    completionFooter('end_turn', 1, 0, 0, 'tamnora-harness'),
+    '[tamnora-harness] ✓ terminado · 1 ronda'
+  );
+  assert.match(completionFooter('no_progress', 2, 0, 0, 'academia'), /^\[academia\] ⚠ corte de seguridad/);
 });
 
 test('configures Telegram from the console (masked token)', async () => {

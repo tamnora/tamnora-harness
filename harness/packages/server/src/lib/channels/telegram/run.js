@@ -195,7 +195,7 @@ export async function run(T, chatId, input, images = []) {
         body = '(sin texto)';
       }
     }
-    const footer = completionFooter(result.stopReason, result.rounds, toolCalls, durationMs);
+    const footer = completionFooter(result.stopReason, result.rounds, toolCalls, durationMs, projectLabel(session));
     await edit(T, chatId, message.message_id, `${body}\n\n- ${footer}`);
     T.ctx.store.addMessages(sessionId, newMessages);
     T.ctx.store.touchSession(sessionId, { provider: providerId, model });

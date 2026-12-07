@@ -47,13 +47,18 @@ export function describePermission(name, args = {}) {
   }
 }
 
-/** Linea de cierre del turno (rondas, herramientas, duración). */
-export function completionFooter(stopReason, rounds, toolCalls, durationMs) {
+/**
+ * Linea de cierre del turno (rondas, herramientas, duración). Con `project`
+ * adelanta el nombre del proyecto: en Telegram un mismo chat puede estar
+ * apuntando a sesiones de carpetas distintas y sin eso no se sabe dónde corrió.
+ */
+export function completionFooter(stopReason, rounds, toolCalls, durationMs, project = '') {
   const parts = [`${rounds ?? '?'} ronda${rounds === 1 ? '' : 's'}`];
   if (toolCalls) parts.push(`${toolCalls} herramienta${toolCalls === 1 ? '' : 's'}`);
   if (durationMs > 0) parts.push(durationMs >= 1000 ? `${(durationMs / 1000).toFixed(1)}s` : `${durationMs}ms`);
   const maxed = ['max_rounds', 'no_progress', 'budget'].includes(stopReason);
-  return `${maxed ? '⚠ corte de seguridad' : '✓ terminado'} · ${parts.join(' · ')}`;
+  const prefijo = project ? `[${project}] ` : '';
+  return `${prefijo}${maxed ? '⚠ corte de seguridad' : '✓ terminado'} · ${parts.join(' · ')}`;
 }
 
 /**
