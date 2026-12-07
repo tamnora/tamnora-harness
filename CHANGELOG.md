@@ -5,6 +5,17 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [0.29.4] - 2026-12-07
+
+### Cambios
+
+- chore: carpetas capturas/ y para_uso_temporal/ con el contenido ignorado
+- feat(telegram): el cierre del turno dice en que proyecto corrio
+- fix(consola): un permiso resuelto desde Telegram deja de decir "requiere aprobación"
+- feat(consola+telegram): footer compacto en movil y responder continua la sesion del aviso
+- perf(sesiones): historial paginado, tope al tool-result e indices
+- perf(consola): gzip, ETag/304 y sin re-descargar el transcript
+
 ## [0.29.3] - 2026-12-07
 
 ### Cambios
