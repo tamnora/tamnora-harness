@@ -5,6 +5,14 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [0.29.6] - 2026-12-07
+
+### Cambios
+
+- feat(db): `tamnora db` para ver, compactar y podar la base de la casa
+- docs: auditoria del sitio contra el codigo (v0.29.5)
+- feat(objetivo): el objetivo verificable corre en Telegram, scheduler y REPL
+
 ## [0.29.5] - 2026-12-07
 
 ### Arreglos
