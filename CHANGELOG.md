@@ -5,6 +5,12 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [0.29.7] - 2026-12-07
+
+### Cambios
+
+- feat: menciones @subagente, /autoskill, autostart status y tamnora uninstall
+
 ## [0.29.6] - 2026-12-07
 
 ### Cambios
