@@ -10,6 +10,7 @@ import { updateCommand } from './commands/update.js';
 import { autostartCommand } from './commands/autostart.js';
 import { doctorCommand } from './commands/doctor.js';
 import { configCommand } from './commands/config.js';
+import { dbCommand } from './commands/db.js';
 import { ensureUtf8Console } from './lib/util.js';
 import { readPackageVersion } from './lib/core.js';
 import { color } from './ui/color.js';
@@ -27,6 +28,7 @@ const COMMANDS = {
   autostart: autostartCommand,
   doctor: doctorCommand,
   config: configCommand,
+  db: dbCommand,
 };
 
 function readVersion() {

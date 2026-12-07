@@ -315,8 +315,78 @@ export class Store {
   }
 
   deleteSession(id) {
+    // Tambien los eventos del run y los subagentes: sin esto quedaban huerfanos
+    // y la base no bajaba nunca de tamano (el historial se borraba y la basura
+    // quedaba).
+    this.db.prepare(`DELETE FROM session_events WHERE session_id = ?`).run(id);
+    this.db.prepare(`DELETE FROM agents WHERE session_id = ?`).run(id);
     this.db.prepare(`DELETE FROM messages WHERE session_id = ?`).run(id);
     this.db.prepare(`DELETE FROM sessions WHERE id = ?`).run(id);
+  }
+
+  /**
+   * Borra las sesiones sin actividad desde hace `days` dias, con todo lo suyo
+   * (mensajes, eventos del run y subagentes). `dryRun` cuenta sin borrar: borrar
+   * historial no se deshace, asi que el default es mirar.
+   *
+   * No toca los archivos del proyecto, ni los ajustes, ni la configuracion.
+   */
+  deleteSessionsOlderThan(days, { dryRun = true } = {}) {
+    const span = Math.max(Number(days) || 0, 1);
+    const cutoff = Date.now() - span * 24 * 60 * 60 * 1000;
+    const ids = this.db
+      .prepare(`SELECT id FROM sessions WHERE COALESCE(updated_at, created_at, 0) < ?`)
+      .all(cutoff)
+      .map((row) => row.id);
+    const cuenta = { sessions: ids.length, messages: 0, events: 0, agents: 0, cutoff };
+    if (!ids.length) return { ...cuenta, deleted: false };
+
+    const uno = (sql) => this.db.prepare(sql);
+    for (const id of ids) {
+      cuenta.messages += uno(`SELECT COUNT(*) n FROM messages WHERE session_id = ?`).get(id).n;
+      cuenta.events += uno(`SELECT COUNT(*) n FROM session_events WHERE session_id = ?`).get(id).n;
+      cuenta.agents += uno(`SELECT COUNT(*) n FROM agents WHERE session_id = ?`).get(id).n;
+    }
+    if (dryRun) return { ...cuenta, deleted: false };
+
+    this.db.exec('BEGIN');
+    try {
+      for (const id of ids) this.deleteSession(id);
+      this.db.exec('COMMIT');
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
+    return { ...cuenta, deleted: true };
+  }
+
+  /** Tamano y ocupacion reales de la base (para `tamnora db`). */
+  stats() {
+    const page = this.db.prepare('PRAGMA page_count').get()?.page_count ?? 0;
+    const free = this.db.prepare('PRAGMA freelist_count').get()?.freelist_count ?? 0;
+    const size = this.db.prepare('PRAGMA page_size').get()?.page_size ?? 0;
+    const count = (table) => {
+      try {
+        return this.db.prepare(`SELECT COUNT(*) n FROM ${table}`).get().n;
+      } catch {
+        return 0;
+      }
+    };
+    return {
+      bytes: page * size,
+      pages: page,
+      freePages: free,
+      freeBytes: free * size,
+      sessions: count('sessions'),
+      messages: count('messages'),
+      events: count('session_events'),
+      agents: count('agents'),
+    };
+  }
+
+  /** Compacta el archivo. Solo recupera lo que quedo libre (ver `stats`). */
+  vacuum() {
+    this.db.exec('VACUUM');
   }
 
   /** Borra todas las sesiones (y sus mensajes) de una carpeta. No toca archivos. */

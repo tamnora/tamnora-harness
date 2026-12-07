@@ -147,3 +147,67 @@ test('el canal de origen se guarda y se lee; sin el queda undefined', () => {
   assert.equal(page.messages[0].channel, 'telegram');
   store.close();
 });
+
+test('deleteSession tambien borra eventos y subagentes de la sesion', () => {
+  const store = new Store(':memory:');
+  const sessionId = store.createSession({ title: 'basura', provider: 'p', model: 'm' });
+  store.addMessage(sessionId, { role: 'user', content: 'hola' });
+  store.addSessionEvent(sessionId, { type: 'text', data: { full: 'x' } });
+  store.createAgent({ sessionId, title: 'sub' });
+
+  store.deleteSession(sessionId);
+
+  // Antes quedaban huerfanos: el historial se borraba y la basura no.
+  assert.equal(store.getMessages(sessionId).length, 0);
+  assert.equal(store.getSessionEvents(sessionId).length, 0);
+  assert.equal(store.listAgents(sessionId).length, 0);
+  assert.equal(store.getSession(sessionId), null);
+
+  store.close();
+});
+
+test('deleteSessionsOlderThan cuenta sin borrar y borra solo con dryRun false', () => {
+  const store = new Store(':memory:');
+  const vieja = store.createSession({ title: 'vieja', provider: 'p', model: 'm' });
+  const nueva = store.createSession({ title: 'nueva', provider: 'p', model: 'm' });
+  store.addMessage(vieja, { role: 'user', content: 'a' });
+  store.addMessage(vieja, { role: 'assistant', content: 'b' });
+  store.addSessionEvent(vieja, { type: 'text', data: {} });
+  store.addMessage(nueva, { role: 'user', content: 'c' });
+  // Envejece la primera: 100 dias sin actividad.
+  const hace100 = Date.now() - 100 * 24 * 60 * 60 * 1000;
+  store.db.prepare('UPDATE sessions SET updated_at = ? WHERE id = ?').run(hace100, vieja);
+
+  const plan = store.deleteSessionsOlderThan(30, { dryRun: true });
+  assert.equal(plan.sessions, 1, 'solo la vieja');
+  assert.equal(plan.messages, 2);
+  assert.equal(plan.events, 1);
+  assert.equal(plan.deleted, false);
+  // El dry-run no toca nada.
+  assert.equal(store.getSession(vieja) !== null, true);
+
+  const hecho = store.deleteSessionsOlderThan(30, { dryRun: false });
+  assert.equal(hecho.deleted, true);
+  assert.equal(store.getSession(vieja), null);
+  assert.equal(store.getSession(nueva) !== null, true, 'la reciente queda');
+
+  // Sin sesiones viejas no rompe.
+  assert.equal(store.deleteSessionsOlderThan(30, { dryRun: false }).sessions, 0);
+
+  store.close();
+});
+
+test('stats informa tamano y ocupacion real', () => {
+  const store = new Store(':memory:');
+  const sessionId = store.createSession({ title: 's', provider: 'p', model: 'm' });
+  store.addMessage(sessionId, { role: 'user', content: 'hola' });
+
+  const s = store.stats();
+  assert.ok(s.bytes > 0);
+  assert.ok(s.pages > 0);
+  assert.equal(s.freePages, 0, 'una base recien escrita no tiene paginas libres');
+  assert.equal(s.sessions, 1);
+  assert.equal(s.messages, 1);
+
+  store.close();
+});

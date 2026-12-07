@@ -300,6 +300,7 @@ pnpm serve                     # consola en http://127.0.0.1:4517 (bin tamnora-s
 pnpm tamnora server --init     # daemon: crea la casa y arranca en segundo plano
 pnpm tamnora server --status   # estado   ·   --stop   ·   --reload   ·   --logs --follow
 pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nueva y el servicio de voz
+pnpm tamnora db                 # base de la casa: tamano, ocupacion y sesiones (--vacuum, --prune-days)
 ```
 
 - **Navegador opt-in**: `tamnora server` **no** abre la consola sola; `--web` la
@@ -1260,6 +1261,13 @@ Instrucciones del subagente...
   **no** es `console` (`channelLabel` en `public/chatFormat.js`). El historial
   viejo queda en `NULL` y sin chip: deducirlo de los vínculos `telegram:*` sería
   mentir, porque el chat cambia de sesión.
+- **Mantenimiento de la base** (`tamnora db`): `--stats` (tamaño, páginas libres,
+  sesiones/mensajes/eventos/subagentes), `--vacuum` (compacta; se niega si el server
+  corre) y `--prune-days <n>` para borrar sesiones sin actividad, que **cuenta sin
+  borrar** salvo `--yes`. `deleteSession` borra también `session_events` y `agents`:
+  antes quedaban huérfanos y la base no bajaba nunca. Medido en una casa real:
+  127 MB con **0 páginas libres**, o sea que `VACUUM` no recupera nada — lo que
+  ocupa es historial (10 sesiones eran el 46%).
 - **Export/import de configuracion** (`tamnora config`): `core/src/config/portable.js`
   arma un JSON con `app.json` + proveedores + ajustes (`exportConfig`) y lo aplica
   sobre otra instalacion (`importConfig`). Los secretos (API keys, `user`,
