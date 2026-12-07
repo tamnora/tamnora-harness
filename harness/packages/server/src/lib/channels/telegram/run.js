@@ -2,7 +2,13 @@
 // mensaje con el progreso. También el resumen de la conversación.
 
 import { randomUUID } from 'node:crypto';
-import { runAgent, createTools, resolveMode } from '../../core.js';
+import {
+  runAgent,
+  createTools,
+  resolveMode,
+  runObjective,
+  buildAttemptMessages,
+} from '../../core.js';
 import { resolveExistingDir } from '../../workspace.js';
 import {
   combineToolset,
@@ -18,6 +24,13 @@ import { permissionMessage, permissionKeyboard } from './permissions.js';
 import { enviarCaptura, enviarNotaDeVoz } from './media.js';
 import { generateImage } from '../../imagegen.js';
 import { activeSessionId, projectLabel, sendProjectPicker } from './projects.js';
+import { createObjectiveVerifier } from '../../objectives.js';
+import {
+  objectiveForSession,
+  objectiveReply,
+  objectiveView,
+  saveObjectiveReport,
+} from '../../objectiveTurn.js';
 
 const RESUME_INSTRUCTION =
   'Resumí la conversación para la persona: qué se pidió, qué se hizo, decisiones tomadas, archivos o comandos relevantes y el estado actual. Sé claro y conciso, en español, sin markdown pesado.';
@@ -129,62 +142,107 @@ export async function run(T, chatId, input, images = []) {
 
   try {
     await tg(T.token, 'sendChatAction', { chat_id: chatId, action: 'typing' }).catch(() => null);
-    const result = await runAgent({
-      provider,
-      config,
-      model,
-      messages,
-      tools: definitions,
-      execute,
-      toolContext: { cwd, sessionId },
-      onLifecycle: createRulesInjector({ cwd, patterns: T.ctx.config.rules ?? [] }) ?? undefined,
-      redactExtra: T.ctx.secretExtra?.() ?? [],
-      signal: controller.signal,
-      maxRounds: T.ctx.effectiveMaxRounds?.() ?? T.ctx.config.maxRounds,
-      maxTokens: T.ctx.effectiveMaxTokens?.() ?? 0,
-      maxDurationMs: T.ctx.effectiveMaxDurationMs?.() ?? 0,
-      maxOutputTokens: T.ctx.effectiveMaxOutputTokens?.() ?? T.ctx.config.maxOutputTokens ?? 0,
-      promptCaching: T.ctx.effectivePromptCaching?.() ?? T.ctx.config.promptCaching === true,
-      reasoningEffort: T.ctx.effectiveEffort?.() ?? '',
-      onEvent(event) {
-        if (event.type === 'text') {
-          full = event.full;
-        } else if (event.type === 'tool_call') {
-          activity = `${event.name} ${toolCallPayload(event).summary}`.trim();
-          if (event.name === 'speak') {
-            enviarNotaDeVoz(T, chatId, event.args?.texto, {
-              voice: event.args?.voice,
-              rate: event.args?.rate,
-              pitch: event.args?.pitch,
-            });
+    // Un intento = un turno. Con objetivo (y en modo Autonomo) `runObjective` lo
+    // repite hasta que los criterios pasan; sin objetivo corre una sola vez.
+    const attempt = async (extra = []) => {
+      const result = await runAgent({
+        provider,
+        config,
+        model,
+        messages: extra.length ? [...messages, ...extra] : messages,
+        tools: definitions,
+        execute,
+        toolContext: { cwd, sessionId },
+        onLifecycle: createRulesInjector({ cwd, patterns: T.ctx.config.rules ?? [] }) ?? undefined,
+        redactExtra: T.ctx.secretExtra?.() ?? [],
+        signal: controller.signal,
+        maxRounds: T.ctx.effectiveMaxRounds?.() ?? T.ctx.config.maxRounds,
+        maxTokens: T.ctx.effectiveMaxTokens?.() ?? 0,
+        maxDurationMs: T.ctx.effectiveMaxDurationMs?.() ?? 0,
+        maxOutputTokens: T.ctx.effectiveMaxOutputTokens?.() ?? T.ctx.config.maxOutputTokens ?? 0,
+        promptCaching: T.ctx.effectivePromptCaching?.() ?? T.ctx.config.promptCaching === true,
+        reasoningEffort: T.ctx.effectiveEffort?.() ?? '',
+        onEvent(event) {
+          if (event.type === 'text') {
+            full = event.full;
+          } else if (event.type === 'tool_call') {
+            activity = `${event.name} ${toolCallPayload(event).summary}`.trim();
+            if (event.name === 'speak') {
+              enviarNotaDeVoz(T, chatId, event.args?.texto, {
+                voice: event.args?.voice,
+                rate: event.args?.rate,
+                pitch: event.args?.pitch,
+              });
+            }
+          } else if (event.type === 'tool_result') {
+            activity = `${event.name} V`;
+            if (event.name === 'screenshot' && event.meta?.screenshot?.name) {
+              enviarCaptura(T, chatId, event.meta.screenshot.name, event.meta.screenshot.url);
+            }
+            if (event.name === 'generate_image' && event.meta?.image?.name) {
+              enviarCaptura(T, chatId, event.meta.image.name, event.meta.image.prompt);
+            }
+          } else {
+            return;
           }
-        } else if (event.type === 'tool_result') {
-          activity = `${event.name} V`;
-          if (event.name === 'screenshot' && event.meta?.screenshot?.name) {
-            enviarCaptura(T, chatId, event.meta.screenshot.name, event.meta.screenshot.url);
+          const now = Date.now();
+          if (now - lastEdit > 1200) {
+            lastEdit = now;
+            edit(T, chatId, message.message_id, render());
           }
-          if (event.name === 'generate_image' && event.meta?.image?.name) {
-            enviarCaptura(T, chatId, event.meta.image.name, event.meta.image.prompt);
+        },
+      });
+      // `messages.length - 1` y no `messages.length`: el ultimo elemento de
+      // `messages` es el mensaje del usuario, y el slice lo estaba descartando.
+      // Por eso las sesiones de Telegram quedaban con la respuesta pero sin la
+      // pregunta, y el modelo no veia lo que se le habia pedido en el turno
+      // anterior. `extra` son los mensajes del objetivo y no van al historial.
+      const nuevas = result.messages.slice(messages.length - 1 + extra.length);
+      T.ctx.store.addMessages(
+        sessionId,
+        nuevas.map((m) => ({ ...m, channel: 'telegram' }))
+      );
+      return { result, nuevas };
+    };
+
+    const objective = objectiveForSession(session, mode.id);
+    let result;
+    let nuevas;
+    let outcome = null;
+    if (objective) {
+      outcome = await runObjective({
+        objective,
+        runAttempt: async ({ attempt: n, report }) => {
+          const run = await attempt(buildAttemptMessages(objective, { attempt: n, report }).map((m) => m.content));
+          return run.result;
+        },
+        // El permiso de los criterios se pregunta por Telegram con los mismos
+        // botones que el resto de las tools.
+        verify: createObjectiveVerifier({
+          root: cwd,
+          approve: onAsk,
+          permissions: T.ctx.effectivePermissions(),
+          signal: controller.signal,
+        }),
+        signal: controller.signal,
+        onEvent(event) {
+          // El avance de la verificacion se ve en el mismo mensaje que el turno.
+          if (event.type === 'verify') {
+            activity = `verificación intento ${event.attempt}: ${event.ok ? 'cumplido' : 'falla'}`;
+            edit(T, chatId, message.message_id, render());
           }
-        } else {
-          return;
-        }
-        const now = Date.now();
-        if (now - lastEdit > 1200) {
-          lastEdit = now;
-          edit(T, chatId, message.message_id, render());
-        }
-      },
-    });
-    // `messages.length - 1` y no `messages.length`: el ultimo elemento de
-    // `messages` es el mensaje del usuario, y el slice lo estaba descartando.
-    // Por eso las sesiones de Telegram quedaban con la respuesta pero sin la
-    // pregunta, y el modelo no veia lo que se le habia pedido en el turno
-    // anterior.
-    const newMessages = result.messages.slice(messages.length - 1);
-    const toolCalls = newMessages.filter((m) => m.role === 'tool').length;
+        },
+      });
+      result = outcome.lastRun ?? {};
+      nuevas = [];
+      saveObjectiveReport(T.ctx.store, sessionId, objectiveView(objective, outcome), 'telegram');
+    } else {
+      ({ result, nuevas } = await attempt());
+    }
+    const toolCalls = nuevas.filter((m) => m.role === 'tool').length;
     const durationMs = Date.now() - startedAt;
     let body = result.content?.trim() || full.trim();
+    if (objective && outcome?.report) body = objectiveReply(body, outcome.report);
     if (!body) {
       if (result.stopReason === 'no_progress') {
         body = '✓ El agente se quedó repitiendo las mismas herramientas sin avanzar.';
@@ -200,12 +258,14 @@ export async function run(T, chatId, input, images = []) {
         body = '(sin texto)';
       }
     }
-    const footer = completionFooter(result.stopReason, result.rounds, toolCalls, durationMs, projectLabel(session));
-    await edit(T, chatId, message.message_id, `${body}\n\n- ${footer}`);
-    T.ctx.store.addMessages(
-      sessionId,
-      newMessages.map((m) => ({ ...m, channel: 'telegram' }))
+    const footer = completionFooter(
+      outcome?.stopReason ?? result.stopReason,
+      result.rounds,
+      toolCalls,
+      durationMs,
+      projectLabel(session)
     );
+    await edit(T, chatId, message.message_id, `${body}\n\n- ${footer}`);
     T.ctx.store.touchSession(sessionId, { provider: providerId, model });
   } catch (error) {
     await edit(

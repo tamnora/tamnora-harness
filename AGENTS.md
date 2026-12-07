@@ -707,6 +707,13 @@ verificacion.
 - CLI: `tamnora run "..." --goal "<texto>" --criteria "pnpm test" --url "http://…"`
   (repetibles; sale 0 solo si el objetivo se cumplio), con `--attempts <n>`,
   `--max-tokens <n>` y `--max-minutes <n>` para el presupuesto del objetivo.
+- **Corre en todos los canales**: el objetivo del turno sale de `meta.objective` de
+  la sesion y **solo en modo Autonomo** (`objectiveForSession` en
+  `server/src/lib/objectiveTurn.js`, que comparten chat, Telegram y scheduler). En
+  Telegram los intentos se repiten dentro del mismo mensaje editado y los criterios
+  se autorizan con los botones de siempre; en el scheduler se autorizan solos
+  (corre con `yes: true`). En el REPL se carga con `/objetivo <texto>` y
+  `/criterio <comando|url>` (una URL se verifica con GET).
 - **Escalado**: cuando se rinde (`gave_up`), el `done` lleva `needsHuman: true` y la
   consola ofrece la decisión con botones (`Seguir con otro enfoque` / `Revisá el
   objetivo` / `Dejalo por ahora`). **No pausa el run**: un formulario bloqueante

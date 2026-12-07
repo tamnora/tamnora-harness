@@ -1,6 +1,18 @@
 import path from 'node:path';
 import readline from 'node:readline';
-import { loadConfig, loadInstructions, Store, resolveMode, scopeDirective, normalizeEffort } from '../lib/core.js';
+import {
+  loadConfig,
+  loadInstructions,
+  Store,
+  resolveMode,
+  scopeDirective,
+  normalizeEffort,
+  normalizeObjective,
+  runObjective,
+  buildAttemptMessages,
+  runCriterion,
+  evaluatePermission,
+} from '../lib/core.js';
 import { parse, databasePath, num } from '../lib/util.js';
 import { buildSystemPrompt, runTurn, createPrinter, resolveCliProvider } from '../lib/runtime.js';
 import { createCliToolset } from '../lib/toolset.js';
@@ -60,6 +72,9 @@ export async function replCommand(argv) {
   const sessionId = store.createSession({ title: 'REPL', provider: providerId, model, cwd });
   let history = [];
   let busy = false;
+  // Objetivo verificable de la sesion: se carga con /objetivo y /criterio, y si
+  // esta completo cada turno se verifica (como `tamnora run --goal`).
+  let objetivo = { goal: '', criterios: [] };
 
   const rl = readline.createInterface({
     input: process.stdin,
@@ -128,7 +143,7 @@ export async function replCommand(argv) {
       } else if (cmd === 'help') {
         process.stdout.write(
           `${color.dim(
-            '/model <id>  /provider <id>  /system <texto>  /estricto  /esfuerzo <nivel>  /clear  /session  /exit'
+            '/model <id>  /provider <id>  /system <texto>  /estricto  /esfuerzo <nivel>  /objetivo <texto>  /criterio <comando|url>  /clear  /session  /exit'
           )}\n`
         );
       } else if (cmd === 'model') {
@@ -160,6 +175,26 @@ export async function replCommand(argv) {
       } else if (cmd === 'clear') {
         history = [];
         process.stdout.write(color.dim('historial limpiado\n'));
+      } else if (cmd === 'objetivo' || cmd === 'goal') {
+        // Objetivo verificable para los turnos siguientes (ver /criterio).
+        if (arg === '-' || arg === 'off') objetivo = { goal: '', criterios: [] };
+        else if (arg) objetivo.goal = arg;
+        if (!objetivo.goal) {
+          process.stdout.write(color.dim('objetivo: (sin objetivo)\n'));
+        } else {
+          const lista = objetivo.criterios.length
+            ? objetivo.criterios.map((c) => `  - ${c}`).join('\n')
+            : '  (sin criterios todavía: agregá con /criterio)';
+          process.stdout.write(color.dim(`objetivo: ${objetivo.goal}\ncriterios:\n${lista}\n`));
+        }
+      } else if (cmd === 'criterio' || cmd === 'criterion') {
+        if (arg === '-' || arg === 'limpiar') objetivo.criterios = [];
+        else if (arg) {
+          // Una URL se verifica con GET; cualquier otra cosa se corre como comando.
+          objetivo.criterios.push(arg);
+        }
+        if (!objetivo.criterios.length) process.stdout.write(color.dim('criterios: (ninguno)\n'));
+        else process.stdout.write(color.dim(`criterios:\n${objetivo.criterios.map((c) => `  - ${c}`).join('\n')}\n`));
       } else if (cmd === 'session') {
         process.stdout.write(color.dim(`session ${sessionId}\n`));
       } else {
@@ -171,28 +206,80 @@ export async function replCommand(argv) {
 
     busy = true;
     const printer = createPrinter();
+    // Un abort por turno: lo usan los criterios del objetivo para cortar si se
+    // interrumpe (hoy el REPL no tiene Ctrl+C durante el turno, pero el signal
+    // mantiene la misma forma que en el resto del harness).
+    const turnAbort = new AbortController();
     process.stdout.write(color.magenta('assistant: '));
     try {
-      const { newMessages } = await runTurn({
-        providerId,
-        model,
-        baseUrl,
-        apiKey,
-        customProviders,
-        systemPrompt: buildPrompt(),
-        history,
-        input: text,
-        maxRounds,
-        maxTokens: config.maxTokens,
-        maxDurationMs: config.maxDurationMs,
-        maxOutputTokens: config.maxOutputTokens,
-        promptCaching: config.promptCaching === true,
-        reasoningEffort: effort,
-        tools: toolset.definitions,
-        execute: toolset.execute,
-        onEvent: printer.onEvent,
-      });
-      printer.finish();
+      // Objetivo completo = goal + al menos un criterio. Se normaliza aca para
+      // reusar la misma validacion del server (URL -> GET, resto -> comando).
+      const objetivoListo = objetivo.goal && objetivo.criterios.length
+        ? normalizeObjective({
+            goal: objetivo.goal,
+            criteria: objetivo.criterios.map((c) => (/^https?:\/\//i.test(c) ? { url: c } : { run: c })),
+          })
+        : null;
+      const turn = (extra = []) =>
+        runTurn({
+          providerId,
+          model,
+          baseUrl,
+          apiKey,
+          customProviders,
+          systemPrompt: [buildPrompt(), ...extra.filter(Boolean)].join('\n\n'),
+          history,
+          input: text,
+          maxRounds,
+          maxTokens: config.maxTokens,
+          maxDurationMs: config.maxDurationMs,
+          maxOutputTokens: config.maxOutputTokens,
+          promptCaching: config.promptCaching === true,
+          reasoningEffort: effort,
+          tools: toolset.definitions,
+          execute: toolset.execute,
+          onEvent: printer.onEvent,
+        });
+
+      let newMessages;
+      if (objetivoListo) {
+        const outcome = await runObjective({
+          objective: objetivoListo,
+          runAttempt: async ({ attempt, report }) => {
+            const extra = buildAttemptMessages(objetivoListo, { attempt, report }).map((m) => m.content);
+            const run = await turn(extra);
+            newMessages = run.newMessages;
+            return run.result;
+          },
+          verify: async ({ criteria }) => {
+            const results = [];
+            for (const criterion of criteria) {
+              // Sin UI en el REPL: `ask` se deniega salvo --yes, igual que en run.
+              const decision =
+                criterion.kind === 'run' ? evaluatePermission('bash', { command: criterion.run }, config.permissions ?? {}) : 'allow';
+              const allowed = decision === 'allow' || (decision === 'ask' && Boolean(values.yes));
+              results.push(
+                allowed
+                  ? await runCriterion(criterion, { root: cwd, signal: turnAbort.signal })
+                  : { error: 'permiso denegado para el comando del criterio', retryable: false }
+              );
+            }
+            return results;
+          },
+          signal: turnAbort.signal,
+          onEvent: (event) => {
+            if (event.type === 'verify') {
+              process.stderr.write(color.dim(`\n[verificación] ${event.ok ? 'cumplido' : 'falla'}\n`));
+            }
+          },
+        });
+        printer.finish();
+        process.stdout.write(`\n${outcome.report}\n`);
+      } else {
+        const run = await turn();
+        newMessages = run.newMessages;
+        printer.finish();
+      }
       history = history.concat(newMessages);
       store.addMessages(sessionId, newMessages);
       store.touchSession(sessionId, { provider: providerId, model });

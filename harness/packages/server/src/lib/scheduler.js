@@ -2,7 +2,16 @@
 // vencieron. `shell` usa la allowlist de procesos; `agent` corre un turno
 // headless en una sesion (reusa runManager, asi que los canales avisan solos).
 
-import { runAgent, createTools, resolveMode, parseScheduleSpec, nextRun, MAX_TOOL_ROUNDS } from './core.js';
+import {
+  runAgent,
+  createTools,
+  resolveMode,
+  parseScheduleSpec,
+  nextRun,
+  runObjective,
+  buildAttemptMessages,
+  MAX_TOOL_ROUNDS,
+} from './core.js';
 import {
   combineToolset,
   composeAgentMessages,
@@ -15,6 +24,8 @@ import { createSubagentTool } from './tasks.js';
 import { generateImage } from './imagegen.js';
 import { createRulesInjector } from './rules.js';
 import { enabledAgents } from './agents.js';
+import { createObjectiveVerifier } from './objectives.js';
+import { objectiveForSession, objectiveReply, objectiveView, saveObjectiveReport } from './objectiveTurn.js';
 
 function scheduleSessionId(ctx, schedule) {
   const payload = schedule.payload ?? {};
@@ -99,40 +110,68 @@ async function runAgentSchedule(ctx, schedule) {
   const { provider, config } = resolveProviderFor(ctx, providerId);
 
   try {
-    const result = await runAgent({
-      provider,
-      config,
-      model,
-      messages,
-      tools: definitions,
-      execute,
-      toolContext: { cwd, sessionId },
-      onLifecycle: createRulesInjector({ cwd, patterns: ctx.config.rules ?? [] }) ?? undefined,
-      redactExtra: ctx.secretExtra?.() ?? [],
-      signal,
-      maxRounds: ctx.effectiveMaxRounds?.() || MAX_TOOL_ROUNDS,
-      maxTokens: ctx.effectiveMaxTokens?.() || 0,
-      maxDurationMs: ctx.effectiveMaxDurationMs?.() || 0,
-      maxOutputTokens: ctx.effectiveMaxOutputTokens?.() || 0,
-      promptCaching: ctx.effectivePromptCaching?.() ?? ctx.config.promptCaching === true,
-      reasoningEffort: ctx.effectiveEffort?.() ?? '',
-      onEvent(event) {
-        if (event.type === 'text') emit('text', { full: event.full });
-        else if (event.type === 'reasoning') emit('reasoning', { full: event.full });
-        else if (event.type === 'tool_call') emit('tool_call', toolCallPayload(event));
-        else if (event.type === 'tool_result') emit('tool_result', { id: event.id, name: event.name, ...toolResultPayload(event) });
-        else if (event.type === 'usage') emit('usage', { tokens: event.usage });
-      },
-    });
-    ctx.store.addMessages(
-      sessionId,
-      result.messages.slice(prefixLength).map((m) => ({ ...m, channel: 'scheduler' }))
-    );
+    // Un intento = un turno. Si la sesion tiene un objetivo y el modo es
+    // Autonomo, `runObjective` la repite hasta cumplirlo; sin objetivo corre una
+    // sola vez, como antes.
+    const attempt = async (extra = []) => {
+      const result = await runAgent({
+        provider,
+        config,
+        model,
+        messages: extra.length ? [...messages, ...extra] : messages,
+        tools: definitions,
+        execute,
+        toolContext: { cwd, sessionId },
+        onLifecycle: createRulesInjector({ cwd, patterns: ctx.config.rules ?? [] }) ?? undefined,
+        redactExtra: ctx.secretExtra?.() ?? [],
+        signal,
+        maxRounds: ctx.effectiveMaxRounds?.() || MAX_TOOL_ROUNDS,
+        maxTokens: ctx.effectiveMaxTokens?.() || 0,
+        maxDurationMs: ctx.effectiveMaxDurationMs?.() || 0,
+        maxOutputTokens: ctx.effectiveMaxOutputTokens?.() || 0,
+        promptCaching: ctx.effectivePromptCaching?.() ?? ctx.config.promptCaching === true,
+        reasoningEffort: ctx.effectiveEffort?.() ?? '',
+        onEvent(event) {
+          if (event.type === 'text') emit('text', { full: event.full });
+          else if (event.type === 'reasoning') emit('reasoning', { full: event.full });
+          else if (event.type === 'tool_call') emit('tool_call', toolCallPayload(event));
+          else if (event.type === 'tool_result') emit('tool_result', { id: event.id, name: event.name, ...toolResultPayload(event) });
+          else if (event.type === 'usage') emit('usage', { tokens: event.usage });
+        },
+      });
+      // Cada intento persiste lo suyo: si uno posterior se corta, el anterior no
+      // se pierde. `extra` son los mensajes del objetivo y no van al historial.
+      ctx.store.addMessages(
+        sessionId,
+        result.messages.slice(prefixLength + extra.length).map((m) => ({ ...m, channel: 'scheduler' }))
+      );
+      return result;
+    };
+
+    const objective = objectiveForSession(sessionRecord, mode.id);
+    let result;
+    let outcome = null;
+    if (objective) {
+      outcome = await runObjective({
+        objective,
+        runAttempt: async ({ attempt: n, report }) =>
+          attempt(buildAttemptMessages(objective, { attempt: n, report }).map((m) => m.content)),
+        // Sin UI: los comandos de los criterios se autorizan porque la tarea
+        // programada ya corre con `yes: true`.
+        verify: createObjectiveVerifier({ root: cwd, approve: async () => true, permissions: ctx.effectivePermissions(), signal }),
+        signal,
+      });
+      result = outcome.lastRun ?? {};
+      saveObjectiveReport(ctx.store, sessionId, objectiveView(objective, outcome), 'scheduler');
+    } else {
+      result = await attempt();
+    }
     ctx.runs.emit(sessionId, 'done', {
       sessionId,
-      content: result.content,
+      // Con objetivo, el cierre es el informe: dice que se midio y que no.
+      content: objectiveReply(result.content, outcome?.report),
       rounds: result.rounds,
-      stopReason: result.stopReason,
+      stopReason: outcome?.stopReason ?? result.stopReason,
       wrappedUp: result.wrappedUp === true,
       tokens: result.usage ?? null,
       schedule: schedule.id,

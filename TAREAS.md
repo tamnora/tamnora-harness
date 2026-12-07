@@ -37,7 +37,11 @@
 - [x] Frenos declarables: campos de intentos/tokens/minutos en el diálogo y `--attempts`/`--max-tokens`/`--max-minutes` en el CLI (antes solo por JSON a mano).
 - [x] La huella de no-progreso recibe los archivos que tocó cada intento (`createAttemptFiles` en el seam `tool.before`): antes corría solo con criterios y detalle. Lo cubre `server/test/objectiveFrenos.test.js`, que distingue `reason: attempts` de `no_progress` por el camino real.
 - [x] Sitio al día: el roadmap 01 de `servidor.html` pasa de "en diseño" a "disponible" y la home suma la feature **Autónomo**.
-- [ ] Fuera de alcance por ahora: objetivo en Telegram, REPL y el scheduler (hoy solo `POST /api/chat` y `tamnora run`).
+- [x] Objetivo en todos los canales: Telegram, REPL y el scheduler (antes solo `POST /api/chat` y `tamnora run`).
+  - La regla vive en `server/src/lib/objectiveTurn.js` (`objectiveForSession`): el objetivo sale de `meta.objective` de la sesión y **solo corre en modo Autónomo**, igual que en la consola.
+  - Telegram: los intentos se repiten dentro del mismo mensaje editado, el permiso de los criterios se pregunta con los botones de siempre, y el cierre es el informe.
+  - Scheduler: sin UI, los criterios se autorizan porque la tarea ya corre con `yes: true`; el `done` lleva el informe y el `stopReason` del objetivo.
+  - REPL: `/objetivo <texto>` y `/criterio <comando|url>` (una URL se verifica con GET, el resto como comando). `ask` se deniega salvo `--yes`, como en `run`.
 - [x] Actualizar el sitio con server/bridge como protagonistas y una sección de mejoras futuras.
   - Commit `592b7fe`: `index.html` reorientado (hero, kicker, features, quickstart con `server --init` + `bridge`), página nueva `servidor.html` (816 líneas: piezas del server, recetas, tabla de rutas de la API, casos de uso y roadmap de 8 propuestas, con la 01 en "en diseño" justo arriba), y `servidor.html` enlazado en la nav y el pie de las 5 páginas. `pages.css` con los estilos de `pieces`, `recipe` y `roadmap`.
 - [x] `caracteristicas.html`, `documentacion.html` y `dashboard.html`: contenido propio de server/bridge en cada una.
