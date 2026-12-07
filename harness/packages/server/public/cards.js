@@ -266,7 +266,16 @@ export function resolvePermissionCard(entry, allow) {
   if (!entry) return;
   for (const btn of Object.values(entry.buttons)) btn.disabled = true;
   entry.card.classList.remove('pending');
-  if (allow === null) return;
+  if (allow === null) {
+    // Resuelto desde otra interfaz (Telegram, otra pestaña). No sabemos si se
+    // aprobo o se denego, pero ya no espera: antes se salia aca y la tarjeta
+    // seguia diciendo "requiere aprobación" para siempre, aunque el run ya
+    // siguiera su curso.
+    entry.card.classList.add('collapsed');
+    entry.card.querySelector('.perm-icon').textContent = '·';
+    entry.verdict.textContent = 'resuelto en otra ventana';
+    return;
+  }
   entry.card.classList.add('collapsed', allow ? 'approved' : 'denied');
   entry.card.querySelector('.perm-icon').textContent = allow ? '✓' : '✗';
   entry.verdict.textContent = allow ? 'aprobado desde otra ventana' : 'denegado desde otra ventana';

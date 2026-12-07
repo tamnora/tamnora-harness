@@ -273,3 +273,65 @@ test('consola (escritorio): el composer no se colapsa', { skip: HAY_NAVEGADOR ? 
     await instance.close();
   }
 });
+
+// Regresion del 2026-12-07: aprobar desde Telegram dejaba la tarjeta de la
+// consola diciendo "requiere aprobación" para siempre, porque
+// `resolvePermissionCard(entry, null)` salia antes de tocar el veredicto.
+const PERMISO_REMOTO = `(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const cards = await import('/cards.js');
+  // Un contenedor como el que usa el chat (message.tools).
+  const host = document.createElement('div');
+  document.body.appendChild(host);
+  const message = { tools: host, bubble: host, wrap: host };
+  cards.addPermissionCard(message, { askId: 'ask-prueba', name: 'bash', args: { command: 'git ls-files' } });
+
+  const card = host.querySelector('.perm-card');
+  const antes = {
+    veredicto: card.querySelector('.perm-actions .muted').textContent.trim(),
+    icono: card.querySelector('.perm-icon').textContent,
+  };
+
+  // Asi llega desde Telegram: applyState resuelve con null.
+  cards.resolvePermissionCard(cards.livePermission('ask-prueba'), null);
+  await wait(200);
+
+  const botones = [...card.querySelectorAll('.perm-actions button')];
+  return {
+    antes,
+    despues: {
+      veredicto: card.querySelector('.perm-actions .muted').textContent.trim(),
+      icono: card.querySelector('.perm-icon').textContent,
+      deshabilitados: botones.every((b) => b.disabled),
+      colapsada: card.classList.contains('collapsed'),
+      // El pendiente vive en el mapa: al resolverse tiene que desaparecer.
+      siguePendiente: Boolean(cards.livePermission('ask-prueba')),
+    },
+  };
+})()`;
+
+test('consola: un permiso resuelto desde Telegram deja de decir "requiere aprobación"', { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 90000 }, async () => {
+  const { instance, base } = await startServer();
+  try {
+    const shot = await captureScreenshot(base, {
+      allowPrivate: true,
+      width: 1280,
+      height: 900,
+      waitMs: 400,
+      timeoutMs: 30000,
+      preScript: PERMISO_REMOTO,
+    });
+    const r = shot.preScriptResult;
+    assert.ok(r, 'el recorrido no devolvio resultado');
+    assert.equal(r.antes.veredicto, 'requiere aprobación', 'arranca esperando');
+    assert.equal(r.antes.icono, '⚠');
+    // Lo que fallaba: el texto quedaba congelado en "requiere aprobación".
+    assert.notEqual(r.despues.veredicto, 'requiere aprobación', 'el veredicto tiene que cambiar');
+    assert.equal(r.despues.veredicto, 'resuelto en otra ventana');
+    assert.equal(r.despues.icono, '·');
+    assert.equal(r.despues.deshabilitados, true, 'los botones quedan inertes');
+    assert.equal(r.despues.colapsada, true, 'la tarjeta se colapsa');
+  } finally {
+    await instance.close();
+  }
+});
