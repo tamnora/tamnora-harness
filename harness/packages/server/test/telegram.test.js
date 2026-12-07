@@ -6,6 +6,7 @@ import path from 'node:path';
 import { Store } from '../../core/src/index.js';
 import { createApprovalBroker } from '../src/lib/approvals.js';
 import { startTelegramChannel } from '../src/lib/channels/telegram.js';
+import { toTelegramHtml } from '../src/lib/channels/telegram/text.js';
 
 const reply = (data) => ({ ok: true, json: async () => data });
 
@@ -163,5 +164,100 @@ test('el turno de Telegram inyecta el resumen de compactación de la sesión', a
     channel.stop();
     mock.restore();
     ctx.store.close();
+  }
+});
+
+test('toTelegramHtml convierte el markdown y escapa lo peligroso', () => {
+  assert.equal(toTelegramHtml('**hola**'), '<b>hola</b>');
+  assert.equal(toTelegramHtml('usa `npm test`'), 'usa <code>npm test</code>');
+  assert.equal(toTelegramHtml('```\nconst a = 1 < 2;\n```'), '<pre>const a = 1 &lt; 2;</pre>');
+  // Lo que viene del modelo no puede inyectar etiquetas.
+  assert.equal(toTelegramHtml('<script>alert(1)</script>'), '&lt;script&gt;alert(1)&lt;/script&gt;');
+  // El markdown adentro de un bloque de codigo no se convierte.
+  assert.match(toTelegramHtml('```\n**no** es negrita\n```'), /<pre>\*\*no\*\* es negrita<\/pre>/);
+  // Texto sin markdown queda igual (y sin romper el HTML).
+  assert.equal(toTelegramHtml('1 < 2 y 3 > 2'), '1 &lt; 2 y 3 &gt; 2');
+  assert.equal(toTelegramHtml(''), '');
+  assert.equal(toTelegramHtml(null), '');
+});
+
+test('un aviso de la consola vincula el chat a esa sesion', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-tg-link-'));
+  const ctx = makeCtx(cwd);
+  // El chat tiene su propia sesion (la del selector de proyecto).
+  const propia = preselect(ctx, cwd);
+  const mock = installFetchMock();
+  const channel = startTelegramChannel(ctx, {
+    token: 'x',
+    allowedChatIds: ['7'],
+    notify: { enabled: true, done: true },
+    log: () => {},
+  });
+  try {
+    // Una sesion de la consola (otra, con su propio historial) y con el proyecto
+    // abierto en la consola: es la condicion real para que llegue el aviso.
+    const consola = ctx.store.createSession({ title: 'de la consola', provider: 'fake', model: 'm', cwd });
+    ctx.store.addMessage(consola, { role: 'user', content: 'trabajá en el readme' });
+    ctx.presence = { ids: () => [consola] };
+
+    channel.notify(consola, { type: 'done', data: { content: 'Listo, quedó el **readme**.' } });
+    await waitFor(() => mock.sent.length > 0);
+
+    const aviso = mock.sent.find((m) => /Sesión terminada/.test(m.text ?? ''));
+    assert.ok(aviso, 'el aviso salió');
+    // Lo que fallaba: el chat seguia en su sesion propia.
+    assert.equal(ctx.store.getSetting('telegram:chat:7'), consola, 'responder continua la sesion del aviso');
+    assert.equal(ctx.store.getSetting(`telegram:session:${consola}`), '7');
+    assert.notEqual(ctx.store.getSetting('telegram:chat:7'), propia);
+    // El markdown ya no viaja crudo y el aviso dice que se puede responder.
+    assert.match(aviso.text, /<b>readme<\/b>/);
+    assert.equal(aviso.parse_mode, 'HTML');
+    assert.match(aviso.text, /Respondé acá/);
+  } finally {
+    channel.stop();
+    mock.restore();
+  }
+});
+
+test('si Telegram rechaza el HTML el aviso se reenvia sin formato', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-tg-html-'));
+  const ctx = makeCtx(cwd);
+  preselect(ctx, cwd);
+  const sent = [];
+  const original = global.fetch;
+  global.fetch = async (url, opts = {}) => {
+    const method = String(url).split('/').pop();
+    if (method === 'getUpdates') {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return { ok: true, json: async () => ({ ok: true, result: [] }) };
+    }
+    if (method === 'sendMessage') {
+      const body = JSON.parse(opts.body);
+      // Rechaza como Telegram cuando el HTML no le gusta.
+      if (body.parse_mode) return { ok: true, json: async () => ({ ok: false, description: 'Bad Request: can\'t parse entities' }) };
+      sent.push(body);
+      return { ok: true, json: async () => ({ ok: true, result: { message_id: 1 } }) };
+    }
+    return { ok: true, json: async () => ({ ok: true, result: true }) };
+  };
+
+  const channel = startTelegramChannel(ctx, {
+    token: 'x',
+    allowedChatIds: ['7'],
+    notify: { enabled: true, done: true },
+    log: () => {},
+  });
+  try {
+    const consola = ctx.store.createSession({ title: 'consola', provider: 'fake', model: 'm', cwd });
+    ctx.presence = { ids: () => [consola] };
+    channel.notify(consola, { type: 'done', data: { content: 'con **negrita**' } });
+    await waitFor(() => sent.length > 0);
+    assert.equal(sent.length, 1, 'se reenvia una sola vez, sin formato');
+    assert.equal(sent[0].parse_mode, undefined);
+    assert.match(sent[0].text, /con negrita/, 'el texto llega legible, sin etiquetas');
+    assert.doesNotMatch(sent[0].text, /<b>/);
+  } finally {
+    channel.stop();
+    global.fetch = original;
   }
 });

@@ -2454,6 +2454,32 @@ dialog.file-modal.preview-maximized {
     margin-left: auto;
   }
   .ctrl-pill { min-height: 40px; }
+  /* Composer compacto (solo movil): en reposo queda el input y enviar, y las
+     pills y el estado aparecen al enfocar o escribir. El composer llegaba a
+     ocupar 233 px de 844 (28%) porque el textarea y los botones se apilaban. */
+  .composer.is-compact .composer-top,
+  .composer.is-compact .composer-status {
+    display: none;
+  }
+  .composer.is-compact {
+    gap: 0;
+  }
+  /* En reposo el composer queda en UNA fila: input y enviar. Los botones
+     secundarios (adjuntar, dictar, manos libres, esfuerzo, modelo) aparecen al
+     enfocar, que es justo cuando se van a usar. */
+  .composer.is-compact .composer-row {
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+  .composer.is-compact .composer-row > .add-btn,
+  .composer.is-compact .composer-row > .ctrl-wrap,
+  .composer.is-compact .composer-row > #model-pill {
+    display: none;
+  }
+  .composer.is-compact textarea {
+    flex: 1 1 auto;
+    min-height: 42px;
+  }
   .add-btn, .send-btn, .btn.icon { min-width: 40px; min-height: 40px; }
   .composer-status {
     flex-wrap: wrap;

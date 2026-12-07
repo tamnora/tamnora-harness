@@ -12,8 +12,18 @@ import { projectIsOpen, projectLabel } from './telegram/projects.js';
 import { enviarCaptura, enviarNotaDeVoz } from './telegram/media.js';
 import { handleCallback, handleMessage } from './telegram/commands.js';
 import { run } from './telegram/run.js';
+import { toTelegramHtml } from './telegram/text.js';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Quita el formato HTML (fallback cuando Telegram rechaza el `parse_mode`). */
+function sinFormato(html) {
+  return String(html ?? '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
 
 export { describePermission, completionFooter } from './telegram/text.js';
 export { getTelegramBotInfo } from './telegram/api.js';
@@ -94,6 +104,22 @@ export function startTelegramChannel(
 
   loop().catch((error) => log(`telegram: ${error?.message ?? error}`));
 
+  /**
+   * Un aviso de una sesion deja ese chat apuntando a ESA sesion: responder al
+   * mensaje continua la conversacion que lo origino. Antes el aviso llegaba
+   * pero el chat seguia en su sesion propia, asi que la respuesta entraba a otra
+   * conversacion ("no toma los datos de la sesion del mensaje").
+   * Devuelve true si el vinculo cambio (para avisarlo una sola vez).
+   */
+  function link(chatId, sessionId) {
+    const key = T.sessionKey(chatId);
+    if (ctx.store.getSetting(key) === sessionId) return false;
+    ctx.store.setSetting(key, sessionId);
+    ctx.store.setSetting(T.reverseKey(sessionId), String(chatId));
+    return true;
+  }
+
+
   /** Chats que deben recibir un aviso de una sesion (vinculo explicito o proyecto abierto). */
   function notifyTargets(sessionId) {
     const explicit = ctx.store.getSetting(T.reverseKey(sessionId));
@@ -139,15 +165,26 @@ export function startTelegramChannel(
       if (!targets.length) return;
       const session = ctx.store.getSession(sessionId);
       const project = projectLabel(session);
+      // Responder al aviso tiene que continuar ESTA sesion.
+      const vinculado = targets.map((chatId) => link(chatId, sessionId)).some(Boolean);
+      const seguirHtml = vinculado ? '\n\n<i>Respondé acá para seguir esta sesión.</i>' : '';
+      const seguirTexto = vinculado ? '\n\nRespondé acá para seguir esta sesión.' : '';
 
       if (event.type === 'done' && notifyConfig.done) {
-        const text = `[${project}] ✓ Sesión terminada.\n\n${String(event.data?.content ?? '').slice(0, 3500)}`;
-        for (const chatId of targets) send(T, chatId, text).catch(() => {});
+        const cuerpo = String(event.data?.content ?? '').slice(0, 3500);
+        const text = `[${project}] ✓ Sesión terminada.${seguirHtml}\n\n${toTelegramHtml(cuerpo)}`;
+        // Con `parse_mode` el markdown del modelo se ve formateado en vez de
+        // `**crudo**`; si Telegram rechaza el HTML se reenvia sin formato para no
+        // perder el aviso.
+        for (const chatId of targets) {
+          send(T, chatId, text, { parse_mode: 'HTML' })
+            .catch(() => send(T, chatId, sinFormato(text)).catch(() => {}));
+        }
       } else if (event.type === 'error' && notifyConfig.error) {
-        const text = `[${project}] ❌ Error en la sesión: ${event.data?.message ?? ''}`;
+        const text = `[${project}] ❌ Error en la sesión: ${event.data?.message ?? ''}${seguirTexto}`;
         for (const chatId of targets) send(T, chatId, text).catch(() => {});
       } else if (event.type === 'agent_end' && notifyConfig.agent) {
-        const text = `[${project}] 🤖 Subagente ${event.data?.status}: ${String(event.data?.content ?? '').slice(0, 1500)}`;
+        const text = `[${project}] 🤖 Subagente ${event.data?.status}: ${String(event.data?.content ?? '').slice(0, 1500)}${seguirTexto}`;
         for (const chatId of targets) send(T, chatId, text).catch(() => {});
       } else if (event.type === 'permission' && notifyConfig.permission) {
         const askId = event.data?.askId;

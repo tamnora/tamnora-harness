@@ -55,3 +55,28 @@ export function completionFooter(stopReason, rounds, toolCalls, durationMs) {
   const maxed = ['max_rounds', 'no_progress', 'budget'].includes(stopReason);
   return `${maxed ? '⚠ corte de seguridad' : '✓ terminado'} · ${parts.join(' · ')}`;
 }
+
+/**
+ * Markdown -> HTML que entiende Telegram (`parse_mode: 'HTML'`), para no mandar
+ * `**asi**` y `` `asi` `` literales. Se escapa primero y despues se agregan solo
+ * etiquetas balanceadas: si el texto viene roto, el peor caso es markdown sin
+ * convertir, nunca HTML invalido (que Telegram rechaza entero).
+ */
+export function toTelegramHtml(markdown) {
+  const escape = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  // `split` con grupo capturador intercala: los indices impares son bloques de
+  // codigo (que no se formatean) y los pares son texto comun.
+  const partes = String(markdown ?? '').split(/```[a-zA-Z0-9+#-]*\n?([\s\S]*?)```/);
+
+  return partes
+    .map((parte, i) => {
+      if (i % 2 === 1) return `<pre>${escape(parte.replace(/\n$/, ''))}</pre>`;
+      return escape(parte)
+        .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+        .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
+        .replace(/__([^_\n]+)__/g, '<b>$1</b>')
+        .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, '$1<i>$2</i>');
+    })
+    .join('');
+}

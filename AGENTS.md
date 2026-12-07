@@ -956,6 +956,15 @@ con **botones inline** y se resuelven contra `ctx.approvals`.
   reporta sus pestañas con `POST /api/presence`, con latido y TTL en `lib/presence.js`).
   Un vínculo explícito (`telegram:session:<id>`) sigue avisando siempre, sin depender
   de la presencia. Sumar otro proveedor es implementar la misma interfaz en `channels/`.
+- **Responder continúa esa sesión**: al avisar, `notify` deja el chat apuntando a la
+  sesión del aviso (`telegram:chat:<chatId>` y `telegram:session:<id>`), así el
+  mensaje siguiente entra a **esa** conversación y no a la propia del bot. La primera
+  vez agrega "respondé acá para seguir esta sesión". Antes el vínculo era de una sola
+  dirección: el aviso llegaba y la respuesta caía en otra sesión.
+- **Formato**: el aviso de cierre viaja con `parse_mode: 'HTML'`
+  (`toTelegramHtml` en `telegram/text.js`: escapa primero y convierte `**negrita**`,
+  `` `code` `` y bloques ``` ``` ```); si Telegram rechaza el HTML se reenvía sin
+  formato en vez de perder el mensaje.
 
 ### Voz (TTS)
 

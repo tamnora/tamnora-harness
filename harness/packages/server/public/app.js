@@ -20,6 +20,7 @@ import {
   sendMessage,
   sendPresence,
   stopBtn,
+  syncComposerCompact,
 } from './chat.js';
 import {
   activateTab,
@@ -490,7 +491,15 @@ chatInput.addEventListener('keydown', (event) => {
     sendMessage();
   }
 });
-chatInput.addEventListener('input', onChatInputChanged);
+chatInput.addEventListener('input', () => {
+  syncComposerCompact();
+  onChatInputChanged();
+});
+// El composer se colapsa solo en movil cuando no hay nada que mostrar; el foco
+// lo expande para que las pills y el estado esten donde se escriben las cosas.
+chatInput.addEventListener('focus', syncComposerCompact);
+chatInput.addEventListener('blur', () => setTimeout(syncComposerCompact, 120));
+syncComposerCompact();
 
 micBtn?.addEventListener('click', toggleMic);
 

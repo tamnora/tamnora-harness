@@ -118,6 +118,26 @@ export function autoGrowChatInput() {
   chatInput.style.height = 'auto';
   chatInput.style.height = `${chatInput.scrollHeight}px`;
 }
+
+/**
+ * Composer compacto en movil: en reposo (sin foco, sin texto, sin adjuntos, sin
+ * turno corriendo ni cola) se ocultan las pills y el estado, y quedan solo el
+ * input y enviar. Es lo que recupera el espacio que el composer se comia: 233 px
+ * de 844 (28%) porque el textarea y los botones se apilaban en dos filas.
+ *
+ * Se llama desde los pocos puntos donde cambia alguna de esas condiciones; si no
+ * hay que llamarlo en todos lados, se puede invocar sin riesgo (es idempotente).
+ */
+export function syncComposerCompact() {
+  const form = chatForm;
+  if (!form) return;
+  const empty = !chatInput.value.trim();
+  const focused = document.activeElement === chatInput;
+  const busy = Boolean(state.panes.get(state.sessionId)?.working);
+  const cola = (state.queues.get(state.sessionId)?.length ?? 0) > 0;
+  const compacto = !empty || focused ? false : !(busy || cola || state.attachments.length > 0);
+  form.classList.toggle('is-compact', compacto);
+}
 export const submitBtn = chatForm.querySelector('button[type="submit"]');
 export const stopBtn = $('#stop-btn');
 export const interruptBtn = $('#interrupt-btn');
@@ -1256,6 +1276,8 @@ export function renderQueue(sessionKey = state.sessionId) {
   clear(queueEl);
   const items = queueFor(sessionKey);
   queueEl.hidden = !items.length;
+  // Con mensajes en cola el composer no se colapsa (se perderia el indicador).
+  syncComposerCompact();
   if (!items.length) return;
   queueEl.appendChild(el('div', 'queue-label', `en cola (${items.length})`));
   for (const item of items) {

@@ -17,6 +17,7 @@ import {
   showPane,
   showStandaloneQuestion,
   stopBtn,
+  syncComposerCompact,
   submitBtn,
   tabbarEl,
 } from './chat.js';
@@ -296,6 +297,7 @@ export function setWorking(id, working) {
   // `replaceChildren` de `renderPane` borra lo que el agente viene haciendo y
   // solo se recupera recargando.
   if (record) record.working = record.attached = working;
+  syncComposerCompact();
   renderTabs();
   if (!working) {
     const waiters = idleWaiters.get(id);

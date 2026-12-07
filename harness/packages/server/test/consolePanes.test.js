@@ -193,3 +193,83 @@ test('consola: el boton carga los mensajes anteriores sin duplicar', { skip: HAY
     await instance.close();
   }
 });
+
+// Footer compacto en movil: en reposo queda input + enviar; al enfocar o escribir
+// se despliegan pills y estado. En escritorio nunca se colapsa (el CSS vive en
+// el breakpoint de 820 px, que es el mismo de `isMobile()`).
+const COMPACTAR = `(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const alto = () => Math.round(document.querySelector('.composer').getBoundingClientRect().height);
+  const form = document.getElementById('chat-form');
+  const input = document.getElementById('chat-input');
+  const out = {};
+
+  await wait(400);
+  out.reposo = { alto: alto(), compacto: form.classList.contains('is-compact') };
+
+  input.focus();
+  await wait(250);
+  out.conFoco = { alto: alto(), compacto: form.classList.contains('is-compact') };
+
+  input.value = 'hola';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  await wait(250);
+  out.escribiendo = { alto: alto(), compacto: form.classList.contains('is-compact') };
+
+  input.value = '';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.blur();
+  await wait(350);
+  out.vacioSinFoco = { alto: alto(), compacto: form.classList.contains('is-compact') };
+  // Nada se desborda al costado.
+  out.overflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+  return out;
+})()`;
+
+test('consola (movil): el composer se colapsa en reposo y se expande al usar', { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 90000 }, async () => {
+  const { instance, base } = await startServer();
+  try {
+    const shot = await captureScreenshot(base, {
+      allowPrivate: true,
+      width: 390,
+      height: 844,
+      waitMs: 400,
+      timeoutMs: 30000,
+      preScript: COMPACTAR,
+    });
+    const r = shot.preScriptResult;
+    assert.ok(r, 'la medicion no devolvio resultado');
+    assert.equal(r.reposo.compacto, true, 'en reposo queda compacto');
+    // Antes eran 233 px (28% de 844). El tope deja margen sin ser fragil.
+    assert.ok(r.reposo.alto <= 90, `el composer en reposo ocupa ${r.reposo.alto}px (se esperaba <= 90)`);
+    assert.equal(r.conFoco.compacto, false, 'con el foco se despliega');
+    assert.ok(r.conFoco.alto > r.reposo.alto, 'desplegado es mas alto que en reposo');
+    assert.equal(r.escribiendo.compacto, false, 'escribiendo sigue desplegado');
+    assert.equal(r.vacioSinFoco.compacto, true, 'vacio y sin foco vuelve a colapsar');
+    assert.equal(r.overflow, 0, `scroll horizontal de ${r.overflow}px`);
+  } finally {
+    await instance.close();
+  }
+});
+
+test('consola (escritorio): el composer no se colapsa', { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 90000 }, async () => {
+  const { instance, base } = await startServer();
+  try {
+    const shot = await captureScreenshot(base, {
+      allowPrivate: true,
+      width: 1280,
+      height: 900,
+      waitMs: 400,
+      timeoutMs: 30000,
+      preScript: COMPACTAR,
+    });
+    const r = shot.preScriptResult;
+    assert.ok(r, 'la medicion no devolvio resultado');
+    // La clase puede aplicarse, pero sin el @media no oculta nada: lo que manda
+    // es que la altura no baje.
+    assert.ok(r.reposo.alto >= r.conFoco.alto - 2, 'en escritorio la altura no cambia con el foco');
+    assert.ok(r.reposo.alto > 90, `en escritorio el composer mantiene su alto (${r.reposo.alto}px)`);
+  } finally {
+    await instance.close();
+  }
+});
