@@ -60,3 +60,12 @@ backups/
 # Exports de configuracion del harness (pueden contener secretos)
 tamnora-config.json
 backup*.json
+
+# Capturas de pantalla y material de trabajo que no va al repo.
+# Se ignora el CONTENIDO, no la carpeta: con `capturas/` a secas la carpeta no
+# existiria en un clone nuevo (git no versiona directorios vacios) y el primer
+# `write` a capturas/x.png fallaria por no tener donde escribir.
+capturas/*
+!capturas/.gitkeep
+para_uso_temporal/*
+!para_uso_temporal/.gitkeep
