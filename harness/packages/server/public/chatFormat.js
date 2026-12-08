@@ -195,3 +195,34 @@ export function channelLabel(channel) {
   const nombres = { telegram: 'telegram', cli: 'terminal', scheduler: 'tarea programada' };
   return nombres[value] ?? value;
 }
+
+/**
+ * Prefijo de la mencion que se esta escribiendo: el menu `@` del composer solo
+ * abre con la arroba al principio del mensaje (`@luk`), igual que la mencion que
+ * resuelve el server (`mentions.js`). Con un espacio ya empezo el pedido, asi que
+ * devuelve null y el menu se cierra.
+ */
+export function mentionQuery(value) {
+  const text = String(value ?? '');
+  if (!text.startsWith('@')) return null;
+  const rest = text.slice(1);
+  return /\s/.test(rest) ? null : rest.toLowerCase();
+}
+
+/**
+ * Subagentes habilitados que matchean el prefijo (id, nombre o descripcion).
+ * Sin prefijo devuelve todos: es la lista que se ve al escribir solo `@`.
+ */
+export function mentionMatches(agents, query) {
+  const q = String(query ?? '').toLowerCase();
+  return (agents ?? [])
+    .filter((agent) => agent && agent.id && agent.enabled !== false)
+    .filter((agent) => {
+      if (!q) return true;
+      return (
+        String(agent.id).toLowerCase().includes(q) ||
+        String(agent.name ?? '').toLowerCase().includes(q) ||
+        String(agent.description ?? '').toLowerCase().includes(q)
+      );
+    });
+}

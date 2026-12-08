@@ -790,6 +790,14 @@ export class Store {
     return value;
   }
 
+  /**
+   * Borra la clave. Hace falta para los vinculos de Telegram: guardar `null`
+   * dejaba la fila viva y los vinculos a sesiones borradas se acumulaban.
+   */
+  deleteSetting(key) {
+    this.db.prepare(`DELETE FROM settings WHERE key = ?`).run(key);
+  }
+
   allSettings() {
     const out = {};
     for (const row of this.db.prepare(`SELECT key, value FROM settings`).all()) {

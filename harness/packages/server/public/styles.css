@@ -1251,6 +1251,10 @@ details.reasoning .body { color: var(--muted); white-space: pre-wrap; margin-top
 
 .composer {
   position: relative;
+  /* `backdrop-filter` crea un contexto de apilamiento: sin este z-index, el menu
+     del modo (z-index 60, adentro del composer) quedaba DEBAJO de las flechas de
+     scroll (z-index 25), que lo tapaban. El composer tiene que estar por encima. */
+  z-index: 30;
   display: flex;
   flex-direction: column;
   gap: 7px;
@@ -1266,6 +1270,10 @@ details.reasoning .body { color: var(--muted); white-space: pre-wrap; margin-top
 .composer-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .composer-row { display: flex; align-items: flex-end; gap: 8px; }
 .composer-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+/* El boton de 3 puntos es solo de movil: en escritorio las pills y el estado se
+   ven siempre, asi que no habria nada que desplegar. La especificidad tiene que
+   ganarle a `.add-btn { display: grid }`, que se define mas abajo. */
+.composer-actions > .composer-tools { display: none; }
 .ctrl-wrap { position: relative; display: inline-flex; }
 .ctrl-pill {
   display: inline-flex;
@@ -2440,17 +2448,18 @@ dialog.file-modal.preview-maximized {
     border: 1px solid var(--accent);
     box-shadow: 0 0 0 4px var(--accent-soft);
   }
-  /* Carpeta y modo comparten una sola fila: se ajustan y truncan con elipsis
-     en vez de apilarse y comerse dos renglones del chat. */
+  /* Las pills ya no comparten una sola fila a la fuerza: con tres pills y
+     `max-width: 46vw` cada una se aplastaba a "tamnorn…", "sin o…", "A…" y no se
+     leia nada. Ahora envuelven a un segundo renglon y muestran su texto. */
   .composer-top {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: 6px;
   }
   .composer-top .ctrl-wrap,
   .composer-top .ctrl-pill {
     flex: 0 1 auto;
     min-width: 0;
-    max-width: 46vw;
+    max-width: 100%;
   }
   .composer-top .ctrl-wrap > .ctrl-pill {
     flex: 1 1 auto;
@@ -2458,8 +2467,20 @@ dialog.file-modal.preview-maximized {
   }
   .model-pill {
     min-width: 0;
-    max-width: 46vw;
+    max-width: 100%;
     margin-left: 0;
+  }
+  /* Los menus del composer se anclan al propio composer, no a la pill: con
+     `left: 0` el menu del modo (210px) se salia 26px por la derecha y cortaba
+     "Workspace Write"; con `right: 0` se salia por la izquierda cuando la pill
+     envolvia a otro renglon. Anclado al composer ocupa su ancho y nunca desborda,
+     este donde este la pill. */
+  .composer .ctrl-wrap { position: static; }
+  .composer .ctrl-menu {
+    left: 8px;
+    right: 8px;
+    min-width: 0;
+    max-width: none;
   }
   /* Enviar/detener quedan pegados a la derecha aunque la fila haga wrap. */
   .composer-actions {
@@ -2476,14 +2497,23 @@ dialog.file-modal.preview-maximized {
   .composer.is-compact {
     gap: 0;
   }
-  /* En reposo el composer queda en UNA fila: input y enviar. Los botones
-     secundarios (adjuntar, dictar, manos libres, esfuerzo, modelo) aparecen al
-     enfocar, que es justo cuando se van a usar. */
+  /* En reposo el composer queda en UNA fila: input, los 3 puntos y enviar. Los
+     botones secundarios (adjuntar, dictar, manos libres, esfuerzo, modelo)
+     aparecen al enfocar o al desplegarlos con el boton de 3 puntos. */
   .composer.is-compact .composer-row {
     flex-wrap: nowrap;
     align-items: center;
   }
-  .composer.is-compact .composer-row > .add-btn,
+  /* El boton de 3 puntos NO se esconde: es la unica via para abrir las
+     herramientas sin tener que enfocar el input (en movil eso abre el teclado).
+     Mantiene el `display: grid; place-items: center` de `.add-btn`: pisarlo con
+     `inline-flex` dejaba el SVG pegado a la izquierda (10px fuera del centro). */
+  .composer-actions > .composer-tools {
+    display: grid;
+    place-items: center;
+    order: -1;
+  }
+  .composer.is-compact .composer-row > .add-btn:not(.composer-tools),
   .composer.is-compact .composer-row > .ctrl-wrap,
   .composer.is-compact .composer-row > #model-pill {
     display: none;

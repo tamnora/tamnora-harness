@@ -246,11 +246,20 @@ export async function handleCallback(T, query) {
 
   if (kind === 'perm') {
     const all = b === 'all';
-    T.ctx.approvals.decide(a, b === 'allow' || all);
+    const allow = b === 'allow' || all;
+    // `decide` devuelve false si el permiso expiro o ya se resolvio. Antes se
+    // ignoraba: el mensaje viejo de Telegram contestaba "Permitido" y no pasaba
+    // nada, y "Permitir todo" activaba el auto-approve de la sesion por un askId
+    // que ya no existia. El boton tiene que decir la verdad.
+    const decidido = T.ctx.approvals.decide(a, allow);
     const sessionId = T.askSessions.get(a);
     if (sessionId) T.askSessions.delete(a);
-    if (all && sessionId) T.ctx.setAutoApprove?.(sessionId, true);
-    toast = all ? 'Permitidos todos' : b === 'allow' ? 'Permitido' : 'Denegado';
+    if (!decidido) {
+      toast = 'Ese permiso ya no está vigente';
+    } else {
+      if (all && sessionId) T.ctx.setAutoApprove?.(sessionId, true);
+      toast = all ? 'Permitidos todos' : allow ? 'Permitido' : 'Denegado';
+    }
   } else if (kind === 'proj') {
     if (a === 'root') {
       await selectProject(T, chatId, projectRoot(T));

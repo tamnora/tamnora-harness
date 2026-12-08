@@ -39,6 +39,33 @@ function intersect(list, allowed) {
 }
 
 /**
+ * Techo de rondas del subagente.
+ *
+ * Ojo con el `0`: `parseAgentMarkdown` normaliza "no declarado" a `0` y
+ * `writeAgentFile` solo escribe el campo cuando es mayor que cero, asi que un `0`
+ * en el AGENT.md NO significa "sin tope", significa "no lo declare". En cambio,
+ * `config.agents.maxRounds` si admite `0` como "sin limite", igual que `runAgent`.
+ */
+function resolveMaxRounds(declared, configured) {
+  const spec = Number(declared);
+  if (Number.isFinite(spec) && spec > 0) return Math.round(spec);
+  if (configured === undefined || configured === null) return 6;
+  const config = Number(configured);
+  if (Number.isFinite(config) && config >= 0) return Math.round(config);
+  return 6;
+}
+
+/**
+ * Por que se corto el subagente. Un corte no es un fallo, pero tampoco es un
+ * "done" limpio: si no se dice, el padre y el usuario creen que termino solo.
+ */
+const CUT_REASONS = {
+  max_rounds: 'se cortó por el tope de rondas',
+  no_progress: 'se cortó por no-progreso',
+  budget: 'se cortó por presupuesto',
+};
+
+/**
  * Crea la tool `task` para una sesión/run y la función `execute`.
  * `emit(type, data, agentId)` persiste y difunde el evento (via RunManager).
  * `agents` es el catálogo de subagentes habilitados del workspace.
@@ -59,6 +86,15 @@ export function createSubagentTool(ctx, options) {
     emit,
     parentMode = null,
     agents = [],
+    // Permisos: el subagente se maneja como el turno padre. Sin esto todo permiso
+    // `ask` caia en `deny` (registry.js), asi que un subagente con escritura
+    // reportaba "no pude" cuando en realidad el harness le habia dicho que no.
+    autoApprove = false,
+    onAsk = null,
+    onQuestion = null,
+    maxTokens = 0,
+    maxDurationMs = 0,
+    stallWarnMs = 90000,
   } = options;
 
   const available = new Map(agents.map((agent) => [agent.id, agent]));
@@ -123,7 +159,9 @@ export function createSubagentTool(ctx, options) {
       enabled,
       permissions,
       writeExtensions: mode.writeExtensions,
-      yes: false,
+      yes: autoApprove,
+      onAsk: onAsk ?? undefined,
+      onQuestion: onQuestion ?? undefined,
       mcp,
       mcpMode,
       mcpPinned,
@@ -168,7 +206,10 @@ export function createSubagentTool(ctx, options) {
         execute: local.execute,
         redactExtra: ctx.secretExtra?.() ?? [],
         signal,
-        maxRounds: spec?.maxRounds || ctx.config.agents?.maxRounds || 6,
+        maxRounds: resolveMaxRounds(spec?.maxRounds, ctx.config.agents?.maxRounds),
+        maxTokens,
+        maxDurationMs,
+        stallWarnMs,
         maxOutputTokens: ctx.config.agents?.maxOutputTokens ?? ctx.config.maxOutputTokens ?? 0,
         promptCaching: ctx.effectivePromptCaching?.() ?? ctx.config.promptCaching === true,
         reasoningEffort: subEffort,
@@ -180,6 +221,10 @@ export function createSubagentTool(ctx, options) {
           } else if (event.type === 'tool_result') {
             emit('tool_result', { id: event.id, name: event.name, ...toolResultPayload(event), agentId }, agentId);
           }
+          // Sin esto un subagente colgado (90 s sin output) o reintentando no
+          // avisaba nada: la consola mostraba una tarjeta quieta.
+          else if (event.type === 'stall') emit('stall', { ...event, agentId }, agentId);
+          else if (event.type === 'retry') emit('retry', { ...event, agentId }, agentId);
         },
       });
 
@@ -188,10 +233,28 @@ export function createSubagentTool(ctx, options) {
         result.messages.slice(messages.length).map((message) => ({ ...message, agent_id: agentId }))
       );
       const summary = (result.content ?? '').trim() || '(sin resumen)';
-      const status = result.stopReason === 'aborted' ? 'aborted' : 'done';
+      const stopReason = String(result.stopReason ?? '');
+      const status = stopReason === 'aborted' ? 'aborted' : 'done';
+      const reason = CUT_REASONS[stopReason] ?? '';
       ctx.store.finishAgent(agentId, { status, summary });
-      emit('agent_end', { agentId, status, content: summary, rounds: result.rounds, tokens: result.usage ?? null }, agentId);
-      return `Subagente "${description}" (${status}):\n\n${summary}`;
+      emit(
+        'agent_end',
+        {
+          agentId,
+          status,
+          reason,
+          stopReason,
+          wrappedUp: Boolean(result.wrappedUp),
+          rounds: result.rounds,
+          content: summary,
+          tokens: result.usage ?? null,
+        },
+        agentId
+      );
+      // Un corte se dice: sin esto el padre recibe un "done" y da por bueno un
+      // trabajo que quedo a medias.
+      const corte = reason ? ` — ${reason} a las ${result.rounds} rondas` : '';
+      return `Subagente "${description}" (${status}${corte}):\n\n${summary}`;
     } catch (error) {
       const status = error?.name === 'AbortError' ? 'aborted' : 'error';
       const message = String(error?.message ?? error);

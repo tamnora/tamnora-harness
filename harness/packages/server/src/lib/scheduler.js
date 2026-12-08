@@ -98,6 +98,13 @@ async function runAgentSchedule(ctx, schedule) {
     signal,
     exclude: admin.definitions.map((d) => d.function.name),
     emit,
+    // El scheduler corre headless y ya autoriza todo (`approve: async () => true`),
+    // asi que el subagente tiene que poder hacer lo mismo en vez de chocar con
+    // permisos `ask` que nadie va a contestar.
+    autoApprove: true,
+    maxTokens: ctx.effectiveMaxTokens?.() || 0,
+    maxDurationMs: ctx.effectiveMaxDurationMs?.() || 0,
+    stallWarnMs: ctx.config.stallWarnMs,
   });
   const { definitions, execute } = combineToolset({
     local,

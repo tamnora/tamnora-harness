@@ -21,7 +21,7 @@ import {
   setSidebarOpen,
   toggleMode,
 } from './chrome.js';
-import { mdImageOpts } from './chatFormat.js';
+import { mdImageOpts, mentionMatches, mentionQuery } from './chatFormat.js';
 import { enhanceArtifacts } from './artifacts.js';
 import { $, api, clear, el, showConfirm, state } from './core.js';
 import { openProcsConfig, setExplorerOpen } from './explorer.js';
@@ -159,6 +159,7 @@ export const COMMANDS = [
   ['/procs-init', 'crear o editar los dev servers del proyecto (sin tocar el JSON)'],
   ['/serverreload', 'reiniciar el servidor (la consola se reconecta sola)'],
   ['/bridgereload', 'abrir o reiniciar el puente remoto (tailscale)'],
+  ['/autoskill', 'instalar las skills del stack del proyecto (autoskills)'],
   ['/help', 'mostrar esta ayuda'],
 ];
 
@@ -459,9 +460,116 @@ export function handleSlashKey(event) {
   return false;
 }
 
+/* --- menú de menciones "@" ----------------------------------------------- */
+
+export const mentionMenuEl = $('#mention-menu');
+export let mentionItems = [];
+export let mentionIndex = 0;
+
+// El catalogo depende de la carpeta de la sesion (`/api/agents?cwd=`), asi que
+// se cachea por cwd: tipear `@l` no puede disparar un GET por tecla. Un fallo no
+// se cachea, para reintentar en la proxima tecla.
+const agentsCache = new Map();
+const AGENTS_CACHE_MS = 30000;
+
+async function mentionAgents() {
+  const cwd = state.cwd || '';
+  const cached = agentsCache.get(cwd);
+  if (cached && Date.now() - cached.at < AGENTS_CACHE_MS) return cached.agents;
+  const data = await api(`/api/agents${cwd ? `?cwd=${encodeURIComponent(cwd)}` : ''}`).catch(() => null);
+  if (!data) return cached?.agents ?? [];
+  const agents = data.agents ?? [];
+  agentsCache.set(cwd, { agents, at: Date.now() });
+  return agents;
+}
+
+export function hideMentionMenu() {
+  if (!mentionMenuEl) return;
+  mentionMenuEl.hidden = true;
+  mentionMenuEl.replaceChildren();
+  mentionItems = [];
+  mentionIndex = 0;
+}
+
+export function renderMentionMenu() {
+  if (!mentionMenuEl) return;
+  mentionMenuEl.replaceChildren();
+  mentionItems.forEach((agent, index) => {
+    const item = el('button', `slash-item${index === mentionIndex ? ' active' : ''}`);
+    item.type = 'button';
+    item.append(
+      el('span', 'slash-cmd', `@${agent.id}`),
+      el('span', 'slash-desc', agent.description || agent.name || 'subagente')
+    );
+    // mousedown (no click) para no perder el foco del textarea antes de elegir.
+    item.addEventListener('mousedown', (event) => {
+      event.preventDefault();
+      chooseMention(index);
+    });
+    mentionMenuEl.appendChild(item);
+  });
+  mentionMenuEl.hidden = false;
+}
+
+export async function updateMentionMenu() {
+  if (!mentionMenuEl) return;
+  const query = mentionQuery(chatInput.value);
+  if (query === null) return hideMentionMenu();
+  const agents = await mentionAgents();
+  // Mientras llegaba la respuesta el usuario pudo seguir escribiendo: si ya no
+  // esta escribiendo una mencion se cierra, y si cambio el prefijo el proximo
+  // update dibuja la lista correcta.
+  const ahora = mentionQuery(chatInput.value);
+  if (ahora === null) return hideMentionMenu();
+  if (ahora !== query) return;
+  mentionItems = mentionMatches(agents, query);
+  if (!mentionItems.length) return hideMentionMenu();
+  if (mentionIndex >= mentionItems.length) mentionIndex = 0;
+  renderMentionMenu();
+}
+
+export function chooseMention(index) {
+  const agent = mentionItems[index];
+  if (!agent) return;
+  // El espacio final cierra el menu (`mentionQuery` deja de matchear) y deja el
+  // cursor listo para escribir el pedido.
+  chatInput.value = `@${agent.id} `;
+  chatInput.focus();
+  hideMentionMenu();
+}
+
+export function handleMentionKey(event) {
+  if (!mentionMenuEl || mentionMenuEl.hidden || !mentionItems.length) return false;
+  if (event.key === 'ArrowDown') {
+    event.preventDefault();
+    mentionIndex = (mentionIndex + 1) % mentionItems.length;
+    renderMentionMenu();
+    return true;
+  }
+  if (event.key === 'ArrowUp') {
+    event.preventDefault();
+    mentionIndex = (mentionIndex - 1 + mentionItems.length) % mentionItems.length;
+    renderMentionMenu();
+    return true;
+  }
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    hideMentionMenu();
+    return true;
+  }
+  if (event.key === 'Enter' || event.key === 'Tab') {
+    event.preventDefault();
+    chooseMention(mentionIndex);
+    return true;
+  }
+  return false;
+}
+
 export function onChatInputChanged() {
   slashIndex = 0;
   updateSlashMenu();
+  mentionIndex = 0;
+  updateMentionMenu();
   autoGrowChatInput();
   syncInterruptBtn();
 }

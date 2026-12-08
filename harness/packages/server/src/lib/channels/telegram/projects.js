@@ -43,9 +43,41 @@ export function projectIsOpen(T, session) {
 }
 
 export function activeSessionId(T, chatId) {
-  const id = T.ctx.store.getSetting(T.sessionKey(chatId));
-  if (id && T.ctx.store.getSession(id)) return id;
+  const key = T.sessionKey(chatId);
+  const id = T.ctx.store.getSetting(key);
+  if (!id) return null;
+  if (T.ctx.store.getSession(id)) return id;
+  // El vinculo apunta a una sesion que ya no existe (se borro desde la consola).
+  // Antes se quedaba guardado para siempre y el sintoma era que el bot volvia a
+  // preguntar el proyecto sin decir por que.
+  forgetLink(T, chatId, id);
   return null;
+}
+
+/** Borra el vinculo del chat y el inverso de la sesion. */
+export function forgetLink(T, chatId, sessionId = null) {
+  const store = T.ctx.store;
+  const previo = sessionId ?? store.getSetting(T.sessionKey(chatId));
+  store.deleteSetting(T.sessionKey(chatId));
+  if (previo) store.deleteSetting(T.reverseKey(previo));
+}
+
+/**
+ * Limpia los vinculos que apuntan a sesiones que ya no existen. Se corre al
+ * arrancar el canal: los `telegram:session:<id>` se acumulaban con cada sesion
+ * cerrada (habia 11 apuntando al mismo chat) y ensuciaban a que sesion responde
+ * el chat.
+ */
+export function pruneLinks(T) {
+  const store = T.ctx.store;
+  const all = store.allSettings?.() ?? {};
+  for (const [key, value] of Object.entries(all)) {
+    if (key.startsWith('telegram:session:')) {
+      if (!store.getSession(key.slice('telegram:session:'.length))) store.deleteSetting(key);
+    } else if (key.startsWith('telegram:chat:')) {
+      if (!value || !store.getSession(String(value))) store.deleteSetting(key);
+    }
+  }
 }
 
 export function createSessionForProject(T, chatId, cwd) {

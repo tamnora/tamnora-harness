@@ -211,7 +211,10 @@ workspace no puede apuntar afuera) y permisos:
   Write / Full access / **Autónomo** / **Voz**) o en Ajustes → Agente; `/api/modes`
   lista los modos para el `<select>` de Ajustes. El **pill es HTML fijo**
   (`index.html`): un modo nuevo necesita además su ítem `data-kind` y una rama en
-  `renderModePill` (`public/chrome.js`), no aparece solo.
+  `renderModePill` (`public/chrome.js`), no aparece solo. **En móvil** (`isMobile`,
+  `max-width: 820px`) el pill no abre su menú: abre el modal (`openSettingsModal`),
+  que ya tiene el `<select>`, así el editor queda en un solo lugar (en escritorio
+  sigue el menú del composer).
 
 ### Esfuerzo de razonamiento
 
@@ -231,7 +234,8 @@ que cada adaptador traduce al parametro de su proveedor
 - Se elige desde el pill `#effort-pill` del composer, el select de **Ajustes →
   Agente**, `PUT /api/settings { effort }` (default global), `PUT
   /api/sessions/:id` (por sesion), y en el CLI con `--effort` y `/esfuerzo`
-  (REPL); el header del REPL muestra el nivel activo.
+  (REPL); el header del REPL muestra el nivel activo. En **móvil** el pill abre el
+  modal en vez de su menú, igual que el de modo.
 - `runAgent` lo reenvia a `streamChat` y a la ronda final. Los subagentes usan su
   propio `effort` (si no declaran uno, heredan el del run).
 
@@ -413,7 +417,10 @@ pnpm tamnora db                 # base de la casa: tamano, ocupacion y sesiones 
   sirviendo de API. El bloque modo/proveedor/modelo/auto se comparte (se muda de
   slot) entre la pestaña Agente y el modal. El footer `#statusbar` abre ese modal
   al hacer click, y el input del chat muestra un menú de comandos `/` al escribir
-  `/` (flechas + Enter; los comandos sin argumento se ejecutan al elegir). El
+  `/` (flechas + Enter; los comandos sin argumento se ejecutan al elegir) y un menú
+  de **subagentes** `@` al escribir `@` al principio del mensaje (solo los
+  habilitados; filtra por id, nombre o descripción y lo elige con flechas + Enter).
+  El
   indicador de "pensando/trabajando" vive en el footer (`#sb-activity`, solo la
   sesión activa), el medidor de contexto usa el **uso de la ultima ronda**
   (evento `usage`) y las acciones del mensaje (copiar/regenerar/editar/borrar) se
@@ -950,7 +957,24 @@ con **botones inline** y se resuelven contra `ctx.approvals`.
   (`describePermission` en `channels/telegram.js`, p. ej. "ejecutar un comando" con el
   comando, o "escribir el archivo X" con el tamaño) en vez de volcar el JSON. Botones
   `Permitir` / **`Permitir todo`** (`perm:<askId>:all`, activa `ctx.setAutoApprove` de
-  la sesión, compartido con la consola) / `Denegar`.
+  la sesión, compartido con la consola) / `Denegar`. Un botón de un permiso que ya
+  **expiró o se resolvió** no puede contestar "Permitido": `approvals.decide` devuelve
+  `false` y el toast dice "Ese permiso ya no está vigente" (tampoco activa el
+  auto-approve). El broker resuelve a `deny` a los 5 minutos.
+- **Un turno por sesion, tambien con Telegram**: `run()` de
+  `channels/telegram/run.js` consulta `ctx.runs.isActive(sessionId)` y, ademas,
+  **registra su turno** con `runs.start()` (y lo cierra con `runs.finish()` en el
+  `finally`). Sin eso la consola y Telegram escribian el historial de la misma
+  sesion a la vez; y como el registro es lo que mira `/api/chat`, desde la web
+  tampoco se puede arrancar un turno encima del de Telegram.
+- **Vinculos de sesion**: `telegram:chat:<id>` → sesion activa y
+  `telegram:session:<id>` → chat. El vinculo se mueve solo con los eventos que se
+  **entregan** (`done`/`error`/`agent_end`/`permission`, set `VINCULA`), no con cada
+  parcial de texto: antes el chat saltaba de sesion segun cual emitiera ultimo y
+  responder terminaba en otra conversacion. Al revincular se borra el inverso de la
+  sesion anterior (`link()`), `activeSessionId` limpia un vinculo a una sesion
+  borrada (`forgetLink`) y al arrancar el canal se purgan los de sesiones que ya no
+  existen (`pruneLinks`). Los viejos se acumulaban (11 apuntando al mismo chat).
 
 - **Proyecto por chat**: al iniciar (o con `/proyecto`, `/proyectos`, `/new`) el bot
   pregunta en qué proyecto trabajar y lista las subcarpetas de la **raíz**
@@ -1219,10 +1243,25 @@ Instrucciones del subagente...
   agrega una directiva de sistema para que el turno delegue con `task` en ese
   subagente. Un id que no existe responde 400 con los habilitados: antes lo tomaba el
   agente principal en silencio. Se usa el **id** (no el `name` del frontmatter, que
-  puede tener espacios) y un email (`luke@ejemplo.com`) no es mencion.
+  puede tener espacios) y un email (`luke@ejemplo.com`) no es mencion. En la
+  consola, escribir `@` al principio del mensaje abre la lista de subagentes
+  habilitados (`updateMentionMenu` en `public/commands.js`, lógica pura en
+  `mentionQuery`/`mentionMatches` de `public/chatFormat.js`).
 - Se listan en el system prompt del agente principal (`buildAgentsIndex`) y se
   delegan con `task({ agent: "<id>", prompt })`; sin `agent` se crea uno ad hoc
   de solo lectura. `task` expone `agent` como enum solo con los habilitados.
+- **Contrato de ejecución** (`server/src/lib/tasks.js`): el subagente trabaja,
+  reporta y **se detiene**. Corre con los mismos permisos y presupuestos que el
+  turno padre (`autoApprove`/`onAsk`/`onQuestion`, `maxTokens`, `maxDurationMs`,
+  `stallWarnMs`): antes no los heredaba, asi que todo permiso `ask` caia en `deny`
+  y un subagente con escritura reportaba "no pude" cuando el harness le habia
+  dicho que no. Su techo de rondas sale de `resolveMaxRounds`: un `maxRounds: 0`
+  en el AGENT.md significa **"no declarado"** (asi lo normaliza
+  `parseAgentMarkdown`), no "sin tope"; en `config.agents.maxRounds` el `0` **si**
+  es sin limite. Si lo corta el tope de rondas, el no-progreso o el presupuesto,
+  el `agent_end` lleva `stopReason`/`reason`/`rounds`/`wrappedUp` y el informe al
+  padre lo dice ("se cortó por el tope de rondas a las N rondas"): antes todo
+  corte se reportaba como `done`. `stall` y `retry` se reenvian con su `agentId`.
 - Cada subagente aporta provider/modelo/modo/tools/skills/esfuerzo/maxRounds y su
   propio system prompt (`buildSubagentPrompt`), pero **nunca amplia el modo del
   padre** (`clampMode` en `server/src/lib/tasks.js`). Las skills declaradas
@@ -1231,8 +1270,10 @@ Instrucciones del subagente...
 - CRUD en la consola (**Ajustes → Subagentes**) y en `/api/agents`; el modal
   edita frontmatter + cuerpo. `DELETE` solo borra los de la casa (los del
   workspace se administran en el repo).
-- Tests: `core/test/agents.test.js` (parseo/registro) y
-  `server/test/agents.test.js` (CRUD y resolucion del subagente).
+- Tests: `core/test/agents.test.js` (parseo/registro),
+  `server/test/agents.test.js` (CRUD y resolucion del subagente) y
+  `server/test/subagentRuntime.test.js` (frenos, reporte del corte, permisos y
+  reenvio de `stall`).
 
 ## Convenciones de codigo
 

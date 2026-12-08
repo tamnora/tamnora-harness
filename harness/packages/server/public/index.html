@@ -139,6 +139,7 @@
           </div>
           <form id="chat-form" class="composer">
 <div id="slash-menu" class="slash-menu" hidden></div>
+        <div id="mention-menu" class="slash-menu" hidden aria-label="subagentes"></div>
         <div id="toasts" class="toasts" aria-live="polite"></div>
         <div id="attach-preview" class="attach-preview" hidden></div>
             <div id="chat-queue" class="chat-queue" hidden></div>
@@ -227,6 +228,13 @@
                 <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
               </button>
               <div class="composer-actions">
+                <button type="button" id="composer-tools" class="add-btn composer-tools" title="mostrar modo, modelo y estado" aria-label="mostrar herramientas del composer" aria-expanded="false">
+                  <svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true">
+                    <circle cx="12" cy="5" r="1.7" />
+                    <circle cx="12" cy="12" r="1.7" />
+                    <circle cx="12" cy="19" r="1.7" />
+                  </svg>
+                </button>
                 <button class="send-btn" type="submit" aria-label="enviar" title="enviar">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7" /><path d="M12 19V5" /></svg>
                 </button>

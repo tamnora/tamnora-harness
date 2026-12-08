@@ -8,6 +8,7 @@
 
 import { send, tg } from './telegram/api.js';
 import { permissionMessage, permissionKeyboard } from './telegram/permissions.js';
+import { pruneLinks } from './telegram/projects.js';
 import { projectIsOpen, projectLabel } from './telegram/projects.js';
 import { enviarCaptura, enviarNotaDeVoz } from './telegram/media.js';
 import { handleCallback, handleMessage } from './telegram/commands.js';
@@ -27,6 +28,10 @@ function sinFormato(html) {
 
 export { describePermission, completionFooter } from './telegram/text.js';
 export { getTelegramBotInfo } from './telegram/api.js';
+
+// Eventos que se entregan al chat y por lo tanto mueven el vinculo de sesion a
+// esa sesion (los parciales de texto NO: hacian saltar el chat entre sesiones).
+const VINCULA = new Set(['done', 'error', 'agent_end', 'permission']);
 
 /**
  * Arranca el canal de Telegram. Devuelve `{ stop, notify }` o `null` sin token.
@@ -102,6 +107,11 @@ export function startTelegramChannel(
     }
   }
 
+  // Al arrancar se limpian los vinculos a sesiones borradas: se acumulaban con
+  // cada sesion cerrada y dejaban al chat apuntando a una conversacion que ya no
+  // existe (el bot volvia a preguntar el proyecto sin explicar por que).
+  pruneLinks(T);
+
   loop().catch((error) => log(`telegram: ${error?.message ?? error}`));
 
   /**
@@ -113,10 +123,15 @@ export function startTelegramChannel(
    */
   function link(chatId, sessionId) {
     const key = T.sessionKey(chatId);
-    if (ctx.store.getSetting(key) === sessionId) return false;
-    ctx.store.setSetting(key, sessionId);
+    const previo = ctx.store.getSetting(key);
+    if (previo !== sessionId) {
+      // Al mover el chat a otra sesion, el inverso de la anterior se borra: si no,
+      // se acumulaba un `telegram:session:*` por cada sesion que alguna vez aviso.
+      if (previo) ctx.store.deleteSetting(T.reverseKey(previo));
+      ctx.store.setSetting(key, sessionId);
+    }
     ctx.store.setSetting(T.reverseKey(sessionId), String(chatId));
-    return true;
+    return previo !== sessionId;
   }
 
 
@@ -165,8 +180,12 @@ export function startTelegramChannel(
       if (!targets.length) return;
       const session = ctx.store.getSession(sessionId);
       const project = projectLabel(session);
-      // Responder al aviso tiene que continuar ESTA sesion.
-      const vinculado = targets.map((chatId) => link(chatId, sessionId)).some(Boolean);
+      // Solo los eventos que se entregan y invitan a responder mueven el vinculo.
+      // Antes se vinculaba en CADA evento, incluidos los parciales de texto: con
+      // dos sesiones vivas el chat saltaba de una a otra segun cual emitiera
+      // ultimo, y responder terminaba en la conversacion equivocada.
+      const avisa = VINCULA.has(event.type);
+      const vinculado = avisa ? targets.map((chatId) => link(chatId, sessionId)).some(Boolean) : false;
       const seguirHtml = vinculado ? '\n\n<i>Respondé acá para seguir esta sesión.</i>' : '';
       const seguirTexto = vinculado ? '\n\nRespondé acá para seguir esta sesión.' : '';
 

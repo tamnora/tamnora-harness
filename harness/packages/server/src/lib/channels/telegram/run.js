@@ -68,6 +68,17 @@ export async function run(T, chatId, input, images = []) {
     T.pendingInputs.set(String(chatId), { input, images });
     return sendProjectPicker(T, chatId);
   }
+  // Dos runs sobre la misma sesion escriben el mismo historial a la vez: si la
+  // consola ya tiene un turno en curso ahi, Telegram no arranca otro (la consola
+  // si rechaza con 409 el caso inverso, pero Telegram corre por su cuenta).
+  if (T.ctx.runs?.isActive?.(sessionId)) {
+    return send(
+      T,
+      chatId,
+      'Esta sesión tiene un turno en curso en la consola. Esperá a que termine (o detenelo con el botón de parar) y volvé a escribirme.'
+    );
+  }
+
   const session = T.ctx.store.getSession(sessionId);
   const providerId = session.provider || T.ctx.effectiveProviderId();
   const model = session.model || T.ctx.effectiveModel();
@@ -126,10 +137,24 @@ export async function run(T, chatId, input, images = []) {
   const messages = await composeAgentMessages({ ctx: T.ctx, cwd, mode, history, userMessage, sessionRecord: session });
 
   const controller = new AbortController();
-  T.controllers.set(String(chatId), controller);
-  T.ownSessions.add(sessionId);
   const startedAt = Date.now();
   const message = await send(T, chatId, '.');
+  // Registrar el turno en el runManager hace que la consola lo vea como "corriendo"
+  // y que /api/chat rechace un mensaje concurrente sobre la misma sesion. Es la
+  // unica puerta atomica: entre el guard temprano y aca hubo awaits (MCP, historial).
+  const registrado = T.ctx.runs?.start?.(sessionId) ?? null;
+  if (T.ctx.runs && !registrado) {
+    mcp?.close?.();
+    await edit(
+      T,
+      chatId,
+      message.message_id,
+      'Esta sesión tiene un turno en curso en la consola. Esperá a que termine y volvé a escribirme.',
+    );
+    return;
+  }
+  T.controllers.set(String(chatId), controller);
+  T.ownSessions.add(sessionId);
   let full = '';
   let activity = '';
   let lastEdit = 0;
@@ -277,6 +302,7 @@ export async function run(T, chatId, input, images = []) {
   } finally {
     T.controllers.delete(String(chatId));
     T.ownSessions.delete(sessionId);
+    if (registrado) T.ctx.runs.finish(sessionId);
     mcp?.close?.();
   }
 }

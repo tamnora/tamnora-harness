@@ -21,6 +21,7 @@ import {
   sendPresence,
   stopBtn,
   syncComposerCompact,
+  toggleComposerTools,
 } from './chat.js';
 import {
   activateTab,
@@ -46,6 +47,7 @@ import {
   gotoFolder,
   hideMoreMenu,
   initLayout,
+  isMobile,
   loadFolders,
   loadModels,
   loadModes,
@@ -80,7 +82,9 @@ import {
   yesInput,
 } from './chrome.js';
 import {
+  handleMentionKey,
   handleSlashKey,
+  hideMentionMenu,
   hideSlashMenu,
   onChatInputChanged,
   openPalette,
@@ -338,6 +342,9 @@ cwdPill?.addEventListener('click', () => openFolderPicker('session'));
 objectivePill?.addEventListener('click', () => editObjective());
 modePill?.addEventListener('click', (event) => {
   event.stopPropagation();
+  // En movil el modo se cambia en el modal: el menu del composer repetia a mano
+  // los mismos cinco modos del <select> y habia que mantenerlos en sincronia.
+  if (isMobile()) return openSettingsModal();
   if (!modeMenu) return;
   modeMenu.hidden = !modeMenu.hidden;
   modePill.setAttribute('aria-expanded', modeMenu.hidden ? 'false' : 'true');
@@ -365,6 +372,9 @@ document.addEventListener('keydown', (event) => {
 modelPill?.addEventListener('click', () => openSettingsModal());
 effortPill?.addEventListener('click', (event) => {
   event.stopPropagation();
+  // Igual que el modo: en movil el esfuerzo se elige en el modal, que ya tiene el
+  // <select> con los seis niveles en un solo lugar.
+  if (isMobile()) return openSettingsModal();
   if (!effortMenu) return;
   effortMenu.hidden = !effortMenu.hidden;
   effortPill.setAttribute('aria-expanded', effortMenu.hidden ? 'false' : 'true');
@@ -481,6 +491,7 @@ chatForm.addEventListener('submit', (event) => {
 });
 chatInput.addEventListener('keydown', (event) => {
   if (handleSlashKey(event)) return;
+  if (handleMentionKey(event)) return;
   if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
     event.preventDefault();
     sendInterrupt();
@@ -499,10 +510,12 @@ chatInput.addEventListener('input', () => {
 // lo expande para que las pills y el estado esten donde se escriben las cosas.
 chatInput.addEventListener('focus', syncComposerCompact);
 chatInput.addEventListener('blur', () => setTimeout(syncComposerCompact, 120));
+// Boton de 3 puntos (solo movil): despliega las pills y el estado sin enfocar el
+// input, porque en movil enfocar abre el teclado y tapa justo lo que se quiere tocar.
+$('#composer-tools')?.addEventListener('click', toggleComposerTools);
 syncComposerCompact();
 
 micBtn?.addEventListener('click', toggleMic);
-
 handsFreeBtn?.addEventListener('click', toggleHandsFree);
 
 $('#attach-image').addEventListener('click', () => attachInput.click());
@@ -530,6 +543,7 @@ chatForm.addEventListener('drop', (event) => {
 });
 
 chatInput.addEventListener('blur', () => setTimeout(hideSlashMenu, 120));
+chatInput.addEventListener('blur', () => setTimeout(hideMentionMenu, 120));
 
 $('#folder-new').addEventListener('click', openCreateFolder);
 $('#folder-new-cancel').addEventListener('click', closeCreateFolder);

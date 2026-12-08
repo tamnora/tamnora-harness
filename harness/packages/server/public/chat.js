@@ -124,12 +124,30 @@ export function autoGrowChatInput() {
 /**
  * Composer compacto en movil: en reposo (sin foco, sin texto, sin adjuntos, sin
  * turno corriendo ni cola) se ocultan las pills y el estado, y quedan solo el
- * input y enviar. Es lo que recupera el espacio que el composer se comia: 233 px
- * de 844 (28%) porque el textarea y los botones se apilaban en dos filas.
+ * input, el boton de 3 puntos y enviar. Es lo que recupera el espacio que el
+ * composer se comia: 233 px de 844 (28%) porque el textarea y los botones se
+ * apilaban en dos filas.
+ *
+ * `composerToolsOpen` gana sobre todo lo demas: el boton de 3 puntos tiene que
+ * poder abrir las herramientas sin enfocar el input (en movil enfocar abre el
+ * teclado, que es justo lo que tapa lo que se quiere tocar).
  *
  * Se llama desde los pocos puntos donde cambia alguna de esas condiciones; si no
  * hay que llamarlo en todos lados, se puede invocar sin riesgo (es idempotente).
  */
+export let composerToolsOpen = false;
+
+export function setComposerTools(open) {
+  composerToolsOpen = Boolean(open);
+  const btn = $('#composer-tools');
+  if (btn) btn.setAttribute('aria-expanded', String(composerToolsOpen));
+  syncComposerCompact();
+}
+
+export function toggleComposerTools() {
+  setComposerTools(!composerToolsOpen);
+}
+
 export function syncComposerCompact() {
   const form = chatForm;
   if (!form) return;
@@ -137,7 +155,11 @@ export function syncComposerCompact() {
   const focused = document.activeElement === chatInput;
   const busy = Boolean(state.panes.get(state.sessionId)?.working);
   const cola = (state.queues.get(state.sessionId)?.length ?? 0) > 0;
-  const compacto = !empty || focused ? false : !(busy || cola || state.attachments.length > 0);
+  const compacto = composerToolsOpen
+    ? false
+    : !empty || focused
+      ? false
+      : !(busy || cola || state.attachments.length > 0);
   form.classList.toggle('is-compact', compacto);
 }
 export const submitBtn = chatForm.querySelector('button[type="submit"]');
@@ -898,7 +920,7 @@ export function handleChatEvent(event, data, turn) {
       agent.card.classList.remove('running');
       agent.card.classList.add(data.status === 'error' ? 'failed' : 'done');
       agent.glyph.textContent = data.status === 'error' ? '✗' : '✓';
-      agent.statusEl.textContent = data.status;
+      agent.statusEl.textContent = data.reason ? `${data.status} · ${data.reason}` : data.status;
       if (data.content && !agent.sawText) agent.textEl.textContent = data.content;
       // El subagente ya termino: sus artefactos (svg/html) se renderizan.
       enhanceArtifacts(agent.textEl);

@@ -327,6 +327,14 @@ export function registerChat(route, ctx) {
       signal: ctx.runs.signal(sessionId),
       exclude: [...admin.definitions.map((d) => d.function.name), ...projectPlugins.list().map((t) => t.name)],
       emit: emitAgent,
+      // El subagente corre con los mismos permisos y presupuestos que el turno
+      // padre: si hereda el auto-approve, escribe; si no, pregunta.
+      autoApprove,
+      onAsk,
+      onQuestion,
+      maxTokens: Number(body.maxTokens) || ctx.effectiveMaxTokens?.() || 0,
+      maxDurationMs: Number(body.maxDurationMs) || ctx.effectiveMaxDurationMs?.() || 0,
+      stallWarnMs: body.stallWarnMs ?? ctx.config.stallWarnMs,
     });
     const approve = autoApprove ? async () => true : (name, args) => onAsk(name, args);
     const { definitions, execute } = combineToolset({
