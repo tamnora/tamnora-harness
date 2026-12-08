@@ -68,8 +68,8 @@ export async function sendMenu(T, chatId) {
           { text: 'proveedores', callback_data: 'menu:providers' },
         ],
         [
-          { text: '?? proyecto', callback_data: 'menu:project' },
-          { text: '?? nueva', callback_data: 'menu:new' },
+          { text: '📁 proyecto', callback_data: 'menu:project' },
+          { text: '🆕 nueva', callback_data: 'menu:new' },
         ],
         [{ text: '⚙ detener', callback_data: 'menu:stop' }],
       ],
@@ -91,7 +91,7 @@ export async function sendModels(T, chatId) {
   const capped = models.slice(0, 12);
   T.modelChoices.set(String(chatId), capped.map((m) => m.id));
   const rows = capped.map((m, i) => [
-    { text: `${m.id === current ? '? ' : ''}${m.label || m.id}`, callback_data: `model:${i}` },
+    { text: `${m.id === current ? '● ' : ''}${m.label || m.id}`, callback_data: `model:${i}` },
   ]);
   rows.push([{ text: '< panel', callback_data: 'menu:home' }]);
   await send(T, chatId, `Modelos de ${providerId} (elegí uno):`, { reply_markup: { inline_keyboard: rows } });
@@ -104,7 +104,7 @@ export async function sendProviders(T, chatId) {
   const custom = T.ctx.customProviderDefs?.() ?? [];
   const ids = [...new Set([...PROVIDER_META.map((p) => p.id), ...custom.map((p) => p.id)])];
   const current = T.ctx.effectiveProviderId();
-  const rows = ids.map((id) => [{ text: `${id === current ? '? ' : ''}${id}`, callback_data: `provider:${id}` }]);
+  const rows = ids.map((id) => [{ text: `${id === current ? '● ' : ''}${id}`, callback_data: `provider:${id}` }]);
   rows.push([{ text: '< panel', callback_data: 'menu:home' }]);
   await send(T, chatId, 'Proveedores (elegí uno):', { reply_markup: { inline_keyboard: rows } });
 }
@@ -147,14 +147,14 @@ export async function handleCommand(T, chatId, text) {
     if (!sessionId) return send(T, chatId, 'No hay una conversación todavía. Elegí un proyecto con /proyecto.');
     const data = await resumirSesion(T, sessionId).catch((error) => ({ error: error.message }));
     if (data.error) return send(T, chatId, `No pude resumir: ${data.error}`);
-    return send(T, chatId, `?📝 Resumen\n\n${data.summary}`);
+    return send(T, chatId, `📝 Resumen\n\n${data.summary}`);
   }
   if (cmd === 'audioresumen' || cmd === 'audio-resumen') {
     if (!sessionId) return send(T, chatId, 'No hay una conversación todavía. Elegí un proyecto con /proyecto.');
-    await send(T, chatId, '?📝 Preparando el resumen.');
+    await send(T, chatId, '🎧 Preparando el resumen…');
     const data = await resumirSesion(T, sessionId).catch((error) => ({ error: error.message }));
     if (data.error) return send(T, chatId, `No pude resumir: ${data.error}`);
-    await send(T, chatId, `?📝 Resumen\n\n${data.summary}`);
+    await send(T, chatId, `📝 Resumen\n\n${data.summary}`);
     return enviarNotaDeVoz(T, chatId, data.summary);
   }
   if (cmd === 'model' || cmd === 'modelo') {
@@ -189,12 +189,12 @@ export async function handleCommand(T, chatId, text) {
 }
 
 export async function handleVoice(T, chatId, voice) {
-  await send(T, chatId, '?📝 Transcribiendo.');
+  await send(T, chatId, '🎧 Transcribiendo…');
   try {
     const buffer = await downloadFile(T.token, voice.file_id);
     const text = await transcribe(T, buffer, voice.file_name || 'audio.ogg');
     if (!text) return send(T, chatId, 'No pude transcribir el audio.');
-    await send(T, chatId, `?? ${text}`);
+    await send(T, chatId, `📝 ${text}`);
     return deliver(T, chatId, text);
   } catch (error) {
     return send(T, chatId, `No pude procesar el audio: ${error.message}`);

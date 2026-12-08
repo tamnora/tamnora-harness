@@ -110,7 +110,7 @@ export async function sendProjectPicker(T, chatId, { text } = {}) {
   const shown = all.slice(0, MAX_PROJECTS);
   T.projectChoices.set(String(chatId), shown);
   const rows = shown.map((project, index) => [{ text: project.name, callback_data: `proj:${index}` }]);
-  rows.push([{ text: `?? usar «${path.basename(base)}»`, callback_data: 'proj:root' }]);
+  rows.push([{ text: `📁 usar «${path.basename(base)}»`, callback_data: 'proj:root' }]);
   const intro = text || '¿En qué proyecto vas a trabajar?';
   await send(T, chatId, `${intro}\n\nraíz: ${base}`, { reply_markup: { inline_keyboard: rows } });
   if (all.length > shown.length) {
