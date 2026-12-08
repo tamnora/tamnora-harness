@@ -400,7 +400,7 @@ pnpm tamnora db                 # base de la casa: tamano, ocupacion y sesiones 
 | `POST /api/presence` | pestañas abiertas de la consola (habilita los avisos de Telegram) |
 | `GET /api/channels`, `PUT /api/channels/telegram`, `POST /api/channels/telegram/test` | canales de mensajería (estado, ajustes de Telegram y prueba del token) |
 | `GET /api/update` / `POST /api/update` | version nueva (cache) y actualizar con un click (`POST` solo loopback, reinicia el server) |
-| `POST /api/server/restart` | reiniciar el server (`/serverreload`; script detached que lo relanza con el mismo comando; solo loopback) |
+| `POST /api/server/restart` | reiniciar el server (`/server-reload`; script detached que lo relanza con el mismo comando; solo loopback) |
 | `POST /api/bridge/reload` | abrir o reiniciar el puente de tailscale y devolver su URL (`/bridgereload`; solo loopback) |
 | `GET /` | consola web (vanilla JS, sin build) |
 
@@ -443,7 +443,7 @@ pnpm tamnora db                 # base de la casa: tamano, ocupacion y sesiones 
   aceptar el nuevo (sin esto chocaria con el 409). `! comando` ejecuta un shell
   directo (`POST /api/shell`) sin pasar por el modelo; `/port <puerto>` dice si un
   puerto está activo y `/portkill <puerto>` mata el proceso que escucha en él.
-  `/serverreload` reinicia el servidor (la consola espera y se recarga sola) y
+  `/server-reload` reinicia el servidor (la consola espera y se recarga sola) y
   `/bridgereload` abre o reinicia el puente remoto de tailscale.
 - **Administración de archivos** (panel *estructura*): toolbar para **crear
   archivo/carpeta y subir**, menú `⋮` por carpeta (crear/subir adentro,

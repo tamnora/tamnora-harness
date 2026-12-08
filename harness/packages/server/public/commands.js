@@ -48,7 +48,7 @@ export const PALETTE_COMMANDS = [
   { id: 'explorer', label: 'Mostrar u ocultar archivos', run: () => setExplorerOpen(!state.explorerOpen) },
   { id: 'sidebar', label: 'Mostrar u ocultar sesiones', run: () => setSidebarOpen(!state.sidebarOpen) },
   { id: 'theme', label: 'Cambiar tema', run: () => cycleTheme() },
-  { id: 'serverreload', label: 'Reiniciar el servidor', hint: '/serverreload', run: () => runSlash('serverreload') },
+  { id: 'server-reload', label: 'Reiniciar el servidor', hint: '/server-reload', run: () => runSlash('server-reload') },
   { id: 'bridgereload', label: 'Abrir el puente remoto', hint: '/bridgereload', run: () => runSlash('bridgereload') },
   { id: 'autoskill', label: 'Instalar skills del stack (autoskills)', hint: '/autoskill', run: () => runSlash('autoskill') },
 ];
@@ -158,7 +158,7 @@ export const COMMANDS = [
   ['/port <puerto>', 'ver si un puerto está activo (y qué PID lo usa)'],
   ['/portkill <puerto>', 'matar el proceso que escucha en un puerto'],
   ['/procs-init', 'crear o editar los dev servers del proyecto (sin tocar el JSON)'],
-  ['/serverreload', 'reiniciar el servidor (la consola se reconecta sola)'],
+  ['/server-reload', 'reiniciar el servidor (la consola se reconecta sola)'],
   ['/bridgereload', 'abrir o reiniciar el puente remoto (tailscale)'],
   ['/autoskill', 'instalar las skills del stack del proyecto (autoskills)'],
   ['/help', 'mostrar esta ayuda'],
@@ -334,7 +334,7 @@ export async function runCommand(name, arg) {
       refreshSessions();
       return { handled: true };
     }
-    case 'serverreload':
+    case 'server-reload':
     case 'servereload':
     case 'restart':
     case 'reiniciar': {
