@@ -48,6 +48,15 @@ export function describePermission(name, args = {}) {
 }
 
 /**
+ * Etiqueta del proyecto para los mensajes del canal. Va al inicio y al final:
+ * un mismo chat puede apuntar a varias carpetas y así se ve de dónde viene el
+ * mensaje sin tener que leerlo entero.
+ */
+export function projectTag(project) {
+  return project ? `[${project}]` : '';
+}
+
+/**
  * Linea de cierre del turno (rondas, herramientas, duración). Con `project`
  * adelanta el nombre del proyecto: en Telegram un mismo chat puede estar
  * apuntando a sesiones de carpetas distintas y sin eso no se sabe dónde corrió.

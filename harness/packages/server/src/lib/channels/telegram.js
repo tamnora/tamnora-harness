@@ -13,7 +13,7 @@ import { projectIsOpen, projectLabel } from './telegram/projects.js';
 import { enviarCaptura, enviarNotaDeVoz } from './telegram/media.js';
 import { handleCallback, handleMessage } from './telegram/commands.js';
 import { run } from './telegram/run.js';
-import { toTelegramHtml } from './telegram/text.js';
+import { projectTag, toTelegramHtml } from './telegram/text.js';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -191,7 +191,7 @@ export function startTelegramChannel(
 
       if (event.type === 'done' && notifyConfig.done) {
         const cuerpo = String(event.data?.content ?? '').slice(0, 3500);
-        const text = `[${project}] ✓ Sesión terminada.${seguirHtml}\n\n${toTelegramHtml(cuerpo)}`;
+        const text = `${projectTag(project)} ✓ Sesión terminada.${seguirHtml}\n\n${toTelegramHtml(cuerpo)}\n\n${projectTag(project)}`;
         // Con `parse_mode` el markdown del modelo se ve formateado en vez de
         // `**crudo**`; si Telegram rechaza el HTML se reenvia sin formato para no
         // perder el aviso.
@@ -200,10 +200,10 @@ export function startTelegramChannel(
             .catch(() => send(T, chatId, sinFormato(text)).catch(() => {}));
         }
       } else if (event.type === 'error' && notifyConfig.error) {
-        const text = `[${project}] ❌ Error en la sesión: ${event.data?.message ?? ''}${seguirTexto}`;
+        const text = `${projectTag(project)} ❌ Error en la sesión: ${event.data?.message ?? ''}${seguirTexto}\n\n${projectTag(project)}`;
         for (const chatId of targets) send(T, chatId, text).catch(() => {});
       } else if (event.type === 'agent_end' && notifyConfig.agent) {
-        const text = `[${project}] 🤖 Subagente ${event.data?.status}: ${String(event.data?.content ?? '').slice(0, 1500)}${seguirTexto}`;
+        const text = `${projectTag(project)} 🤖 Subagente ${event.data?.status}: ${String(event.data?.content ?? '').slice(0, 1500)}${seguirTexto}\n\n${projectTag(project)}`;
         for (const chatId of targets) send(T, chatId, text).catch(() => {});
       } else if (event.type === 'permission' && notifyConfig.permission) {
         const askId = event.data?.askId;

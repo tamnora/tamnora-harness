@@ -19,7 +19,7 @@ import {
 } from '../../agentRun.js';
 import { createRulesInjector } from '../../rules.js';
 import { edit, send, tg } from './api.js';
-import { completionFooter } from './text.js';
+import { completionFooter, projectTag } from './text.js';
 import { permissionMessage, permissionKeyboard } from './permissions.js';
 import { enviarCaptura, enviarNotaDeVoz } from './media.js';
 import { generateImage } from '../../imagegen.js';
@@ -290,14 +290,19 @@ export async function run(T, chatId, input, images = []) {
       durationMs,
       projectLabel(session)
     );
-    await edit(T, chatId, message.message_id, `${body}\n\n- ${footer}`);
+    await edit(
+      T,
+      chatId,
+      message.message_id,
+      `${projectTag(projectLabel(session))} ${body}\n\n- ${footer}\n\n${projectTag(projectLabel(session))}`,
+    );
     T.ctx.store.touchSession(sessionId, { provider: providerId, model });
   } catch (error) {
     await edit(
       T,
       chatId,
       message.message_id,
-      error?.name === 'AbortError' ? 'Cancelado.' : `Error: ${error?.message ?? error}`,
+      `${projectTag(projectLabel(session))} ${error?.name === 'AbortError' ? 'Cancelado.' : `Error: ${error?.message ?? error}`}\n\n${projectTag(projectLabel(session))}`,
     );
   } finally {
     T.controllers.delete(String(chatId));
