@@ -5,6 +5,17 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [0.29.8] - 2026-12-08
+
+### Cambios
+
+- refactor(consola): el comando pasa a llamarse /server-reload
+- fix(server): reiniciar ya no abre una pestaña nueva en el navegador
+- fix(telegram): restaurar los emojis de los botones que perdio el refactor
+- fix(telegram): la etiqueta del proyecto va al inicio y al final del mensaje
+- fix(consola): tocar el input abria el modal en movil
+- feat(consola): menu @ de subagentes, subagente con los permisos del padre y turno unico en Telegram
+
 ## [0.29.7] - 2026-12-07
 
 ### Cambios
