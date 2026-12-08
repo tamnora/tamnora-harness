@@ -156,3 +156,86 @@ test(
     }
   }
 );
+
+// Tocar el input abria el modal. El composer esta anclado abajo, asi que expandirse
+// empujaba 119 px la fila del input DURANTE el mismo toque que le daba el foco: el
+// click caia entonces en `#model-pill` (mitad de arriba del input) o en `#statusbar`
+// (mitad de abajo), y los dos abren el modal. El arreglo es que el foco no expanda:
+// se expande al escribir, al adjuntar, con el turno en curso o con el boton de 3 puntos.
+const GUION_FOCO = `(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const waitFor = async (fn, ms = 20000) => {
+    const fin = Date.now() + ms;
+    while (Date.now() < fin) { try { if (fn()) return true; } catch (e) {} await wait(50); }
+    return false;
+  };
+  await waitFor(() => document.documentElement.dataset.boot === 'ok', 30000);
+  const form = document.getElementById('chat-form');
+  const input = document.getElementById('chat-input');
+  const quien = (n) => (n ? (n.id || n.tagName) : 'nada');
+  // Los que abren el modal (o un menu) si el click les cae encima.
+  const ABRE_MODAL = new Set(['statusbar', 'mode-pill', 'effort-pill', 'model-pill', 'settings-toggle']);
+  const abreModal = (node) => {
+    let n = node;
+    while (n && n !== document.body) { if (n.id && ABRE_MODAL.has(n.id)) return n.id; n = n.parentElement; }
+    return null;
+  };
+
+  const out = { compactoAlArrancar: form.classList.contains('is-compact') };
+  const rect = input.getBoundingClientRect();
+  const x = Math.round(rect.left + rect.width / 2);
+  // Todo el alto del input: el dedo puede caer en cualquier parte.
+  const ys = [0.1, 0.3, 0.5, 0.7, 0.9].map((f) => Math.round(rect.top + rect.height * f));
+
+  input.focus();
+  await wait(250);
+  out.sigueCompacto = form.classList.contains('is-compact');
+  out.mismaFila = Math.round(input.getBoundingClientRect().top) === Math.round(rect.top);
+  out.bajoElDedo = ys.map((y) => quien(document.elementFromPoint(x, y)));
+  out.abreModal = ys.map((y) => abreModal(document.elementFromPoint(x, y))).filter(Boolean);
+
+  // Escribir si expande (ya no hay click en vuelo).
+  input.value = 'hola';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  await wait(250);
+  out.expandeAlEscribir = !form.classList.contains('is-compact');
+  out.pillsVisibles = document.getElementById('cwd-pill').getBoundingClientRect().height > 0;
+  return out;
+})()`;
+
+test(
+  'consola (movil): tocar el input no abre el modal ni mueve la fila',
+  { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 90000 },
+  async () => {
+    const { instance, base } = await startServer();
+    try {
+      const shot = await captureScreenshot(base, {
+        allowPrivate: true,
+        width: 390,
+        height: 844,
+        waitMs: 400,
+        timeoutMs: 30000,
+        preScript: GUION_FOCO,
+      });
+      const r = shot.preScriptResult;
+      assert.ok(r, 'la medicion no devolvio resultado');
+      assert.equal(r.compactoAlArrancar, true, 'el composer arranca colapsado');
+      assert.equal(r.sigueCompacto, true, 'enfocar el input no tiene que expandir el composer');
+      assert.equal(r.mismaFila, true, 'enfocar el input movio la fila (el click caeria en otra cosa)');
+      assert.deepEqual(
+        r.abreModal,
+        [],
+        `tocar el input abre el modal: el click cae en ${r.abreModal.join(', ')}`
+      );
+      assert.deepEqual(
+        [...new Set(r.bajoElDedo)],
+        ['chat-input'],
+        `debajo del dedo ya no esta el input sino: ${[...new Set(r.bajoElDedo)].join(', ')}`
+      );
+      assert.equal(r.expandeAlEscribir, true, 'escribir tiene que expandir el composer');
+      assert.equal(r.pillsVisibles, true, 'con texto escrito se ven las pills');
+    } finally {
+      await instance.close();
+    }
+  }
+);

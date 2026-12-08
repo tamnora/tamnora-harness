@@ -492,6 +492,14 @@ pnpm tamnora db                 # base de la casa: tamano, ocupacion y sesiones 
   todo el texto escapado) en una tarjeta `.chart-card`; se reconstruye al
   recargar desde el `tool_call` persistido. La CSP permite imágenes remotas
   (`img-src` incluye `http:`/`https:`) para las imágenes del markdown.
+- **Composer compacto en móvil** (`syncComposerCompact` en `public/chat.js`): en
+  reposo (`is-compact`, `max-width: 820px`) quedan solo input, botón de **3 puntos**
+  y enviar; se despliega al **escribir**, al adjuntar, con el turno en curso o con el
+  botón de 3 puntos. El **foco no despliega**: el composer está anclado abajo, así
+  que desplegarse empuja la fila del input ~119 px durante el mismo toque que le dio
+  el foco, y el `click` cae en `#statusbar` o en `#model-pill` (los dos abren el
+  modal) — se sentía como "tocar el input abre el modal". Lo cubre
+  `test/composerTools.test.js`.
 - **Módulos de la consola** (`public/`): `app.js` es solo el **entry** (imports +
   top-level wiring + `boot()`); la lógica vive en `core.js` (DOM/HTTP/`state`),
   `chrome.js`, `chat.js`, `cards.js` (tarjetas de tools/permisos/preguntas/plan),

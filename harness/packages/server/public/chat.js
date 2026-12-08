@@ -122,11 +122,11 @@ export function autoGrowChatInput() {
 }
 
 /**
- * Composer compacto en movil: en reposo (sin foco, sin texto, sin adjuntos, sin
- * turno corriendo ni cola) se ocultan las pills y el estado, y quedan solo el
- * input, el boton de 3 puntos y enviar. Es lo que recupera el espacio que el
- * composer se comia: 233 px de 844 (28%) porque el textarea y los botones se
- * apilaban en dos filas.
+ * Composer compacto en movil: en reposo (sin texto, sin adjuntos, sin turno
+ * corriendo, sin cola y sin las herramientas desplegadas) se ocultan las pills y
+ * el estado, y quedan solo el input, el boton de 3 puntos y enviar. Es lo que
+ * recupera el espacio que el composer se comia: 233 px de 844 (28%) porque el
+ * textarea y los botones se apilaban en dos filas.
  *
  * `composerToolsOpen` gana sobre todo lo demas: el boton de 3 puntos tiene que
  * poder abrir las herramientas sin enfocar el input (en movil enfocar abre el
@@ -152,14 +152,16 @@ export function syncComposerCompact() {
   const form = chatForm;
   if (!form) return;
   const empty = !chatInput.value.trim();
-  const focused = document.activeElement === chatInput;
   const busy = Boolean(state.panes.get(state.sessionId)?.working);
   const cola = (state.queues.get(state.sessionId)?.length ?? 0) > 0;
-  const compacto = composerToolsOpen
-    ? false
-    : !empty || focused
-      ? false
-      : !(busy || cola || state.attachments.length > 0);
+  // Ojo: el foco NO expande. Antes lo hacia, y como el composer esta anclado abajo,
+  // expandirse empujaba la fila del input 119 px hacia arriba DURANTE el mismo toque
+  // que le dio el foco: el `click` caia entonces en `#statusbar` o en `#model-pill`
+  // (los dos abren el modal) y tocar el input terminaba abriendo el modal. El
+  // composer se expande por lo que hay que mostrar —texto, adjuntos, cola, turno
+  // corriendo— o por el boton de 3 puntos; nunca por un cambio de layout que el
+  // usuario no pidio.
+  const compacto = !(composerToolsOpen || !empty || busy || cola || state.attachments.length > 0);
   form.classList.toggle('is-compact', compacto);
 }
 export const submitBtn = chatForm.querySelector('button[type="submit"]');

@@ -10,6 +10,7 @@ import {
   refreshSessions,
   scrollMessages,
   sendMessage,
+  syncComposerCompact,
 } from './chat.js';
 import {
   activateTab,
@@ -572,5 +573,8 @@ export function onChatInputChanged() {
   updateMentionMenu();
   autoGrowChatInput();
   syncInterruptBtn();
+  // Escribir es lo que expande el composer en movil (el foco ya no: moveria la fila
+  // bajo el dedo y el click caeria en otra pill).
+  syncComposerCompact();
 }
 
