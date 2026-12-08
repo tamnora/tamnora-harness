@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createTamnoraServer } from '../src/index.js';
 import { setHome } from '../../core/src/index.js';
+import { restartArgv } from '../src/lib/restart.js';
 
 async function startServer() {
   const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-reload-'));
@@ -92,4 +93,21 @@ test('POST /api/bridge/reload expone el fallo de tailscale como 502', async () =
   } finally {
     await instance.close();
   }
+});
+
+// El reinicio relanzaba el server con el argv heredado, incluido `--web`, asi que
+// cada /server-reload abria una pestaña nueva en el navegador.
+test('el reinicio no relanza con los flags que abren el navegador', () => {
+  const argv = ['C:\\harness\\cli\\bin\\tamnora.mjs', 'server', '--stream', '--port', '4599', '--host', '127.0.0.1', '--web'];
+
+  const relanzado = restartArgv(argv);
+
+  assert.equal(relanzado.includes('--web'), false, `el relanzamiento no puede abrir el navegador: ${relanzado.join(' ')}`);
+  // Lo demas viaja intacto: el server tiene que volver con el mismo comando.
+  assert.deepEqual(relanzado, ['C:\\harness\\cli\\bin\\tamnora.mjs', 'server', '--stream', '--port', '4599', '--host', '127.0.0.1']);
+  // El alias viejo y la forma con valor tampoco se cuelan.
+  assert.deepEqual(restartArgv(['server', '--open']), ['server']);
+  assert.deepEqual(restartArgv(['server', '--web=1']), ['server']);
+  // Un `--web` dentro de otro valor no se toca.
+  assert.deepEqual(restartArgv(['server', '--dir', 'C:\\web']), ['server', '--dir', 'C:\\web']);
 });

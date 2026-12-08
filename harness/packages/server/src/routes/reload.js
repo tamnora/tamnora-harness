@@ -4,7 +4,7 @@
 // corre aparte (script detached / `tailscale serve --bg`).
 import { sendJson, sendError } from '../lib/http.js';
 import { requireLocal } from '../lib/workspace.js';
-import { spawnRestart } from '../lib/restart.js';
+import { spawnRestart, restartArgv } from '../lib/restart.js';
 import { startTailscaleServe, stopTailscaleServe } from '../lib/core.js';
 
 export function registerReload(route, ctx) {
@@ -14,7 +14,8 @@ export function registerReload(route, ctx) {
     const spawnRestarter = ctx.spawnRestarter ?? spawnRestart;
     const started = spawnRestarter({
       pid: process.pid,
-      argv: process.argv.slice(1),
+      // Reiniciar no abre el navegador: `--web` es del arranque.
+      argv: restartArgv(process.argv.slice(1)),
     });
     if (!started.ok) return sendError(res, 500, started.error);
 
