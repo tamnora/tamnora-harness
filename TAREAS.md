@@ -122,15 +122,23 @@
   `POST /api/static-server` valida, arranca en procs, devuelve la URL y
   opcionalmente la abre en la vista previa. Tests: unitario del armado de
   comandos y puertos, integración real sirviendo una carpeta, y UI en navegador.
+- [x] **`/instrucciones` y `/evaluar-agents`**: `/init` pasa a llamarse
+  `/instrucciones` (con `/init` como alias). El comando nuevo mide las
+  instrucciones con `auditInstructions` (core, puro) y `GET /api/instructions`
+  (bytes, tokens, % de la ventana, secciones más pesadas, reglas por path), dibuja
+  el informe en el chat y le pasa los números al modelo para que arme el plan de
+  corte. No escribe hasta el OK; `/evaluar-agents aplicar` lo ejecuta. Tests:
+  unitario de la auditoría y del informe, e integración de la ruta.
 
 ### Pendientes, por prioridad
 
-- [ ] **P0 · Partir `AGENTS.md`**: hoy pesa ~97 KB y el **runtime del agente**
+- [ ] **P0 · Partir `AGENTS.md`**: hoy pesa ~103 KB y el **runtime del agente**
   (DeepSeek Harness, **no** Tamnora) lo trunca a 64 KiB (65.536 bytes) al armar
   el prompt: en esta sesión pasó de 96.559 a 65.143 bytes, así que el agente
   trabaja con instrucciones incompletas sin saberlo. Dejar un `AGENTS.md` corto
   con lo esencial y mover el detalle a `docs/*.md` que se lean bajo demanda.
-  El aviso de Tamnora ya está hecho (ver arriba); falta el recorte del archivo.
+  El aviso y la herramienta (`/evaluar-agents`) ya están hechos; falta correr el
+  corte y aplicar el plan.
 - [ ] **P0 · Preview de HTML del workspace sin dev server**:
   `POST /api/files/preview` arranca un sitio estático en el puerto 8080 y exige
   `processes.enabled`; para mirar un HTML suelto es desproporcionado. Reusar el

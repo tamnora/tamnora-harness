@@ -44,6 +44,7 @@ import { registerAuth } from './routes/auth.js';
 import { registerSessions } from './routes/sessions.js';
 import { registerFolders } from './routes/folders.js';
 import { registerFiles } from './routes/files.js';
+import { registerInstructions } from './routes/instructions.js';
 import { registerGit } from './routes/git.js';
 import { registerModels } from './routes/models.js';
 import { registerProviders } from './routes/providers.js';
@@ -410,6 +411,7 @@ export async function createTamnoraServer({
   registerSessions(route, ctx);
   registerFolders(route, ctx);
   registerFiles(route, ctx);
+  registerInstructions(route, ctx);
   registerGit(route, ctx);
   registerModels(route, ctx);
   registerProviders(route, ctx);

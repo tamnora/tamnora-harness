@@ -85,6 +85,17 @@ pnpm tamnora init                 # crea tamnora.json
   toast único en la consola (dedupe por bytes+tokens). Es la señal que faltaba
   cuando otro runtime recorta `AGENTS.md` en silencio.
 
+- **Auditoría y corte** (`core/src/config/instructionAudit.js` + `GET /api/instructions`):
+  `auditInstructions(text)` parte el archivo por `##` (salteando los títulos de
+  los bloques de código) y devuelve bytes/tokens por sección, el **árbol de
+  títulos** (cada uno con el peso de su subárbol y si es hoja), títulos repetidos
+  y bloques. La consola la usa en `/evaluar-agents`: mide, muestra las **hojas**
+  más pesadas (un `##` que contiene todo el archivo no dice dónde cortar) y
+  recién ahí el modelo arma el plan (índice corto en `AGENTS.md`, detalle en
+  `docs/`, reglas por path en `.tamnora/rules/*.md`). No escribe hasta que se le
+  da el OK; `/evaluar-agents aplicar` salta el plan y ejecuta el corte.
+  `/instrucciones` (alias `/init`) es el comando que crea/actualiza `AGENTS.md`.
+
 ### REPL de terminal
 
 `harness/packages/cli/src/commands/repl.js` es la unica entrada interactiva por
@@ -388,6 +399,7 @@ pnpm tamnora db                 # base de la casa: tamano, ocupacion y sesiones 
 | `GET /api/files`, `GET /api/files/dirs`, `GET /api/files/content`, `GET /api/files/raw` | explorador del workspace: listado, **árbol de carpetas** (para `/static-server`), preview de texto y archivo en crudo (imágenes y svg inline, con CSP propia; `download=1` para bajar cualquier tipo) |
 | `POST /api/files/create`, `PUT /api/files/content`, `POST /api/files/rename`, `DELETE /api/files`, `POST /api/files/upload` | CRUD del explorador: crear, editar, renombrar, eliminar y subir (base64); confinado al workspace, protege `.git`/`.tamnora` (solo loopback) |
 | `POST /api/files/preview` | prepara la vista previa de un archivo (arranca el dev server si hace falta; solo loopback) |
+| `GET /api/instructions?cwd=&context=` | mide `AGENTS.md` (bytes, tokens, % de la ventana) y lo parte por secciones para `/evaluar-agents`; lista las reglas por path (solo lectura) |
 | `GET /api/screenshots/:name` | captura PNG del tool `screenshot` (vive en la casa, no en el workspace) |
 | `GET /api/git/status`, `GET /api/git/diff?path=&staged=` | estado del arbol git y diff por archivo (solo loopback, solo lectura) |
 | `POST /api/shell` | comando de shell directo en el workspace (comando `!` de la consola; solo loopback) |
@@ -463,6 +475,10 @@ pnpm tamnora db                 # base de la casa: tamano, ocupacion y sesiones 
   proceso que escucha en él. `/static-server` abre un formulario (runtime,
   carpeta del proyecto y puerto) y sirve esa carpeta con Node, Python o PHP;
   sugiere 8000 y, si está ocupado, 8080, y deja el proceso en **procs**.
+  `/instrucciones` (alias `/init`) le pide al modelo analizar el proyecto y
+  crear/actualizar `AGENTS.md`, corto y con punteros a `docs/` y reglas por path.
+  `/evaluar-agents` mide las instrucciones, muestra las secciones más pesadas y
+  arma un plan de corte (no escribe hasta el OK; `aplicar` lo ejecuta).
   `/server-reload` reinicia el servidor (la consola espera y se recarga sola) y
   `/bridgereload` abre o reinicia el puente remoto de tailscale.
 - **Administración de archivos** (panel *estructura*): toolbar para **crear
@@ -547,6 +563,7 @@ pnpm tamnora db                 # base de la casa: tamano, ocupacion y sesiones 
   `chrome.js`, `chat.js`, `cards.js` (tarjetas de tools/permisos/preguntas/plan),
   `chatFormat.js` (formato puro, testeado), `artifacts.js` (svg/html renderizados
   en el mensaje), `objective.js` (chip, formulario y tarjeta del objetivo),
+  `agentsReport.js` (informe y prompt de `/evaluar-agents`, puro y testeado),
   `sessions.js`, `commands.js`,
   `voice.js`, `settings.js`, `settingsNav.js` (mapa de secciones de ajustes, puro),
   `explorer.js`, `staticServer.js` (formulario de `/static-server`) y `system.js`;

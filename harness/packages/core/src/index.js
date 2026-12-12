@@ -21,6 +21,7 @@ export {
   inspectInstructions,
   instructionWarning,
 } from './config/instructions.js';
+export { auditInstructions } from './config/instructionAudit.js';
 export { liveHistory, planCompaction, COMPACT_INSTRUCTION, SUMMARY_INSTRUCTION } from './agent/compact.js';
 export { diffLines, diffRows } from './tools/diff.js';
 export { isGitRepo, gitStatus, gitDiff } from './git/index.js';

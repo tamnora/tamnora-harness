@@ -754,8 +754,8 @@ export function showPane(id) {
   scheduleScrollNav();
 }
 
-export const INIT_PROMPT =
-  'Analizá este proyecto (estructura, stack, convenciones, comandos de build/test) y creá o actualizá un archivo AGENTS.md en la raíz con instrucciones claras para futuros agentes. Inspeccioná archivos reales antes de escribir.';
+export const INSTRUCTIONS_PROMPT =
+  'Analizá este proyecto (estructura, stack, convenciones, comandos de build/test) y creá o actualizá `AGENTS.md` en la raíz con instrucciones claras para futuros agentes. Inspeccioná archivos reales antes de escribir. Dejalo corto y accionable: lo que sea detalle de un subsistema va a `docs/` o a una regla por path (`.tamnora/rules/*.md` con frontmatter `paths:`) y en `AGENTS.md` queda el puntero. Si ya existe y es grande, no lo reescribas entero sin proponer antes cómo partirlo.';
 
 export function createChatTurn(pane, sessionKey) {
   const turn = {
@@ -1226,8 +1226,12 @@ export async function attachRun(sessionKey, pane, { rerender = true } = {}) {
   await followRunSession(sessionKey, turn, { from: 0, rerender });
 }
 
+export function contextWindowForRequest() {
+  return Number(modelSelect.selectedOptions[0]?.dataset.context) || 0;
+}
+
 export function contextTokensForRequest() {
-  const context = Number(modelSelect.selectedOptions[0]?.dataset.context) || 0;
+  const context = contextWindowForRequest();
   return context ? Math.floor(context * 0.8) : undefined;
 }
 

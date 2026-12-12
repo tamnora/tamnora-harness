@@ -154,9 +154,15 @@ principales son `chat`, `proveedores` y `ajustes`. En el chat:
   detener (Ajustes -> Voz).
 - **Actualizar**: cuando npm tiene una version nueva aparece un banner para
   actualizar con un click; el server se reinicia solo.
-- **Comandos**: el input muestra un menu al escribir `/` (`/new`, `/init`, `/goal`,
-  `/resumen`, `/audioresumen`, `/compact`, `/clear`, `/cwd`, `/port`, `/portkill`,
-  `/help`).
+- **Comandos**: el input muestra un menu al escribir `/` (`/new`, `/instrucciones`,
+  `/evaluar-agents`, `/resumen`, `/audioresumen`, `/compact`, `/clear`, `/cwd`,
+  `/port`, `/portkill`, `/procs-init`, `/static-server`, `/server-reload`,
+  `/bridgereload`, `/autoskill`, `/help`). `/init` sigue andando como alias de
+  `/instrucciones`.
+- **Instrucciones que no crecen sin control**: `/evaluar-agents` mide `AGENTS.md`,
+  muestra las secciones que lo inflan y arma un plan para partirlo (índice corto +
+  detalle en `docs/` + reglas por path); no escribe nada hasta el OK, y con
+  `/evaluar-agents aplicar` ejecuta el corte.
 - **Capturas e imágenes**: el tool `screenshot` (con `name` guarda la captura
   además en el workspace) y el de generación de imágenes (`generate_image`)
   muestran la imagen inline en su tarjeta, `show_chart` dibuja gráficos de datos

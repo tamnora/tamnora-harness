@@ -50,6 +50,14 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
   Python 3 o PHP), la carpeta del proyecto (raíz o una subcarpeta, con
   sugerencias) y el puerto (8000 y, si está ocupado, 8080; editable). Arranca el
   servidor, lo deja en **procs** con su URL y puede abrirlo en la vista previa.
+- **`/instrucciones` y `/evaluar-agents`**: el comando que crea/actualiza
+  `AGENTS.md` pasa a llamarse `/instrucciones` (`/init` sigue como alias) y ahora
+  pide un archivo corto con punteros a `docs/` y reglas por path. El nuevo
+  `/evaluar-agents` mide `AGENTS.md` (bytes, tokens y % de la ventana del modelo),
+  muestra las secciones más pesadas y avisa cuánto se pierde si el runtime corta en
+  64 KiB; después el modelo arma el plan de corte y **no escribe hasta el OK**
+  (`aplicar` lo ejecuta). La medición sale de `auditInstructions` (core, puro) por
+  `GET /api/instructions` y el informe lo dibuja `public/agentsReport.js`.
 
 ### Seguridad
 

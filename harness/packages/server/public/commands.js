@@ -1,17 +1,19 @@
 import {
-  INIT_PROMPT,
+  INSTRUCTIONS_PROMPT,
   activePane,
   addCompactCard,
   addMessage,
   autoGrowChatInput,
   basename,
   chatInput,
+  contextWindowForRequest,
   finishCompactCard,
   refreshSessions,
   scrollMessages,
   sendMessage,
   syncComposerCompact,
 } from './chat.js';
+import { agentsReportMarkdown, agentsSplitPrompt } from './agentsReport.js';
 import {
   activateTab,
   createSessionIn,
@@ -44,7 +46,18 @@ import { reproducirVoz } from './voice.js';
 
 export const PALETTE_COMMANDS = [
   { id: 'new', label: 'Nueva sesión en otra carpeta', hint: '/new', run: () => openFolderPicker() },
-  { id: 'init', label: 'Analizar el proyecto y crear AGENTS.md', hint: '/init', run: () => runSlash('init') },
+  {
+    id: 'instrucciones',
+    label: 'Analizar el proyecto y crear AGENTS.md',
+    hint: '/instrucciones',
+    run: () => runSlash('instrucciones'),
+  },
+  {
+    id: 'evaluar-agents',
+    label: 'Evaluar si las instrucciones son demasiado grandes',
+    hint: '/evaluar-agents',
+    run: () => runSlash('evaluar-agents'),
+  },
   { id: 'resumen', label: 'Resumir la conversación', hint: '/resumen', run: () => runSlash('resumen') },
   { id: 'audioresumen', label: 'Resumen como audio', hint: '/audioresumen', run: () => runSlash('audioresumen') },
   { id: 'compact', label: 'Compactar la conversación', hint: '/compact', run: () => runSlash('compact') },
@@ -158,7 +171,8 @@ export function openPalette() {
 
 export const COMMANDS = [
   ['/new', 'nueva sesión (elegís carpeta)'],
-  ['/init', 'analizar el proyecto y crear/actualizar AGENTS.md'],
+  ['/instrucciones', 'analizar el proyecto y crear/actualizar AGENTS.md (alias /init)'],
+  ['/evaluar-agents', 'medir las instrucciones y proponer cómo partirlas (con `aplicar` las escribe)'],
   ['/resumen', 'resumir la conversación (sin borrarla)'],
   ['/audioresumen', 'el resumen como audio'],
   ['/compact', 'resumir la conversación y liberar contexto'],
@@ -227,8 +241,32 @@ export async function runCommand(name, arg) {
       }
       return { handled: true };
     }
+    case 'instrucciones':
     case 'init':
-      return { handled: false, input: INIT_PROMPT };
+      return { handled: false, input: INSTRUCTIONS_PROMPT };
+    case 'evaluar-agents':
+    case 'evaluar': {
+      if (!state.sessionId) return needSession();
+      const context = contextWindowForRequest();
+      const query = `cwd=${encodeURIComponent(state.cwd ?? '')}${context ? `&context=${context}` : ''}`;
+      const report = await api(`/api/instructions?${query}`).catch((error) => ({ error: error.message }));
+      if (report?.error) {
+        notify(`No se pudieron medir las instrucciones: ${report.error}`, 'notice err');
+        return { handled: true };
+      }
+      if (!report.files?.length) {
+        notify(
+          `No hay \`AGENTS.md\` en \`${state.cwd ?? ''}\`. Creá uno con \`/instrucciones\`.`,
+          'notice err'
+        );
+        return { handled: true };
+      }
+      notify(agentsReportMarkdown(report), report.level === 'ok' ? 'notice' : 'notice warn');
+      if (report.level === 'ok') return { handled: true };
+      // El plan lo arma el modelo con los números ya medidos: no gasta contexto
+      // releyendo el archivo entero y no escribe hasta que se le da el OK.
+      return { handled: false, input: agentsSplitPrompt(report, { apply: arg === 'aplicar' }) };
+    }
     case 'cwd': {
       const cwd = $('#rail-cwd').textContent;
       notify(`Carpeta de trabajo: \`${cwd}\``);
