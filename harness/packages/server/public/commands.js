@@ -25,10 +25,18 @@ import {
 import { mdImageOpts, mentionMatches, mentionQuery } from './chatFormat.js';
 import { enhanceArtifacts } from './artifacts.js';
 import { $, api, clear, el, showConfirm, state } from './core.js';
-import { openProcsConfig, setExplorerOpen } from './explorer.js';
+import {
+  isLocalHost,
+  loadPreview,
+  openProcsConfig,
+  openRemoteTunnel,
+  setExplorerMode,
+  setExplorerOpen,
+} from './explorer.js';
 import { setMarkdown } from './markdown.js';
 import { openTab, syncInterruptBtn } from './sessions.js';
 import { filterSettings } from './settingsNav.js';
+import { openStaticServerDialog } from './staticServer.js';
 import { waitServerVersion } from './system.js';
 import { reproducirVoz } from './voice.js';
 
@@ -51,6 +59,7 @@ export const PALETTE_COMMANDS = [
   { id: 'server-reload', label: 'Reiniciar el servidor', hint: '/server-reload', run: () => runSlash('server-reload') },
   { id: 'bridgereload', label: 'Abrir el puente remoto', hint: '/bridgereload', run: () => runSlash('bridgereload') },
   { id: 'autoskill', label: 'Instalar skills del stack (autoskills)', hint: '/autoskill', run: () => runSlash('autoskill') },
+  { id: 'static-server', label: 'Servir una carpeta (servidor estático)', hint: '/static-server', run: () => runSlash('static-server') },
 ];
 
 export const palette = {
@@ -158,6 +167,7 @@ export const COMMANDS = [
   ['/port <puerto>', 'ver si un puerto está activo (y qué PID lo usa)'],
   ['/portkill <puerto>', 'matar el proceso que escucha en un puerto'],
   ['/procs-init', 'crear o editar los dev servers del proyecto (sin tocar el JSON)'],
+  ['/static-server', 'servir una carpeta con Node, Python o PHP (elige puerto)'],
   ['/server-reload', 'reiniciar el servidor (la consola se reconecta sola)'],
   ['/bridgereload', 'abrir o reiniciar el puente remoto (tailscale)'],
   ['/autoskill', 'instalar las skills del stack del proyecto (autoskills)'],
@@ -255,6 +265,29 @@ export async function runCommand(name, arg) {
     case 'procs':
     case 'procesos': {
       await openProcsConfig();
+      return { handled: true };
+    }
+    case 'static-server':
+    case 'servidor-estatico': {
+      if (!state.sessionId) return needSession();
+      const result = await openStaticServerDialog();
+      if (!result) return { handled: true };
+      notify(
+        [
+          '**Servidor estático**',
+          `- runtime: ${result.label ?? result.runtime}`,
+          `- carpeta: \`${result.folder}\``,
+          `- URL: ${result.url}`,
+          '',
+          'Queda en **procs** para detenerlo cuando quieras.',
+        ].join('\n')
+      );
+      if (result.openPreview) {
+        setExplorerOpen(true);
+        setExplorerMode('preview');
+        if (isLocalHost()) loadPreview(result.url);
+        else openRemoteTunnel(result.port);
+      }
       return { handled: true };
     }
     case 'clear':
@@ -577,4 +610,3 @@ export function onChatInputChanged() {
   // bajo el dedo y el click caeria en otra pill).
   syncComposerCompact();
 }
-

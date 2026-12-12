@@ -385,13 +385,14 @@ pnpm tamnora db                 # base de la casa: tamano, ocupacion y sesiones 
 | `GET /api/hooks`, `GET /api/plugins`, `POST /api/hooks/reload`, `POST /api/plugins/reload` | hooks y plugins locales cargados (solo lectura) y recarga en caliente |
 | `GET /api/search?q=` | busca en titulos de sesion y contenido de mensajes (para la command palette) |
 | `GET /api/folders` / `POST /api/folders` | navegador y creacion de carpetas (solo loopback) |
-| `GET /api/files`, `GET /api/files/content`, `GET /api/files/raw` | explorador del workspace: listado, preview de texto y archivo en crudo (imágenes y svg inline, con CSP propia; `download=1` para bajar cualquier tipo) |
+| `GET /api/files`, `GET /api/files/dirs`, `GET /api/files/content`, `GET /api/files/raw` | explorador del workspace: listado, **árbol de carpetas** (para `/static-server`), preview de texto y archivo en crudo (imágenes y svg inline, con CSP propia; `download=1` para bajar cualquier tipo) |
 | `POST /api/files/create`, `PUT /api/files/content`, `POST /api/files/rename`, `DELETE /api/files`, `POST /api/files/upload` | CRUD del explorador: crear, editar, renombrar, eliminar y subir (base64); confinado al workspace, protege `.git`/`.tamnora` (solo loopback) |
 | `POST /api/files/preview` | prepara la vista previa de un archivo (arranca el dev server si hace falta; solo loopback) |
 | `GET /api/screenshots/:name` | captura PNG del tool `screenshot` (vive en la casa, no en el workspace) |
 | `GET /api/git/status`, `GET /api/git/diff?path=&staged=` | estado del arbol git y diff por archivo (solo loopback, solo lectura) |
 | `POST /api/shell` | comando de shell directo en el workspace (comando `!` de la consola; solo loopback) |
 | `GET /api/procs`, `GET /api/procs/detect?cwd=`, `GET /api/procs/config?cwd=`, `PUT /api/procs/config`, `POST /api/procs/start`, `DELETE /api/procs/:id`, `GET /api/procs/:id/logs`, `POST /api/procs/:id/stop` | pestaña **procs**: procesos de dev declarados (ejecución con allowlist), su estado, la config del proyecto y quitar de la lista los detenidos |
+| `POST /api/static-server` | sirve una carpeta del proyecto con Node (incluido), Python, Python 3 o PHP; elige puerto (8000 → 8080) y deja el proceso en **procs** (solo loopback) |
 | `GET /api/ports/:port`, `POST /api/ports/kill` | estado de un puerto y matar su proceso (`/port`, `/portkill`; solo loopback) |
 | `POST /api/chat` | **SSE**: `start`, `text`, `reasoning`, `usage`, `stall`, `retry`, `trim`, `tool_call`, `tool_result`, `verify`, `objective`, `agent_*`, `done`, `warning`, `error` (los de progreso llevan `say`: la frase hablada); con `interrupt: true` cancela el run en curso y espera a que termine antes de arrancar el nuevo; con `objective` corre el **agente por objetivo** (ver más abajo) |
 | `POST /api/sessions/:id/stop` | cancela el run en curso de la sesion |
@@ -459,7 +460,9 @@ pnpm tamnora db                 # base de la casa: tamano, ocupacion y sesiones 
   chat no se llena de salidas. “agregar al chat” guarda la salida como nota con
   `POST /api/sessions/:id/note` (mensaje `user`, sin correr el modelo);
   `/port <puerto>` dice si un puerto está activo y `/portkill <puerto>` mata el
-  proceso que escucha en él.
+  proceso que escucha en él. `/static-server` abre un formulario (runtime,
+  carpeta del proyecto y puerto) y sirve esa carpeta con Node, Python o PHP;
+  sugiere 8000 y, si está ocupado, 8080, y deja el proceso en **procs**.
   `/server-reload` reinicia el servidor (la consola espera y se recarga sola) y
   `/bridgereload` abre o reinicia el puente remoto de tailscale.
 - **Administración de archivos** (panel *estructura*): toolbar para **crear
@@ -546,7 +549,8 @@ pnpm tamnora db                 # base de la casa: tamano, ocupacion y sesiones 
   en el mensaje), `objective.js` (chip, formulario y tarjeta del objetivo),
   `sessions.js`, `commands.js`,
   `voice.js`, `settings.js`, `settingsNav.js` (mapa de secciones de ajustes, puro),
-  `explorer.js` y `system.js`; `boot.js` (y `landing/boot.js`) aplican tema/fuentes
+  `explorer.js`, `staticServer.js` (formulario de `/static-server`) y `system.js`;
+  `boot.js` (y `landing/boot.js`) aplican tema/fuentes
   antes del primer paint. `core.js` no importa de
   los demás (a través de él `$`, `api`, `setCsrfToken`); los ciclos restantes se
   cruzan solo dentro de funciones, nunca en tiempo de evaluación.

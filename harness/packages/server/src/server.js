@@ -59,6 +59,7 @@ import { registerImageGen } from './routes/imagegen.js';
 import { registerUpdate } from './routes/update.js';
 import { registerReload } from './routes/reload.js';
 import { registerProcs } from './routes/procs.js';
+import { registerStaticServer } from './routes/staticServer.js';
 import { registerShell } from './routes/shell.js';
 import { registerPreview } from './routes/preview.js';
 import { registerChat } from './routes/chat.js';
@@ -424,6 +425,7 @@ export async function createTamnoraServer({
   registerUpdate(route, ctx);
   registerReload(route, ctx);
   registerProcs(route, ctx);
+  registerStaticServer(route, ctx);
   registerShell(route, ctx);
   const preview = registerPreview(route, ctx);
   registerChat(route, ctx);

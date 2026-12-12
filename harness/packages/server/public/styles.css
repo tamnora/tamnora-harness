@@ -2912,6 +2912,11 @@ dialog.modal::backdrop { background: rgba(24, 22, 16, 0.55); backdrop-filter: bl
  * hueco muerto enorme al costado.
  */
 dialog.confirm-modal { width: min(420px, calc(100vw - 40px)); }
+/* Formulario de /static-server: runtime, carpeta y puerto. */
+dialog.static-server-modal { width: min(460px, calc(100vw - 40px)); }
+.static-server-modal .modal-card { max-width: none; padding: 18px 20px; }
+.static-server-modal input[type='text'] { width: 100%; }
+.static-server-modal input[type='number'] { width: 130px; }
 .confirm-modal .modal-card { max-width: none; padding: 18px 20px; }
 /* Input del prompt accesible: 16px para que iOS no haga zoom al enfocar. */
 .prompt-input {

@@ -143,6 +143,38 @@ export function registerFiles(route, ctx) {
     sendJson(res, 200, { root: resolved.root, path: toPosix(path.relative(resolved.root, resolved.target)), entries });
   });
 
+  // Carpetas del proyecto para el formulario de `/static-server`: todo el árbol
+  // (menos node_modules/.git/dist...) recortado a 400 entradas.
+  route('GET', '/api/files/dirs', ({ req, res, query }) => {
+    const local = localOk(req);
+    if (!local && !ctx.authEnabled) {
+      return sendError(res, 403, 'Explorar archivos solo está disponible en conexiones locales.');
+    }
+    const root = resolveDirOr400(res, query.get('root'), ctx.cwd);
+    if (!root) return;
+    const dirs = [];
+    const queue = [{ dir: root, rel: '' }];
+    while (queue.length && dirs.length < 400) {
+      const item = queue.shift();
+      let dirents;
+      try {
+        dirents = fs.readdirSync(item.dir, { withFileTypes: true });
+      } catch {
+        continue;
+      }
+      dirents.sort((a, b) => a.name.localeCompare(b.name, 'es'));
+      for (const dirent of dirents) {
+        if (!dirent.isDirectory() || IGNORED.has(dirent.name)) continue;
+        const rel = item.rel ? `${item.rel}/${dirent.name}` : dirent.name;
+        dirs.push({ path: rel, name: dirent.name });
+        if (dirs.length >= 400) break;
+        queue.push({ dir: path.join(item.dir, dirent.name), rel });
+      }
+    }
+    dirs.sort((a, b) => a.path.localeCompare(b.path, 'es'));
+    sendJson(res, 200, { root, dirs });
+  });
+
   route('GET', '/api/files/content', async ({ req, res, query }) => {
     const local = localOk(req);
     if (!local && !ctx.authEnabled) {

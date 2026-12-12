@@ -116,6 +116,12 @@
   JS/TS (llaves ámbar) y CSS (`#` verde) tienen glifo y color propios. Tests:
   unitario de la clasificación y de que cada glifo exista, y navegador sobre el
   árbol real.
+- [x] **`/static-server`**: formulario con runtime (NodeJS incluido, Python,
+  Python 3, PHP), carpeta del proyecto (raíz o subcarpeta, lista desde
+  `/api/files/dirs`) y puerto (8000 → 8080 si está ocupado, editable).
+  `POST /api/static-server` valida, arranca en procs, devuelve la URL y
+  opcionalmente la abre en la vista previa. Tests: unitario del armado de
+  comandos y puertos, integración real sirviendo una carpeta, y UI en navegador.
 
 ### Pendientes, por prioridad
 

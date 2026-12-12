@@ -46,6 +46,10 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
   **CSS/SCSS/SASS/LESS** `#` en verde; el resto del código va en azul y la
   configuración en gris. Carpetas, `.env`/dotfiles y nombres sin extensión
   también tienen el suyo.
+- **`/static-server`**: un formulario elige el runtime (NodeJS incluido, Python,
+  Python 3 o PHP), la carpeta del proyecto (raíz o una subcarpeta, con
+  sugerencias) y el puerto (8000 y, si está ocupado, 8080; editable). Arranca el
+  servidor, lo deja en **procs** con su URL y puede abrirlo en la vista previa.
 
 ### Seguridad
 
