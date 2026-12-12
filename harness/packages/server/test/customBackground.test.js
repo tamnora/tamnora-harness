@@ -30,6 +30,7 @@ const CAMBIAR_FONDO = `(async () => {
   const snapshot = async () => ({
     bg: getComputedStyle(root).getPropertyValue('--bg').trim(),
     panel: getComputedStyle(root).getPropertyValue('--panel').trim(),
+    inlineText: root.style.getPropertyValue('--text').trim(),
     bodyBg: getComputedStyle(document.body).backgroundColor,
     meta: document.querySelector('meta[name="theme-color"]').content,
     bgLight: stored().bgLight,
@@ -87,6 +88,8 @@ test(
       assert.match(r.claro.panel, /^rgba\(/, `el panel conserva el alpha: ${r.claro.panel}`);
       assert.equal(r.claro.bgLight, '#dfe8ff');
       assert.equal(r.claro.bgCss['--bg'], '#dfe8ff', 'boot.js recibe las variables derivadas');
+      assert.ok(r.claro.bgCss['--text'], 'la tinta tambien viaja a boot.js');
+      assert.ok(r.claro.inlineText, 'el texto se recolorea con el fondo');
       assert.equal(r.claro.claroHabilitado, true);
       assert.equal(r.claro.msg, '', 'un fondo claro para un tema claro no avisa');
 
@@ -94,6 +97,7 @@ test(
       assert.equal(r.sinFondo.bodyBg, 'rgb(245, 239, 226)');
       assert.equal(r.sinFondo.bgLight, '');
       assert.equal(r.sinFondo.bgCss, null);
+      assert.equal(r.sinFondo.inlineText, '', 'sin fondo vuelve el texto del tema');
       assert.equal(r.sinFondo.claroHabilitado, false);
 
       // 3. El fondo oscuro no toca el tema claro y sí el oscuro.

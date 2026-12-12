@@ -12,10 +12,12 @@ import {
   normalizeBg,
   parseCssColor,
   rgbToHsl,
-  deriveSurfaceVars,
+  deriveCustomVars,
+  contrastRatio,
   backgroundHint,
   normalizeAppearance,
 } from '../public/appearance.js';
+import { contrastChecks, resolveTheme as resolveCssTheme } from './themeCss.js';
 import {
   resolveThemeId,
   resolveFontId,
@@ -121,35 +123,84 @@ test('parseCssColor entiende lo que devuelve getComputedStyle', () => {
   assert.equal(parseCssColor('transparent'), null);
 });
 
-test('deriveSurfaceVars conserva el alpha y el salto de luminosidad del tema', () => {
-  const base = {
-    '--bg': { r: 245, g: 239, b: 226, a: 1 },
-    '--panel': { r: 247, g: 242, b: 230, a: 0.73 },
-    '--rail': { r: 235, g: 228, b: 212, a: 0.72 },
-    '--theirs': { r: 235, g: 228, b: 212, a: 1 },
-    '--solid': { r: 247, g: 242, b: 230, a: 1 },
-  };
-  const vars = deriveSurfaceVars(base, '#DFE8FF');
-  assert.equal(vars['--bg'], '#dfe8ff');
-  assert.equal(vars['--page-bg'], '#dfe8ff');
-  assert.equal(parseCssColor(vars['--panel']).a, 0.73, 'el panel sigue translúcido');
-  assert.equal(parseCssColor(vars['--rail']).a, 0.72, 'la barra mantiene su alpha');
+function paletteBase(themeId) {
+  const vars = resolveCssTheme(themeId);
+  const base = {};
+  for (const [name, value] of Object.entries(vars)) {
+    const color = parseCssColor(value);
+    if (color) base[name] = color;
+  }
+  return { vars, base };
+}
+
+test('deriveCustomVars recolorea la paleta sin romper los pisos de contraste', () => {
+  const casos = [
+    ['paper', '#e6e0f4'],
+    ['github', '#101820'],
+    ['mocha', '#151c28'],
+    ['dark', '#f2f2f2'],
+  ];
+  for (const [theme, bg] of casos) {
+    const { vars, base } = paletteBase(theme);
+    const derived = deriveCustomVars(base, bg);
+    assert.ok(derived, `${theme}: sin variables derivadas`);
+    const merged = { ...vars, ...derived };
+    const fallas = contrastChecks(merged)
+      .filter((check) => check.ratio < check.min)
+      .map((check) => `${check.name} ${check.ratio.toFixed(2)} < ${check.min}`);
+    assert.deepEqual(fallas, [], `${theme} con fondo ${bg}: ${fallas.join(' | ')}`);
+    assert.equal(derived['--bg'], bg);
+    assert.equal(derived['--page-bg'], bg);
+  }
+});
+
+test('deriveCustomVars conserva el alpha del vidrio y el salto de luminosidad', () => {
+  const { base } = paletteBase('paper');
+  const vars = deriveCustomVars(base, '#DFE8FF');
+  assert.equal(parseCssColor(vars['--panel']).a, base['--panel'].a, 'el panel sigue translúcido');
+  assert.equal(parseCssColor(vars['--rail']).a, base['--rail'].a, 'la barra mantiene su alpha');
   assert.match(vars['--theirs'], /^rgb\(/, 'las superficies opacas no llevan alpha');
 
   const customL = rgbToHsl(parseCssColor('#dfe8ff')).l;
   assert.ok(rgbToHsl(parseCssColor(vars['--panel'])).l > customL, 'el panel queda sobre el fondo');
   assert.ok(rgbToHsl(parseCssColor(vars['--theirs'])).l < customL, 'los bloques quedan bajo el fondo');
-  // El tono sale del color elegido, no del tema anterior.
-  const panel = rgbToHsl(parseCssColor(vars['--panel']));
-  assert.ok(panel.h > 0.5 && panel.h < 0.7, `tono azul esperado, fue ${panel.h}`);
-  assert.equal(deriveSurfaceVars(base, 'nope'), null);
-  assert.equal(deriveSurfaceVars({}, '#ffffff'), null);
+  assert.equal(deriveCustomVars(base, 'nope'), null);
+  assert.equal(deriveCustomVars({}, '#ffffff'), null);
 });
 
-test('backgroundHint avisa cuando el fondo no acompaña al esquema', () => {
-  assert.match(backgroundHint('light', '#101107'), /oscuro para un tema claro/);
-  assert.match(backgroundHint('dark', '#f5efe2'), /claro para un tema oscuro/);
+test('el texto y los acentos toman el tono del fondo; los estados no cambian', () => {
+  const { base } = paletteBase('mocha');
+  const derived = deriveCustomVars(base, '#151c28');
+  const target = rgbToHsl(parseCssColor('#151c28')).h;
+  for (const name of ['--text', '--accent', '--accent-soft', '--tok-string']) {
+    const hue = rgbToHsl(parseCssColor(derived[name])).h;
+    const diff = Math.min(Math.abs(hue - target), 1 - Math.abs(hue - target));
+    assert.ok(diff < 0.03, `${name} quedó en ${hue.toFixed(3)}, esperaba ~${target.toFixed(3)}`);
+  }
+  assert.deepEqual(parseCssColor(derived['--danger']), base['--danger'], 'danger conserva su tono');
+  assert.equal(parseCssColor(derived['--accent-soft']).a, base['--accent-soft'].a, 'el tinte conserva su alpha');
+});
+
+test('un fondo sin tono no fuerza los acentos hacia otro color', () => {
+  const { base } = paletteBase('mocha');
+  const derived = deriveCustomVars(base, '#808080');
+  const before = rgbToHsl(base['--accent']).h;
+  const after = rgbToHsl(parseCssColor(derived['--accent'])).h;
+  assert.ok(Math.abs(before - after) < 0.02, `el acento se movió de ${before} a ${after}`);
+});
+
+test('contrastRatio coincide con la cuenta WCAG', () => {
+  const white = { r: 255, g: 255, b: 255, a: 1 };
+  const black = { r: 0, g: 0, b: 0, a: 1 };
+  assert.equal(Math.round(contrastRatio(white, black)), 21);
+  assert.equal(contrastRatio(black, black), 1);
+});
+
+test('backgroundHint avisa cuando el fondo invierte la paleta o queda a mitad de tono', () => {
+  assert.match(backgroundHint('light', '#101107'), /se va a oscurecer/);
+  assert.match(backgroundHint('dark', '#f5efe2'), /se va a aclarar/);
   assert.equal(backgroundHint('light', '#f5efe2'), '');
   assert.equal(backgroundHint('dark', '#101107'), '');
+  assert.match(backgroundHint('light', '#808080'), /mitad de tono/);
   assert.equal(backgroundHint('light', ''), '');
 });

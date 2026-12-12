@@ -553,14 +553,19 @@ pnpm tamnora db                 # base de la casa: tamano, ocupacion y sesiones 
   La pestaña **Apariencia** deja elegir un **fondo propio para los temas claros y
   otro para los oscuros** (`bgLight`/`bgDark`, `#rgb`/`#rrggbb`): el color se
   guarda en `app.json` (y en `localStorage` para el primer paint) y se aplica al
-  esquema activo. `applyAppearance` lee las superficies del tema
-  (`--bg`/`--panel`/`--rail`/`--theirs`/`--solid`), les conserva el alpha y les
-  corre la luminosidad por el mismo salto que usa el tema, con el tono y la
-  saturación del color elegido (`deriveSurfaceVars`, puro y testeado): cambiar
-  solo `--bg` dejaba las tarjetas y los modales con el tinte del tema anterior.
+  esquema activo. `deriveCustomVars` (puro y testeado) recolorea **toda** la
+  paleta: las superficies (`--panel`/`--rail`/`--theirs`/`--solid`) conservan su
+  alpha y el salto de luminosidad del tema; la tinta (`--text`, `--muted`,
+  `--accent`, `--mine`, los `--tok-*` y sus tintes) se rota al tono elegido y
+  después `ensureContrasts` le corrige la luminosidad para no bajar de los pisos
+  WCAG que valida `test/themes.test.js` (7:1 texto, 4.5:1 UI, 3:1 sintaxis).
+  `--primary-fg` se elige según el acento resultante. Los estados
+  (`danger`/`ok`/`warn`/`info`/`live`) **no** cambian de tono (significan algo):
+  solo se les ajusta la luminosidad si el fondo nuevo les quita contraste.
   `boot.js` aplica las variables ya derivadas (`bgCss`) antes del primer paint.
-  Un color que no acompaña al esquema (fondo oscuro en tema claro y viceversa)
-  se acepta pero avisa en el panel; no se recorta ni se corrige solo.
+  Un fondo que invierte el esquema (oscuro en tema claro y viceversa) se acepta
+  y la paleta se oscurece/aclara para mantener el contraste; el panel lo avisa,
+  igual que cuando el color queda a mitad de tono.
   `test/themes.test.js` + `test/themeCss.js` verifican completitud de variables y
   **pisos de contraste
   WCAG** (texto principal 7:1, texto de UI y estados 4.5:1, sintaxis y `--live`

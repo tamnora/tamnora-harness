@@ -46,11 +46,41 @@ const HEX3 = /^#[0-9a-f]{3}$/i;
 const HEX6 = /^#[0-9a-f]{6}$/i;
 const CSS_COLOR = /^rgba?\(\s*([\d.]+)\s*[, ]\s*([\d.]+)\s*[, ]\s*([\d.]+)\s*(?:[,/]\s*([\d.]+)\s*)?\)$/i;
 
-// Superficies que se derivan del fondo personalizado. `--panel`/`--rail`/`--theirs`
-// y `--solid` son las que pintan tarjetas, barra lateral, bloques de código y
-// modales; si solo cambiara `--bg`, quedarían con el tinte del tema anterior.
-const BACKGROUND_VARS = ['--bg', '--page-bg', '--panel', '--rail', '--theirs', '--solid'];
+// Superficies que se derivan del fondo propio: pintan tarjetas, barra lateral,
+// bloques de código y modales.
 const SURFACE_VARS = ['--panel', '--rail', '--theirs', '--solid'];
+// Tinta: colores con tono propio que tienen que acompañar al fondo elegido.
+const INK_VARS = [
+  '--text',
+  '--muted',
+  '--accent',
+  '--mine',
+  '--accent-soft',
+  '--mine-soft',
+  '--muted-soft',
+  '--tok-comment',
+  '--tok-string',
+  '--tok-number',
+  '--tok-keyword',
+  '--tok-tag',
+  '--tok-attr',
+  '--tok-selector',
+  '--tok-punct',
+];
+// Estados: significan algo (ok/error/aviso/info) y no cambian de tono; solo se
+// les ajusta la luminosidad si el fondo nuevo les quita contraste.
+const STATUS_VARS = ['--danger', '--ok', '--warn', '--info', '--live'];
+const CUSTOM_VARS = ['--bg', '--page-bg', ...SURFACE_VARS, ...INK_VARS, '--primary-fg', ...STATUS_VARS];
+const READ_VARS = ['--bg', ...SURFACE_VARS, ...INK_VARS, '--primary-fg', ...STATUS_VARS];
+
+// Pares que no se pueden romper: son los mismos pisos WCAG que valida
+// `test/themes.test.js` sobre los temas de fábrica (7:1 principal, 4.5:1 UI).
+const INK_GUARDS = {
+  '--text': [['bg', 7], ['panelSolid', 7]],
+  '--muted': [['bg', 4.5], ['panelSolid', 4.5], ['theirs', 4.5]],
+  '--accent': [['bg', 4.5], ['panelSolid', 4.5]],
+  '--mine': [['bg', 4.5]],
+};
 
 function clamp01(n) {
   return Math.min(1, Math.max(0, n));
@@ -131,41 +161,146 @@ export function hslToRgb(h, s, l) {
   };
 }
 
+function rotateHue(color, delta) {
+  const { h, s, l } = rgbToHsl(color);
+  return { ...hslToRgb((h + delta + 1) % 1, s, l), a: color.a };
+}
+
+function formatColor(color) {
+  if (color.a >= 1) return `rgb(${color.r}, ${color.g}, ${color.b})`;
+  return `rgba(${color.r}, ${color.g}, ${color.b}, ${Math.round(color.a * 1000) / 1000})`;
+}
+
+/** Pinta `top` (con alfa) sobre `base` opaco: así se mide el panel de vidrio. */
+function flatten(top, base) {
+  const a = top.a;
+  return {
+    r: Math.round(top.r * a + base.r * (1 - a)),
+    g: Math.round(top.g * a + base.g * (1 - a)),
+    b: Math.round(top.b * a + base.b * (1 - a)),
+    a: 1,
+  };
+}
+
+function channelLuminance(value) {
+  const s = value / 255;
+  return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+}
+
+function relativeLuminance(color) {
+  return 0.2126 * channelLuminance(color.r) + 0.7152 * channelLuminance(color.g) + 0.0722 * channelLuminance(color.b);
+}
+
+/** Relación de contraste WCAG entre dos colores (1 a 21). */
+export function contrastRatio(a, b) {
+  const la = relativeLuminance(a);
+  const lb = relativeLuminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
 /**
- * Deriva las superficies del tema a partir de un fondo propio, conservando el
- * `alpha` de cada una (el vidrio de los paneles) y el salto de luminosidad que
- * el tema usa entre el fondo y cada superficie. El tono y la saturación salen
- * del color elegido, así el conjunto se lee como una paleta y no como parches.
+ * Mueve la luminosidad (nunca el tono) hasta que el color cumpla todos los pares
+ * de contraste. Si no hay luminosidad que los cumpla, cae a blanco o negro, que
+ * es el mejor contraste posible contra el primer par.
  */
-export function deriveSurfaceVars(base, customHex) {
+function ensureContrasts(color, pairs) {
+  if (pairs.every(([against, min]) => contrastRatio(color, against) >= min)) return color;
+  const hsl = rgbToHsl(color);
+  const preferred = hsl.l >= rgbToHsl(pairs[0][0]).l ? 1 : -1;
+  for (let step = 1; step <= 60; step += 1) {
+    for (const dir of [preferred, -preferred]) {
+      const l = hsl.l + dir * step * 0.015;
+      if (l < 0 || l > 1) continue;
+      const candidate = { ...hslToRgb(hsl.h, hsl.s, l), a: color.a };
+      if (pairs.every(([against, min]) => contrastRatio(candidate, against) >= min)) return candidate;
+    }
+  }
+  const white = { r: 255, g: 255, b: 255, a: 1 };
+  const black = { r: 0, g: 0, b: 0, a: 1 };
+  return contrastRatio(white, pairs[0][0]) >= contrastRatio(black, pairs[0][0]) ? white : black;
+}
+
+/**
+ * Recolorea el tema entero a partir de un fondo propio. Las superficies conservan
+ * su `alpha` (el vidrio) y el salto de luminosidad respecto del fondo; la tinta
+ * (texto, secundarios, acentos y sintaxis) se rota al tono elegido y después se
+ * corrige en luminosidad para no bajar de los pisos de contraste. Los estados
+ * (ok/error/aviso/info) mantienen su tono: significan algo.
+ */
+export function deriveCustomVars(base, customHex) {
   const hex = normalizeBg(customHex);
   const baseBg = base && base['--bg'] ? base['--bg'] : null;
   if (!hex || !baseBg) return null;
   const target = rgbToHsl(parseCssColor(hex));
   const origin = rgbToHsl(baseBg);
-  const delta = target.l - origin.l;
+  const deltaL = target.l - origin.l;
+  // Un fondo gris no tiene tono: no tiene sentido forzar los acentos hacia el rojo.
+  const deltaH = target.s < 0.02 ? 0 : target.h - origin.h;
+
+  const bg = { ...parseCssColor(hex), a: 1 };
+  const derived = { bg, panel: null, rail: null, theirs: null, solid: null, accent: null };
   const vars = { '--bg': hex, '--page-bg': hex };
+
   for (const name of SURFACE_VARS) {
     const surface = base[name];
     if (!surface) continue;
-    const rgb = hslToRgb(target.h, target.s, clamp01(rgbToHsl(surface).l + delta));
-    const alpha = Math.round(surface.a * 1000) / 1000;
-    vars[name] =
-      surface.a >= 1
-        ? `rgb(${rgb.r}, ${rgb.g}, ${rgb.b})`
-        : `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha})`;
+    const rgb = hslToRgb(target.h, target.s, clamp01(rgbToHsl(surface).l + deltaL));
+    const color = { ...rgb, a: surface.a };
+    vars[name] = formatColor(color);
+    derived[name.slice(2)] = color;
+  }
+  if (derived.panel) derived.panelSolid = flatten(derived.panel, bg);
+
+  for (const name of INK_VARS) {
+    const ink = base[name];
+    if (!ink) continue;
+    let color = rotateHue(ink, deltaH);
+    const guards = INK_GUARDS[name];
+    if (guards) {
+      color = ensureContrasts(
+        color,
+        guards.map(([key, min]) => [derived[key], min])
+      );
+    } else if (name.startsWith('--tok-')) {
+      color = ensureContrasts(color, [[derived.solid, 3]]);
+    }
+    vars[name] = formatColor(color);
+    derived[name.slice(2)] = color;
+  }
+
+  // El texto de los botones de acento se elige según el acento resultante.
+  if (derived.accent && base['--primary-fg']) {
+    let primary = rotateHue(base['--primary-fg'], deltaH);
+    const white = { r: 255, g: 255, b: 255, a: 1 };
+    const black = { r: 0, g: 0, b: 0, a: 1 };
+    if (contrastRatio(derived.accent, primary) < 4.5) {
+      primary = contrastRatio(derived.accent, white) >= contrastRatio(derived.accent, black) ? white : black;
+    }
+    vars['--primary-fg'] = formatColor(primary);
+  }
+
+  for (const name of STATUS_VARS) {
+    const color = base[name];
+    if (!color) continue;
+    const min = name === '--live' ? 3 : 4.5;
+    vars[name] = formatColor(ensureContrasts(color, [[bg, min]]));
   }
   return vars;
 }
 
-/** Aviso cuando el color elegido no acompaña al esquema (contraste de texto). */
+/** Aviso cuando el color elegido invierte la paleta o deja el contraste al límite. */
 export function backgroundHint(scheme, value) {
   const hex = normalizeBg(value);
   if (!hex) return '';
   const { l } = rgbToHsl(parseCssColor(hex));
-  if (scheme === 'light' && l < 0.7) return 'ese fondo es oscuro para un tema claro: el texto puede no leerse.';
-  if (scheme === 'dark' && l > 0.3) return 'ese fondo es claro para un tema oscuro: el texto puede no leerse.';
-  return '';
+  if (l > 0.72 || l < 0.28) {
+    if (scheme === 'light' && l > 0.72) return '';
+    if (scheme === 'dark' && l < 0.28) return '';
+    return scheme === 'light'
+      ? 'ese fondo es oscuro para un tema claro: la paleta se va a oscurecer para mantener el contraste.'
+      : 'ese fondo es claro para un tema oscuro: la paleta se va a aclarar para mantener el contraste.';
+  }
+  return 'un fondo a mitad de tono deja poco contraste: el texto va a quedar justo.';
 }
 
 const LS_KEY = 'tamnora-console-appearance';
@@ -296,10 +431,10 @@ export function writeLocalAppearance(raw, bgCss = null) {
   lsSet(THEME_KEY, a.theme);
 }
 
-function readThemeSurfaces(root) {
+function readThemeColors(root) {
   const style = getComputedStyle(root);
   const base = {};
-  for (const name of ['--bg', ...SURFACE_VARS]) {
+  for (const name of READ_VARS) {
     base[name] = parseCssColor(style.getPropertyValue(name));
   }
   return base;
@@ -310,10 +445,10 @@ function readThemeSurfaces(root) {
  * del tema *antes* de pisarlas: por eso primero se limpian los overrides.
  */
 function applyCustomBackground(root, customHex) {
-  for (const name of BACKGROUND_VARS) root.style.removeProperty(name);
+  for (const name of CUSTOM_VARS) root.style.removeProperty(name);
   root.removeAttribute('data-bg-custom');
   if (!customHex || typeof getComputedStyle !== 'function') return null;
-  const vars = deriveSurfaceVars(readThemeSurfaces(root), customHex);
+  const vars = deriveCustomVars(readThemeColors(root), customHex);
   if (!vars) return null;
   for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
   root.dataset.bgCustom = '1';

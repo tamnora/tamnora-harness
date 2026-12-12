@@ -103,10 +103,12 @@
   las acciones en otra fila y el estado vacío de procs ya tiene padding lateral.
 - [x] **Fondo propio por esquema**: Apariencia suma un color de fondo para los
   temas claros y otro para los oscuros (`bgLight`/`bgDark`, guardados en
-  `app.json`). `deriveSurfaceVars` deriva paneles, barra, bloques y modales del
-  color elegido conservando alpha y salto de luminosidad; `boot.js` aplica las
-  variables antes del primer paint y el panel avisa si el color rompe el
-  contraste del esquema.
+  `app.json`). `deriveCustomVars` recolorea toda la paleta (texto, secundarios,
+  acento, sintaxis) al tono elegido, conserva el alpha y el salto de luminosidad
+  de las superficies y corrige luminosidad con `ensureContrasts` para no bajar de
+  los pisos WCAG; los estados mantienen su tono. `boot.js` aplica las variables
+  antes del primer paint y el panel avisa si el fondo invierte el esquema o queda
+  a mitad de tono.
 
 ### Pendientes, por prioridad
 
