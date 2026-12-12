@@ -43,7 +43,7 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
   un glifo distinto para código, documentos, configuración, datos/sqlite,
   imágenes, comprimidos, lockfiles, audio/video y PDF, con el color del tema.
   **HTML** usa `< >` en rojo, **JS/JSX/TS/TSX** llaves en ámbar y
-  **CSS/SCSS/SASS/LESS** `#` en azul; el resto del código va en verde y la
+  **CSS/SCSS/SASS/LESS** `#` en verde; el resto del código va en azul y la
   configuración en gris. Carpetas, `.env`/dotfiles y nombres sin extensión
   también tienen el suyo.
 

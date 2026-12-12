@@ -113,7 +113,7 @@
 - [x] **Iconos por tipo en estructura**: `public/fileIcons.js` clasifica por
   extensión y nombre (código, doc, config, datos, imagen, comprimido, lock,
   media, pdf) y el árbol pinta el glifo con el color del tema. HTML (`<>` rojo),
-  JS/TS (llaves ámbar) y CSS (`#` azul) tienen glifo y color propios. Tests:
+  JS/TS (llaves ámbar) y CSS (`#` verde) tienen glifo y color propios. Tests:
   unitario de la clasificación y de que cada glifo exista, y navegador sobre el
   árbol real.
 
