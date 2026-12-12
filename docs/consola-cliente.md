@@ -1,0 +1,198 @@
+# Consola web (cliente)
+
+> Movido de `AGENTS.md`. Modulos de `public/`, palette, comandos `/` y `!`, explorador de archivos, markdown, artefactos, temas y UX.
+
+- El chat usa `POST` + `fetch` con `ReadableStream` (no `EventSource`). El cliente
+  parsea frames `event:`/`data:`/`id:`.
+- **Ajustes y accesos de la consola**: el panel *ajustes* usa una **navegación
+  agrupada** (Trabajo · Contexto · Voz y canales · Interfaz) con **buscador**
+  (Enter abre el primer resultado, Escape lo limpia) en vez de 13 pestañas
+  seguidas; en móvil son dos pantallas (lista → detalle, con *volver*). El mapa
+  de secciones/grupos vive en `public/settingsNav.js` (puro, testeado por
+  `test/settingsNav.test.js`, que lo cruza contra `index.html`) y lo comparten el
+  panel y la **palette** (Ctrl+K lista las secciones de ajustes y salta directo).
+  Los 13 paneles conservan su `data-panel`, así `activateAjustesPanel` sigue
+  sirviendo de API. El bloque modo/proveedor/modelo/auto se comparte (se muda de
+  slot) entre la pestaña Agente y el modal. El footer `#statusbar` abre ese modal
+  al hacer click, y el input del chat muestra un menú de comandos `/` al escribir
+  `/` (flechas + Enter; los comandos sin argumento se ejecutan al elegir) y un menú
+  de **subagentes** `@` al escribir `@` al principio del mensaje (solo los
+  habilitados; filtra por id, nombre o descripción y lo elige con flechas + Enter).
+  El
+  indicador de "pensando/trabajando" vive en el footer (`#sb-activity`, solo la
+  sesión activa), el medidor de contexto usa el **uso de la ultima ronda**
+  (evento `usage`) y las acciones del mensaje (copiar/regenerar/editar/borrar) se
+  agrupan en un menú `⋮`. La vista previa maximizada se mueve a `body` para
+  cubrir toda la pantalla. El mensaje del usuario es una **card** con el tinte
+  suave del acento (`background: var(--mine-soft)`, esquinas redondeadas) además
+  del borde izquierdo, así se distingue de los mensajes del agente.
+- **Comandos `/` y `!`**: al ejecutar un comando el input se **limpia de una**
+  (algunos tardan: `compactar`, `resumir`), asi no queda el texto escrito mientras
+  corren. `/compact` deja una **tarjeta** (`contexto compactado`) con el resumen en
+  **markdown con secciones fijas** (`## Estado`, `## Decisiones`, `## Archivos y
+  cambios`, `## Hallazgos`, `## Pendientes`). La instruccion vive en
+  `COMPACT_INSTRUCTION` (`core/src/agent/compact.js`) y la comparte la
+  auto-compactacion.
+- **Entrada del chat**: si el agente esta trabajando, lo que se envia queda en
+  una **cola** visible (`#chat-queue`) y se procesa solo al terminar el turno
+  (`drainQueue`). Para cortarlo y mandar el mensaje **ya**, el boton de
+  **interrumpir** (`#interrupt-btn`, ⚡; atajo Ctrl/Cmd+Enter) cancela el turno en
+  curso y arranca el mensaje nuevo: el cliente espera a que el turno viejo se
+  desenrolle (`whenIdle`) y manda `interrupt: true` en `POST /api/chat`, y el
+  server (`ctx.runs.waitForIdle`) cancela el run y espera a que termine antes de
+  aceptar el nuevo (sin esto chocaria con el 409). `! comando` ejecuta un shell
+  directo (`POST /api/shell`) sin pasar por el modelo: abre la **consola** en un
+  panel a la izquierda (historial, cwd, `copiar` y **agregar al chat**), asi el
+  chat no se llena de salidas. “agregar al chat” guarda la salida como nota con
+  `POST /api/sessions/:id/note` (mensaje `user`, sin correr el modelo);
+  `/port <puerto>` dice si un puerto está activo y `/portkill <puerto>` mata el
+  proceso que escucha en él. `/static-server` abre un formulario (runtime,
+  carpeta del proyecto y puerto) y sirve esa carpeta con Node, Python o PHP;
+  sugiere 8000 y, si está ocupado, 8080, y deja el proceso en **procs**.
+  `/instrucciones` (alias `/init`) le pide al modelo analizar el proyecto y
+  crear/actualizar `AGENTS.md`, corto y con punteros a `docs/` y reglas por path.
+  `/evaluar-agents` mide las instrucciones, muestra las secciones más pesadas y
+  arma un plan de corte (no escribe hasta el OK; `aplicar` lo ejecuta).
+  `/server-reload` reinicia el servidor (la consola espera y se recarga sola) y
+  `/bridgereload` abre o reinicia el puente remoto de tailscale.
+- **Administración de archivos** (panel *estructura*): toolbar para **crear
+  archivo/carpeta y subir**, menú `⋮` por carpeta (crear/subir adentro,
+  renombrar, eliminar) y en el visor **editar/guardar, descargar, renombrar y
+  eliminar**. Eliminar exige **escribir la palabra «eliminar»** para habilitar el
+  botón (`showConfirm` con `confirmPhrase`; los nombres van con `showPrompt`).
+  Cada archivo del árbol muestra un **icono por tipo** (`public/fileIcons.js`,
+  puro y testeado): código, doc, config, datos/sqlite, imagen, comprimido, lock,
+  media y pdf, con el color del tema. Los tres del día a día tienen glifo y color
+  propios: **html** (`<>`, `--danger`), **js/jsx/ts/tsx** (llaves,
+  `--warn`) y **css/scss/sass/less** (`#`, `--ok`, verde); el resto del código
+  usa `--info` (azul), la configuración queda neutra (`--muted`) y las carpetas
+  conservan el icono de carpeta.
+  Las imágenes (incluido el svg, que además queda **editable** con su código a un
+  click) se ven inline y contenidas (`GET /api/files/raw`); el resto solo se baja
+  (`download=1`). Eliminar carpetas es recursivo, y el server protege
+  `.git`/`.tamnora` y la raíz. El modal **maximizado** se ancla con `inset: 0` y
+  la tarjeta mide `100%`, **no** `100vw`/`100dvh`: la consola aplica `zoom` al
+  `<html>` según la escala de la apariencia, y los `vw`/`vh` se renderizaban
+  multiplicados por ese zoom (el modal quedaba más ancho que la ventana y los
+  botones de la derecha se salían). Lo cubre `test/fileModal.test.js` con zoom
+  100 % y 125 %.
+- **Markdown y scroll**: `public/markdown.js` renderiza **tablas** (`|`, con
+  alineación y escape de celdas) e **imágenes inline** (`![alt](url)`: solo
+  http(s), `data:image/...` y rutas propias `/api/screenshots/:name`,
+  `capturas/<nombre>` (alias de la casa) y rutas relativas del workspace, que se
+  sirven por `/api/files/raw` con el `cwd` de la sesión; todo lo demás queda como
+  texto) además del resto del Markdown. Un **span de código que sea un archivo de
+  imagen** (`captura-desktop.png`) se muestra como miniatura automática, con
+  fallback a `<code>` si el archivo no existe (`enhanceImages`/`setMarkdown`, con
+  `mdImageOpts(cwd)` en los callers);
+  los paneles de chat muestran **saltos de scroll** flotantes (`#scroll-nav`,
+  `scheduleScrollNav` con `requestAnimationFrame`) cuando hay contenido para
+  desplazar.
+- **URLs clickeables**: el renderer convierte las URLs sueltas (`http://`,
+  `https://`, `www.`) en enlaces, **también dentro de un span de código**
+  (`\`http://127.0.0.1:8000/x\``), con `target="_blank"` +
+  `rel="noopener noreferrer"`: el click normal abre una pestaña nueva y el
+  Ctrl/Cmd+click la abre en segundo plano (nativo del navegador). Solo
+  `http(s)`: `javascript:`, `data:` y compañía nunca se vuelven enlace. Los
+  mensajes del **usuario** (que van como texto plano) también se linkifican
+  (`linkifyElement`, que arma nodos y nunca HTML).
+- **Artefactos en el chat** (`public/artifacts.js`): un bloque de código `svg` o
+  `html` se **renderiza en el mensaje**, sin archivo ni servidor: el SVG se
+  muestra como `<img>` con una data URL (dentro de un `<img>` el SVG es inerte y
+  su `<style>` no toca la consola) y el HTML va en un `<iframe sandbox>`
+  (origen opaco, sin formularios ni navegación superior). El código original
+  queda a mano en un `<details>` ("ver código") y hay un botón **abrir** que lo
+  muestra en una pestaña nueva **dentro de un envoltorio con `<iframe sandbox>`**
+  (`externalDocument`): abrir el HTML saneado como documento `blob:` heredaría el
+  origen de la consola y una evasión del saneado por regex ya no estaría
+  contenida. El saneado (`sanitizeSvg`) le saca scripts, `on*`,
+  `foreignObject` y enlaces `javascript:`. Se dibuja cuando el mensaje ya está
+  completo (`enhanceArtifacts` en el evento `done` y en el replay de la sesión),
+  nunca durante el streaming, para no recargar el preview en cada fragmento.
+  **Visor en modal** (`#viewer-modal`): todo bloque de código suma un botón
+  **ampliar** en su barra (y cada artefacto un **ver**) que lo abre en grande con
+  pestañas **código** (gutter + resaltado) y **vista previa** (el mismo iframe
+  sandbox / `<img>` del mensaje, con ancho por dispositivo), más `copiar`,
+  `descargar`, `abrir` en pestaña y **maximizar** a pantalla completa. El visor
+  no inventa un camino nuevo: sanea igual que el artefacto y suelta el iframe al
+  cerrar para que un audio o una animación no sigan corriendo escondidos.
+- **Las imágenes de las tools se ven**: la imagen de `screenshot` /
+  `generate_image` se inserta **fuera** de la tarjeta (que es un `<details>`
+  colapsado: una imagen escondida ahí es una imagen que el usuario no ve).
+- **Gráficos de datos**: la tool `show_chart` se dibuja como **SVG propio**
+  (`public/chart.js`, puro y testeado: barras, líneas y torta con paleta fija y
+  todo el texto escapado) en una tarjeta `.chart-card`; se reconstruye al
+  recargar desde el `tool_call` persistido. La CSP permite imágenes remotas
+  (`img-src` incluye `http:`/`https:`) para las imágenes del markdown.
+- **Composer compacto en móvil** (`syncComposerCompact` en `public/chat.js`): en
+  reposo (`is-compact`, `max-width: 820px`) quedan solo input, botón de **3 puntos**
+  y enviar; se despliega al **escribir**, al adjuntar, con el turno en curso o con el
+  botón de 3 puntos. El **foco no despliega**: el composer está anclado abajo, así
+  que desplegarse empuja la fila del input ~119 px durante el mismo toque que le dio
+  el foco, y el `click` cae en `#statusbar` o en `#model-pill` (los dos abren el
+  modal) — se sentía como "tocar el input abre el modal". Lo cubre
+  `test/composerTools.test.js`.
+- **Módulos de la consola** (`public/`): `app.js` es solo el **entry** (imports +
+  top-level wiring + `boot()`); la lógica vive en `core.js` (DOM/HTTP/`state`),
+  `chrome.js`, `chat.js`, `cards.js` (tarjetas de tools/permisos/preguntas/plan),
+  `chatFormat.js` (formato puro, testeado), `artifacts.js` (svg/html renderizados
+  en el mensaje), `objective.js` (chip, formulario y tarjeta del objetivo),
+  `agentsReport.js` (informe y prompt de `/evaluar-agents`, puro y testeado),
+  `sessions.js`, `commands.js`,
+  `voice.js`, `settings.js`, `settingsNav.js` (mapa de secciones de ajustes, puro),
+  `explorer.js`, `staticServer.js` (formulario de `/static-server`) y `system.js`;
+  `boot.js` (y `landing/boot.js`) aplican tema/fuentes
+  antes del primer paint. `core.js` no importa de
+  los demás (a través de él `$`, `api`, `setCsrfToken`); los ciclos restantes se
+  cruzan solo dentro de funciones, nunca en tiempo de evaluación.
+  `test/consoleModules.test.js` valida el grafo (cada import resuelve, y ningún
+  ciclo se usa al cargar), `test/consoleSmoke.test.js` abre la consola en el
+  navegador headless y exige cero errores de consola, y `test/consoleTabs.test.js`
+  la recorre en **4 anchos** (1280/820/390/360): cada vista y panel se muestra,
+  sin scroll horizontal, con la navegación de ajustes funcionando (buscador,
+  Enter, Escape, volver, palette) y ningún control táctil bajo de 28 px.
+- **Temas y CSS** (`public/styles.css`): **dos temas** (`light`/`dark`) que se
+  pintan con uno de los **cuatro presets**: Papel y GitHub para claro, Oliva y
+  Mocha para oscuro. Cada preset declara las mismas variables; la sintaxis usa
+  `--tok-*` (ocho tokens) y el estado de grabación/manos libres `--live`.
+  En Ajustes → **Apariencia** cada tema guarda su preset y hasta **tres colores
+  editables** (`bg`/`text`/`accent`, `#rgb`/`#rrggbb`). Sin colores propios se
+  usa el preset exacto; con alguno, `deriveCustomVars` (puro y testeado)
+  reconstruye la paleta: las superficies (`--panel`/`--rail`/`--theirs`/`--solid`)
+  conservan su alpha y el salto de luminosidad; texto y acento se usan tal como
+  se eligen (con `ensureContrasts` corrigiendo solo la luminosidad si no llegan a
+  los pisos WCAG); los secundarios y tintes se derivan del fondo; la sintaxis rota
+  con el acento y los estados (`danger`/`ok`/`warn`/`info`/`live`) mantienen su
+  tono, ajustados solo si el fondo nuevo les quita contraste. Así el fondo y los
+  colores elegidos no desentonan con el resto.
+  `boot.js` aplica las variables ya derivadas (`vars`) antes del primer paint.
+  Las cachés viejas se migran solas (`theme: 'mocha'` → tema oscuro con preset
+  Mocha; `bgLight`/`bgDark` → color del tema). El login (`landing/`) sigue
+  rotando los cuatro presets con `nextPreset`.
+  `test/themes.test.js` + `test/themeCss.js` verifican completitud de variables y
+  que cada preset coincida con el CSS (`metaColor` y los tres colores editables),
+  además de los **pisos de contraste WCAG** (texto principal 7:1, texto de UI y
+  estados 4.5:1, sintaxis y `--live` 3:1) sobre el CSS real; los valores se
+  ajustan conservando tono/saturación (HSL). El HTML de la consola no debe traer
+  scripts/handlers inline (la CSP los
+  bloquearía). Los estilos nuevos van con los bloques táctil
+  (`min-height/min-width` 40 px, inputs a 16 px para que iOS no haga zoom) y
+  `prefers-reduced-motion` (apaga pulsos y transiciones; los loaders de progreso
+  quedan).
+- **UX de la consola**: las acciones destructivas (deshacer, borrar mensajes,
+  eliminar entidades, actualizar) usan el modal de confirmación accesible
+  `showConfirm` (`core.js`, `<dialog>` con Escape y foco inicial), no
+  `window.confirm`. Un `401` (cookie vencida) redirige al login (`/landing`) en
+  vez de llenar la UI de toasts; los inputs tienen `aria-label`, el foco de
+  teclado es visible (`:focus-visible`), `body` reserva el safe-area del notch
+  (`env(safe-area-inset-bottom)`), las regiones que cambian solas son
+  `aria-live`/`role="status"` y el scroll animado pasa por `scrollBehavior()`
+  (`core.js`), que respeta `prefers-reduced-motion`
+  (`test/accessibility.test.js`). Los listados vacíos dicen qué hacer
+  (`emptyState` en `core.js`), no solo "sin datos".
+- **Actividad de tools colapsable**: las tarjetas de tools de lectura
+  (`read/list/glob/grep/fetch_url/git_*`) salen **colapsadas** (y `task`); al hacer
+  click se despliega args + resultado. El SSE manda un `preview` (no el volcado
+  completo): el resto se pide a `tool-result?callId=`. `renderStored` correlaciona
+  los `role:'tool'` con sus `tool_calls` por `tool_call_id` para que el detalle
+  sobreviva a un reload.

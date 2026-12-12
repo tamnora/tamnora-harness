@@ -224,3 +224,94 @@ usa el mismo `session_events`).
 - `server/test/objective.test.js`: proveedor mock que falla dos verificaciones y
   cumple la tercera; corte por `maxAttempts`; corte por hash repetido; degradación
   sin UI a `needs_human`.
+
+---
+
+## Contrato operativo (lo que quedo de AGENTS.md)
+
+### Agente por objetivo
+
+El agente es autonomo **dentro de un turno**, pero ninguno de sus frenos mide si el
+trabajo **sirvio**. Un **objetivo** agrega un loop externo del harness que lo mide:
+corre el turno, **verifica** contra criterios ejecutables y, si alguno falla, le pasa
+el informe al intento siguiente. El modelo nunca decide si cumplio; lo decide la
+verificacion.
+
+```jsonc
+// cuerpo de POST /api/chat (o meta.objective de la sesion)
+"objective": {
+  "goal": "migrar la base sin romper /api/health",
+  "maxAttempts": 2,          // techo de intentos (default 2, tope 10)
+  "maxTokens": 0,            // presupuesto del objetivo entero (0 = sin tope)
+  "maxDurationMs": 0,        // idem, en tiempo de pared
+  "criteria": [
+    { "label": "los tests pasan", "run": "pnpm test", "expect": { "exitCode": 0 } },
+    { "label": "health 200", "url": "http://127.0.0.1:4517/api/health", "expect": { "status": 200 } }
+  ]
+}
+```
+
+- Un criterio es `run` (comando) **o** `url` (GET, `expect.status` 200 por defecto);
+  `expect` acepta `exitCode`, `status` y `stdout` (contiene), y todos deben cumplirse.
+  Si un criterio declara `run` y `url` a la vez se **descarta**: es ambiguo.
+- **Solo en modo `autonomo`**: pedir `objective` explícito en otro modo es un `400`
+  (contradicción: no se verificaría nada) y el objetivo guardado en la sesión se
+  **ignora** fuera de ese modo, para que volver a Build no arrastre una verificación
+  invisible. Un `objective` que no normaliza también es `400`: antes se guardaba como
+  `null` y un typo borraba el objetivo bueno.
+- En la consola: el chip del composer (al lado del de carpeta) muestra el objetivo y
+  abre el formulario (`public/objective.js`, `<dialog>` con filas `comando`/`URL`).
+  Se muestra en Autónomo y también fuera de él si hay uno guardado, con `objective:
+  null` para borrarlo. La verificación se dibuja como tarjeta con ✓/✗ por criterio
+  (eventos `verify`; el `done` la rearma con `objective.results`, y al recargar la
+  reconstruye `renderStored` desde el mensaje `name: 'objective'`).
+- `runObjective` (`core/src/agent/runObjective.js`) no toca `runAgent`: lo llama en
+  serie. Los criterios son `runCriterion` (`core/src/tools/criteria.js`) y la
+  normalizacion, evaluacion e informe son puras (`core/src/agent/objective.js`).
+- **Permisos**: los comandos de los criterios pasan por `evaluatePermission('bash')`
+  igual que la tool; `allow` corre, `deny` no se ejecuta (y no se reintenta: el
+  resultado viaja con `retryable: false`) y `ask` consulta una sola vez por comando.
+- **Reintentos separados**: `withRetry` para el transporte, `[2 s, 5 s]` para un
+  criterio que falla (un dev server tarda en levantar) y `[0, 5 s]` entre intentos.
+- `stopReason` nuevos: `objective_met` (cumplido, `continuable: false`), `gave_up`
+  (se agotaron los intentos) y el `aborted` de siempre. La respuesta final es el
+  **informe de verificacion** (que se midio y que no), no la prosa del modelo.
+- **Tres frenos del loop** (`runObjective`), y el `done` lleva `reason` para saber
+  cual actuo (`attempts` | `no_progress` | `budget`):
+  - `maxAttempts` (default 2, tope 10).
+  - **No-progreso por huella** (`progressFingerprint` en `objective.js`): hash de
+    (criterios que fallan + su detalle + archivos tocados en el intento). Tres
+    intentos seguidos con la misma huella cortan con `reason: 'no_progress'`; no se
+    corta a la segunda porque un intento puede fallar igual mientras arregla otra
+    cosa. La huella **no** incluye la salida cruda del comando (un timestamp la
+    haria cambiar siempre y taparia el no-progreso).
+  - Presupuesto del objetivo (`maxTokens`/`maxDurationMs` de la declaracion, o los
+    que reciba `runObjective`): se acumula entre intentos y se chequea **antes** de
+    arrancar el siguiente. No reemplaza el presupuesto por turno de `runAgent`.
+- **La verificacion queda guardada como mensaje** (`role: 'assistant'`,
+  `name: 'objective'`, contenido JSON con `goal`/`attempts`/`met`/`results`): es lo
+  que la consola dibuja como tarjeta **al recargar**, donde no hay eventos SSE.
+  `NON_CONTEXT_NAMES` (`core/src/agent/compact.js`) lo excluye del contexto del
+  modelo, igual que la marca de compactación.
+- Cada intento arranca con historial propio (no acumula el transcript anterior: el
+  conocimiento que viaja es el informe) y lo suyo se persiste igual en la sesion.
+- CLI: `tamnora run "..." --goal "<texto>" --criteria "pnpm test" --url "http://…"`
+  (repetibles; sale 0 solo si el objetivo se cumplio), con `--attempts <n>`,
+  `--max-tokens <n>` y `--max-minutes <n>` para el presupuesto del objetivo.
+- **Corre en todos los canales**: el objetivo del turno sale de `meta.objective` de
+  la sesion y **solo en modo Autonomo** (`objectiveForSession` en
+  `server/src/lib/objectiveTurn.js`, que comparten chat, Telegram y scheduler). En
+  Telegram los intentos se repiten dentro del mismo mensaje editado y los criterios
+  se autorizan con los botones de siempre; en el scheduler se autorizan solos
+  (corre con `yes: true`). En el REPL se carga con `/objetivo <texto>` y
+  `/criterio <comando|url>` (una URL se verifica con GET).
+- **Escalado**: cuando se rinde (`gave_up`), el `done` lleva `needsHuman: true` y la
+  consola ofrece la decisión con botones (`Seguir con otro enfoque` / `Revisá el
+  objetivo` / `Dejalo por ahora`). **No pausa el run**: un formulario bloqueante
+  (`ask_user`) quedaria esperando 15 min si el cliente se desconecto, asi que la
+  decision es un evento, no una espera. El cierre lo dice: el chip muestra
+  `✗ objetivo sin cumplir · <motivo>` (nunca `✓ terminado`) y `fraseFin` narra el
+  resultado en voz (`objective_met` / `gave_up`).
+- **Checkpoints por intento**: el checkpointer recibe `attempt` y lo guarda dentro
+  de cada entrada del manifiesto; la clave sigue siendo el id del mensaje, para que
+  `rewind` siga restaurando el turno entero y truncando el historial.

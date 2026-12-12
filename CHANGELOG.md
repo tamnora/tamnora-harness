@@ -79,6 +79,25 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
   se ancla con `inset: 0` (el viewport ya escalado) y la tarjeta mide `100%`.
   Lo cubre `test/fileModal.test.js` con zoom 100 % y 125 %.
 
+### Documentacion
+
+- **`AGENTS.md` partido en un indice corto + `docs/`**: el archivo bajo de
+  **103 KB (1.456 líneas, ~26k tokens) a 11,7 KB (201 líneas, ~3k tokens)** — un
+  **88,6 % menos** de contexto en cada turno (de 2,4 % a ~0,3 % de la ventana). El
+  contenido **no se recorto**: se movió entero a trece documentos por tema en
+  `docs/` (`servidor`, `server-endpoints`, `consola-cliente`, `herramientas`,
+  `mcp`, `voz`, `canales`, `procs-y-preview`, `subagentes`, `proveedores`,
+  `extensiones`, `cli`, `operacion`), que **no se inyectan en el prompt** y se leen
+  cuando la tarea toca ese tema. `docs/agente-por-objetivo.md` se amplió con el
+  contrato operativo (JSON del objetivo, `stopReason`, los tres frenos del loop).
+  En `AGENTS.md` quedan los comandos, la estructura, el mapa de la documentacion,
+  los modos de agente, los permisos y el piso de seguridad de `bash`, la memoria,
+  las convenciones, el entorno y git.
+- **`test/docsSync.test.js` vigila `AGENTS.md` y `docs/`**: antes solo miraba
+  `AGENTS.md`, asi que mover la tabla de endpoints habria dejado las rutas
+  `GET /api/*` sin control. Ahora recorre tambien `docs/**/*.md` y falla ante
+  cualquier deriva en cualquiera de los dos.
+
 ## [0.29.8] - 2026-12-08
 
 ### Cambios

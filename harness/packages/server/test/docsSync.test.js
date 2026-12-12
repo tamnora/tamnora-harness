@@ -1,10 +1,10 @@
-// La tabla de endpoints de `AGENTS.md` contra las rutas que registra el server.
+// La tabla de endpoints contra las rutas que registra el server.
 //
-// La doc vive en un archivo solo (AGENTS.md) y se lee como un texto mas: si se
-// agrega una ruta y no se documenta (o la doc menciona una ruta que ya no
-// existe), esto lo detecta sin tener que acordarse de mirar. Compara rutas, no
-// metodos: la tabla usa abreviaturas (`GET/PUT /api/settings`) y no hace falta
-// que enumere cada combinacion.
+// La doc vive en `AGENTS.md` (lo que aplica a todos los turnos) y en `docs/`
+// (el detalle por tema). Esto lee los dos: si se agrega una ruta y no se
+// documenta (o la doc menciona una ruta que ya no existe), lo detecta sin tener
+// que acordarse de mirar. Compara rutas, no metodos: la tabla usa abreviaturas
+// (`GET/PUT /api/settings`) y no hace falta que enumere cada combinacion.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
@@ -25,6 +25,18 @@ function findAgentsMd() {
 }
 
 const AGENTS_MD = findAgentsMd();
+const DOCS_DIR = path.join(path.dirname(AGENTS_MD), 'docs');
+
+/** Archivos de doc: AGENTS.md mas todos los .md de docs/. */
+function docFiles() {
+  if (!existsSync(DOCS_DIR)) return [AGENTS_MD];
+  const walk = (dir) =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+      const full = path.join(dir, e.name);
+      return e.isDirectory() ? walk(full) : full.endsWith('.md') ? [full] : [];
+    });
+  return [AGENTS_MD, ...walk(DOCS_DIR)];
+}
 
 /** Rutas `/api/...` que registra el server (`route('METHOD', '/api/...')`). */
 function codeRoutes() {
@@ -37,14 +49,16 @@ function codeRoutes() {
   return routes;
 }
 
-/** Paths `/api/...` que menciona AGENTS.md (tabla y prosa). */
+/** Paths `/api/...` que menciona la doc (AGENTS.md y docs/, tabla y prosa). */
 function docPaths() {
-  const text = readFileSync(AGENTS_MD, 'utf8');
   const paths = new Set();
-  for (const m of text.matchAll(/\/api\/[A-Za-z0-9_\-/:.]+/g)) {
-    const p = m[0].replace(/[.,;:]+$/, '');
-    if (/^\/api\/?$/.test(p)) continue; // menciones comodin ("/api/..."), no rutas
-    paths.add(p);
+  for (const file of docFiles()) {
+    const text = readFileSync(file, 'utf8');
+    for (const m of text.matchAll(/\/api\/[A-Za-z0-9_\-/:.]+/g)) {
+      const p = m[0].replace(/[.,;:]+$/, '');
+      if (/^\/api\/?$/.test(p)) continue; // menciones comodin ("/api/..."), no rutas
+      paths.add(p);
+    }
   }
   return paths;
 }
@@ -59,15 +73,15 @@ const docByNorm = new Map([...doc].map((p) => [norm(p), p]));
 
 test('hay rutas registradas para comparar (el parser no se rompio)', () => {
   assert.ok(code.size > 60, `solo se leyeron ${code.size} rutas del server`);
-  assert.ok(doc.size > 60, `solo se leyeron ${doc.size} paths de AGENTS.md`);
+  assert.ok(doc.size > 60, `solo se leyeron ${doc.size} paths de la doc`);
 });
 
-test('toda ruta del server esta documentada en AGENTS.md', () => {
+test('toda ruta del server esta documentada (AGENTS.md o docs/)', () => {
   const faltan = [...codeByNorm].filter(([n]) => !docByNorm.has(n)).map(([, p]) => p);
-  assert.deepEqual(faltan, [], `rutas sin documentar en AGENTS.md: ${faltan.join(', ')}`);
+  assert.deepEqual(faltan, [], `rutas sin documentar en la doc: ${faltan.join(', ')}`);
 });
 
-test('todo /api/... que menciona AGENTS.md existe en el server', () => {
+test('todo /api/... que menciona la doc existe en el server', () => {
   const sobran = [...docByNorm].filter(([n]) => !codeByNorm.has(n)).map(([, p]) => p);
-  assert.deepEqual(sobran, [], `paths de AGENTS.md que ya no existen: ${sobran.join(', ')}`);
+  assert.deepEqual(sobran, [], `paths de la doc que ya no existen: ${sobran.join(', ')}`);
 });
