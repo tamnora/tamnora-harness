@@ -3,7 +3,10 @@
 
 const GROUPS = [
   { kind: 'image', icon: 'file-image', extensions: 'png jpg jpeg gif webp avif svg ico bmp tif tiff heic' },
-  { kind: 'code', icon: 'file-code', extensions: 'js mjs cjs jsx ts tsx mts cts html htm css scss sass less vue svelte astro py rb go rs java kt kts c h cpp hpp cc cxx cs php swift sh bash zsh fish ps1 bat cmd lua pl r dart scala clj ex exs erl hs ml fs sol' },
+  { kind: 'html', icon: 'file-code', extensions: 'html htm' },
+  { kind: 'js', icon: 'file-braces', extensions: 'js mjs cjs jsx ts tsx mts cts' },
+  { kind: 'css', icon: 'file-hash', extensions: 'css scss sass less' },
+  { kind: 'code', icon: 'file-code', extensions: 'vue svelte astro py rb go rs java kt kts c h cpp hpp cc cxx cs php swift sh bash zsh fish ps1 bat cmd lua pl r dart scala clj ex exs erl hs ml fs sol' },
   { kind: 'config', icon: 'file-code', extensions: 'json jsonc json5 yaml yml toml ini env conf config cfg properties xml plist csv tsv' },
   { kind: 'data', icon: 'file-db', extensions: 'db sqlite sqlite3 sql db3 db-shm db-wal mdb accdb parquet' },
   { kind: 'archive', icon: 'file-archive', extensions: 'zip tar gz tgz bz2 xz 7z rar jar war' },
@@ -48,7 +51,7 @@ for (const group of GROUPS) {
 }
 
 /** Nombres de glifos que usa este módulo (los paths están en core.js). */
-export const FILE_ICON_NAMES = ['file', 'file-text', 'file-code', 'file-image', 'file-db', 'file-lock', 'file-archive', 'file-media'];
+export const FILE_ICON_NAMES = ['file', 'file-text', 'file-code', 'file-braces', 'file-hash', 'file-image', 'file-db', 'file-lock', 'file-archive', 'file-media'];
 
 /**
  * Clasifica un nombre de archivo. Devuelve `{ icon, kind }`: `icon` es el glifo

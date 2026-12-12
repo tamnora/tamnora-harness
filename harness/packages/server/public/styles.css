@@ -1981,8 +1981,11 @@ pre.code code { background: none; border: 0; padding: 0; font-size: 0.92em; }
 .tree-row.dir .fi { color: var(--accent); }
 /* Tipo de archivo: el glifo dice qué es y el color lo agrupa (código, doc,
    imagen, datos, comprimido, lock, media, pdf). */
-.tree-row .fi.kind-code { color: var(--info); }
-.tree-row .fi.kind-config,
+.tree-row .fi.kind-html { color: var(--danger); }
+.tree-row .fi.kind-js { color: var(--warn); }
+.tree-row .fi.kind-css { color: var(--info); }
+.tree-row .fi.kind-code { color: var(--ok); }
+.tree-row .fi.kind-config { color: var(--muted); }
 .tree-row .fi.kind-data { color: var(--warn); }
 .tree-row .fi.kind-doc,
 .tree-row .fi.kind-media { color: var(--accent); }

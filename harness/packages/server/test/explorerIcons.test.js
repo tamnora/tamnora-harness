@@ -12,6 +12,9 @@ const HAY_NAVEGADOR = Boolean(findBrowserPath());
 const MUESTRAS = [
   ['README.md', '# hola'],
   ['app.js', 'console.log(1);'],
+  ['styles.css', 'body {}'],
+  ['main.ts', 'export {};'],
+  ['index.html', '<html></html>'],
   ['foto.png', 'png'],
   ['package.json', '{}'],
   ['pnpm-lock.yaml', 'lockfileVersion: 9'],
@@ -65,7 +68,10 @@ test(
       const porNombre = new Map(r.rows.map((row) => [row.name, row]));
       const esperado = {
         'README.md': 'kind-doc',
-        'app.js': 'kind-code',
+        'app.js': 'kind-js',
+        'styles.css': 'kind-css',
+        'main.ts': 'kind-js',
+        'index.html': 'kind-html',
         'foto.png': 'kind-image',
         'package.json': 'kind-config',
         'pnpm-lock.yaml': 'kind-lock',

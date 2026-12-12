@@ -469,8 +469,11 @@ pnpm tamnora db                 # base de la casa: tamano, ocupacion y sesiones 
   botón (`showConfirm` con `confirmPhrase`; los nombres van con `showPrompt`).
   Cada archivo del árbol muestra un **icono por tipo** (`public/fileIcons.js`,
   puro y testeado): código, doc, config, datos/sqlite, imagen, comprimido, lock,
-  media y pdf, con el color del tema (`--info`, `--warn`, `--ok`, `--accent`,
-  `--danger`); las carpetas conservan el icono de carpeta.
+  media y pdf, con el color del tema. Los tres del día a día tienen glifo y color
+  propios: **html** (`<>`, `--danger`), **js/jsx/ts/tsx** (llaves,
+  `--warn`) y **css/scss/sass/less** (`#`, `--info`); el resto del código usa
+  `--ok`, la configuración queda neutra (`--muted`) y las carpetas conservan el
+  icono de carpeta.
   Las imágenes (incluido el svg, que además queda **editable** con su código a un
   click) se ven inline y contenidas (`GET /api/files/raw`); el resto solo se baja
   (`download=1`). Eliminar carpetas es recursivo, y el server protege
