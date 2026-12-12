@@ -112,12 +112,19 @@ test('runs a scheduled task on demand (shell and agent)', async () => {
     await create({ id: 'job', type: 'agent', spec: 'every 1 h', prompt: 'hacé algo útil', model: 'm' });
     res = await fetch(`${base}/api/schedules/job/run`, { method: 'POST' });
     data = await res.json();
-    assert.equal(res.status, 200, JSON.stringify(data));
+    // El agente corre en segundo plano: el server acepta y el resultado queda
+    // guardado en la corrida, no en la respuesta.
+    assert.equal(res.status, 202, JSON.stringify(data));
     assert.equal(data.ok, true, JSON.stringify(data));
-    assert.ok(data.result.sessionId);
+    assert.ok(data.runId);
+    assert.equal(await waitFor(() => Boolean(instance.ctx.store.getScheduleRun(data.runId))), true);
 
+    // La sesion efimera de la corrida no ocupa lugar en el sidebar.
     const sessions = await (await fetch(`${base}/api/sessions`)).json();
-    assert.ok(sessions.sessions.some((s) => s.title === 'Tarea: job'));
+    assert.equal(sessions.sessions.some((s) => s.title === 'Tarea: job'), false);
+    const runs = await (await fetch(`${base}/api/schedules/job/runs`)).json();
+    assert.equal(runs.runs.length, 1);
+    assert.equal(runs.runs[0].status, 'ok');
   } finally {
     await instance.close();
   }

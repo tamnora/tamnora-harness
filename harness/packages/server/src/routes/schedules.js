@@ -1,10 +1,12 @@
-// Tareas programadas: CRUD + "correr ahora". El tick vive en lib/scheduler.js.
+// Tareas programadas: CRUD + corridas + "correr ahora". El tick vive en
+// lib/scheduler.js; el resultado de cada corrida en `schedule_runs`.
 
 import { randomUUID } from 'node:crypto';
 import { parseScheduleSpec, nextRunFor } from '../lib/core.js';
 import { readJson, sendJson, sendError } from '../lib/http.js';
 
 const ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,39}$/i;
+const RUNS_PAGE = 30;
 
 function sanitizeId(value) {
   return String(value ?? '')
@@ -39,9 +41,44 @@ function validate(type, payload) {
   return null;
 }
 
+/**
+ * La tarea con lo que necesita la lista: cuantas corridas tiene y la ultima.
+ * `stats` viene de una sola consulta agregada (con muchas tareas, preguntar por
+ * cada una eran dos queries por fila).
+ */
+function withRunInfo(ctx, schedule, stats = null) {
+  const info = stats ?? ctx.store.scheduleRunStats();
+  const own = info.get(schedule.id) ?? null;
+  return {
+    ...schedule,
+    runCount: own?.count ?? 0,
+    lastRunId: own?.lastId ?? null,
+    lastRunAt: own?.lastAt ?? schedule.lastRun ?? null,
+  };
+}
+
+/** Resumen de una corrida para el listado: sin el informe, que puede ser largo. */
+function runSummary(run) {
+  return {
+    id: run.id,
+    scheduleId: run.scheduleId,
+    startedAt: run.startedAt,
+    finishedAt: run.finishedAt,
+    status: run.status,
+    error: run.error,
+    tokens: run.tokens,
+    rounds: run.rounds,
+    durationMs: run.durationMs,
+    trigger: run.trigger,
+    sessionId: run.sessionId,
+    chars: String(run.report ?? '').length,
+  };
+}
+
 export function registerSchedules(route, ctx) {
   route('GET', '/api/schedules', ({ res }) => {
-    sendJson(res, 200, { schedules: ctx.store.listSchedules() });
+    const stats = ctx.store.scheduleRunStats();
+    sendJson(res, 200, { schedules: ctx.store.listSchedules().map((s) => withRunInfo(ctx, s, stats)) });
   });
 
   route('POST', '/api/schedules', async ({ req, res }) => {
@@ -67,7 +104,7 @@ export function registerSchedules(route, ctx) {
       payload,
       nextRun: nextRunFor(spec),
     });
-    sendJson(res, 201, { schedule });
+    sendJson(res, 201, { schedule: withRunInfo(ctx, schedule) });
   });
 
   route('PUT', '/api/schedules/:id', async ({ req, res, params }) => {
@@ -90,7 +127,7 @@ export function registerSchedules(route, ctx) {
       payload: merged,
       nextRun: nextRunFor(spec),
     });
-    sendJson(res, 200, { schedule });
+    sendJson(res, 200, { schedule: withRunInfo(ctx, schedule) });
   });
 
   route('POST', '/api/schedules/:id/toggle', ({ res, params }) => {
@@ -98,27 +135,59 @@ export function registerSchedules(route, ctx) {
     if (!current) return sendError(res, 404, 'Tarea no encontrada.');
     const enabled = !current.enabled;
     ctx.store.setScheduleEnabled(current.id, enabled);
-    const nextRun = enabled ? nextRunFor(current.spec) : null;
-    ctx.store.markScheduleRun(current.id, { status: current.lastStatus, nextRun });
-    sendJson(res, 200, { id: current.id, enabled, schedule: ctx.store.getSchedule(current.id) });
+    // Solo se reprograma: `markScheduleRun` no va aca porque escribiria
+    // `last_run` y una pausa no es una corrida.
+    ctx.store.setScheduleNextRun(current.id, enabled ? nextRunFor(current.spec) : null);
+    sendJson(res, 200, { id: current.id, enabled, schedule: withRunInfo(ctx, ctx.store.getSchedule(current.id)) });
   });
 
   route('DELETE', '/api/schedules/:id', ({ res, params }) => {
     const current = ctx.store.getSchedule(params.id);
     if (!current) return sendError(res, 404, 'Tarea no encontrada.');
     ctx.store.deleteSchedule(params.id);
-    sendJson(res, 200, { schedules: ctx.store.listSchedules() });
+    const stats = ctx.store.scheduleRunStats();
+    sendJson(res, 200, { schedules: ctx.store.listSchedules().map((s) => withRunInfo(ctx, s, stats)) });
   });
 
-  route('POST', '/api/schedules/:id/run', async ({ res, params }) => {
+  route('GET', '/api/schedules/:id/runs', ({ res, params, query }) => {
+    const current = ctx.store.getSchedule(params.id);
+    if (!current) return sendError(res, 404, 'Tarea no encontrada.');
+    const limit = Number(query.get('limit')) || RUNS_PAGE;
+    const runs = ctx.store.listScheduleRuns(params.id, limit).map(runSummary);
+    sendJson(res, 200, { schedule: withRunInfo(ctx, current), runs });
+  });
+
+  route('GET', '/api/schedules/runs/:runId', ({ res, params }) => {
+    const run = ctx.store.getScheduleRun(params.runId);
+    if (!run) return sendError(res, 404, 'Corrida no encontrada.');
+    sendJson(res, 200, { run: { ...runSummary(run), report: run.report || '' } });
+  });
+
+  /**
+   * Corre la tarea ahora. Responde 202 con el id de la corrida en cuanto arranca:
+   * esperar el turno entero dejaba el boton colgado minutos. El progreso va por
+   * `/api/events` (run_start/run_end) y el resultado queda en las corridas.
+   * Si ya hay una corrida en curso responde 409: el turno en paralelo sobre el
+   * mismo workspace no lo frena nadie mas (cada corrida abre su sesion).
+   */
+  route('POST', '/api/schedules/:id/run', ({ res, params }) => {
     const current = ctx.store.getSchedule(params.id);
     if (!current) return sendError(res, 404, 'Tarea no encontrada.');
     if (!ctx.scheduler) return sendError(res, 503, 'El planificador no está activo.');
-    try {
-      const result = await ctx.scheduler.runNow(params.id);
-      sendJson(res, 200, { ok: true, result, schedule: ctx.store.getSchedule(params.id) });
-    } catch (error) {
-      sendError(res, 500, `La tarea falló: ${error?.message ?? error}`);
+    if (ctx.scheduler.isRunning?.(params.id)) return sendError(res, 409, 'La tarea ya está corriendo.');
+    // El shell es sincronico y corto; el agente puede tardar minutos.
+    if (current.type === 'shell') {
+      return ctx.scheduler
+        .runNow(params.id)
+        .then((result) =>
+          sendJson(res, 200, { ok: true, accepted: false, result, schedule: withRunInfo(ctx, ctx.store.getSchedule(params.id)) })
+        )
+        .catch((error) => sendError(res, 500, `La tarea falló: ${error?.message ?? error}`));
     }
+    const runId = randomUUID();
+    ctx.scheduler
+      .runNow(params.id, { runId })
+      .catch((error) => process.stderr.write(`tamnora: tarea "${params.id}" falló: ${error?.message ?? error}\n`));
+    sendJson(res, 202, { ok: true, accepted: true, runId, schedule: withRunInfo(ctx, current) });
   });
 }

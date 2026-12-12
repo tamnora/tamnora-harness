@@ -124,6 +124,24 @@ CREATE TABLE IF NOT EXISTS schedules (
   created_at INTEGER,
   updated_at INTEGER
 );
+
+CREATE TABLE IF NOT EXISTS schedule_runs (
+  id TEXT PRIMARY KEY,
+  schedule_id TEXT NOT NULL,
+  started_at INTEGER NOT NULL,
+  finished_at INTEGER,
+  status TEXT,
+  session_id TEXT,
+  report TEXT,
+  error TEXT,
+  tokens INTEGER,
+  rounds INTEGER,
+  duration_ms INTEGER,
+  trigger TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_schedule_runs_schedule
+  ON schedule_runs (schedule_id, started_at DESC);
 `;
 
 /** Open (creating if needed) a SQLite database with the harness schema. */
@@ -275,9 +293,16 @@ export class Store {
     return { ...row, meta: parseJson(row.meta) };
   }
 
-  listSessions(limit = 20) {
+  /**
+   * Sesiones del sidebar. Las efimeras de las tareas programadas quedan afuera:
+   * hay una por corrida y su resultado se lee en Tareas, no en el historial de
+   * chats (antes, ademas, quedaban enterradas porque nadie les tocaba
+   * `updated_at`).
+   */
+  listSessions(limit = 20, { excludeScheduler = false } = {}) {
+    const where = excludeScheduler ? `WHERE COALESCE(json_extract(meta, '$.scheduler'), 0) <> 1` : '';
     return this.db
-      .prepare(`SELECT * FROM sessions ORDER BY updated_at DESC LIMIT ?`)
+      .prepare(`SELECT * FROM sessions ${where} ORDER BY updated_at DESC LIMIT ?`)
       .all(limit)
       .map((row) => ({ ...row, meta: parseJson(row.meta) }));
   }
@@ -527,11 +552,16 @@ export class Store {
     for (const message of messages) this.addMessage(sessionId, message);
   }
 
-  getMessages(sessionId) {
+  /**
+   * `withDates` agrega `createdAt` a cada mensaje. Va apagado por defecto porque
+   * los mensajes se mandan tal cual al proveedor y un campo de mas viaja en el
+   * cuerpo: solo lo pide la importacion de historial de tareas.
+   */
+  getMessages(sessionId, { withDates = false } = {}) {
     return this.db
       .prepare(`SELECT * FROM messages WHERE session_id = ? ORDER BY created_at ASC`)
       .all(sessionId)
-      .map(toMessage);
+      .map((row) => (withDates ? { ...toMessage(row), createdAt: row.created_at } : toMessage(row)));
   }
 
   /**
@@ -753,11 +783,132 @@ export class Store {
   }
 
   deleteSchedule(id) {
+    // Las sesiones de las corridas nacen para esa corrida y no se muestran en el
+    // sidebar: si la tarea se va, se van con ella. Las que declaro el usuario no
+    // llevan `ephemeral` y no se tocan.
+    for (const sessionId of this.scheduleRunSessions(id)) this.deleteEphemeralSession(sessionId);
+    this.deleteScheduleRuns(id);
     this.db.prepare(`DELETE FROM schedules WHERE id = ?`).run(id);
+  }
+
+  // --- Corridas de tareas (schedule_runs) ---------------------------------
+
+  /**
+   * Registra una corrida. El `report` es el resultado final (markdown): es la
+   * fuente del informe, no el historial de la sesion, asi la tarea no depende
+   * de que su sesion aparezca en la lista de sesiones.
+   */
+  addScheduleRun(run) {
+    const id = run.id ?? randomUUID();
+    this.db
+      .prepare(
+        `INSERT INTO schedule_runs (id, schedule_id, started_at, finished_at, status, session_id, report, error, tokens, rounds, duration_ms, trigger)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        id,
+        run.scheduleId,
+        run.startedAt ?? now(),
+        run.finishedAt ?? null,
+        run.status ?? null,
+        run.sessionId ?? null,
+        run.report ?? null,
+        run.error ?? null,
+        run.tokens ?? null,
+        run.rounds ?? null,
+        run.durationMs ?? null,
+        run.trigger ?? null
+      );
+    return this.getScheduleRun(id);
+  }
+
+  getScheduleRun(id) {
+    const row = this.db.prepare(`SELECT * FROM schedule_runs WHERE id = ?`).get(id);
+    return row ? toScheduleRun(row) : null;
+  }
+
+  listScheduleRuns(scheduleId, limit = 30) {
+    const size = Math.min(Math.max(Number(limit) || 30, 1), 200);
+    // `started_at` puede empatar (varias corridas en el mismo milisegundo):
+    // `rowid` es el orden real de insercion y deja la lista estable.
+    return this.db
+      .prepare(`SELECT * FROM schedule_runs WHERE schedule_id = ? ORDER BY started_at DESC, rowid DESC LIMIT ?`)
+      .all(scheduleId, size)
+      .map(toScheduleRun);
+  }
+
+  countScheduleRuns(scheduleId) {
+    const row = this.db.prepare(`SELECT count(*) AS n FROM schedule_runs WHERE schedule_id = ?`).get(scheduleId);
+    return Number(row?.n ?? 0);
+  }
+
+  /** Una sola consulta con las corridas y la ultima de cada tarea (evita el N+1). */
+  scheduleRunStats() {
+    const rows = this.db
+      .prepare(
+        `SELECT r.schedule_id, count(*) AS n, max(r.started_at) AS last_at,
+                (SELECT id FROM schedule_runs x WHERE x.schedule_id = r.schedule_id
+                  ORDER BY x.started_at DESC, x.rowid DESC LIMIT 1) AS last_id
+           FROM schedule_runs r
+          GROUP BY r.schedule_id`
+      )
+      .all();
+    const stats = new Map();
+    for (const row of rows) {
+      stats.set(row.schedule_id, { count: Number(row.n), lastAt: row.last_at ?? null, lastId: row.last_id ?? null });
+    }
+    return stats;
+  }
+
+  /** Sesiones que abrieron las corridas de una tarea. */
+  scheduleRunSessions(scheduleId) {
+    return this.db
+      .prepare(`SELECT DISTINCT session_id FROM schedule_runs WHERE schedule_id = ? AND session_id IS NOT NULL`)
+      .all(scheduleId)
+      .map((row) => row.session_id);
+  }
+
+  /** Borra la sesion solo si es de una corrida (`ephemeral`); si no, la deja. */
+  deleteEphemeralSession(sessionId) {
+    const session = this.getSession(sessionId);
+    if (session?.meta?.ephemeral !== true) return false;
+    this.deleteSession(sessionId);
+    return true;
+  }
+
+  /**
+   * Deja solo las `keep` corridas mas nuevas de la tarea y devuelve las que
+   * borro con su sesion, para que el llamador pueda tirar las sesiones efimeras
+   * que quedarian huerfanas.
+   */
+  pruneScheduleRuns(scheduleId, keep = 30) {
+    const size = Math.max(Number(keep) || 30, 1);
+    const doomed = this.db
+      .prepare(
+        `SELECT id, session_id FROM schedule_runs
+          WHERE schedule_id = ?
+            AND id NOT IN (
+              SELECT id FROM schedule_runs WHERE schedule_id = ? ORDER BY started_at DESC, rowid DESC LIMIT ?
+            )`
+      )
+      .all(scheduleId, scheduleId, size);
+    if (!doomed.length) return [];
+    const del = this.db.prepare(`DELETE FROM schedule_runs WHERE id = ?`);
+    for (const row of doomed) del.run(row.id);
+    return doomed.map((row) => ({ id: row.id, sessionId: row.session_id ?? null }));
+  }
+
+  deleteScheduleRuns(scheduleId) {
+    this.db.prepare(`DELETE FROM schedule_runs WHERE schedule_id = ?`).run(scheduleId);
   }
 
   setScheduleEnabled(id, enabled) {
     this.db.prepare(`UPDATE schedules SET enabled = ?, updated_at = ? WHERE id = ?`).run(enabled ? 1 : 0, now(), id);
+  }
+
+  /** Reprograma sin tocar `last_run`: pausar o activar no es una corrida. */
+  setScheduleNextRun(id, nextRun) {
+    this.db.prepare(`UPDATE schedules SET next_run = ?, updated_at = ? WHERE id = ?`).run(nextRun ?? null, now(), id);
   }
 
   markScheduleRun(id, { status, nextRun } = {}) {
@@ -819,6 +970,23 @@ function toAgent(row) {
     summary: row.summary ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+  };
+}
+
+function toScheduleRun(row) {
+  return {
+    id: row.id,
+    scheduleId: row.schedule_id,
+    startedAt: row.started_at,
+    finishedAt: row.finished_at ?? null,
+    status: row.status ?? null,
+    sessionId: row.session_id ?? null,
+    report: row.report ?? '',
+    error: row.error ?? null,
+    tokens: row.tokens ?? null,
+    rounds: row.rounds ?? null,
+    durationMs: row.duration_ms ?? null,
+    trigger: row.trigger ?? null,
   };
 }
 

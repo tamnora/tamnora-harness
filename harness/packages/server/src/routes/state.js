@@ -16,7 +16,7 @@ export function registerState(route, ctx) {
     const permissions = ctx.approvals.list();
     const questions = ctx.questions.list();
     const awaiting = awaitingBySession([...permissions, ...questions]);
-    const sessions = ctx.store.listSessions(50).map((session) => sessionState(session, ctx, awaiting.get(session.id) ?? 0));
+    const sessions = ctx.store.listSessions(50, { excludeScheduler: true }).map((session) => sessionState(session, ctx, awaiting.get(session.id) ?? 0));
     sendJson(res, 200, {
       sessions,
       permissions: permissions.map(({ askId, sessionId, name, args, requestedAt }) => ({

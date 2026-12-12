@@ -11,6 +11,7 @@ import {
   updateStatus,
 } from './chrome.js';
 import { $, api, button, clear, el, emptyState, icon, state } from './core.js';
+import { setMarkdown } from './markdown.js';
 import { filterSettings } from './settingsNav.js';
 
 /* --- providers ----------------------------------------------------------- */
@@ -978,6 +979,52 @@ export function fmtWhen(ms) {
   }
 }
 
+/** Fecha corta para la lista de corridas: `12/12 · 11:59`. */
+export function fmtShort(ms) {
+  if (!ms) return '';
+  try {
+    return new Date(ms).toLocaleString(undefined, {
+      day: '2-digit',
+      month: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return '';
+  }
+}
+
+function fmtDuration(ms) {
+  const value = Number(ms);
+  if (!Number.isFinite(value) || value < 0) return '';
+  if (value < 1000) return `${value} ms`;
+  if (value < 60000) return `${Math.round(value / 100) / 10} s`;
+  return `${Math.round(value / 6000) / 10} min`;
+}
+
+function fmtTokens(tokens) {
+  const value = Number(tokens);
+  if (!Number.isFinite(value) || value <= 0) return '';
+  return value >= 1000 ? `${Math.round(value / 100) / 10}k` : String(value);
+}
+
+/** Tarea elegida en el maestro-detalle (la que se muestra a la derecha). */
+let selectedScheduleId = null;
+let selectedRunId = null;
+let lastSchedules = [];
+
+export function selectedSchedule() {
+  return lastSchedules.find((s) => s.id === selectedScheduleId) ?? null;
+}
+
+function showDetail(visible) {
+  const detail = $('#schedule-detail');
+  const empty = $('#schedule-empty');
+  if (!detail || !empty) return;
+  detail.hidden = !visible;
+  empty.hidden = visible;
+}
+
 export function scheduleTypeFields() {
   const type = $('#sc-type').value;
   const agent = type === 'agent';
@@ -991,29 +1038,130 @@ export async function refreshSchedules() {
   if (!scheduleListEl) return;
   const data = await api('/api/schedules').catch(() => null);
   if (!data) return;
+  lastSchedules = data.schedules;
   clear(scheduleListEl);
   if (!data.schedules.length) {
-    scheduleListEl.appendChild(emptyState('Sin tareas programadas', 'Con «+ tarea» programás un comando o un turno del agente: cada tanto, a diario o con cron.'));
+    selectedScheduleId = null;
+    showDetail(false);
+    scheduleListEl.appendChild(
+      emptyState('Sin tareas programadas', 'Con «+ tarea» programás un comando o un turno del agente: cada tanto, a diario o con cron.')
+    );
     return;
   }
+  if (!data.schedules.some((s) => s.id === selectedScheduleId)) {
+    selectedScheduleId = data.schedules[0].id;
+    selectedRunId = null;
+  }
   for (const s of data.schedules) {
-    const li = el('li', s.enabled ? 'active' : '');
+    const li = el('li', s.id === selectedScheduleId ? 'active' : '');
     li.appendChild(el('span', `pdot${s.enabled ? ' on' : ''}`));
     const main = el('div', 'grow');
     const meta = [s.type, s.spec];
-    if (s.nextRun) meta.push(`próxima ${fmtWhen(s.nextRun)}`);
-    if (s.lastStatus) meta.push(s.lastStatus);
+    if (s.runCount) meta.push(`${s.runCount} corrida${s.runCount === 1 ? '' : 's'}`);
+    if (s.lastStatus && s.lastStatus !== 'ok') meta.push(s.lastStatus);
     main.append(el('div', '', s.name || s.id), el('div', 'pmeta', meta.join(' · ')));
     li.appendChild(main);
-    const actions = el('div', 'pactions');
-    actions.appendChild(button('correr', (event) => { event.stopPropagation(); runSchedule(s.id); }));
-    actions.appendChild(button(s.enabled ? 'pausar' : 'activar', (event) => { event.stopPropagation(); toggleSchedule(s.id); }));
-    actions.appendChild(button('editar', (event) => { event.stopPropagation(); openScheduleForm(s.id); }));
-    actions.appendChild(button('borrar', (event) => { event.stopPropagation(); removeSchedule(s.id); }, 'btn danger'));
-    li.appendChild(actions);
-    li.addEventListener('click', () => openScheduleForm(s.id));
+    li.dataset.schedule = s.id;
+    li.addEventListener('click', () => selectSchedule(s.id));
     scheduleListEl.appendChild(li);
   }
+  await renderScheduleDetail();
+}
+
+export async function selectSchedule(id) {
+  selectedScheduleId = id;
+  selectedRunId = null;
+  for (const li of scheduleListEl?.querySelectorAll('li[data-schedule]') ?? []) {
+    li.classList.toggle('active', li.dataset.schedule === id);
+  }
+  await renderScheduleDetail();
+}
+
+/** Cabecera y corridas de la tarea elegida. */
+export async function renderScheduleDetail() {
+  const schedule = selectedSchedule();
+  if (!schedule) {
+    showDetail(false);
+    return;
+  }
+  showDetail(true);
+  $('#schedule-detail-name').textContent = schedule.name || schedule.id;
+  const meta = [`${schedule.type} · ${schedule.spec}`];
+  if (!schedule.enabled) meta.push('en pausa');
+  else if (schedule.nextRun) meta.push(`próxima ${fmtWhen(schedule.nextRun)}`);
+  if (schedule.lastRunAt) meta.push(`última ${fmtShort(schedule.lastRunAt)}`);
+  if (schedule.lastStatus === 'running') meta.push('corriendo ahora…');
+  $('#schedule-detail-meta').textContent = meta.join(' · ');
+  $('#schedule-detail-toggle').textContent = schedule.enabled ? 'pausar' : 'activar';
+
+  $('#schedule-detail-run').onclick = () => runSchedule(schedule.id);
+  $('#schedule-detail-toggle').onclick = () => toggleSchedule(schedule.id);
+  $('#schedule-detail-edit').onclick = () => openScheduleForm(schedule.id);
+  $('#schedule-detail-remove').onclick = () => removeSchedule(schedule.id);
+
+  await loadScheduleRuns(schedule.id);
+}
+
+/** Lista de corridas y, si hay, el informe de la corrida elegida. */
+export async function loadScheduleRuns(id) {
+  const list = $('#schedule-runs');
+  if (!list) return;
+  const data = await api(`/api/schedules/${encodeURIComponent(id)}/runs`).catch(() => null);
+  clear(list);
+  const runs = data?.runs ?? [];
+  const count = $('#schedule-runs-count');
+  if (count) count.textContent = runs.length ? `(${runs.length})` : '';
+  if (!runs.length) {
+    list.appendChild(el('li', 'muted', 'Todavía no corrió.'));
+    setReport(null);
+    return;
+  }
+  if (!runs.some((r) => r.id === selectedRunId)) selectedRunId = runs[0].id;
+  for (const r of runs) {
+    const li = el('li', r.id === selectedRunId ? 'active' : '');
+    li.appendChild(el('span', `pdot${r.status === 'ok' ? ' on' : r.status === 'error' ? ' off' : ''}`));
+    const main = el('div', 'grow');
+    const meta = [r.status ?? ''];
+    const duration = fmtDuration(r.durationMs);
+    if (duration) meta.push(duration);
+    const tokens = fmtTokens(r.tokens);
+    if (tokens) meta.push(`${tokens} tok`);
+    if (r.status === 'error' && r.error) meta.push(String(r.error).slice(0, 40));
+    main.append(el('div', '', fmtShort(r.startedAt)), el('div', 'pmeta', meta.filter(Boolean).join(' · ')));
+    li.appendChild(main);
+    li.dataset.run = r.id;
+    li.addEventListener('click', () => selectRun(r.id));
+    list.appendChild(li);
+  }
+  await selectRun(selectedRunId);
+}
+
+export async function selectRun(runId) {
+  selectedRunId = runId;
+  for (const li of $('#schedule-runs')?.querySelectorAll('li[data-run]') ?? []) {
+    li.classList.toggle('active', li.dataset.run === runId);
+  }
+  const data = await api(`/api/schedules/runs/${encodeURIComponent(runId)}`).catch(() => null);
+  setReport(data?.run ?? null);
+}
+
+/** El informe se dibuja con el mismo renderizador de markdown del chat. */
+export function setReport(run) {
+  const node = $('#schedule-report');
+  const label = $('#schedule-report-label');
+  if (!node || !label) return;
+  if (!run) {
+    label.textContent = 'informe';
+    node.innerHTML = '<p class="muted">Sin corridas todavía.</p>';
+    return;
+  }
+  label.textContent = `informe · ${fmtShort(run.startedAt)}${run.status === 'error' ? ' · falló' : ''}`;
+  if (run.status === 'error' && !run.report) {
+    node.innerHTML = '';
+    node.appendChild(el('p', 'muted', run.error || 'La corrida falló sin dejar informe.'));
+    return;
+  }
+  setMarkdown(node, run.report || '');
 }
 
 export async function openScheduleForm(id = null) {
@@ -1088,7 +1236,8 @@ export async function submitSchedule(event) {
     return setStatus('#sc-status', error.message, 'err');
   }
   closeScheduleForm();
-  refreshSchedules();
+  selectedScheduleId = id;
+  await refreshSchedules();
 }
 
 export async function toggleSchedule(id) {
@@ -1100,23 +1249,82 @@ export async function toggleSchedule(id) {
 }
 
 export async function removeSchedule(id) {
+  if (selectedScheduleId === id) selectedScheduleId = null;
   await deleteEntity(`/api/schedules/${encodeURIComponent(id)}`, {
-    confirmText: `¿Eliminar la tarea "${id}"?`,
+    confirmText: `¿Eliminar la tarea "${id}" y su historial de corridas?`,
     refresh: refreshSchedules,
   });
 }
 
 export async function runSchedule(id) {
   setStatus('#schedule-status', `corriendo ${id}…`);
+  let data;
   try {
-    await api(`/api/schedules/${encodeURIComponent(id)}/run`, { method: 'POST' });
+    // El server responde apenas arranca (202): el turno puede tardar minutos y el
+    // resultado aparece como una corrida nueva cuando termina.
+    data = await api(`/api/schedules/${encodeURIComponent(id)}/run`, { method: 'POST' });
   } catch (error) {
     setStatus('#schedule-status', error.message, 'err');
     refreshSchedules();
     return;
   }
-  setStatus('#schedule-status', `${id}: listo`, 'ok');
-  refreshSchedules();
+  // Una tarea shell (o una que ya terminó) responde sincrónica: no hay nada que
+  // esperar y decir "corriendo…" sería mentir.
+  if (data?.accepted === false) {
+    setStatus('#schedule-status', `${id}: listo`, 'ok');
+    await refreshSchedules();
+    return;
+  }
+  setStatus('#schedule-status', `${id}: corriendo…`, 'ok');
+  await refreshSchedules();
+  watchScheduleRun(id);
+}
+
+/** Cada cuánto se mira una corrida en curso, y hasta cuándo. */
+const RUNS_POLL_MS = 3000;
+const RUNS_POLL_MAX = 200;
+
+const runsWatchers = new Map();
+
+/**
+ * El turno puede tardar minutos: se consulta cada tanto hasta que la tarea deja
+ * de estar `running` y ahí se refresca la lista y el informe. No se apoya en el
+ * SSE porque el panel tiene que andar igual con el canal caído, y no apila
+ * sondeos de la misma tarea.
+ */
+export function watchScheduleRun(id) {
+  if (runsWatchers.has(id)) return;
+  let tries = 0;
+  const stop = () => {
+    clearTimeout(timer);
+    runsWatchers.delete(id);
+  };
+  const tick = async () => {
+    if (tries >= RUNS_POLL_MAX) return stop();
+    tries += 1;
+    const data = await api(`/api/schedules/${encodeURIComponent(id)}/runs`).catch(() => null);
+    if (!data) {
+      timer = setTimeout(tick, RUNS_POLL_MS);
+      return;
+    }
+    const running = data.schedule?.lastStatus === 'running';
+    if (running) {
+      timer = setTimeout(tick, RUNS_POLL_MS);
+      return;
+    }
+    stop();
+    setStatus('#schedule-status', `${id}: listo`, 'ok');
+    // `refreshSchedules` vuelve a dibujar el detalle, que elige la corrida mas
+    // nueva: la que acaba de terminar.
+    await refreshSchedules();
+  };
+  let timer = setTimeout(tick, RUNS_POLL_MS);
+  runsWatchers.set(id, stop);
+}
+
+/** Al cerrar la vista no queda ningún sondeo corriendo de fondo. */
+export function stopScheduleWatchers() {
+  for (const stop of [...runsWatchers.values()]) stop();
 }
 
 export async function refreshChannels() {

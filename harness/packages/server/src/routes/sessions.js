@@ -25,7 +25,7 @@ function readObjectiveBody(body) {
 export function registerSessions(route, ctx) {
   route('GET', '/api/sessions', ({ res }) => {
     const awaiting = awaitingBySession([...ctx.approvals.list(), ...ctx.questions.list()]);
-    const sessions = ctx.store.listSessions(50).map((session) => sessionState(session, ctx, awaiting.get(session.id) ?? 0));
+    const sessions = ctx.store.listSessions(50, { excludeScheduler: true }).map((session) => sessionState(session, ctx, awaiting.get(session.id) ?? 0));
     sendJson(res, 200, { sessions });
   });
 

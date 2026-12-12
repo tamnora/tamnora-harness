@@ -37,6 +37,7 @@ import {
   refreshSkills,
   setAjustesLevel,
   setStatus,
+  stopScheduleWatchers,
 } from './settings.js';
 import { refreshTranscribe, refreshVoz, setHandsFree } from './voice.js';
 
@@ -76,6 +77,7 @@ export function activateTab(name) {
   hideMoreMenu();
   if (name === 'resumen') refreshSummary();
   if (name === 'providers') refreshProviders();
+  if (name !== 'ajustes') stopScheduleWatchers();
   if (name === 'ajustes') { setAjustesLevel('list'); refreshMcp(); refreshMcpCatalog(); refreshSkills(); refreshSkillCatalog(); refreshAgents(); refreshMemory(); refreshSchedules(); refreshChannels(); refreshLimits(); refreshVoz(); refreshTranscribe(); refreshProfile(); }
 }
 

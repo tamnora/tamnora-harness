@@ -69,7 +69,7 @@ import { registerState } from './routes/state.js';
 import { registerSummary } from './routes/summary.js';
 import { registerPresence } from './routes/presence.js';
 import { registerSchedules } from './routes/schedules.js';
-import { createScheduler } from './lib/scheduler.js';
+import { createScheduler, importLegacyReports } from './lib/scheduler.js';
 import { createHookRegistry } from './lib/hooks.js';
 import { createPluginRegistry } from './lib/plugins.js';
 
@@ -382,6 +382,14 @@ export async function createTamnoraServer({
 
   // Planificador de tareas (tick cada 30 s). Arranca cuando el server escucha.
   ctx.scheduler = createScheduler(ctx, { log: (message) => process.stderr.write(`${message}\n`) });
+
+  // Las tareas que venian corriendo dentro de una sesion de largo plazo pasan su
+  // historial a `schedule_runs` una sola vez (despues borra la marca).
+  try {
+    importLegacyReports(ctx, { log: (message) => process.stderr.write(`tamnora: ${message}\n`) });
+  } catch (error) {
+    process.stderr.write(`tamnora: no se pudo importar el historial de tareas: ${error?.message ?? error}\n`);
+  }
 
   const routes = [];
   const route = (method, pattern, handler) =>
