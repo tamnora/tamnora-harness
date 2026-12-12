@@ -2,6 +2,7 @@
   "provider": "openrouter",
   "model": "meta-llama/llama-3.3-8b-instruct:free",
   "instructions": ["AGENTS.md"],
+  "instructionsWarn": { "tokens": 8000, "hardTokens": 16000, "contextPercent": 10 },
   "maxRounds": 0,
   "maxTokens": 0,
   "maxDurationMs": 0,

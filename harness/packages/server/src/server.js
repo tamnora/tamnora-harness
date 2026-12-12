@@ -21,6 +21,8 @@ import {
   scopeDirective,
   normalizeEffort,
   buildCapabilitiesBlock,
+  inspectInstructions,
+  instructionWarning,
 } from './lib/core.js';
 import { sendJson, sendError, readJson } from './lib/http.js';
 import { requireTrustedHost, requireSameOrigin } from './lib/workspace.js';
@@ -100,6 +102,11 @@ export async function createTamnoraServer({
   dbPath,
 } = {}) {
   const config = await loadConfig(cwd);
+  const instructionsReport = await inspectInstructions(cwd, config.instructions, {
+    warn: config.instructionsWarn,
+  });
+  const instructionsNotice = instructionWarning(instructionsReport);
+  if (instructionsNotice) process.stderr.write(`⚠ ${instructionsNotice}\n`);
   const app = readApp();
   const authEnabled = Boolean(app.user && app.user.password);
   const store = new Store(dbPath ?? databasePath());
@@ -387,6 +394,14 @@ export async function createTamnoraServer({
       tamnoraHome: homeDir(),
       version: VERSION,
       telegram: ctx.telegram,
+      instructions: {
+        bytes: instructionsReport.bytes,
+        tokens: instructionsReport.tokens,
+        level: instructionsReport.level,
+        percent: instructionsReport.percent,
+        files: instructionsReport.files.map((file) => file.path),
+        warning: instructionsNotice,
+      },
     });
   });
 

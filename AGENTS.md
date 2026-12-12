@@ -75,6 +75,16 @@ pnpm tamnora init                 # crea tamnora.json
 - Config en `tamnora.json` (ver `harness/tamnora.example.json`) + instrucciones desde `AGENTS.md`.
 - Estado en la base global de la casa (SQLite via `node:sqlite`, sin dependencias nativas).
 
+- **Aviso de instrucciones** (`core/src/config/instructions.js`):
+  `inspectInstructions(cwd, files, { warn })` mide cada archivo y el total en
+  bytes/tokens; `instructionLevel` combina un umbral absoluto (`instructionsWarn`
+  en `tamnora.json`: `tokens` 8k, `hardTokens` 16k) con el **porcentaje de la
+  ventana** del modelo cuando se conoce (`contextPercent`, default 10). No
+  recorta: avisa en `tamnora doctor` (línea `AVISO`), al arrancar `run`/`repl`
+  (stderr), en el log del server, en `GET /api/health` (`instructions`) y con un
+  toast único en la consola (dedupe por bytes+tokens). Es la señal que faltaba
+  cuando otro runtime recorta `AGENTS.md` en silencio.
+
 ### REPL de terminal
 
 `harness/packages/cli/src/commands/repl.js` es la unica entrada interactiva por
@@ -359,6 +369,7 @@ pnpm tamnora db                 # base de la casa: tamano, ocupacion y sesiones 
 | `GET/PUT /api/settings` | provider/model activos, límites (`maxRounds`/`maxTokens`/`maxDurationMs`/`maxOutputTokens`), `promptCaching` y la **política de permisos** por tool (`permissions`) |
 | `GET /api/auth/me`, `POST /api/auth/login`, `POST /api/auth/logout` | sesión de la consola (cookie firmada; `/api/auth/me` la consulta) |
 | `GET/POST /api/sessions`, `GET/DELETE /api/sessions/:id` | sesiones + mensajes (`POST` acepta `cwd`). `GET .../:id?limit=&before=` pagina el historial (`hasMore` + `oldestCursor`); sin `limit` devuelve todo |
+| `POST /api/sessions/:id/note` | agrega una nota al historial como mensaje `user` **sin** correr el modelo (la salida de `!` se agrega al chat con esto; `409` si hay un run en curso) |
 | `POST /api/sessions/:id/truncate` | borra desde `fromId` (editar/regenerar/borrar en la consola) |
 | `POST /api/sessions/:id/summary` | resumen en texto **sin** tocar el historial (`/resumen`; `/audioresumen` lo reproduce) |
 | `POST /api/sessions/:id/compact` | resumen + borra el historial y lo guarda como `summary` de la sesion |
@@ -441,8 +452,12 @@ pnpm tamnora db                 # base de la casa: tamano, ocupacion y sesiones 
   desenrolle (`whenIdle`) y manda `interrupt: true` en `POST /api/chat`, y el
   server (`ctx.runs.waitForIdle`) cancela el run y espera a que termine antes de
   aceptar el nuevo (sin esto chocaria con el 409). `! comando` ejecuta un shell
-  directo (`POST /api/shell`) sin pasar por el modelo; `/port <puerto>` dice si un
-  puerto está activo y `/portkill <puerto>` mata el proceso que escucha en él.
+  directo (`POST /api/shell`) sin pasar por el modelo: abre la **consola** en un
+  panel a la izquierda (historial, cwd, `copiar` y **agregar al chat**), asi el
+  chat no se llena de salidas. “agregar al chat” guarda la salida como nota con
+  `POST /api/sessions/:id/note` (mensaje `user`, sin correr el modelo);
+  `/port <puerto>` dice si un puerto está activo y `/portkill <puerto>` mata el
+  proceso que escucha en él.
   `/server-reload` reinicia el servidor (la consola espera y se recarga sola) y
   `/bridgereload` abre o reinicia el puente remoto de tailscale.
 - **Administración de archivos** (panel *estructura*): toolbar para **crear
@@ -819,6 +834,11 @@ Diseño y fases en `docs/agente-por-objetivo.md`.
 - **Quitar de la lista**: `DELETE /api/procs/:id` saca un proceso **detenido**
   (uno corriendo devuelve 400): las filas muertas se acumulaban hasta reiniciar el
   server. La consola ofrece *quitar* por fila y *limpiar* para todas.
+- **Proyecto visible**: cada proceso muestra el nombre del proyecto (último
+  segmento de su `cwd`, con la ruta completa en el tooltip) y la card se arma en
+  dos filas (comando + proyecto + estado arriba, acciones abajo) porque el panel
+  del explorador es angosto. El estado vacío tiene su propio padding y ya no
+  queda pegado a los bordes.
 
 ### Preview remoto (vista previa)
 

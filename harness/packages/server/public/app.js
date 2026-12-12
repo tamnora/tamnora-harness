@@ -940,6 +940,19 @@ async function boot() {
     document.title = `Tamnora Console · ${health.cwd}`;
     setCwd(health.cwd);
   }
+  // El server mide las instrucciones del proyecto y avisa si pesan demasiado.
+  // Un toast por tamano (no en cada recarga): el aviso accionable es "partí
+  // AGENTS.md", no repetirlo cada vez que abrís la consola.
+  if (health?.instructions?.level && health.instructions.level !== 'ok') {
+    const stamp = `${health.instructions.bytes}:${health.instructions.tokens}`;
+    if (storage.get('tamnora-instructions-warned') !== stamp) {
+      storage.set('tamnora-instructions-warned', stamp);
+      toast(
+        health.instructions.warning ||
+          `Instrucciones: ${Math.round(health.instructions.bytes / 1024)} KB (~${health.instructions.tokens} tokens).`
+      );
+    }
+  }
   if (health?.home) state.home = health.home;
   if (health?.version) {
     const ver = document.querySelector('.brand .ver');

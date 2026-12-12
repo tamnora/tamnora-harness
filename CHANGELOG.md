@@ -15,6 +15,17 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
   sandbox o imagen del SVG), ancho por dispositivo, `copiar`, `descargar`,
   `abrir` en pestaña y **maximizar** a pantalla completa. Reusa el mismo saneado
   de los artefactos y suelta el iframe al cerrar.
+- **Aviso de instrucciones grandes**: `inspectInstructions` mide `AGENTS.md` (y
+  todo `config.instructions`) en bytes y tokens, con umbrales configurables
+  (`instructionsWarn`). Avisa en `tamnora doctor`, en `run`/`repl`, en el log del
+  server, en `/api/health` y con un toast único en la consola. No recorta nada.
+- **Consola de shell en un panel a la izquierda**: `! comando` ya no ensucia el
+  chat; abre un panel con historial, cwd, `copiar` y **agregar al chat**, que
+  guarda la salida como nota de contexto con `POST /api/sessions/:id/note` sin
+  correr el modelo.
+- **Procesos con su proyecto**: la pestaña **procs** muestra el nombre del
+  proyecto (último segmento del `cwd`) de cada proceso y separa las acciones en
+  su propia fila para que el comando y el estado se lean completos.
 
 ### Seguridad
 
@@ -26,6 +37,9 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
 ### Arreglado
 
+- **La tarjeta vacía de procs tenía el texto pegado a los bordes**: `#procs-list`
+  no tenía padding lateral y el estado vacío heredaba el de la fila común. Ahora
+  la lista deja 12 px a los costados y la tarjeta usa su propio padding.
 - **Maximizar el visor ya no deja botones fuera de la pantalla**: el modal a
   pantalla completa usaba `100vw`/`100dvh` y la consola aplica `zoom` al `<html>`
   (escala de la apariencia), así que se renderizaba más grande que la ventana y

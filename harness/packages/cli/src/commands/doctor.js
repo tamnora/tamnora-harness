@@ -4,6 +4,8 @@ import {
   homeDir,
   homeExists,
   readApp,
+  loadConfig,
+  inspectInstructions,
   databasePath,
   serverLogPath,
   Store,
@@ -73,6 +75,24 @@ export async function doctorCommand(argv) {
   checks.push(['base de datos', dbOk, dbOk ? '' : 'se creara al primer uso']);
   checks.push(['proveedor activo', Boolean(provider), provider || 'elegi uno en la consola (npm: tamnora serve)']);
 
+  let instructions = null;
+  try {
+    const config = await loadConfig(process.cwd());
+    instructions = await inspectInstructions(process.cwd(), config.instructions, { warn: config.instructionsWarn });
+  } catch {
+    instructions = null;
+  }
+  if (instructions?.files.length) {
+    const names = instructions.files.map((file) => file.path).join(', ');
+    const kb = Math.round(instructions.bytes / 1024);
+    const hint = `${kb} KB · ~${instructions.tokens} tokens${instructions.percent ? ` · ${instructions.percent}% de la ventana` : ''}`;
+    checks.push([
+      `instrucciones (${names})`,
+      instructions.level === 'ok' ? true : undefined,
+      instructions.level === 'ok' ? hint : `${hint} -> partí el archivo o mové detalle a docs/`,
+    ]);
+  }
+
   const current = readPackageVersion();
   let versionHint = '';
   try {
@@ -93,8 +113,9 @@ export async function doctorCommand(argv) {
 
   let ok = true;
   for (const [name, pass, hint] of checks) {
-    console.log(`${pass ? '  OK  ' : ' FALTA'}  ${name}${hint ? `  ->  ${hint}` : ''}`);
-    if (!pass && !name.startsWith('proveedor')) ok = false;
+    const label = pass === undefined ? ' AVISO' : pass ? '  OK  ' : ' FALTA';
+    console.log(`${label}  ${name}${hint ? `  ->  ${hint}` : ''}`);
+    if (pass === false && !name.startsWith('proveedor')) ok = false;
   }
   return ok ? 0 : 1;
 }

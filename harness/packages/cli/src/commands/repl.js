@@ -3,6 +3,8 @@ import readline from 'node:readline';
 import {
   loadConfig,
   loadInstructions,
+  inspectInstructions,
+  instructionWarning,
   Store,
   resolveMode,
   scopeDirective,
@@ -43,6 +45,11 @@ export async function replCommand(argv) {
   const config = await loadConfig(cwd);
 
   const instructions = await loadInstructions(cwd, config.instructions);
+  const instructionsReport = await inspectInstructions(cwd, config.instructions, {
+    warn: config.instructionsWarn,
+  });
+  const instructionsNotice = instructionWarning(instructionsReport);
+  if (instructionsNotice) console.error(color.yellow(`⚠ ${instructionsNotice}`));
   let systemExtra = '';
   let mcpBlock = '';
   const maxRounds = num(values['max-steps'], config.maxRounds);

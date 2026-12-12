@@ -110,6 +110,24 @@
         </aside>
         <div id="resizer-sidebar" class="resizer" title="ajustar" role="separator" aria-orientation="vertical"></div>
         <div id="sidebar-backdrop" class="drawer-backdrop" hidden></div>
+        <div id="shell-backdrop" class="drawer-backdrop" hidden></div>
+        <aside id="shell-console" class="shell-console" hidden aria-label="consola de comandos">
+          <div class="shell-head">
+            <span class="shell-title">consola</span>
+            <span id="shell-cwd" class="shell-cwd muted"></span>
+            <button id="shell-close" type="button" class="btn icon" title="cerrar la consola" aria-label="cerrar la consola">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+          <div id="shell-entries" class="shell-entries" aria-live="polite"></div>
+          <form id="shell-form" class="shell-form">
+            <span class="shell-prompt" aria-hidden="true">$</span>
+            <input id="shell-input" type="text" placeholder="comando…" aria-label="comando de shell" spellcheck="false" autocomplete="off" />
+            <button type="submit" class="btn">correr</button>
+          </form>
+        </aside>
         <div class="conversation">
           <div id="tabbar" class="tabbar" hidden></div>
           <div id="panes" class="panes">

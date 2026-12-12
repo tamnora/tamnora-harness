@@ -153,6 +153,23 @@ export function registerSessions(route, ctx) {
     sendJson(res, 200, { ok: true });
   });
 
+  // Nota de contexto: la salida de la consola se agrega al historial sin correr
+  // al modelo. El mensaje queda como `user` para que viaje en el proximo turno.
+  route('POST', '/api/sessions/:id/note', async ({ req, res, params }) => {
+    if (!ctx.store.getSession(params.id)) return sendError(res, 404, 'Sesión no encontrada.');
+    if (ctx.runs?.isActive(params.id)) {
+      return sendError(res, 409, 'Hay un run en curso en esta sesión: esperá a que termine.');
+    }
+    const body = await readJson(req);
+    const text = String(body.text ?? '').trim();
+    if (!text) return sendError(res, 400, 'Falta "text".');
+    if (text.length > 64 * 1024) {
+      return sendError(res, 413, 'La nota es demasiado grande (máximo 64 KB).');
+    }
+    const id = ctx.store.addMessage(params.id, { role: 'user', content: text, name: 'shell' });
+    sendJson(res, 201, { id });
+  });
+
   route('POST', '/api/sessions/:id/truncate', async ({ req, res, params }) => {
     const session = ctx.store.getSession(params.id);
     if (!session) return sendError(res, 404, 'Sesión no encontrada.');

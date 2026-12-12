@@ -92,6 +92,15 @@
 - [x] **Maximizado a prueba de zoom**: el modal usa `inset: 0` + tarjeta `100%`
   en vez de `100vw`/`100dvh` (la escala de la apariencia aplica `zoom` al `<html>`
   y los `vw`/`vh` se multiplicaban). Test: `test/fileModal.test.js` con zoom 1 y 1.25.
+- [x] **Aviso de instrucciones grandes** (`core/src/config/instructions.js`):
+  mide bytes/tokens y compara contra umbrales (`instructionsWarn`) y contra el
+  porcentaje de la ventana cuando se conoce. Avisa en `doctor`, `run`/`repl`, el
+  log del server, `/api/health` y un toast de la consola; **no recorta**.
+- [x] **Consola de shell a la izquierda**: `! comando` abre un panel con
+  historial, cwd, copiar y **agregar al chat**; esa acción guarda una nota de
+  contexto con `POST /api/sessions/:id/note` sin correr el modelo.
+- [x] **Procesos con proyecto**: la card muestra el proyecto del `cwd`, separa
+  las acciones en otra fila y el estado vacío de procs ya tiene padding lateral.
 
 ### Pendientes, por prioridad
 
@@ -100,8 +109,7 @@
   el prompt: en esta sesión pasó de 96.559 a 65.143 bytes, así que el agente
   trabaja con instrucciones incompletas sin saberlo. Dejar un `AGENTS.md` corto
   con lo esencial y mover el detalle a `docs/*.md` que se lean bajo demanda.
-  Además, que `loadInstructions` de Tamnora **avise** si el archivo no entra en
-  el contexto del modelo (hoy no hay ningún aviso).
+  El aviso de Tamnora ya está hecho (ver arriba); falta el recorte del archivo.
 - [ ] **P0 · Preview de HTML del workspace sin dev server**:
   `POST /api/files/preview` arranca un sitio estático en el puerto 8080 y exige
   `processes.enabled`; para mirar un HTML suelto es desproporcionado. Reusar el
@@ -126,7 +134,7 @@
 - [ ] **P3 · Deep links a un mensaje/artefacto** y **exportar** el artefacto a
   PNG/PDF o el bundle a zip.
 - [ ] **P3 · Diff lado a lado** en el modal de git (el core ya tiene `diffRows`).
-- [ ] **P3 · Partir `chat.js`** (1.447 líneas) y `settings.js` (1.337): el test
+- [ ] **P3 · Partir `chat.js`** (~1.640 líneas) y `settings.js` (1.337): el test
   del grafo de módulos hace el refactor seguro.
 - [ ] **P3 · Tests del visor en móvil**: `fileModal.test.js` cubre 1280×800 con
   zoom; sumar 360/390 px y el modal de artefactos (hoy verificado a mano).

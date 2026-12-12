@@ -2,11 +2,13 @@ import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { databaseFile } from './home.js';
+import { DEFAULT_INSTRUCTION_WARN } from './instructions.js';
 
 export const DEFAULT_CONFIG = {
   provider: 'openrouter',
   model: '',
   instructions: ['AGENTS.md'],
+  instructionsWarn: DEFAULT_INSTRUCTION_WARN,
   maxRounds: 0,
   maxTokens: 0,
   maxDurationMs: 0,

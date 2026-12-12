@@ -2,6 +2,8 @@ import path from 'node:path';
 import {
   loadConfig,
   loadInstructions,
+  inspectInstructions,
+  instructionWarning,
   Store,
   scopeDirective,
   normalizeEffort,
@@ -56,6 +58,11 @@ export async function runCommand(argv) {
   const cwd = values.dir ? path.resolve(values.dir) : process.cwd();
   const config = await loadConfig(cwd);
   const instructions = await loadInstructions(cwd, config.instructions);
+  const instructionsReport = await inspectInstructions(cwd, config.instructions, {
+    warn: config.instructionsWarn,
+  });
+  const instructionsNotice = instructionWarning(instructionsReport);
+  if (instructionsNotice) console.error(color.yellow(`⚠ ${instructionsNotice}`));
   const store = new Store(databasePath());
   const { providerId, model, baseUrl, apiKey, customProviders } = resolveCliProvider(store, config, {
     provider: values.provider,

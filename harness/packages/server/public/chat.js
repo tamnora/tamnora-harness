@@ -1354,29 +1354,133 @@ export function drainQueue(sessionKey) {
 
 /* --- shell directo con "!" ------------------------------------------------ */
 
-export async function runShell(command) {
-  const record = state.panes.get(state.sessionId);
-  const pane = activePane ?? record?.el;
-  if (!pane) return;
-  addMessage('user', `! ${command}`, pane);
-  const message = addMessage('assistant', '', pane);
-  message.textEl.appendChild(el('pre', 'shell-out', 'ejecutando…'));
-  const data = await api('/api/shell', {
-    method: 'POST',
-    body: { command, cwd: record?.cwd || state.cwd || undefined },
-  }).catch((error) => ({ error: error.message }));
-  if (data?.error) {
-    message.textEl.textContent = '';
-    message.textEl.classList.add('notice', 'err');
-    message.textEl.textContent = data.error;
+/**
+ * La consola de `!` vive en un panel a la izquierda, no en la conversacion: el
+ * chat queda limpio y la salida se agrega solo si el usuario lo pide.
+ */
+function shellCwd() {
+  return state.panes.get(state.sessionId)?.cwd || state.cwd || '';
+}
+
+function shellEls() {
+  return {
+    panel: $('#shell-console'),
+    entries: $('#shell-entries'),
+    input: $('#shell-input'),
+    cwd: $('#shell-cwd'),
+    backdrop: $('#shell-backdrop'),
+  };
+}
+
+export function openShellConsole() {
+  const els = shellEls();
+  if (!els.panel) return;
+  els.panel.hidden = false;
+  els.backdrop.hidden = !isMobile();
+  const cwd = shellCwd();
+  els.cwd.textContent = cwd || 'sin carpeta';
+  els.cwd.title = cwd;
+  els.input?.focus();
+}
+
+export function closeShellConsole() {
+  const els = shellEls();
+  if (els.panel) els.panel.hidden = true;
+  if (els.backdrop) els.backdrop.hidden = true;
+}
+
+function shellEntry(command, cwd) {
+  const els = shellEls();
+  if (!els.entries) return null;
+  const wrap = el('div', 'shell-entry');
+  const head = el('div', 'shell-entry-head');
+  head.append(el('span', 'shell-entry-prompt', '$'), el('span', 'shell-entry-cmd', command));
+  if (cwd) head.title = cwd;
+  const output = el('pre', 'shell-entry-out', 'ejecutando…');
+  const actions = el('div', 'shell-entry-actions');
+  const add = button('agregar al chat', () => addShellToChat({ command, cwd, output: output.textContent }), 'btn');
+  add.disabled = true;
+  const copy = button('copiar', () => {
+    if (!navigator.clipboard) return;
+    navigator.clipboard.writeText(output.textContent).then(() => {
+      copy.textContent = 'copiado';
+      setTimeout(() => (copy.textContent = 'copiar'), 1200);
+    });
+  }, 'btn');
+  copy.disabled = true;
+  actions.append(add, copy);
+  wrap.append(head, output, actions);
+  els.entries.appendChild(wrap);
+  els.entries.scrollTop = els.entries.scrollHeight;
+  return {
+    setOutput(text) {
+      output.textContent = text;
+      add.disabled = false;
+      copy.disabled = false;
+      els.entries.scrollTop = els.entries.scrollHeight;
+    },
+    setError(text) {
+      wrap.classList.add('err');
+      output.textContent = text;
+      copy.disabled = false;
+    },
+  };
+}
+
+/** Agrega la salida como nota de contexto al historial (sin correr al modelo). */
+async function addShellToChat(entry) {
+  if (!state.sessionId) {
+    toast('Abrí una sesión para agregar la salida al chat.');
     return;
   }
-  message.textEl.textContent = '';
-  const pre = el('pre', 'shell-out');
-  pre.textContent = (data.output || '').trim() || '(sin salida)';
-  message.textEl.appendChild(pre);
-  scheduleScrollNav();
+  const output =
+    entry.output.length > 48000 ? `${entry.output.slice(0, 48000)}\n[… recortado]` : entry.output;
+  const text = `Salida de la consola: ! ${entry.command}${entry.cwd ? ` (${entry.cwd})` : ''}\n\n${output}`;
+  const data = await api(`/api/sessions/${state.sessionId}/note`, {
+    method: 'POST',
+    body: { text },
+  }).catch((error) => ({ error: error.message }));
+  if (data?.error) {
+    toast(`No se pudo agregar al chat: ${data.error}`);
+    return;
+  }
+  addMessage('user', text);
+  closeShellConsole();
+  toast('Salida agregada al chat.');
 }
+
+export async function runShell(command) {
+  const clean = String(command ?? '').trim();
+  if (!clean) return;
+  openShellConsole();
+  const cwd = shellCwd();
+  const entry = shellEntry(clean, cwd);
+  if (!entry) return;
+  if (!cwd) {
+    entry.setError('No hay una carpeta de trabajo: abrí una sesión o elegí un proyecto.');
+    return;
+  }
+  const data = await api('/api/shell', {
+    method: 'POST',
+    body: { command: clean, cwd },
+  }).catch((error) => ({ error: error.message }));
+  if (data?.error) return entry.setError(data.error);
+  entry.setOutput((data.output || '').trim() || '(sin salida)');
+}
+
+$('#shell-close')?.addEventListener('click', closeShellConsole);
+$('#shell-backdrop')?.addEventListener('click', closeShellConsole);
+$('#shell-form')?.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const input = $('#shell-input');
+  const command = input?.value.trim();
+  if (!command) return;
+  if (input) input.value = '';
+  runShell(command);
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !$('#shell-console')?.hidden) closeShellConsole();
+});
 
 export async function sendMessage() {
   const current = state.panes.get(state.sessionId);
@@ -1539,4 +1643,3 @@ export async function addImageFiles(files) {
   }
   renderAttachments();
 }
-

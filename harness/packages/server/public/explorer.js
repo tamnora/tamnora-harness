@@ -732,6 +732,12 @@ export function procStateLabel(proc) {
   return PROC_STATE_LABELS[state] || state;
 }
 
+/** Nombre del proyecto de un proceso: el ultimo segmento de su `cwd`. */
+export function projectName(cwd) {
+  const parts = String(cwd ?? '').split(/[\\/]/).filter(Boolean);
+  return parts.at(-1) || String(cwd ?? '') || '(sin carpeta)';
+}
+
 // Mientras algo arranca se refresca solo (amarillo -> verde) sin intervención.
 let startingTicks = 0;
 
@@ -792,13 +798,23 @@ export async function refreshProcs() {
   }
   for (const proc of data.procs) {
     const state = procStateOf(proc);
-    const li = el('li', proc.running ? `active st-${state}` : `st-${state}`);
+    const li = el('li', `proc-item ${proc.running ? `active st-${state}` : `st-${state}`}`);
     li.appendChild(el('span', `pdot st-${state}`));
     const main = el('div', 'grow');
     const meta = el('div', `pmeta procs-state ${state}`);
     meta.appendChild(el('span', 'st-label', procStateLabel(proc)));
     if (proc.port) meta.appendChild(el('span', 'procs-hint', ` · puerto ${proc.port}`));
-    main.append(el('div', '', `${proc.command} ${(proc.args || []).join(' ')}`.trim()), meta);
+    main.append(el('div', 'procs-cmd', `${proc.command} ${(proc.args || []).join(' ')}`.trim()));
+    // Los procesos del panel pueden ser de otra carpeta (se arrancan con un cwd
+    // explicito): mostrar el proyecto evita confundir "mi dev server" con el de
+    // otra sesion abierta.
+    if (proc.cwd) {
+      const project = el('div', 'procs-project-line', '');
+      project.title = proc.cwd;
+      project.append(icon('folder', 12), el('span', 'procs-project', projectName(proc.cwd)));
+      main.appendChild(project);
+    }
+    main.appendChild(meta);
     li.appendChild(main);
     const actions = el('div', 'pactions');
     actions.appendChild(button('logs', () => openProcLogs(proc)));
@@ -1201,4 +1217,3 @@ export function renderGitDiff(node, text) {
     node.appendChild(el('span', `diff-line ${cls}`, line));
   }
 }
-

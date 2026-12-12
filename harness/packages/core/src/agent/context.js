@@ -7,6 +7,11 @@
 const CHARS_PER_TOKEN = 4;
 const TOOL_KEEP_CHARS = 800;
 
+/** Estimacion de tokens de un texto suelto (instrucciones, resumen, etc.). */
+export function estimateTextTokens(text) {
+  return Math.ceil(String(text ?? '').length / CHARS_PER_TOKEN);
+}
+
 function contentLength(content) {
   if (typeof content === 'string') return content.length;
   if (Array.isArray(content)) {

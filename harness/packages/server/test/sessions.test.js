@@ -486,3 +486,38 @@ test('el detalle de un tool-result se busca por callId aunque no este en la pagi
     await instance.close();
   }
 });
+
+test('una nota de contexto se guarda como mensaje y no corre el modelo', async () => {
+  const { instance, base } = await startServer();
+  const post = (url, body) =>
+    fetch(`${base}${url}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  try {
+    const created = await (
+      await post('/api/sessions', { title: 'consola', model: 'm' })
+    ).json();
+    const id = created.session.id;
+
+    const saved = await post(`/api/sessions/${id}/note`, { text: 'salida de `! ls`' });
+    assert.equal(saved.status, 201);
+    assert.ok((await saved.json()).id);
+
+    const detail = await (await fetch(`${base}/api/sessions/${id}`)).json();
+    assert.equal(detail.messages.length, 1);
+    assert.equal(detail.messages[0].role, 'user');
+    assert.equal(detail.messages[0].name, 'shell');
+    assert.match(detail.messages[0].content, /salida de/);
+
+    assert.equal((await post(`/api/sessions/${id}/note`, { text: '   ' })).status, 400);
+    assert.equal(
+      (await post(`/api/sessions/${id}/note`, { text: 'x'.repeat(64 * 1024 + 1) })).status,
+      413
+    );
+    assert.equal((await post('/api/sessions/no-existe/note', { text: 'hola' })).status, 404);
+  } finally {
+    await instance.close();
+  }
+});
