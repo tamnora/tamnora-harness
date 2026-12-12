@@ -1,41 +1,51 @@
 (function () {
   var root = document.documentElement;
-  var THEMES = ['paper', 'github', 'dark', 'mocha'];
+  var PRESETS = ['paper', 'github', 'dark', 'mocha'];
   var DARK = ['dark', 'mocha'];
+  // El color de la barra del navegador por preset (evita el flash antes de que
+  // carguen los módulos, que son los que aplican la apariencia completa).
+  var META = { paper: '#f5efe2', github: '#ffffff', dark: '#101107', mocha: '#211912' };
   var appearance = null;
   try {
     appearance = JSON.parse(localStorage.getItem('tamnora-console-appearance') || 'null');
   } catch {
     appearance = null;
   }
-  var theme = appearance && appearance.theme;
-  if (!theme) {
+  // `preset` es el id del preset activo; las cachés viejas guardaban el id del
+  // tema en `theme` (paper/github/dark/mocha), así que sirve el mismo camino.
+  var preset = (appearance && (appearance.preset || appearance.theme)) || null;
+  if (!preset) {
     try {
-      theme = localStorage.getItem('tamnora-console-theme');
+      preset = localStorage.getItem('tamnora-console-theme');
     } catch {
-      theme = null;
+      preset = null;
     }
   }
-  if (theme === 'light') theme = 'paper';
-  if (THEMES.indexOf(theme) < 0) {
-    theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'paper';
+  if (preset === 'light') preset = 'paper';
+  if (PRESETS.indexOf(preset) < 0) {
+    preset = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'paper';
   }
-  root.dataset.theme = theme;
-  root.dataset.scheme = DARK.indexOf(theme) >= 0 ? 'dark' : 'light';
+  root.dataset.theme = preset;
+  root.dataset.scheme = DARK.indexOf(preset) >= 0 ? 'dark' : 'light';
   // La consola resuelve el acceso con /api/auth/me; mientras tanto, oculta.
   root.dataset.auth = 'pending';
   if (!appearance) return;
-  // Fondo propio: las variables ya vienen derivadas del tema (ver appearance.js),
-  // así no hay destello entre el primer paint y la carga de los módulos.
-  var bgCss = appearance.bgCss;
-  if (bgCss && typeof bgCss === 'object') {
-    for (var name in bgCss) {
-      if (Object.prototype.hasOwnProperty.call(bgCss, name) && typeof bgCss[name] === 'string') {
-        root.style.setProperty(name, bgCss[name]);
+  // Paleta derivada: las variables vienen calculadas desde appearance.js, así
+  // que no hay destello entre el primer paint y la carga de los módulos.
+  var vars = appearance.vars || appearance.bgCss;
+  if (vars && typeof vars === 'object') {
+    for (var name in vars) {
+      if (Object.prototype.hasOwnProperty.call(vars, name) && typeof vars[name] === 'string') {
+        root.style.setProperty(name, vars[name]);
       }
     }
-    var themeMeta = document.querySelector('meta[name="theme-color"]');
-    if (themeMeta && bgCss['--bg']) themeMeta.setAttribute('content', bgCss['--bg']);
+    if (vars['--bg']) {
+      var themeMeta = document.querySelector('meta[name="theme-color"]');
+      if (themeMeta) themeMeta.setAttribute('content', vars['--bg']);
+    }
+  } else if (META[preset]) {
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', META[preset]);
   }
   if (appearance.fontCss) {
     root.style.setProperty('--sans', appearance.fontCss.sans);

@@ -26,16 +26,19 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 - **Procesos con su proyecto**: la pestaña **procs** muestra el nombre del
   proyecto (último segmento del `cwd`) de cada proceso y separa las acciones en
   su propia fila para que el comando y el estado se lean completos.
-- **Fondo propio para temas claros y oscuros**: en Ajustes → **Apariencia** hay
-  un color para los temas claros y otro para los oscuros (`bgLight`/`bgDark`).
-  El elegido se aplica al esquema activo y se guarda en `app.json`, así sigue en
-  todos los dispositivos. No cambia solo el fondo: `deriveCustomVars` recolorea
-  **toda la paleta** (texto, secundarios, acento, `--mine`, sintaxis y sus
-  tintes) al tono elegido, conserva el alpha de las superficies y corrige la
-  luminosidad con `ensureContrasts` para mantener los pisos WCAG (texto 7:1, UI
-  4.5:1, sintaxis 3:1). Los colores de estado (ok/error/aviso/info) no cambian
-  de tono: solo se ajustan si el fondo nuevo les quita contraste. Si el fondo
-  invierte el esquema o queda a mitad de tono, el panel lo avisa.
+- **Dos temas con presets y colores propios**: Ajustes → **Apariencia** ahora
+  tiene solo **Claro** y **Oscuro**. Cada uno elige su **preset** (Papel o
+  GitHub; Oliva o Mocha) y guarda hasta tres colores editables: **fondo**,
+  **texto** y **acento**. Sin colores propios se ve el preset exacto; al cambiar
+  uno, `deriveCustomVars` reconstruye el resto de la paleta (superficies con su
+  alpha y salto de luminosidad, secundarios, tintes, sintaxis rotada con el
+  acento) y `ensureContrasts` corrige solo la luminosidad para no bajar de los
+  pisos WCAG (texto 7:1, UI 4.5:1, sintaxis 3:1). Los estados (ok/error/aviso/
+  info) conservan su tono. Todo queda en `app.json` y sigue entre dispositivos;
+  las cachés viejas (`theme: 'mocha'`, `bgLight`/`bgDark`) se migran solas.
+- **La card "VOS" tiene fondo**: el mensaje del usuario usa el tinte suave del
+  acento (`--mine-soft`) con esquinas redondeadas, además del borde izquierdo,
+  así se distingue de los mensajes del agente incluso con un acento propio.
 
 ### Seguridad
 

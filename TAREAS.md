@@ -101,14 +101,15 @@
   contexto con `POST /api/sessions/:id/note` sin correr el modelo.
 - [x] **Procesos con proyecto**: la card muestra el proyecto del `cwd`, separa
   las acciones en otra fila y el estado vacío de procs ya tiene padding lateral.
-- [x] **Fondo propio por esquema**: Apariencia suma un color de fondo para los
-  temas claros y otro para los oscuros (`bgLight`/`bgDark`, guardados en
-  `app.json`). `deriveCustomVars` recolorea toda la paleta (texto, secundarios,
-  acento, sintaxis) al tono elegido, conserva el alpha y el salto de luminosidad
-  de las superficies y corrige luminosidad con `ensureContrasts` para no bajar de
-  los pisos WCAG; los estados mantienen su tono. `boot.js` aplica las variables
-  antes del primer paint y el panel avisa si el fondo invierte el esquema o queda
-  a mitad de tono.
+- [x] **Dos temas con presets y colores propios**: solo Claro y Oscuro, cada uno
+  con su preset (Papel/GitHub, Oliva/Mocha) y tres colores editables (fondo,
+  texto, acento) guardados en `app.json`. `deriveCustomVars` reconstruye el resto
+  de la paleta (superficies con alpha y luminosidad, secundarios, sintaxis
+  rotada con el acento) y `ensureContrasts` mantiene los pisos WCAG; los estados
+  conservan su tono. Migración de ids viejos y de `bgLight`/`bgDark`; `boot.js`
+  aplica las variables antes del primer paint. Tests de contraste y de navegador.
+- [x] **Card "VOS" con fondo**: el mensaje del usuario usa `--mine-soft` con
+  esquinas redondeadas, además del borde izquierdo.
 
 ### Pendientes, por prioridad
 

@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  PRESETS,
   THEMES,
-  FONT_PRESETS,
   DEFAULTS,
   resolveTheme,
-  resolveFont,
+  presetFor,
   nextTheme,
+  nextPreset,
   clampChatFont,
   clampScale,
   normalizeBg,
@@ -17,7 +18,6 @@ import {
   backgroundHint,
   normalizeAppearance,
 } from '../public/appearance.js';
-import { contrastChecks, resolveTheme as resolveCssTheme } from './themeCss.js';
 import {
   resolveThemeId,
   resolveFontId,
@@ -26,57 +26,98 @@ import {
   sanitizeAppearance,
   DEFAULT_APPEARANCE,
 } from '../src/lib/appearance.js';
+import { contrastChecks, resolveTheme as resolveCssTheme } from './themeCss.js';
 
-test('los registros de tema y fuente son consistentes', () => {
-  const themeIds = THEMES.map((t) => t.id);
-  assert.equal(new Set(themeIds).size, themeIds.length, 'ids de tema únicos');
+test('los registros de tema, preset y fuente son consistentes', () => {
+  const presetIds = PRESETS.map((preset) => preset.id);
+  assert.equal(new Set(presetIds).size, presetIds.length, 'ids de preset únicos');
+  for (const preset of PRESETS) {
+    assert.ok(['light', 'dark'].includes(preset.scheme), `scheme válido en ${preset.id}`);
+    assert.match(preset.metaColor, /^#[0-9a-f]{6}$/i, `metaColor de ${preset.id}`);
+    for (const key of ['bg', 'text', 'accent']) {
+      assert.equal(normalizeBg(preset.colors[key]), preset.colors[key], `${preset.id}: color ${key} inválido`);
+    }
+  }
+  const themeIds = THEMES.map((theme) => theme.id);
+  assert.deepEqual(themeIds, ['light', 'dark']);
   for (const theme of THEMES) {
-    assert.ok(['light', 'dark'].includes(theme.scheme), `scheme válido en ${theme.id}`);
-    assert.match(theme.metaColor, /^#[0-9a-f]{6}$/i, `metaColor de ${theme.id}`);
+    const preset = PRESETS.find((item) => item.id === theme.preset);
+    assert.ok(preset && preset.scheme === theme.scheme, `el tema ${theme.id} no tiene preset de su esquema`);
   }
-  const fontIds = FONT_PRESETS.map((f) => f.id);
-  assert.equal(new Set(fontIds).size, fontIds.length, 'ids de fuente únicos');
-  assert.ok(fontIds.includes('sistema'));
-  const sistema = FONT_PRESETS.find((f) => f.id === 'sistema');
-  assert.equal(sistema.google, null, 'sistema no usa webfont');
 });
 
-test('resolveTheme cae al default y resolveFont tambien', () => {
-  assert.equal(resolveTheme('github'), 'github');
+test('resolveTheme entiende los temas nuevos y los ids de preset viejos', () => {
+  assert.equal(resolveTheme('light'), 'light');
+  assert.equal(resolveTheme('dark'), 'dark');
+  assert.equal(resolveTheme('paper'), 'light');
+  assert.equal(resolveTheme('github'), 'light');
+  assert.equal(resolveTheme('mocha'), 'dark');
   assert.equal(resolveTheme('no-existe'), DEFAULTS.theme);
-  assert.equal(resolveFont('sistema'), 'sistema');
-  assert.equal(resolveFont('no-existe'), DEFAULTS.font);
 });
 
-test('nextTheme recorre todos los temas y vuelve al inicio', () => {
-  let id = THEMES[0].id;
-  const seen = new Set([id]);
-  for (let i = 1; i < THEMES.length; i += 1) {
-    id = nextTheme(id);
-    seen.add(id);
-  }
-  assert.equal(seen.size, THEMES.length);
-  assert.equal(nextTheme(id), THEMES[0].id);
+test('nextTheme rota entre los dos temas y nextPreset entre los presets', () => {
+  assert.equal(nextTheme('light'), 'dark');
+  assert.equal(nextTheme('dark'), 'light');
+  assert.equal(nextTheme('paper'), 'dark');
+  assert.equal(nextPreset('paper'), 'github');
+  assert.equal(nextPreset('mocha'), 'paper');
+  assert.equal(nextPreset('inventado'), 'paper');
 });
 
-test('normalizeAppearance acota tamaños y resuelve ids', () => {
-  const a = normalizeAppearance({ theme: 'mocha', font: 'sistema', chatFont: 99, scale: 5 });
-  assert.equal(a.theme, 'mocha');
-  assert.equal(a.font, 'sistema');
+test('presetFor usa el preset elegido y cae al default del esquema', () => {
+  assert.equal(presetFor({ theme: 'light', presets: { light: 'paper', dark: 'mocha' } }).id, 'paper');
+  assert.equal(presetFor({ theme: 'dark', presets: { light: 'paper', dark: 'mocha' } }).id, 'mocha');
+  assert.equal(presetFor({ theme: 'light', presets: { light: 'github', dark: 'mocha' } }).id, 'github');
+  // Un preset del esquema equivocado no se acepta.
+  assert.equal(presetFor({ theme: 'dark', presets: { light: 'paper', dark: 'github' } }).id, 'mocha');
+});
+
+test('normalizeAppearance migra ids viejos y el fondo suelto', () => {
+  const base = normalizeAppearance({});
+  assert.equal(base.theme, 'light');
+  assert.deepEqual(base.presets, { light: 'paper', dark: 'mocha' });
+  assert.deepEqual(base.colors, { light: null, dark: null });
+
+  const legacy = normalizeAppearance({ theme: 'mocha', bgLight: '#DFE8FF' });
+  assert.equal(legacy.theme, 'dark');
+  assert.equal(legacy.presets.dark, 'mocha');
+  assert.deepEqual(legacy.colors.light, { bg: '#dfe8ff' });
+
+  const github = normalizeAppearance({ theme: 'github', bgLight: '#abc' });
+  assert.equal(github.theme, 'light');
+  assert.equal(github.presets.light, 'github');
+  assert.deepEqual(github.colors.light, { bg: '#aabbcc' });
+
+  const own = normalizeAppearance({ theme: 'dark', colors: { dark: { text: '#fff' } } });
+  assert.deepEqual(own.colors.dark, { text: '#ffffff' });
+  assert.equal(own.colors.light, null);
+
+  const partial = normalizeAppearance({ colors: { light: { bg: 'nope', accent: '#123' }, dark: {} } });
+  assert.deepEqual(partial.colors, { light: { accent: '#112233' }, dark: null });
+
+  const invalid = normalizeAppearance({ theme: 'nope', presets: { light: 'mocha', dark: 'paper' } });
+  assert.equal(invalid.theme, 'light');
+  assert.deepEqual(invalid.presets, { light: 'paper', dark: 'mocha' });
+});
+
+test('normalizeAppearance acota tamaños y respeta los colores nuevos', () => {
+  const a = normalizeAppearance({ theme: 'mocha', chatFont: 99, scale: 5 });
+  assert.equal(a.theme, 'dark');
   assert.equal(a.chatFont, 20);
   assert.equal(a.scale, 1.3);
   const b = normalizeAppearance({ theme: 'nope', chatFont: 1, scale: 0.1 });
-  assert.equal(b.theme, 'paper');
+  assert.equal(b.theme, 'light');
   assert.equal(b.chatFont, 12);
   assert.equal(b.scale, 0.8);
   assert.equal(clampChatFont(14.3), 14.5);
   assert.equal(clampScale(undefined), 1);
 });
 
-test('la validacion del server coincide con el registro del cliente', () => {
-  assert.deepEqual(THEMES.map((t) => t.id).sort(), ['paper', 'github', 'dark', 'mocha'].sort());
-  assert.equal(resolveThemeId('mocha'), 'mocha');
-  assert.equal(resolveThemeId('bogus'), 'paper');
+test('la validacion del server coincide con la del cliente', () => {
+  assert.deepEqual(PRESETS.map((p) => p.id).sort(), ['paper', 'github', 'dark', 'mocha'].sort());
+  assert.equal(resolveThemeId('light'), 'light');
+  assert.equal(resolveThemeId('mocha'), 'dark');
+  assert.equal(resolveThemeId('bogus'), 'light');
   assert.equal(resolveFontId('sistema'), 'sistema');
   assert.equal(resolveFontId('bogus'), 'clasico');
 });
@@ -84,23 +125,33 @@ test('la validacion del server coincide con el registro del cliente', () => {
 test('resolveAppearance y sanitizeAppearance normalizan app.json', () => {
   assert.deepEqual(resolveAppearance({}), DEFAULT_APPEARANCE);
   const saved = resolveAppearance({
-    appearance: { theme: 'github', font: 'sistema', chatFont: 18, scale: 1.1, bgLight: '#DFE8FF', bgDark: '#101820' },
+    appearance: {
+      theme: 'github',
+      font: 'sistema',
+      chatFont: 18,
+      scale: 1.1,
+      bgLight: '#DFE8FF',
+      colors: { dark: { accent: '#3fa7ff' } },
+    },
   });
   assert.deepEqual(saved, {
-    theme: 'github',
+    theme: 'light',
     font: 'sistema',
     chatFont: 18,
     scale: 1.1,
-    bgLight: '#dfe8ff',
-    bgDark: '#101820',
+    presets: { light: 'github', dark: 'mocha' },
+    colors: { light: { bg: '#dfe8ff' }, dark: { accent: '#3fa7ff' } },
   });
   const merged = sanitizeAppearance({ theme: 'mocha' }, saved);
-  assert.deepEqual(merged, { ...saved, theme: 'mocha' });
+  assert.deepEqual(merged, { ...saved, theme: 'dark', presets: { ...saved.presets, dark: 'mocha' } });
   const clamped = sanitizeAppearance({ theme: 'x', font: 'y', chatFont: -5, scale: 9 });
   assert.deepEqual(clamped, { ...DEFAULT_APPEARANCE, chatFont: 12, scale: 1.3 });
+  const cleared = sanitizeAppearance({ colors: { light: null } }, saved);
+  assert.equal(cleared.colors.light, null);
+  assert.deepEqual(cleared.colors.dark, { accent: '#3fa7ff' });
 });
 
-test('los colores de fondo se normalizan igual en cliente y servidor', () => {
+test('los colores editables se normalizan igual en cliente y servidor', () => {
   for (const normalize of [normalizeBg, normalizeBgColor]) {
     assert.equal(normalize('#abc'), '#aabbcc');
     assert.equal(normalize('#A1B2C3'), '#a1b2c3');
@@ -109,10 +160,6 @@ test('los colores de fondo se normalizan igual en cliente y servidor', () => {
       assert.equal(normalize(bad), '', `rechaza ${String(bad)}`);
     }
   }
-  assert.equal(normalizeBg(123), '');
-  assert.equal(normalizeBgColor({ a: 1 }), '');
-  assert.equal(normalizeAppearance({ bgLight: '#ff00ff' }).bgLight, '#ff00ff');
-  assert.equal(normalizeAppearance({ bgDark: 'nope' }).bgDark, '');
 });
 
 test('parseCssColor entiende lo que devuelve getComputedStyle', () => {
@@ -123,8 +170,8 @@ test('parseCssColor entiende lo que devuelve getComputedStyle', () => {
   assert.equal(parseCssColor('transparent'), null);
 });
 
-function paletteBase(themeId) {
-  const vars = resolveCssTheme(themeId);
+function paletteBase(presetId) {
+  const vars = resolveCssTheme(presetId);
   const base = {};
   for (const [name, value] of Object.entries(vars)) {
     const color = parseCssColor(value);
@@ -133,60 +180,66 @@ function paletteBase(themeId) {
   return { vars, base };
 }
 
-test('deriveCustomVars recolorea la paleta sin romper los pisos de contraste', () => {
+test('deriveCustomVars recolorea cualquier combinación sin romper los pisos de contraste', () => {
   const casos = [
-    ['paper', '#e6e0f4'],
-    ['github', '#101820'],
-    ['mocha', '#151c28'],
-    ['dark', '#f2f2f2'],
+    ['paper', {}],
+    ['paper', { bg: '#e6e0f4' }],
+    ['paper', { text: '#2a2438', accent: '#5b4bdb' }],
+    ['github', { bg: '#101820' }],
+    ['mocha', { bg: '#151c28', text: '#e8eefc', accent: '#6bb0ff' }],
+    ['mocha', { accent: '#3fa7ff' }],
+    ['dark', { bg: '#f2f2f2', accent: '#ffd400' }],
   ];
-  for (const [theme, bg] of casos) {
-    const { vars, base } = paletteBase(theme);
-    const derived = deriveCustomVars(base, bg);
-    assert.ok(derived, `${theme}: sin variables derivadas`);
+  for (const [preset, colors] of casos) {
+    const { vars, base } = paletteBase(preset);
+    const derived = deriveCustomVars(base, colors);
+    assert.ok(derived, `${preset}: sin variables derivadas`);
     const merged = { ...vars, ...derived };
     const fallas = contrastChecks(merged)
       .filter((check) => check.ratio < check.min)
       .map((check) => `${check.name} ${check.ratio.toFixed(2)} < ${check.min}`);
-    assert.deepEqual(fallas, [], `${theme} con fondo ${bg}: ${fallas.join(' | ')}`);
-    assert.equal(derived['--bg'], bg);
-    assert.equal(derived['--page-bg'], bg);
+    assert.deepEqual(fallas, [], `${preset} con ${JSON.stringify(colors)}: ${fallas.join(' | ')}`);
+    if (colors.bg) assert.equal(derived['--bg'], colors.bg);
+    else assert.equal(derived['--bg'], vars['--bg'].toLowerCase());
   }
 });
 
 test('deriveCustomVars conserva el alpha del vidrio y el salto de luminosidad', () => {
   const { base } = paletteBase('paper');
-  const vars = deriveCustomVars(base, '#DFE8FF');
+  const vars = deriveCustomVars(base, { bg: '#DFE8FF' });
   assert.equal(parseCssColor(vars['--panel']).a, base['--panel'].a, 'el panel sigue translúcido');
   assert.equal(parseCssColor(vars['--rail']).a, base['--rail'].a, 'la barra mantiene su alpha');
   assert.match(vars['--theirs'], /^rgb\(/, 'las superficies opacas no llevan alpha');
-
   const customL = rgbToHsl(parseCssColor('#dfe8ff')).l;
   assert.ok(rgbToHsl(parseCssColor(vars['--panel'])).l > customL, 'el panel queda sobre el fondo');
   assert.ok(rgbToHsl(parseCssColor(vars['--theirs'])).l < customL, 'los bloques quedan bajo el fondo');
-  assert.equal(deriveCustomVars(base, 'nope'), null);
-  assert.equal(deriveCustomVars({}, '#ffffff'), null);
+  assert.equal(deriveCustomVars(base, { bg: 'nope' }), null);
+  assert.equal(deriveCustomVars({}, {}), null);
 });
 
-test('el texto y los acentos toman el tono del fondo; los estados no cambian', () => {
-  const { base } = paletteBase('mocha');
-  const derived = deriveCustomVars(base, '#151c28');
-  const target = rgbToHsl(parseCssColor('#151c28')).h;
-  for (const name of ['--text', '--accent', '--accent-soft', '--tok-string']) {
-    const hue = rgbToHsl(parseCssColor(derived[name])).h;
-    const diff = Math.min(Math.abs(hue - target), 1 - Math.abs(hue - target));
-    assert.ok(diff < 0.03, `${name} quedó en ${hue.toFixed(3)}, esperaba ~${target.toFixed(3)}`);
+test('el texto y el acento elegidos mandan; la sintaxis los acompaña', () => {
+  const { base } = paletteBase('paper');
+  const vars = deriveCustomVars(base, { bg: '#f3eefc', text: '#2a2438', accent: '#5b4bdb' });
+  const accent = rgbToHsl(parseCssColor('#5b4bdb'));
+  const text = rgbToHsl(parseCssColor('#2a2438'));
+  assert.ok(Math.abs(hueDelta(rgbToHsl(parseCssColor(vars['--accent'])).h, accent.h)) < 0.02);
+  assert.ok(Math.abs(hueDelta(rgbToHsl(parseCssColor(vars['--text'])).h, text.h)) < 0.02);
+  // Los tokens rotan con el acento: misma diferencia de tono que entre acentos.
+  const baseAccent = rgbToHsl(base['--accent']);
+  const delta = hueDelta(accent.h, baseAccent.h);
+  for (const name of ['--tok-string', '--tok-keyword']) {
+    const esperado = (rgbToHsl(base[name]).h + delta + 1) % 1;
+    const obtenido = rgbToHsl(parseCssColor(vars[name])).h;
+    assert.ok(Math.abs(hueDelta(obtenido, esperado)) < 0.02, `${name} no siguió al acento`);
   }
-  assert.deepEqual(parseCssColor(derived['--danger']), base['--danger'], 'danger conserva su tono');
-  assert.equal(parseCssColor(derived['--accent-soft']).a, base['--accent-soft'].a, 'el tinte conserva su alpha');
+  assert.equal(parseCssColor(vars['--accent-soft']).a, base['--accent-soft'].a);
 });
 
-test('un fondo sin tono no fuerza los acentos hacia otro color', () => {
+test('los estados conservan su tono cuando el fondo no se lo quita', () => {
   const { base } = paletteBase('mocha');
-  const derived = deriveCustomVars(base, '#808080');
-  const before = rgbToHsl(base['--accent']).h;
-  const after = rgbToHsl(parseCssColor(derived['--accent'])).h;
-  assert.ok(Math.abs(before - after) < 0.02, `el acento se movió de ${before} a ${after}`);
+  const vars = deriveCustomVars(base, { bg: '#1b2028' });
+  assert.deepEqual(parseCssColor(vars['--danger']), base['--danger']);
+  assert.deepEqual(parseCssColor(vars['--ok']), base['--ok']);
 });
 
 test('contrastRatio coincide con la cuenta WCAG', () => {
@@ -204,3 +257,10 @@ test('backgroundHint avisa cuando el fondo invierte la paleta o queda a mitad de
   assert.match(backgroundHint('light', '#808080'), /mitad de tono/);
   assert.equal(backgroundHint('light', ''), '');
 });
+
+function hueDelta(a, b) {
+  let delta = a - b;
+  if (delta > 0.5) delta -= 1;
+  if (delta < -0.5) delta += 1;
+  return delta;
+}

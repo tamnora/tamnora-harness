@@ -1,13 +1,45 @@
-// Apariencia de la consola: temas (paletas), presets de tipografía y escala.
-// Registro puro + helpers de aplicación. Los ids de tema/fuente deben coincidir
-// con src/lib/appearance.js (validación del server).
+// Apariencia de la consola: dos temas (claro/oscuro) con presets de paleta y
+// tres colores editables por tema (fondo, texto, acento). El resto de la paleta
+// se deriva para que no desentone. Los ids de preset deben coincidir con
+// src/lib/appearance.js y con los bloques de styles.css.
+
+export const PRESETS = [
+  {
+    id: 'paper',
+    label: 'Papel',
+    scheme: 'light',
+    metaColor: '#f5efe2',
+    colors: { bg: '#f5efe2', text: '#20211d', accent: '#b14f2c' },
+  },
+  {
+    id: 'github',
+    label: 'GitHub',
+    scheme: 'light',
+    metaColor: '#ffffff',
+    colors: { bg: '#ffffff', text: '#1f2328', accent: '#0969da' },
+  },
+  {
+    id: 'dark',
+    label: 'Oliva',
+    scheme: 'dark',
+    metaColor: '#101107',
+    colors: { bg: '#101107', text: '#e9e4d6', accent: '#d9704a' },
+  },
+  {
+    id: 'mocha',
+    label: 'Mocha',
+    scheme: 'dark',
+    metaColor: '#211912',
+    colors: { bg: '#211912', text: '#f0e5d2', accent: '#e0a878' },
+  },
+];
 
 export const THEMES = [
-  { id: 'paper', label: 'Papel', scheme: 'light', metaColor: '#f5efe2' },
-  { id: 'github', label: 'GitHub', scheme: 'light', metaColor: '#ffffff' },
-  { id: 'dark', label: 'Oscuro', scheme: 'dark', metaColor: '#101107' },
-  { id: 'mocha', label: 'Mocha', scheme: 'dark', metaColor: '#211912' },
+  { id: 'light', label: 'Claro', scheme: 'light', preset: 'paper' },
+  { id: 'dark', label: 'Oscuro', scheme: 'dark', preset: 'mocha' },
 ];
+
+export const COLOR_KEYS = ['bg', 'text', 'accent'];
 
 export const FONT_PRESETS = [
   {
@@ -29,12 +61,12 @@ export const FONT_PRESETS = [
 ];
 
 export const DEFAULTS = {
-  theme: 'paper',
+  theme: 'light',
   font: 'clasico',
   chatFont: 14.5,
   scale: 1,
-  bgLight: '',
-  bgDark: '',
+  presets: { light: 'paper', dark: 'mocha' },
+  colors: { light: null, dark: null },
 };
 
 const MIN_CHAT_FONT = 12;
@@ -49,15 +81,7 @@ const CSS_COLOR = /^rgba?\(\s*([\d.]+)\s*[, ]\s*([\d.]+)\s*[, ]\s*([\d.]+)\s*(?:
 // Superficies que se derivan del fondo propio: pintan tarjetas, barra lateral,
 // bloques de código y modales.
 const SURFACE_VARS = ['--panel', '--rail', '--theirs', '--solid'];
-// Tinta: colores con tono propio que tienen que acompañar al fondo elegido.
-const INK_VARS = [
-  '--text',
-  '--muted',
-  '--accent',
-  '--mine',
-  '--accent-soft',
-  '--mine-soft',
-  '--muted-soft',
+const TOKEN_VARS = [
   '--tok-comment',
   '--tok-string',
   '--tok-number',
@@ -67,20 +91,24 @@ const INK_VARS = [
   '--tok-selector',
   '--tok-punct',
 ];
+// Tinta con acento propio: acompaña al color de acento elegido.
+const INK_VARS = ['--mine', '--accent-soft', '--mine-soft', '--muted-soft', ...TOKEN_VARS];
 // Estados: significan algo (ok/error/aviso/info) y no cambian de tono; solo se
 // les ajusta la luminosidad si el fondo nuevo les quita contraste.
 const STATUS_VARS = ['--danger', '--ok', '--warn', '--info', '--live'];
-const CUSTOM_VARS = ['--bg', '--page-bg', ...SURFACE_VARS, ...INK_VARS, '--primary-fg', ...STATUS_VARS];
-const READ_VARS = ['--bg', ...SURFACE_VARS, ...INK_VARS, '--primary-fg', ...STATUS_VARS];
-
-// Pares que no se pueden romper: son los mismos pisos WCAG que valida
-// `test/themes.test.js` sobre los temas de fábrica (7:1 principal, 4.5:1 UI).
-const INK_GUARDS = {
-  '--text': [['bg', 7], ['panelSolid', 7]],
-  '--muted': [['bg', 4.5], ['panelSolid', 4.5], ['theirs', 4.5]],
-  '--accent': [['bg', 4.5], ['panelSolid', 4.5]],
-  '--mine': [['bg', 4.5]],
-};
+const CUSTOM_VARS = [
+  '--bg',
+  '--page-bg',
+  ...SURFACE_VARS,
+  '--text',
+  '--muted',
+  '--border',
+  '--accent',
+  ...INK_VARS,
+  '--primary-fg',
+  ...STATUS_VARS,
+];
+const READ_VARS = [...CUSTOM_VARS];
 
 function clamp01(n) {
   return Math.min(1, Math.max(0, n));
@@ -96,6 +124,16 @@ export function normalizeBg(value) {
   const raw = value.trim().toLowerCase();
   if (HEX3.test(raw)) return `#${raw[1]}${raw[1]}${raw[2]}${raw[2]}${raw[3]}${raw[3]}`;
   return HEX6.test(raw) ? raw : '';
+}
+
+function normalizeColors(value) {
+  if (!value || typeof value !== 'object') return null;
+  const out = {};
+  for (const key of COLOR_KEYS) {
+    const hex = normalizeBg(value[key]);
+    if (hex) out[key] = hex;
+  }
+  return Object.keys(out).length ? out : null;
 }
 
 /** Acepta lo que devuelve getComputedStyle: `#rgb`, `#rrggbb`, rgb() y rgba(). */
@@ -119,6 +157,12 @@ export function parseCssColor(value) {
     b: toByte(Number(match[3])),
     a: match[4] === undefined ? 1 : clamp01(Number(match[4])),
   };
+}
+
+function toHex(color) {
+  if (!color) return '';
+  const channel = (value) => toByte(value).toString(16).padStart(2, '0');
+  return `#${channel(color.r)}${channel(color.g)}${channel(color.b)}`;
 }
 
 export function rgbToHsl(color) {
@@ -166,9 +210,27 @@ function rotateHue(color, delta) {
   return { ...hslToRgb((h + delta + 1) % 1, s, l), a: color.a };
 }
 
+function hueDelta(to, from) {
+  let delta = to - from;
+  if (delta > 0.5) delta -= 1;
+  if (delta < -0.5) delta += 1;
+  return delta;
+}
+
 function formatColor(color) {
   if (color.a >= 1) return `rgb(${color.r}, ${color.g}, ${color.b})`;
   return `rgba(${color.r}, ${color.g}, ${color.b}, ${Math.round(color.a * 1000) / 1000})`;
+}
+
+/** Mezcla lineal en sRGB (para los secundarios y los tintes del acento). */
+function mixColors(a, b, weightA) {
+  const w = clamp01(weightA);
+  return {
+    r: Math.round(a.r * w + b.r * (1 - w)),
+    g: Math.round(a.g * w + b.g * (1 - w)),
+    b: Math.round(a.b * w + b.b * (1 - w)),
+    a: 1,
+  };
 }
 
 /** Pinta `top` (con alfa) sobre `base` opaco: así se mide el panel de vidrio. */
@@ -221,25 +283,36 @@ function ensureContrasts(color, pairs) {
 }
 
 /**
- * Recolorea el tema entero a partir de un fondo propio. Las superficies conservan
- * su `alpha` (el vidrio) y el salto de luminosidad respecto del fondo; la tinta
- * (texto, secundarios, acentos y sintaxis) se rota al tono elegido y después se
- * corrige en luminosidad para no bajar de los pisos de contraste. Los estados
- * (ok/error/aviso/info) mantienen su tono: significan algo.
+ * Reconstruye la paleta del preset a partir de hasta tres colores elegidos
+ * (fondo, texto, acento). Las superficies conservan su `alpha` y el salto de
+ * luminosidad; el texto y el acento se usan tal cual (corrigiendo luminosidad si
+ * no llegan a los pisos WCAG), y los secundarios, tintes y sintaxis se derivan
+ * del fondo y del acento para que todo quede en la misma familia.
  */
-export function deriveCustomVars(base, customHex) {
-  const hex = normalizeBg(customHex);
-  const baseBg = base && base['--bg'] ? base['--bg'] : null;
-  if (!hex || !baseBg) return null;
-  const target = rgbToHsl(parseCssColor(hex));
-  const origin = rgbToHsl(baseBg);
+export function deriveCustomVars(base, colors = {}) {
+  const customBg = normalizeBg(colors.bg);
+  if (colors.bg && !customBg) return null;
+  const bgHex = customBg || toHex(base?.['--bg']);
+  if (!base || !bgHex) return null;
+  const bg = { ...parseCssColor(bgHex), a: 1 };
+  const target = rgbToHsl(bg);
+  const origin = base['--bg'] ? rgbToHsl(base['--bg']) : target;
   const deltaL = target.l - origin.l;
   // Un fondo gris no tiene tono: no tiene sentido forzar los acentos hacia el rojo.
   const deltaH = target.s < 0.02 ? 0 : target.h - origin.h;
+  const textHex = normalizeBg(colors.text);
+  const accentHex = normalizeBg(colors.accent);
+  const hasText = Boolean(textHex);
+  const hasAccent = Boolean(accentHex);
+  const baseAccent = base['--accent'] ? rgbToHsl(base['--accent']) : null;
+  const accentDelta =
+    hasAccent && baseAccent ? hueDelta(rgbToHsl(parseCssColor(accentHex)).h, baseAccent.h) : deltaH;
 
-  const bg = { ...parseCssColor(hex), a: 1 };
-  const derived = { bg, panel: null, rail: null, theirs: null, solid: null, accent: null };
-  const vars = { '--bg': hex, '--page-bg': hex };
+  const text = hasText ? { ...parseCssColor(textHex), a: 1 } : rotateHue(base['--text'], deltaH);
+  const accent = hasAccent ? { ...parseCssColor(accentHex), a: 1 } : rotateHue(base['--accent'], deltaH);
+
+  const vars = { '--bg': bgHex, '--page-bg': bgHex };
+  const derived = { bg, panel: null, rail: null, theirs: null, solid: null };
 
   for (const name of SURFACE_VARS) {
     const surface = base[name];
@@ -249,28 +322,57 @@ export function deriveCustomVars(base, customHex) {
     vars[name] = formatColor(color);
     derived[name.slice(2)] = color;
   }
-  if (derived.panel) derived.panelSolid = flatten(derived.panel, bg);
+  derived.panelSolid = derived.panel ? flatten(derived.panel, bg) : bg;
+  const surface = (key) => derived[key] || bg;
 
-  for (const name of INK_VARS) {
-    const ink = base[name];
-    if (!ink) continue;
-    let color = rotateHue(ink, deltaH);
-    const guards = INK_GUARDS[name];
-    if (guards) {
-      color = ensureContrasts(
-        color,
-        guards.map(([key, min]) => [derived[key], min])
-      );
-    } else if (name.startsWith('--tok-')) {
-      color = ensureContrasts(color, [[derived.solid, 3]]);
-    }
+  derived.text = ensureContrasts(text, [
+    [bg, 7],
+    [surface('panelSolid'), 7],
+  ]);
+  vars['--text'] = formatColor(derived.text);
+
+  const mutedBase = hasText ? mixColors(derived.text, bg, 0.55) : rotateHue(base['--muted'], deltaH);
+  derived.muted = ensureContrasts(mutedBase, [
+    [bg, 4.5],
+    [surface('panelSolid'), 4.5],
+    [surface('theirs'), 4.5],
+  ]);
+  vars['--muted'] = formatColor(derived.muted);
+
+  const borderAlpha = base['--border']?.a ?? 0.16;
+  vars['--border'] = formatColor({
+    ...(hasText ? derived.text : rotateHue(base['--border'], deltaH)),
+    a: borderAlpha,
+  });
+
+  derived.accent = ensureContrasts(accent, [
+    [bg, 4.5],
+    [surface('panelSolid'), 4.5],
+  ]);
+  vars['--accent'] = formatColor(derived.accent);
+
+  const accentSoftAlpha = base['--accent-soft']?.a ?? 0.12;
+  vars['--accent-soft'] = hasAccent
+    ? formatColor({ ...derived.accent, a: accentSoftAlpha })
+    : formatColor(rotateHue(base['--accent-soft'], deltaH));
+
+  const mine = ensureContrasts(rotateHue(base['--mine'], hasAccent ? accentDelta : deltaH), [[bg, 4.5]]);
+  vars['--mine'] = formatColor(mine);
+  vars['--mine-soft'] = formatColor({ ...mine, a: base['--mine-soft']?.a ?? 0.12 });
+  vars['--muted-soft'] = formatColor({
+    ...(hasText ? derived.muted : rotateHue(base['--muted-soft'], deltaH)),
+    a: base['--muted-soft']?.a ?? 0.14,
+  });
+
+  for (const name of TOKEN_VARS) {
+    if (!base[name]) continue;
+    const color = ensureContrasts(rotateHue(base[name], hasAccent ? accentDelta : deltaH), [[surface('solid'), 3]]);
     vars[name] = formatColor(color);
-    derived[name.slice(2)] = color;
   }
 
   // El texto de los botones de acento se elige según el acento resultante.
-  if (derived.accent && base['--primary-fg']) {
-    let primary = rotateHue(base['--primary-fg'], deltaH);
+  if (base['--primary-fg']) {
+    let primary = rotateHue(base['--primary-fg'], hasAccent ? accentDelta : deltaH);
     const white = { r: 255, g: 255, b: 255, a: 1 };
     const black = { r: 0, g: 0, b: 0, a: 1 };
     if (contrastRatio(derived.accent, primary) < 4.5) {
@@ -288,7 +390,7 @@ export function deriveCustomVars(base, customHex) {
   return vars;
 }
 
-/** Aviso cuando el color elegido invierte la paleta o deja el contraste al límite. */
+/** Aviso cuando el fondo elegido invierte la paleta o deja el contraste al límite. */
 export function backgroundHint(scheme, value) {
   const hex = normalizeBg(value);
   if (!hex) return '';
@@ -330,8 +432,11 @@ export function fontIds() {
   return FONT_PRESETS.map((f) => f.id);
 }
 
+/** Acepta `light`/`dark` y, por compatibilidad, un id de preset viejo. */
 export function resolveTheme(id) {
-  return THEMES.some((t) => t.id === id) ? id : DEFAULTS.theme;
+  if (THEMES.some((t) => t.id === id)) return id;
+  const preset = PRESETS.find((p) => p.id === id);
+  return preset ? preset.scheme : DEFAULTS.theme;
 }
 
 export function resolveFont(id) {
@@ -350,21 +455,57 @@ export function clampScale(value) {
   return Math.min(MAX_SCALE, Math.max(MIN_SCALE, Math.round(n * 100) / 100));
 }
 
+/** Preset que seedea la paleta del tema (por defecto el de su esquema). */
+export function presetFor(appearance, slot = appearance.theme) {
+  const theme = THEMES.find((t) => t.id === slot) ?? THEMES[0];
+  const id = appearance?.presets?.[theme.id];
+  return PRESETS.find((p) => p.id === id && p.scheme === theme.id) ?? PRESETS.find((p) => p.id === theme.preset);
+}
+
 export function normalizeAppearance(raw) {
   const value = raw && typeof raw === 'object' ? raw : {};
+  const legacyPreset = PRESETS.find((p) => p.id === value.theme);
+
+  const presets = { ...DEFAULTS.presets };
+  for (const theme of THEMES) {
+    const id = value.presets?.[theme.id];
+    if (PRESETS.some((p) => p.id === id && p.scheme === theme.id)) presets[theme.id] = id;
+  }
+  // Solo si el pedido viejo no traía ya un preset explícito para ese esquema.
+  if (legacyPreset && !value.presets?.[legacyPreset.scheme]) presets[legacyPreset.scheme] = legacyPreset.id;
+
+  const colors = {
+    light: normalizeColors(value.colors?.light),
+    dark: normalizeColors(value.colors?.dark),
+  };
+  // Compatibilidad: `bgLight`/`bgDark` era el fondo suelto de la versión anterior.
+  for (const theme of THEMES) {
+    const legacyBg = normalizeBg(theme.id === 'light' ? value.bgLight : value.bgDark);
+    if (!legacyBg) continue;
+    colors[theme.id] = { ...(colors[theme.id] || {}), bg: colors[theme.id]?.bg || legacyBg };
+  }
+
   return {
     theme: resolveTheme(value.theme),
     font: resolveFont(value.font),
     chatFont: clampChatFont(value.chatFont),
     scale: clampScale(value.scale),
-    bgLight: normalizeBg(value.bgLight),
-    bgDark: normalizeBg(value.bgDark),
+    presets,
+    colors,
   };
 }
 
+/** Rota entre los dos temas (claro/oscuro). */
 export function nextTheme(id) {
   const ids = themeIds();
   const index = ids.indexOf(resolveTheme(id));
+  return ids[(index + 1) % ids.length];
+}
+
+/** Rota entre los presets (lo usa el login, que no tiene los dos temas). */
+export function nextPreset(id) {
+  const ids = PRESETS.map((p) => p.id);
+  const index = ids.indexOf(id);
   return ids[(index + 1) % ids.length];
 }
 
@@ -382,6 +523,8 @@ export function readLocalAppearance() {
     font: stored.font,
     chatFont: stored.chatFont,
     scale: stored.scale,
+    presets: stored.presets,
+    colors: stored.colors,
     bgLight: stored.bgLight,
     bgDark: stored.bgDark,
   };
@@ -408,27 +551,30 @@ export function loadFontPreset(preset) {
 
 /**
  * Guarda la apariencia resuelta en localStorage (con la tipografía ya resuelta).
- * `bgCss` son las variables derivadas del fondo propio: `boot.js` las aplica
- * antes del primer paint, sin esperar al CSS ni al servidor.
+ * `vars` son las variables derivadas: `boot.js` las aplica antes del primer
+ * paint, sin esperar al CSS ni al servidor.
  */
-export function writeLocalAppearance(raw, bgCss = null) {
+export function writeLocalAppearance(raw, vars = null) {
   const a = normalizeAppearance(raw);
   const font = FONT_PRESETS.find((f) => f.id === a.font) ?? FONT_PRESETS[0];
+  const preset = presetFor(a);
   lsSet(
     LS_KEY,
     JSON.stringify({
       theme: a.theme,
+      preset: preset.id,
+      scheme: preset.scheme,
+      presets: a.presets,
+      colors: a.colors,
       font: a.font,
       fontCss: { sans: font.sans, serif: font.serif, mono: font.mono },
       google: font.google,
       chatFont: a.chatFont,
       scale: a.scale,
-      bgLight: a.bgLight,
-      bgDark: a.bgDark,
-      bgCss: bgCss && typeof bgCss === 'object' ? bgCss : null,
+      vars: vars && typeof vars === 'object' ? vars : null,
     })
   );
-  lsSet(THEME_KEY, a.theme);
+  lsSet(THEME_KEY, preset.id);
 }
 
 function readThemeColors(root) {
@@ -441,31 +587,30 @@ function readThemeColors(root) {
 }
 
 /**
- * Aplica (o quita) el fondo propio del esquema activo. Se leen las superficies
- * del tema *antes* de pisarlas: por eso primero se limpian los overrides.
+ * Aplica (o quita) la paleta derivada del tema activo. Se leen los colores del
+ * preset *antes* de pisarlos: por eso primero se limpian los overrides.
  */
-function applyCustomBackground(root, customHex) {
+function applyPalette(root, colors) {
   for (const name of CUSTOM_VARS) root.style.removeProperty(name);
-  root.removeAttribute('data-bg-custom');
-  if (!customHex || typeof getComputedStyle !== 'function') return null;
-  const vars = deriveCustomVars(readThemeColors(root), customHex);
+  root.removeAttribute('data-custom');
+  if (!colors || typeof getComputedStyle !== 'function') return null;
+  const vars = deriveCustomVars(readThemeColors(root), colors);
   if (!vars) return null;
   for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
-  root.dataset.bgCustom = '1';
+  root.dataset.custom = '1';
   return vars;
 }
 
-/** Aplica tema, tipografía, tamaño de chat y escala al documento. */
+/** Aplica tema, presets, colores, tipografía, tamaño de chat y escala. */
 export function applyAppearance(raw, { persist = true } = {}) {
   const a = normalizeAppearance(raw);
-  const theme = THEMES.find((t) => t.id === a.theme) ?? THEMES[0];
+  const preset = presetFor(a);
   const font = FONT_PRESETS.find((f) => f.id === a.font) ?? FONT_PRESETS[0];
   const root = document.documentElement;
 
-  root.dataset.theme = theme.id;
-  root.dataset.scheme = theme.scheme;
-  const custom = theme.scheme === 'dark' ? a.bgDark : a.bgLight;
-  const bgCss = applyCustomBackground(root, custom);
+  root.dataset.theme = preset.id;
+  root.dataset.scheme = preset.scheme;
+  const vars = applyPalette(root, a.colors[a.theme]);
   loadFontPreset(font);
   root.style.setProperty('--sans', font.sans);
   root.style.setProperty('--serif', font.serif);
@@ -475,8 +620,8 @@ export function applyAppearance(raw, { persist = true } = {}) {
   root.style.zoom = String(a.scale);
 
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', custom || theme.metaColor);
+  if (meta) meta.setAttribute('content', vars?.['--bg'] || preset.metaColor);
 
-  if (persist) writeLocalAppearance(a, bgCss);
+  if (persist) writeLocalAppearance(a, vars);
   return a;
 }

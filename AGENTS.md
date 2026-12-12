@@ -436,7 +436,9 @@ pnpm tamnora db                 # base de la casa: tamano, ocupacion y sesiones 
   sesión activa), el medidor de contexto usa el **uso de la ultima ronda**
   (evento `usage`) y las acciones del mensaje (copiar/regenerar/editar/borrar) se
   agrupan en un menú `⋮`. La vista previa maximizada se mueve a `body` para
-  cubrir toda la pantalla.
+  cubrir toda la pantalla. El mensaje del usuario es una **card** con el tinte
+  suave del acento (`background: var(--mine-soft)`, esquinas redondeadas) además
+  del borde izquierdo, así se distingue de los mensajes del agente.
 - **Comandos `/` y `!`**: al ejecutar un comando el input se **limpia de una**
   (algunos tardan: `compactar`, `resumir`), asi no queda el texto escrito mientras
   corren. `/compact` deja una **tarjeta** (`contexto compactado`) con el resumen en
@@ -547,30 +549,30 @@ pnpm tamnora db                 # base de la casa: tamano, ocupacion y sesiones 
   la recorre en **4 anchos** (1280/820/390/360): cada vista y panel se muestra,
   sin scroll horizontal, con la navegación de ajustes funcionando (buscador,
   Enter, Escape, volver, palette) y ningún control táctil bajo de 28 px.
-- **Temas y CSS** (`public/styles.css`): los 4 temas (Papel, GitHub, Oscuro,
-  Mocha) declaran las mismas variables; la sintaxis usa `--tok-*` (ocho tokens) y
-  el estado de grabación/manos libres `--live`, todos por tema.
-  La pestaña **Apariencia** deja elegir un **fondo propio para los temas claros y
-  otro para los oscuros** (`bgLight`/`bgDark`, `#rgb`/`#rrggbb`): el color se
-  guarda en `app.json` (y en `localStorage` para el primer paint) y se aplica al
-  esquema activo. `deriveCustomVars` (puro y testeado) recolorea **toda** la
-  paleta: las superficies (`--panel`/`--rail`/`--theirs`/`--solid`) conservan su
-  alpha y el salto de luminosidad del tema; la tinta (`--text`, `--muted`,
-  `--accent`, `--mine`, los `--tok-*` y sus tintes) se rota al tono elegido y
-  después `ensureContrasts` le corrige la luminosidad para no bajar de los pisos
-  WCAG que valida `test/themes.test.js` (7:1 texto, 4.5:1 UI, 3:1 sintaxis).
-  `--primary-fg` se elige según el acento resultante. Los estados
-  (`danger`/`ok`/`warn`/`info`/`live`) **no** cambian de tono (significan algo):
-  solo se les ajusta la luminosidad si el fondo nuevo les quita contraste.
-  `boot.js` aplica las variables ya derivadas (`bgCss`) antes del primer paint.
-  Un fondo que invierte el esquema (oscuro en tema claro y viceversa) se acepta
-  y la paleta se oscurece/aclara para mantener el contraste; el panel lo avisa,
-  igual que cuando el color queda a mitad de tono.
+- **Temas y CSS** (`public/styles.css`): **dos temas** (`light`/`dark`) que se
+  pintan con uno de los **cuatro presets**: Papel y GitHub para claro, Oliva y
+  Mocha para oscuro. Cada preset declara las mismas variables; la sintaxis usa
+  `--tok-*` (ocho tokens) y el estado de grabación/manos libres `--live`.
+  En Ajustes → **Apariencia** cada tema guarda su preset y hasta **tres colores
+  editables** (`bg`/`text`/`accent`, `#rgb`/`#rrggbb`). Sin colores propios se
+  usa el preset exacto; con alguno, `deriveCustomVars` (puro y testeado)
+  reconstruye la paleta: las superficies (`--panel`/`--rail`/`--theirs`/`--solid`)
+  conservan su alpha y el salto de luminosidad; texto y acento se usan tal como
+  se eligen (con `ensureContrasts` corrigiendo solo la luminosidad si no llegan a
+  los pisos WCAG); los secundarios y tintes se derivan del fondo; la sintaxis rota
+  con el acento y los estados (`danger`/`ok`/`warn`/`info`/`live`) mantienen su
+  tono, ajustados solo si el fondo nuevo les quita contraste. Así el fondo y los
+  colores elegidos no desentonan con el resto.
+  `boot.js` aplica las variables ya derivadas (`vars`) antes del primer paint.
+  Las cachés viejas se migran solas (`theme: 'mocha'` → tema oscuro con preset
+  Mocha; `bgLight`/`bgDark` → color del tema). El login (`landing/`) sigue
+  rotando los cuatro presets con `nextPreset`.
   `test/themes.test.js` + `test/themeCss.js` verifican completitud de variables y
-  **pisos de contraste
-  WCAG** (texto principal 7:1, texto de UI y estados 4.5:1, sintaxis y `--live`
-  3:1) sobre el CSS real; los valores se ajustan conservando tono/saturación
-  (HSL). El HTML de la consola no debe traer scripts/handlers inline (la CSP los
+  que cada preset coincida con el CSS (`metaColor` y los tres colores editables),
+  además de los **pisos de contraste WCAG** (texto principal 7:1, texto de UI y
+  estados 4.5:1, sintaxis y `--live` 3:1) sobre el CSS real; los valores se
+  ajustan conservando tono/saturación (HSL). El HTML de la consola no debe traer
+  scripts/handlers inline (la CSP los
   bloquearía). Los estilos nuevos van con los bloques táctil
   (`min-height/min-width` 40 px, inputs a 16 px para que iOS no haga zoom) y
   `prefers-reduced-motion` (apaga pulsos y transiciones; los loaders de progreso

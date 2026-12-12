@@ -1121,32 +1121,47 @@
             <h2>Apariencia</h2>
           </div>
           <p class="muted verify-line">
-            Tema, fondo, tipografía y tamaño de la consola. Se guardan en tu casa y te siguen
+            Dos temas, con la paleta y los colores que elijas. Se guardan en tu casa y te siguen
             entre dispositivos.
           </p>
           <label class="field"><span>tema</span></label>
           <div id="apariencia-themes" class="theme-grid"></div>
+          <label class="field"><span>preset del tema</span></label>
+          <div id="apariencia-presets" class="theme-grid"></div>
           <div class="apariencia-bg">
-            <span class="apariencia-bg-title">fondo personalizado</span>
-            <div class="apariencia-bg-row" id="apariencia-bg-light-row">
-              <span class="apariencia-bg-name">temas claros</span>
-              <input id="apariencia-bg-light" type="color" value="#f5efe2" aria-label="color de fondo de los temas claros" />
-              <button id="apariencia-bg-light-clear" class="btn icon" type="button" title="volver al fondo del tema" aria-label="quitar el fondo personalizado de los temas claros" disabled>
+            <span class="apariencia-bg-title">colores del tema</span>
+            <div class="apariencia-bg-row" id="apariencia-color-bg-row">
+              <span class="apariencia-bg-name">fondo</span>
+              <input id="apariencia-color-bg" type="color" value="#f5efe2" aria-label="color de fondo del tema" />
+              <button id="apariencia-color-bg-clear" class="btn icon" type="button" title="volver al color del preset" aria-label="quitar el fondo personalizado" disabled>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5" />
                 </svg>
               </button>
             </div>
-            <div class="apariencia-bg-row" id="apariencia-bg-dark-row">
-              <span class="apariencia-bg-name">temas oscuros</span>
-              <input id="apariencia-bg-dark" type="color" value="#101107" aria-label="color de fondo de los temas oscuros" />
-              <button id="apariencia-bg-dark-clear" class="btn icon" type="button" title="volver al fondo del tema" aria-label="quitar el fondo personalizado de los temas oscuros" disabled>
+            <div class="apariencia-bg-row" id="apariencia-color-text-row">
+              <span class="apariencia-bg-name">texto</span>
+              <input id="apariencia-color-text" type="color" value="#20211d" aria-label="color del texto del tema" />
+              <button id="apariencia-color-text-clear" class="btn icon" type="button" title="volver al color del preset" aria-label="quitar el texto personalizado" disabled>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5" />
+                </svg>
+              </button>
+            </div>
+            <div class="apariencia-bg-row" id="apariencia-color-accent-row">
+              <span class="apariencia-bg-name">acento</span>
+              <input id="apariencia-color-accent" type="color" value="#b14f2c" aria-label="color de acento del tema" />
+              <button id="apariencia-color-accent-clear" class="btn icon" type="button" title="volver al color del preset" aria-label="quitar el acento personalizado" disabled>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5" />
                 </svg>
               </button>
             </div>
             <span id="apariencia-bg-msg" class="summary" role="status"></span>
+            <span class="muted verify-line">
+              El resto de la paleta (paneles, secundarios, sintaxis y estados) se deriva del fondo
+              y del acento para mantener el contraste.
+            </span>
           </div>
           <label class="field"><span>tipografía</span>
             <select id="apariencia-font"></select>

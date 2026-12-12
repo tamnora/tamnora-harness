@@ -28,18 +28,20 @@ async function startServer(overrides = {}) {
   return { instance, base: info.url, cwd };
 }
 
+const DEFAULTS = {
+  theme: 'light',
+  font: 'clasico',
+  chatFont: 14.5,
+  scale: 1,
+  presets: { light: 'paper', dark: 'mocha' },
+  colors: { light: null, dark: null },
+};
+
 test('la apariencia arranca con los defaults', async () => {
   const { instance, base } = await startServer();
   try {
     const { settings } = await (await fetch(`${base}/api/settings`)).json();
-    assert.deepEqual(settings.appearance, {
-      theme: 'paper',
-      font: 'clasico',
-      chatFont: 14.5,
-      scale: 1,
-      bgLight: '',
-      bgDark: '',
-    });
+    assert.deepEqual(settings.appearance, DEFAULTS);
   } finally {
     await instance.close();
   }
@@ -53,27 +55,26 @@ test('la apariencia se guarda en app.json y se valida', async () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         appearance: {
-          theme: 'github',
+          theme: 'dark',
           font: 'sistema',
           chatFont: 18,
           scale: 1.1,
-          bgLight: '#DFE8FF',
-          bgDark: '#101820',
+          presets: { light: 'github', dark: 'mocha' },
+          colors: { light: { bg: '#DFE8FF' }, dark: { text: '#e8eefc', accent: '#6bb0ff' } },
         },
       }),
     });
     assert.equal(put.status, 200);
     const saved = (await put.json()).settings.appearance;
     assert.deepEqual(saved, {
-      theme: 'github',
+      theme: 'dark',
       font: 'sistema',
       chatFont: 18,
       scale: 1.1,
-      bgLight: '#dfe8ff',
-      bgDark: '#101820',
+      presets: { light: 'github', dark: 'mocha' },
+      colors: { light: { bg: '#dfe8ff' }, dark: { text: '#e8eefc', accent: '#6bb0ff' } },
     });
-    assert.equal(readApp().appearance.theme, 'github');
-    assert.equal(readApp().appearance.bgDark, '#101820');
+    assert.equal(readApp().appearance.theme, 'dark');
 
     const reloaded = (await (await fetch(`${base}/api/settings`)).json()).settings.appearance;
     assert.deepEqual(reloaded, saved);
@@ -88,26 +89,70 @@ test('la apariencia rechaza valores fuera de rango', async () => {
     const put = await fetch(`${base}/api/settings`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ appearance: { theme: 'inventado', font: 'raro', chatFont: 99, scale: 5 } }),
+      body: JSON.stringify({
+        appearance: {
+          theme: 'inventado',
+          font: 'raro',
+          chatFont: 99,
+          scale: 5,
+          presets: { light: 'mocha', dark: 'github' },
+          colors: { light: { bg: 'azul' }, dark: { text: '#12' } },
+        },
+      }),
     });
     const saved = (await put.json()).settings.appearance;
-    assert.deepEqual(saved, { theme: 'paper', font: 'clasico', chatFont: 20, scale: 1.3, bgLight: '', bgDark: '' });
+    assert.deepEqual(saved, {
+      theme: 'light',
+      font: 'clasico',
+      chatFont: 20,
+      scale: 1.3,
+      presets: { light: 'paper', dark: 'mocha' },
+      colors: { light: null, dark: null },
+    });
   } finally {
     await instance.close();
   }
 });
 
-test('un color de fondo invalido se guarda como "sin fondo"', async () => {
+test('un body viejo (theme preset + bgLight) se migra a los dos temas', async () => {
   const { instance, base } = await startServer();
   try {
     const put = await fetch(`${base}/api/settings`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ appearance: { theme: 'dark', bgLight: 'azul', bgDark: '#102' } }),
+      body: JSON.stringify({ appearance: { theme: 'github', bgLight: '#102', bgDark: 'nope' } }),
     });
     const saved = (await put.json()).settings.appearance;
-    assert.equal(saved.bgLight, '');
-    assert.equal(saved.bgDark, '#110022');
+    assert.equal(saved.theme, 'light');
+    assert.deepEqual(saved.presets, { light: 'github', dark: 'mocha' });
+    assert.deepEqual(saved.colors, { light: { bg: '#110022' }, dark: null });
+  } finally {
+    await instance.close();
+  }
+});
+
+test('un colors incompleto reemplaza el slot entero (y null lo borra)', async () => {
+  const { instance, base } = await startServer();
+  try {
+    await fetch(`${base}/api/settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ appearance: { colors: { light: { bg: '#ffffff', accent: '#123456' } } } }),
+    });
+    const put = await fetch(`${base}/api/settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ appearance: { colors: { light: { accent: '#abcdef' } } } }),
+    });
+    const saved = (await put.json()).settings.appearance;
+    assert.deepEqual(saved.colors.light, { accent: '#abcdef' });
+
+    const cleared = await fetch(`${base}/api/settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ appearance: { colors: { light: null } } }),
+    });
+    assert.equal((await cleared.json()).settings.appearance.colors.light, null);
   } finally {
     await instance.close();
   }

@@ -1,5 +1,6 @@
-// Fondo propio por esquema: se elige en Apariencia, se aplica en vivo, se
-// deriva en superficies del tema y se guarda en app.json.
+// Dos temas con presets y tres colores editables (fondo/texto/acento): se
+// aplican en vivo, derivan el resto de la paleta y se guardan en app.json.
+// También verifica el fondo suave de la card "VOS".
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { captureScreenshot, findBrowserPath } from '../../core/src/browser/index.js';
@@ -7,12 +8,10 @@ import { startServer } from './helpers.js';
 
 const HAY_NAVEGADOR = Boolean(findBrowserPath());
 
-const CAMBIAR_FONDO = `(async () => {
+const CAMBIAR = `(async () => {
   const chrome = await import('/chrome.js');
   const root = document.documentElement;
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  // boot() aplica la apariencia del server al final: hay que esperarlo, si no
-  // el fetch de /api/settings pisa el color elegido por el test.
   const booteado = async () => {
     for (let i = 0; i < 200; i += 1) {
       if (root.dataset.boot === 'ok') return true;
@@ -26,45 +25,68 @@ const CAMBIAR_FONDO = `(async () => {
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new Event('change', { bubbles: true }));
   };
-  const stored = () => JSON.parse(localStorage.getItem('tamnora-console-appearance'));
   const snapshot = async () => ({
+    theme: root.dataset.theme,
+    scheme: root.dataset.scheme,
     bg: getComputedStyle(root).getPropertyValue('--bg').trim(),
     panel: getComputedStyle(root).getPropertyValue('--panel').trim(),
+    inlineBg: root.style.getPropertyValue('--bg').trim(),
     inlineText: root.style.getPropertyValue('--text').trim(),
+    inlineAccent: root.style.getPropertyValue('--accent').trim(),
     bodyBg: getComputedStyle(document.body).backgroundColor,
     meta: document.querySelector('meta[name="theme-color"]').content,
-    bgLight: stored().bgLight,
-    bgDark: stored().bgDark,
-    bgCss: stored().bgCss,
-    claroHabilitado: !document.getElementById('apariencia-bg-light-clear').disabled,
-    msg: document.getElementById('apariencia-bg-msg').textContent,
+    stored: JSON.parse(localStorage.getItem('tamnora-console-appearance')),
+    bgClear: !document.getElementById('apariencia-color-bg-clear').disabled,
+    preset: (document.querySelector('#apariencia-presets .theme-swatch.active') || {}).dataset?.presetPick || null,
+    bubbleBg: (() => {
+      const msg = document.createElement('div');
+      msg.className = 'msg user';
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble';
+      bubble.textContent = 'hola';
+      msg.append(bubble);
+      document.body.append(msg);
+      const color = getComputedStyle(bubble).backgroundColor;
+      msg.remove();
+      return color;
+    })(),
   });
 
   const listo = await booteado();
   chrome.openSettingsPanel('apariencia');
-  pick('apariencia-bg-light', '#dfe8ff');
-  await wait(350);
-  const claro = await snapshot();
+  const inicial = await snapshot();
 
-  document.getElementById('apariencia-bg-light-clear').click();
+  pick('apariencia-color-bg', '#dfe8ff');
   await wait(350);
-  const sinFondo = await snapshot();
+  const fondo = await snapshot();
+
+  pick('apariencia-color-text', '#2a2438');
+  pick('apariencia-color-accent', '#5b4bdb');
+  await wait(350);
+  const tinta = await snapshot();
+
+  document.querySelector('#apariencia-presets [data-preset-pick="github"]').click();
+  await wait(300);
+  const github = await snapshot();
 
   document.querySelector('#apariencia-themes [data-theme-pick="dark"]').click();
-  pick('apariencia-bg-dark', '#101820');
-  await wait(350);
+  await wait(300);
   const oscuro = await snapshot();
 
-  document.querySelector('#apariencia-themes [data-theme-pick="paper"]').click();
-  await wait(350);
-  const vueltaAlTema = await snapshot();
+  pick('apariencia-color-accent', '#7aa2ff');
+  await wait(300);
+  const oscuroPropio = await snapshot();
+
+  document.querySelector('#apariencia-themes [data-theme-pick="light"]').click();
+  await wait(300);
+  const vuelta = await snapshot();
 
   const settings = (await (await fetch('/api/settings')).json()).settings.appearance;
-  return { listo, claro, sinFondo, oscuro, vueltaAlTema, settings };
+  return { listo, inicial, fondo, tinta, github, oscuro, oscuroPropio, vuelta, settings };
 })()`;
 
 test(
-  'el fondo personalizado se aplica por esquema, deriva las superficies y se guarda',
+  'los dos temas editan fondo, texto y acento, y la card VOS toma el tinte',
   { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 90000 },
   async () => {
     const { instance, base } = await startServer();
@@ -72,47 +94,63 @@ test(
       const shot = await captureScreenshot(base, {
         allowPrivate: true,
         width: 1280,
-        height: 900,
+        height: 960,
         waitMs: 300,
         timeoutMs: 30000,
-        preScript: CAMBIAR_FONDO,
+        preScript: CAMBIAR,
       });
       const r = shot.preScriptResult;
       assert.ok(r, 'el script no devolvio resultado');
       assert.equal(r.listo, true, 'la consola no termino de arrancar');
 
-      // 1. Se elige un fondo claro: se aplica en vivo al tema claro activo.
-      assert.equal(r.claro.bg, '#dfe8ff');
-      assert.equal(r.claro.bodyBg, 'rgb(223, 232, 255)');
-      assert.equal(r.claro.meta, '#dfe8ff');
-      assert.match(r.claro.panel, /^rgba\(/, `el panel conserva el alpha: ${r.claro.panel}`);
-      assert.equal(r.claro.bgLight, '#dfe8ff');
-      assert.equal(r.claro.bgCss['--bg'], '#dfe8ff', 'boot.js recibe las variables derivadas');
-      assert.ok(r.claro.bgCss['--text'], 'la tinta tambien viaja a boot.js');
-      assert.ok(r.claro.inlineText, 'el texto se recolorea con el fondo');
-      assert.equal(r.claro.claroHabilitado, true);
-      assert.equal(r.claro.msg, '', 'un fondo claro para un tema claro no avisa');
+      // 1. Arranca en el tema claro con su preset, sin overrides.
+      assert.equal(r.inicial.theme, 'paper');
+      assert.equal(r.inicial.scheme, 'light');
+      assert.equal(r.inicial.preset, 'paper');
+      assert.equal(r.inicial.bg, '#f5efe2');
+      assert.equal(r.inicial.inlineBg, '');
+      assert.notEqual(r.inicial.bubbleBg, 'rgba(0, 0, 0, 0)', 'la card VOS tiene fondo');
 
-      // 2. Quitarlo devuelve el fondo del tema y borra el css guardado.
-      assert.equal(r.sinFondo.bodyBg, 'rgb(245, 239, 226)');
-      assert.equal(r.sinFondo.bgLight, '');
-      assert.equal(r.sinFondo.bgCss, null);
-      assert.equal(r.sinFondo.inlineText, '', 'sin fondo vuelve el texto del tema');
-      assert.equal(r.sinFondo.claroHabilitado, false);
+      // 2. El fondo elegido se aplica y arrastra las superficies.
+      assert.equal(r.fondo.bg, '#dfe8ff');
+      assert.equal(r.fondo.bodyBg, 'rgb(223, 232, 255)');
+      assert.equal(r.fondo.meta, '#dfe8ff');
+      assert.equal(r.fondo.inlineBg, '#dfe8ff');
+      assert.match(r.fondo.panel, /^rgba\(/);
+      assert.equal(r.fondo.stored.colors.light.bg, '#dfe8ff');
+      assert.equal(r.fondo.bgClear, true);
 
-      // 3. El fondo oscuro no toca el tema claro y sí el oscuro.
-      assert.equal(r.oscuro.bg, '#101820');
-      assert.equal(r.oscuro.bodyBg, 'rgb(16, 24, 32)');
-      assert.equal(r.oscuro.bgDark, '#101820');
+      // 3. Texto y acento propios: se aplican y quedan guardados los tres.
+      assert.ok(r.tinta.inlineText, 'el texto se recolorea');
+      assert.ok(r.tinta.inlineAccent, 'el acento se recolorea');
+      assert.equal(r.tinta.stored.colors.light.text, '#2a2438');
+      assert.equal(r.tinta.stored.colors.light.accent, '#5b4bdb');
 
-      // 4. Volver a un tema claro no arrastra el fondo oscuro.
-      assert.equal(r.vueltaAlTema.bodyBg, 'rgb(245, 239, 226)');
-      assert.equal(r.vueltaAlTema.bg, '#f5efe2');
+      // 4. Cambiar de preset limpia los colores y vuelve al preset exacto.
+      assert.equal(r.github.theme, 'github');
+      assert.equal(r.github.bg, '#ffffff');
+      assert.equal(r.github.inlineBg, '');
+      assert.equal(r.github.stored.colors.light, null);
+      assert.equal(r.github.preset, 'github');
 
-      // 5. Los dos fondos quedan guardados en la casa.
-      assert.equal(r.settings.bgDark, '#101820');
-      assert.equal(r.settings.bgLight, '');
-      assert.equal(r.settings.theme, 'paper');
+      // 5. El tema oscuro guarda sus propios colores, separados del claro.
+      assert.equal(r.oscuro.theme, 'mocha');
+      assert.equal(r.oscuro.scheme, 'dark');
+      assert.equal(r.oscuro.bg, '#211912');
+      assert.equal(r.oscuro.preset, 'mocha');
+      assert.equal(r.oscuroPropio.stored.colors.dark.accent, '#7aa2ff');
+      assert.ok(r.oscuroPropio.inlineAccent, 'el acento del tema oscuro se aplica');
+
+      // 6. Volver al claro conserva el preset y no arrastra el acento oscuro.
+      assert.equal(r.vuelta.theme, 'github');
+      assert.equal(r.vuelta.bg, '#ffffff');
+      assert.equal(r.vuelta.stored.colors.light, null);
+
+      // 7. Lo que quedó en app.json.
+      assert.equal(r.settings.theme, 'light');
+      assert.deepEqual(r.settings.presets, { light: 'github', dark: 'mocha' });
+      assert.equal(r.settings.colors.light, null);
+      assert.equal(r.settings.colors.dark.accent, '#7aa2ff');
 
       const ruido = /favicon|ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|ERR_CONNECTION|ERR_NETWORK|Failed to load resource/i;
       const reales = shot.consoleErrors.filter((e) => !ruido.test(e.text ?? ''));
