@@ -110,6 +110,10 @@
   aplica las variables antes del primer paint. Tests de contraste y de navegador.
 - [x] **Card "VOS" con fondo**: el mensaje del usuario usa `--mine-soft` con
   esquinas redondeadas, además del borde izquierdo.
+- [x] **Iconos por tipo en estructura**: `public/fileIcons.js` clasifica por
+  extensión y nombre (código, doc, config, datos, imagen, comprimido, lock,
+  media, pdf) y el árbol pinta el glifo con el color del tema. Tests: unitario de
+  la clasificación y de que cada glifo exista, y navegador sobre el árbol real.
 
 ### Pendientes, por prioridad
 

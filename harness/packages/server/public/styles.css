@@ -1979,6 +1979,17 @@ pre.code code { background: none; border: 0; padding: 0; font-size: 0.92em; }
 .tree-row .tw svg { transition: transform 0.15s ease; }
 .tree-row .fi { width: 15px; height: 15px; flex: 0 0 auto; color: var(--muted); }
 .tree-row.dir .fi { color: var(--accent); }
+/* Tipo de archivo: el glifo dice qué es y el color lo agrupa (código, doc,
+   imagen, datos, comprimido, lock, media, pdf). */
+.tree-row .fi.kind-code { color: var(--info); }
+.tree-row .fi.kind-config,
+.tree-row .fi.kind-data { color: var(--warn); }
+.tree-row .fi.kind-doc,
+.tree-row .fi.kind-media { color: var(--accent); }
+.tree-row .fi.kind-image { color: var(--ok); }
+.tree-row .fi.kind-pdf { color: var(--danger); }
+.tree-row .fi.kind-archive,
+.tree-row .fi.kind-lock { color: var(--muted); }
 .tree-name { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 /* CRUD de archivos: toolbar de la carpeta raiz y acciones por carpeta. */
 #files-bar { padding: 4px 10px 8px; gap: 6px; }

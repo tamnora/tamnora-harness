@@ -1,6 +1,7 @@
 import { restorePreviewMax } from './app.js';
 import { panels, setStatusText } from './chrome.js';
 import { $, api, button, clear, el, emptyState, icon, showConfirm, showPrompt, state, storage } from './core.js';
+import { fileIconMeta } from './fileIcons.js';
 import { highlight } from './markdown.js';
 
 /* --- explorer (right panel) ----------------------------------------------- */
@@ -61,8 +62,9 @@ export function treeRow(entry, parentPath) {
   const li = el('li');
   const row = el('div', `tree-row ${entry.type}`);
   const twisty = el('span', 'tw');
-  const iconName = entry.type === 'dir' ? 'folder' : 'file';
-  row.append(twisty, icon(iconName, 15, 'fi'), el('span', 'tree-name', entry.name));
+  const glyph = entry.type === 'dir' ? { icon: 'folder', kind: '' } : fileIconMeta(entry.name);
+  const iconClass = glyph.kind ? `fi kind-${glyph.kind}` : 'fi';
+  row.append(twisty, icon(glyph.icon, 15, iconClass), el('span', 'tree-name', entry.name));
   li.appendChild(row);
 
   if (entry.type === 'dir') {

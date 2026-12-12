@@ -39,6 +39,10 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 - **La card "VOS" tiene fondo**: el mensaje del usuario usa el tinte suave del
   acento (`--mine-soft`) con esquinas redondeadas, además del borde izquierdo,
   así se distingue de los mensajes del agente incluso con un acento propio.
+- **Iconos por tipo de archivo en estructura**: el árbol del explorador muestra
+  un glifo distinto para código, documentos, configuración, datos/sqlite,
+  imágenes, comprimidos, lockfiles, audio/video y PDF, con el color del tema.
+  Carpetas, `.env`/dotfiles y nombres sin extensión también tienen el suyo.
 
 ### Seguridad
 
