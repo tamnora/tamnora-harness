@@ -56,7 +56,7 @@ export const moreMenu = $('#more-menu');
 export const topbarSection = $('#topbar-section');
 export const backChat = $('#back-chat');
 
-export const TAB_LABELS = { chat: 'chat', resumen: 'resumen', providers: 'proveedores', ajustes: 'ajustes' };
+export const TAB_LABELS = { chat: 'chat', resumen: 'resumen', providers: 'proveedores', tareas: 'tareas', ajustes: 'ajustes' };
 
 export function hideMoreMenu() {
   if (moreMenu.hidden) return;
@@ -77,8 +77,9 @@ export function activateTab(name) {
   hideMoreMenu();
   if (name === 'resumen') refreshSummary();
   if (name === 'providers') refreshProviders();
-  if (name !== 'ajustes') stopScheduleWatchers();
-  if (name === 'ajustes') { setAjustesLevel('list'); refreshMcp(); refreshMcpCatalog(); refreshSkills(); refreshSkillCatalog(); refreshAgents(); refreshMemory(); refreshSchedules(); refreshChannels(); refreshLimits(); refreshVoz(); refreshTranscribe(); refreshProfile(); }
+  if (name !== 'tareas') stopScheduleWatchers();
+  if (name === 'tareas') refreshSchedules();
+  if (name === 'ajustes') { setAjustesLevel('list'); refreshMcp(); refreshMcpCatalog(); refreshSkills(); refreshSkillCatalog(); refreshAgents(); refreshMemory(); refreshChannels(); refreshLimits(); refreshVoz(); refreshTranscribe(); refreshProfile(); }
 }
 
 /* --- settings modal (modo / proveedor / modelo / auto) -------------------- */

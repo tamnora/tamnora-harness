@@ -9,7 +9,6 @@ export const SETTINGS_GROUPS = [
     sections: [
       { id: 'agente', label: 'Agente', keywords: 'modelo modo proveedor plan build aprobar automatico auto estricto alcance permisos' },
       { id: 'sesiones', label: 'Sesiones', keywords: 'carpeta predeterminada proyecto cwd nueva sesion directorio' },
-      { id: 'tareas', label: 'Tareas', keywords: 'programadas cron schedule automatizar horario recurrente' },
       { id: 'limites', label: 'Límites', keywords: 'rondas tokens duracion presupuesto cache caching salida maximo' },
     ],
   },

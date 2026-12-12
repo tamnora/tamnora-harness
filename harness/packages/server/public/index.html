@@ -59,6 +59,7 @@
             <button type="button" class="active" data-tab="chat" role="menuitem">chat</button>
             <button type="button" data-tab="resumen" role="menuitem">resumen</button>
             <button type="button" data-tab="providers" role="menuitem">proveedores</button>
+            <button type="button" data-tab="tareas" role="menuitem">tareas</button>
             <button type="button" data-tab="ajustes" role="menuitem">ajustes</button>
           </div>
         </div>
@@ -645,6 +646,55 @@
         </dialog>
       </section>
 
+      <section id="view-tareas" class="view">
+        <div class="panel tareas-panel">
+          <div class="row between">
+            <div class="grow">
+              <h2>Tareas</h2>
+              <p class="muted verify-line">
+                Trabajos recurrentes que corren solos mientras el server está vivo. <code>agent</code> corre un turno
+                (con las tools y permisos configurados); <code>shell</code> ejecuta un comando permitido. Cada corrida
+                deja su informe: elegí una a la izquierda para leerla.
+              </p>
+            </div>
+            <button id="schedule-new" class="btn">+ tarea</button>
+          </div>
+          <div id="schedule-status" class="summary"></div>
+          <div class="tareas-wrap">
+            <aside class="tareas-side">
+              <ul id="schedule-list" class="providers"></ul>
+            </aside>
+            <section id="schedule-detail" class="tareas-main" aria-live="polite" hidden>
+              <header class="tareas-head">
+                <div class="grow">
+                  <h3 id="schedule-detail-name"></h3>
+                  <div id="schedule-detail-meta" class="pmeta"></div>
+                </div>
+                <div class="tareas-actions">
+                  <button type="button" class="btn" id="schedule-detail-run">correr</button>
+                  <button type="button" class="btn" id="schedule-detail-toggle">pausar</button>
+                  <button type="button" class="btn" id="schedule-detail-edit">editar</button>
+                  <button type="button" class="btn danger" id="schedule-detail-remove">borrar</button>
+                </div>
+              </header>
+              <div class="tareas-body">
+                <div class="tareas-report">
+                  <div class="tareas-label" id="schedule-report-label">último informe</div>
+                  <div id="schedule-report" class="tareas-md"></div>
+                </div>
+                <aside class="tareas-runs">
+                  <div class="tareas-label">corridas <span id="schedule-runs-count"></span></div>
+                  <ul id="schedule-runs" class="providers compact"></ul>
+                </aside>
+              </div>
+            </section>
+            <p class="tareas-empty muted" id="schedule-empty">
+              Elegí una tarea para ver sus corridas y el informe de cada una.
+            </p>
+          </div>
+        </div>
+      </section>
+
       <section id="view-ajustes" class="view">
         <div class="ajustes-wrap" data-level="list">
           <aside class="ajustes-side">
@@ -654,7 +704,6 @@
               <span class="ajustes-group-title" aria-hidden="true">Trabajo</span>
               <button type="button" class="ajustes-tab active" id="ajustes-tab-agente" data-panel="agente" role="tab" aria-selected="true" aria-controls="ajustes-panel-agente">Agente</button>
               <button type="button" class="ajustes-tab" id="ajustes-tab-sesiones" data-panel="sesiones" role="tab" aria-selected="false" aria-controls="ajustes-panel-sesiones">Sesiones</button>
-              <button type="button" class="ajustes-tab" id="ajustes-tab-tareas" data-panel="tareas" role="tab" aria-selected="false" aria-controls="ajustes-panel-tareas">Tareas</button>
               <button type="button" class="ajustes-tab" id="ajustes-tab-limites" data-panel="limites" role="tab" aria-selected="false" aria-controls="ajustes-panel-limites">Límites</button>
             </div>
             <div class="ajustes-group" data-group="contexto" role="presentation">
@@ -902,50 +951,6 @@
             <button id="memory-save-index" class="btn" type="button">guardar índice</button>
           </div>
           <ul id="memory-list" class="providers"></ul>
-        </div>
-
-        <div class="panel ajustes-panel" id="ajustes-panel-tareas" data-panel="tareas" role="tabpanel" aria-labelledby="ajustes-tab-tareas">
-          <div class="row between">
-            <h2>Tareas</h2>
-            <button id="schedule-new" class="btn">+ tarea</button>
-          </div>
-          <p class="muted verify-line">
-            Trabajos recurrentes que corren solos mientras el server está vivo. <code>agent</code> corre un turno
-            (con las tools y permisos configurados); <code>shell</code> ejecuta un comando permitido.
-          </p>
-          <div id="schedule-status" class="summary"></div>
-          <div class="tareas-wrap">
-            <aside class="tareas-side">
-              <ul id="schedule-list" class="providers"></ul>
-            </aside>
-            <section id="schedule-detail" class="tareas-main" aria-live="polite" hidden>
-              <header class="tareas-head">
-                <div class="grow">
-                  <h3 id="schedule-detail-name"></h3>
-                  <div id="schedule-detail-meta" class="pmeta"></div>
-                </div>
-                <div class="tareas-actions">
-                  <button type="button" class="btn" id="schedule-detail-run">correr</button>
-                  <button type="button" class="btn" id="schedule-detail-toggle">pausar</button>
-                  <button type="button" class="btn" id="schedule-detail-edit">editar</button>
-                  <button type="button" class="btn danger" id="schedule-detail-remove">borrar</button>
-                </div>
-              </header>
-              <div class="tareas-body">
-                <div class="tareas-report">
-                  <div class="tareas-label" id="schedule-report-label">último informe</div>
-                  <div id="schedule-report" class="tareas-md"></div>
-                </div>
-                <aside class="tareas-runs">
-                  <div class="tareas-label">corridas <span id="schedule-runs-count"></span></div>
-                  <ul id="schedule-runs" class="providers compact"></ul>
-                </aside>
-              </div>
-            </section>
-            <p class="tareas-empty muted" id="schedule-empty">
-              Elegí una tarea para ver sus corridas y el informe de cada una.
-            </p>
-          </div>
         </div>
 
         <div class="panel ajustes-panel" id="ajustes-panel-telegram" data-panel="telegram" role="tabpanel" aria-labelledby="ajustes-tab-telegram">

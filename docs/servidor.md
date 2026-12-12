@@ -177,8 +177,10 @@ pnpm tamnora db                 # base de la casa: tamano, ocupacion y sesiones 
   rangos, pasos). La tabla `schedules` guarda `type` (`agent` | `shell`), `spec`,
   `payload`, `cwd` y `next_run`. El scheduler (`ctx.scheduler`) hace un tick cada
   30 s: `shell` usa la allowlist de `procs`; `agent` corre un turno headless en una
-  sesión con auto-approve (reusa `runManager`, así los canales notifican solos). Se
-  manejan con `/api/schedules` (CRUD + `run`) y la pestaña **Tareas**.
+  sesión efímera con auto-approve (reusa `runManager`, así los canales notifican
+  solos). Cada corrida guarda su informe en `schedule_runs` (retención de 30, con
+  la sesión que la abrió) y una tarea no corre dos veces a la vez. Se manejan con
+  `/api/schedules` (CRUD + `run` + `runs`) y la vista **Tareas** de la consola.
 - **Checkpoints/deshacer** (`server/src/lib/checkpoints.js`): por el seam
   `tool.before`, antes de cada `write`/`edit` se guarda la pre-imagen del archivo en
   la casa (`checkpoints/<sessionId>.json`), indexada por el id del mensaje del
