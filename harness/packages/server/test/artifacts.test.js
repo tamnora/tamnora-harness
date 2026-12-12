@@ -6,7 +6,7 @@
 // dibuja un mensaje con un bloque `svg` y otro `html`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { artifactKind, sanitizeHtml, sanitizeSvg, svgDataUrl } from '../public/artifacts.js';
+import { artifactKind, artifactLang, externalDocument, sanitizeHtml, sanitizeSvg, svgDataUrl } from '../public/artifacts.js';
 import { findBrowserPath, captureScreenshot } from '../../core/src/browser/index.js';
 import { startServer } from './helpers.js';
 
@@ -21,6 +21,13 @@ test('el lenguaje del bloque decide que artefacto es', () => {
   assert.equal(artifactKind('js'), null);
   assert.equal(artifactKind(''), null);
   assert.equal(artifactKind(null), null);
+});
+
+test('el visor resalta cada artefacto con su lenguaje', () => {
+  assert.equal(artifactLang('svg'), 'xml');
+  assert.equal(artifactLang('html'), 'html');
+  assert.equal(artifactLang(null), '');
+  assert.equal(artifactLang('js'), '');
 });
 
 test('el saneado del SVG le saca lo que puede ejecutar codigo', () => {
@@ -54,6 +61,25 @@ test('el HTML que se abre fuera no lleva scripts ni manejadores', () => {
   assert.ok(!/onclick/i.test(limpio), limpio);
   assert.ok(!/javascript:/i.test(limpio), limpio);
   assert.match(limpio, /<p>hola<\/p>/);
+});
+
+test('abrir fuera de la consola deja el artefacto dentro de un sandbox', () => {
+  const html = externalDocument({ kind: 'html', code: '<p>hola</p><script>alert(1)</script>' });
+  assert.match(html, /<iframe sandbox="allow-scripts"/);
+  assert.ok(!/<script/i.test(html), html);
+  assert.ok(!/<p>hola<\/p>/.test(html), 'el cuerpo va escapado dentro de srcdoc');
+  assert.match(html, /srcdoc="&lt;p&gt;hola&lt;\/p&gt;"/);
+
+  // Aunque el saneado fallara, el iframe sigue siendo de origen opaco.
+  const svg = externalDocument({ kind: 'svg', code: '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><rect/></svg>' });
+  assert.match(svg, /data:image\/svg\+xml/);
+  assert.ok(!/onload/i.test(svg), svg);
+  assert.ok(!/<script/i.test(svg), svg);
+
+  // Un cierre de atributo en el código no puede salirse del srcdoc.
+  const evil = externalDocument({ kind: 'html', code: '"><img src=x onerror=alert(1)>' });
+  assert.ok(!/"><img/.test(evil), evil);
+  assert.equal(externalDocument({ kind: null, code: 'x' }), null);
 });
 
 test('un svg con acentos se codifica bien (utf-8, no latin1)', () => {
@@ -110,6 +136,89 @@ test(
       const ruido = /favicon|ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|ERR_CONNECTION|ERR_NETWORK|Failed to load resource/i;
       const reales = shot.consoleErrors.filter((e) => !ruido.test(e.text ?? ''));
       assert.deepEqual(reales.map((e) => e.text), [], 'errores de consola al renderizar');
+    } finally {
+      await instance.close();
+    }
+  },
+);
+
+const VIEWER = `(async () => {
+  const md = await import('/markdown.js');
+  const art = await import('/artifacts.js');
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" onload="alert(1)"><rect width="40" height="40" fill="red"/></svg>';
+  const html = '<p onclick="alert(1)">hola</p><script>alert(2)</script>';
+  const div = document.createElement('div');
+  div.innerHTML = md.renderMarkdown(
+    '\`\`\`svg\\n' + svg + '\\n\`\`\`\\n\\n\`\`\`html\\n' + html + '\\n\`\`\`\\n\\n\`\`\`js\\nconst x = 1;\\n\`\`\`'
+  );
+  document.body.appendChild(div);
+  art.enhanceArtifacts(div);
+
+  const out = { ampliar: div.querySelectorAll('.code-open').length };
+  const ver = [...div.querySelectorAll('.artifact[data-kind="html"] .artifact-btn')].find((b) => b.textContent === 'ver');
+  ver.click();
+  const modal = document.getElementById('viewer-modal');
+  const frame = document.getElementById('viewer-frame');
+  out.abierto = modal.open;
+  out.titulo = document.getElementById('viewer-title').textContent;
+  out.previewOcupa = !document.getElementById('viewer-stage').hidden;
+  out.codigoOculto = document.getElementById('viewer-code').hidden;
+  out.frameSandbox = frame.getAttribute('sandbox');
+  out.frameDoc = frame.getAttribute('srcdoc');
+
+  document.getElementById('viewer-tab-code').click();
+  out.codigoVisible = !document.getElementById('viewer-code').hidden;
+  out.gutter = document.getElementById('viewer-gutter').textContent;
+  out.resaltado = document.getElementById('viewer-source').innerHTML.includes('tok-');
+
+  document.getElementById('viewer-close').click();
+  out.cerrado = !modal.open;
+
+  // Un bloque que no es artefacto se abre igual, sin pestañas de preview.
+  div.querySelectorAll('.code-block')[2].querySelector('.code-open').click();
+  out.jsTitulo = document.getElementById('viewer-title').textContent;
+  out.jsPreviewOculta = document.getElementById('viewer-tab-preview').hidden;
+  out.jsCodigoVisible = !document.getElementById('viewer-code').hidden;
+  modal.close();
+  div.remove();
+  return out;
+})()`;
+
+test(
+  'el visor abre el artefacto en un modal con código y vista previa',
+  { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 60000 },
+  async () => {
+    const { instance, base } = await startServer();
+    try {
+      const shot = await captureScreenshot(base, {
+        allowPrivate: true,
+        width: 900,
+        height: 700,
+        waitMs: 300,
+        timeoutMs: 30000,
+        preScript: VIEWER,
+      });
+      const r = shot.preScriptResult;
+      assert.ok(r, 'el script no devolvio resultado');
+      assert.equal(r.ampliar, 3, 'cada bloque de código tiene su botón ampliar');
+      assert.equal(r.abierto, true);
+      assert.equal(r.titulo, 'HTML');
+      assert.equal(r.previewOcupa, true);
+      assert.equal(r.codigoOculto, true);
+      assert.equal(r.frameSandbox, 'allow-scripts');
+      assert.ok(!/<script/i.test(r.frameDoc ?? ''), r.frameDoc);
+      assert.ok(!/onclick/i.test(r.frameDoc ?? ''), r.frameDoc);
+      assert.match(r.frameDoc ?? '', /<p>hola<\/p>/);
+      assert.equal(r.codigoVisible, true);
+      assert.match(r.gutter, /^1$/);
+      assert.equal(r.resaltado, true);
+      assert.equal(r.cerrado, true);
+      assert.equal(r.jsTitulo, 'js');
+      assert.equal(r.jsPreviewOculta, true);
+      assert.equal(r.jsCodigoVisible, true);
+      const ruido = /favicon|ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|ERR_CONNECTION|ERR_NETWORK|Failed to load resource/i;
+      const reales = shot.consoleErrors.filter((e) => !ruido.test(e.text ?? ''));
+      assert.deepEqual(reales.map((e) => e.text), [], 'errores de consola al abrir el visor');
     } finally {
       await instance.close();
     }

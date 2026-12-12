@@ -11,7 +11,8 @@
 //   navegacion superior ni popups, y con la CSP de la consola.
 // - El codigo entra siempre como texto (textContent), nunca como HTML.
 
-import { el } from './core.js';
+import { $, el } from './core.js';
+import { highlight } from './markdown.js';
 
 const SVG_LANGS = new Set(['svg', 'svg+xml']);
 const HTML_LANGS = new Set(['html', 'htm']);
@@ -22,6 +23,13 @@ export function artifactKind(lang) {
   if (SVG_LANGS.has(value)) return 'svg';
   if (HTML_LANGS.has(value)) return 'html';
   return null;
+}
+
+/** Lenguaje con el que el visor resalta el código de cada tipo de artefacto. */
+export function artifactLang(kind) {
+  if (kind === 'svg') return 'xml';
+  if (kind === 'html') return 'html';
+  return '';
 }
 
 /**
@@ -81,6 +89,48 @@ function blobUrl(source, type) {
   return URL.createObjectURL(new Blob([String(source ?? '')], { type }));
 }
 
+/** Escapa un texto para meterlo en un atributo HTML entre comillas dobles. */
+function escapeAttr(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+/**
+ * Documento que se abre fuera de la consola: un envoltorio sin scripts que
+ * embebe el artefacto en un iframe sandbox (opaque origin) o, para el SVG, en un
+ * `<img>` (inerte). Abrir el HTML saneado como documento de origen `blob:` le
+ * devolvería el origen de la consola: una evasión del saneado por regex dejaría
+ * de estar contenida. El sandbox viaja con el artefacto.
+ */
+export function externalDocument({ kind = null, code = '' } = {}) {
+  if (kind === 'svg') {
+    return (
+      '<!doctype html><meta charset="utf-8"><title>svg</title>' +
+      '<style>html,body{margin:0;height:100%;background:#fff}img{display:block;max-width:100%;max-height:100vh;margin:auto}</style>' +
+      `<img alt="svg" src="${svgDataUrl(sanitizeSvg(code))}">`
+    );
+  }
+  if (kind === 'html') {
+    return (
+      '<!doctype html><meta charset="utf-8"><title>artefacto</title>' +
+      '<style>html,body{margin:0;height:100%;background:#fff}iframe{display:block;width:100%;height:100%;border:0}</style>' +
+      `<iframe sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="${escapeAttr(sanitizeHtml(code))}"></iframe>`
+    );
+  }
+  return null;
+}
+
+/** Abre el artefacto en una pestaña nueva, siempre detrás de un sandbox. */
+function openExternal(code, kind) {
+  const wrapper = externalDocument({ kind, code });
+  const url = wrapper ? blobUrl(wrapper, 'text/html') : blobUrl(code, 'text/plain');
+  window.open(url, '_blank', 'noopener');
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
 function artifactBar(kind) {
   const bar = el('div', 'artifact-bar');
   bar.appendChild(el('span', 'artifact-tag', kind === 'svg' ? 'SVG' : 'HTML'));
@@ -116,7 +166,47 @@ export function enhanceArtifacts(container) {
     artifact.querySelector('.artifact-source')?.appendChild(block);
     count += 1;
   }
+  // Todo bloque de código (también los de un artefacto) se puede abrir en el
+  // visor: ahí está el código con resaltado y, si es html/svg, la vista previa.
+  for (const block of container.querySelectorAll('.code-block')) addViewerButton(block);
   return count;
+}
+
+/**
+ * Suma el botón `ampliar` a la barra de un bloque de código. El botón `copiar`
+ * se mueve a un contenedor de acciones para que `space-between` siga dejando el
+ * lenguaje a la izquierda y las acciones a la derecha.
+ */
+export function addViewerButton(block) {
+  const bar = block?.querySelector?.('.code-bar');
+  if (!bar || bar.querySelector('.code-open')) return false;
+  let actions = bar.querySelector('.code-actions');
+  if (!actions) {
+    actions = el('div', 'code-actions');
+    const copy = bar.querySelector('.code-copy');
+    if (copy) actions.appendChild(copy);
+    bar.appendChild(actions);
+  }
+  const open = el('button', 'code-open', 'ampliar');
+  open.type = 'button';
+  open.title = 'ver el código en grande';
+  open.setAttribute('aria-label', 'ver el código en grande');
+  open.addEventListener('click', () => openBlockViewer(block));
+  actions.appendChild(open);
+  return true;
+}
+
+/** Abre el visor para un bloque de código ya renderizado en el chat. */
+export function openBlockViewer(block) {
+  const lang = block?.querySelector('.code-lang')?.textContent?.trim() ?? '';
+  const code = block?.querySelector('pre code')?.textContent ?? '';
+  const kind = artifactKind(lang);
+  return openViewer({
+    code,
+    kind,
+    lang: kind ? artifactLang(kind) : lang,
+    title: kind ? kind.toUpperCase() : lang || 'código',
+  });
 }
 
 function buildSvg(code) {
@@ -132,13 +222,15 @@ function buildSvg(code) {
   img.src = svgDataUrl(safe);
   preview.appendChild(img);
 
+  const ver = el('button', 'artifact-btn', 'ver');
+  ver.type = 'button';
+  ver.title = 'ver el dibujo y su código en grande';
+  ver.addEventListener('click', () => openViewer({ kind: 'svg', code, lang: 'xml', title: 'SVG' }));
+  actions.appendChild(ver);
+
   const open = el('button', 'artifact-btn', 'abrir');
   open.type = 'button';
-  open.addEventListener('click', () => {
-    const url = blobUrl(safe, 'image/svg+xml');
-    window.open(url, '_blank', 'noopener');
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-  });
+  open.addEventListener('click', () => openExternal(code, 'svg'));
   actions.appendChild(open);
   wrap.append(bar, preview, sourceDetails());
   return wrap;
@@ -156,14 +248,202 @@ function buildHtml(code) {
   frame.srcdoc = sanitizeHtml(code);
   preview.appendChild(frame);
 
+  const ver = el('button', 'artifact-btn', 'ver');
+  ver.type = 'button';
+  ver.title = 'ver la página y su código en grande';
+  ver.addEventListener('click', () => openViewer({ kind: 'html', code, lang: 'html', title: 'HTML' }));
+  actions.appendChild(ver);
+
   const open = el('button', 'artifact-btn', 'abrir');
   open.type = 'button';
-  open.addEventListener('click', () => {
-    const url = blobUrl(sanitizeHtml(code), 'text/html');
-    window.open(url, '_blank', 'noopener');
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-  });
+  open.addEventListener('click', () => openExternal(code, 'html'));
   actions.appendChild(open);
   wrap.append(bar, preview, sourceDetails());
   return wrap;
+}
+
+/* --- visor en modal (código + vista previa) ------------------------------- */
+
+// Un solo visor para todo: los artefactos del chat y cualquier bloque de código.
+// El código entra como texto y el preview va saneado en un iframe sandbox, así
+// que abrir en grande no relaja nada de lo que ya hace el render en el mensaje.
+
+const VIEWER_TITLE = { svg: 'SVG', html: 'HTML' };
+
+const viewerState = { kind: null, code: '', lang: '', tab: 'code' };
+
+let viewerWired = false;
+
+function viewerEls() {
+  return {
+    modal: $('#viewer-modal'),
+    title: $('#viewer-title'),
+    meta: $('#viewer-meta'),
+    code: $('#viewer-code'),
+    gutter: $('#viewer-gutter'),
+    source: $('#viewer-source'),
+    stage: $('#viewer-stage'),
+    frame: $('#viewer-frame'),
+    image: $('#viewer-image'),
+    device: $('#viewer-device'),
+    tabCode: $('#viewer-tab-code'),
+    tabPreview: $('#viewer-tab-preview'),
+    copy: $('#viewer-copy'),
+    download: $('#viewer-download'),
+    open: $('#viewer-open'),
+    max: $('#viewer-max'),
+    close: $('#viewer-close'),
+  };
+}
+
+function viewerBytes(code) {
+  return new TextEncoder().encode(code).length;
+}
+
+function viewerFileName() {
+  const ext = viewerState.kind === 'svg' ? 'svg' : viewerState.kind === 'html' ? 'html' : 'txt';
+  return `artefacto.${ext}`;
+}
+
+function setViewerTab(tab) {
+  viewerState.tab = tab === 'preview' && viewerState.kind ? 'preview' : 'code';
+  renderViewer();
+}
+
+function setViewerMax(on) {
+  const els = viewerEls();
+  els.modal?.classList.toggle('preview-maximized', on);
+  els.max?.setAttribute('aria-pressed', String(on));
+  if (els.max) els.max.title = on ? 'restaurar' : 'maximizar';
+}
+
+function renderViewer() {
+  const els = viewerEls();
+  if (!els.modal) return;
+  const hasPreview = Boolean(viewerState.kind);
+  const preview = viewerState.tab === 'preview' && hasPreview;
+
+  els.title.textContent = VIEWER_TITLE[viewerState.kind] ?? (viewerState.lang || 'código');
+  const lines = viewerState.code ? viewerState.code.split('\n').length : 0;
+  els.meta.textContent = `${lines} línea${lines === 1 ? '' : 's'} · ${viewerBytes(viewerState.code)} bytes`;
+
+  els.tabCode.hidden = !hasPreview;
+  els.tabPreview.hidden = !hasPreview;
+  els.tabCode.classList.toggle('is-active', !preview);
+  els.tabPreview.classList.toggle('is-active', preview);
+  els.tabCode.setAttribute('aria-selected', String(!preview));
+  els.tabPreview.setAttribute('aria-selected', String(preview));
+  els.tabCode.tabIndex = preview ? -1 : 0;
+  els.tabPreview.tabIndex = preview ? 0 : -1;
+
+  // Código: gutter + resaltado. Sin lenguaje, texto crudo (nunca HTML).
+  const gutterLines = viewerState.code.replace(/\r\n?/g, '\n').split('\n');
+  els.gutter.textContent = gutterLines.map((_, i) => i + 1).join('\n');
+  if (viewerState.lang) els.source.innerHTML = highlight(viewerState.code, viewerState.lang);
+  else els.source.textContent = viewerState.code;
+  els.code.classList.toggle('has-lang', Boolean(viewerState.lang));
+  els.code.hidden = preview;
+
+  els.stage.hidden = !preview;
+  els.device.hidden = viewerState.kind !== 'html';
+  els.device.value = 'auto';
+  els.stage.dataset.device = 'auto';
+  els.frame.style.width = '100%';
+
+  if (!preview) {
+    els.frame.srcdoc = '';
+    els.image.removeAttribute('src');
+    setViewerMax(false);
+    return;
+  }
+
+  if (viewerState.kind === 'svg') {
+    els.image.src = svgDataUrl(sanitizeSvg(viewerState.code));
+    els.image.alt = 'vista previa del svg';
+    els.image.hidden = false;
+    els.frame.hidden = true;
+    els.frame.srcdoc = '';
+  } else {
+    els.frame.srcdoc = sanitizeHtml(viewerState.code);
+    els.frame.hidden = false;
+    els.image.hidden = true;
+    els.image.removeAttribute('src');
+  }
+}
+
+function copyViewerCode() {
+  const els = viewerEls();
+  if (!navigator.clipboard) return;
+  navigator.clipboard.writeText(viewerState.code).then(() => {
+    const label = els.copy.textContent;
+    els.copy.textContent = 'copiado';
+    setTimeout(() => (els.copy.textContent = label), 1200);
+  });
+}
+
+function downloadViewerCode() {
+  const type = viewerState.kind === 'html' ? 'text/html' : viewerState.kind === 'svg' ? 'image/svg+xml' : 'text/plain';
+  const url = blobUrl(viewerState.code, type);
+  const link = el('a');
+  link.href = url;
+  link.download = viewerFileName();
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+function openViewerExternal() {
+  openExternal(viewerState.code, viewerState.kind);
+}
+
+function wireViewer() {
+  if (viewerWired) return;
+  const els = viewerEls();
+  if (!els.modal) return;
+  viewerWired = true;
+
+  els.close.addEventListener('click', () => els.modal.close());
+  els.tabCode.addEventListener('click', () => setViewerTab('code'));
+  els.tabPreview.addEventListener('click', () => setViewerTab('preview'));
+  els.copy.addEventListener('click', copyViewerCode);
+  els.download.addEventListener('click', downloadViewerCode);
+  els.open.addEventListener('click', openViewerExternal);
+  els.max.addEventListener('click', () => setViewerMax(!els.modal.classList.contains('preview-maximized')));
+  els.device.addEventListener('change', () => {
+    const value = els.device.value || 'auto';
+    els.stage.dataset.device = value;
+    els.frame.style.width = value === 'auto' ? '100%' : `${value}px`;
+  });
+  els.modal.addEventListener('click', (event) => {
+    if (event.target === els.modal) els.modal.close();
+  });
+  // Al cerrar se suelta el iframe: un artefacto con audio o animación no puede
+  // seguir corriendo escondido detrás del modal.
+  els.modal.addEventListener('close', () => {
+    setViewerMax(false);
+    els.frame.srcdoc = '';
+    els.image.removeAttribute('src');
+    els.stage.hidden = true;
+    els.device.hidden = true;
+  });
+}
+
+/**
+ * Abre el visor con un artefacto (`kind`: `svg` | `html`) o con código suelto.
+ * Devuelve el estado que quedó a la vista (o `null` si no hay modal en la página).
+ */
+export function openViewer({ code = '', kind = null, lang = '', title = '' } = {}) {
+  const modal = $('#viewer-modal');
+  if (!modal) return null;
+  wireViewer();
+  const normalized = kind === 'svg' || kind === 'html' ? kind : null;
+  viewerState.kind = normalized;
+  viewerState.code = String(code ?? '');
+  viewerState.lang = normalized ? artifactLang(normalized) : String(lang ?? '').trim();
+  viewerState.tab = normalized ? 'preview' : 'code';
+  renderViewer();
+  if (title) $('#viewer-title').textContent = title;
+  if (!modal.open) modal.showModal();
+  return { ...viewerState };
 }

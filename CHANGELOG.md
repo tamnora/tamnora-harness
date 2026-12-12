@@ -5,6 +5,34 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Agregado
+
+- **Visor de artefactos en la consola**: todo bloque de código suma un botón
+  `ampliar` (y cada artefacto `svg`/`html` un `ver`) que lo abre en un modal con
+  pestañas **código** (números de línea + resaltado) y **vista previa** (iframe
+  sandbox o imagen del SVG), ancho por dispositivo, `copiar`, `descargar`,
+  `abrir` en pestaña y **maximizar** a pantalla completa. Reusa el mismo saneado
+  de los artefactos y suelta el iframe al cerrar.
+
+### Seguridad
+
+- **Abrir un artefacto fuera ya no hereda el origen de la consola**: `abrir`
+  envuelve el `svg`/`html` en un documento sin scripts con `<iframe sandbox>`
+  (o `<img>` para el SVG). Antes el HTML saneado se abría como documento `blob:`
+  con el origen de la consola, así que una evasión del saneado por regex habría
+  quedado fuera del sandbox.
+
+### Arreglado
+
+- **Maximizar el visor ya no deja botones fuera de la pantalla**: el modal a
+  pantalla completa usaba `100vw`/`100dvh` y la consola aplica `zoom` al `<html>`
+  (escala de la apariencia), así que se renderizaba más grande que la ventana y
+  los botones de la derecha (cerrar, eliminar, maximizar) quedaban afuera. Ahora
+  se ancla con `inset: 0` (el viewport ya escalado) y la tarjeta mide `100%`.
+  Lo cubre `test/fileModal.test.js` con zoom 100 % y 125 %.
+
 ## [0.29.8] - 2026-12-08
 
 ### Cambios

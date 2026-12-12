@@ -413,6 +413,50 @@
           </div>
         </dialog>
 
+        <dialog id="viewer-modal" class="modal file-modal viewer-modal">
+          <div class="modal-card">
+            <div class="row between">
+              <h3 id="viewer-title">código</h3>
+              <button id="viewer-close" type="button" class="btn icon" title="cerrar" aria-label="cerrar el visor">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            <div class="file-actions">
+              <span id="viewer-meta" class="muted"></span>
+              <span class="spacer"></span>
+              <div class="viewer-tabs" role="tablist" aria-label="qué ver del artefacto">
+                <button id="viewer-tab-code" type="button" class="btn viewer-tab is-active" role="tab" aria-selected="true" aria-controls="viewer-code">código</button>
+                <button id="viewer-tab-preview" type="button" class="btn viewer-tab" role="tab" aria-selected="false" aria-controls="viewer-stage">vista previa</button>
+              </div>
+              <select id="viewer-device" class="file-device" title="tamaño de pantalla" aria-label="tamaño de pantalla de la vista previa" hidden>
+                <option value="auto">adaptable</option>
+                <option value="390">móvil</option>
+                <option value="768">tablet</option>
+                <option value="1280">laptop</option>
+                <option value="1600">pc</option>
+              </select>
+              <button id="viewer-copy" type="button" class="btn">copiar</button>
+              <button id="viewer-download" type="button" class="btn">descargar</button>
+              <button id="viewer-open" type="button" class="btn">abrir</button>
+              <button id="viewer-max" type="button" class="btn icon" title="maximizar" aria-pressed="false" aria-label="maximizar el visor">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3" />
+                </svg>
+              </button>
+            </div>
+            <div id="viewer-code" class="code-view" role="tabpanel" aria-labelledby="viewer-tab-code">
+              <pre id="viewer-gutter" class="code-gutter" aria-hidden="true"></pre>
+              <pre id="viewer-source" class="file-preview"></pre>
+            </div>
+            <div id="viewer-stage" class="preview-stage file-stage" data-device="auto" role="tabpanel" aria-labelledby="viewer-tab-preview" hidden>
+              <iframe id="viewer-frame" class="file-frame" title="vista previa del artefacto" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
+              <img id="viewer-image" class="file-image" alt="" hidden />
+            </div>
+          </div>
+        </dialog>
+
         <dialog id="git-modal" class="modal file-modal">
           <div class="modal-card">
             <div class="row between">

@@ -453,7 +453,12 @@ pnpm tamnora db                 # base de la casa: tamano, ocupacion y sesiones 
   Las imágenes (incluido el svg, que además queda **editable** con su código a un
   click) se ven inline y contenidas (`GET /api/files/raw`); el resto solo se baja
   (`download=1`). Eliminar carpetas es recursivo, y el server protege
-  `.git`/`.tamnora` y la raíz.
+  `.git`/`.tamnora` y la raíz. El modal **maximizado** se ancla con `inset: 0` y
+  la tarjeta mide `100%`, **no** `100vw`/`100dvh`: la consola aplica `zoom` al
+  `<html>` según la escala de la apariencia, y los `vw`/`vh` se renderizaban
+  multiplicados por ese zoom (el modal quedaba más ancho que la ventana y los
+  botones de la derecha se salían). Lo cubre `test/fileModal.test.js` con zoom
+  100 % y 125 %.
 - **Markdown y scroll**: `public/markdown.js` renderiza **tablas** (`|`, con
   alineación y escape de celdas) e **imágenes inline** (`![alt](url)`: solo
   http(s), `data:image/...` y rutas propias `/api/screenshots/:name`,
@@ -479,11 +484,21 @@ pnpm tamnora db                 # base de la casa: tamano, ocupacion y sesiones 
   muestra como `<img>` con una data URL (dentro de un `<img>` el SVG es inerte y
   su `<style>` no toca la consola) y el HTML va en un `<iframe sandbox>`
   (origen opaco, sin formularios ni navegación superior). El código original
-  queda a mano en un `<details>` ("ver código") y hay un botón **abrir** (blob
-  URL en pestaña nueva). El saneado (`sanitizeSvg`) le saca scripts, `on*`,
+  queda a mano en un `<details>` ("ver código") y hay un botón **abrir** que lo
+  muestra en una pestaña nueva **dentro de un envoltorio con `<iframe sandbox>`**
+  (`externalDocument`): abrir el HTML saneado como documento `blob:` heredaría el
+  origen de la consola y una evasión del saneado por regex ya no estaría
+  contenida. El saneado (`sanitizeSvg`) le saca scripts, `on*`,
   `foreignObject` y enlaces `javascript:`. Se dibuja cuando el mensaje ya está
   completo (`enhanceArtifacts` en el evento `done` y en el replay de la sesión),
   nunca durante el streaming, para no recargar el preview en cada fragmento.
+  **Visor en modal** (`#viewer-modal`): todo bloque de código suma un botón
+  **ampliar** en su barra (y cada artefacto un **ver**) que lo abre en grande con
+  pestañas **código** (gutter + resaltado) y **vista previa** (el mismo iframe
+  sandbox / `<img>` del mensaje, con ancho por dispositivo), más `copiar`,
+  `descargar`, `abrir` en pestaña y **maximizar** a pantalla completa. El visor
+  no inventa un camino nuevo: sanea igual que el artefacto y suelta el iframe al
+  cerrar para que un audio o una animación no sigan corriendo escondidos.
 - **Las imágenes de las tools se ven**: la imagen de `screenshot` /
   `generate_image` se inserta **fuera** de la tarjeta (que es un `<details>`
   colapsado: una imagen escondida ahí es una imagen que el usuario no ve).

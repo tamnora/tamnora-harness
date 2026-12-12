@@ -33,7 +33,9 @@ con REPL de terminal, consola web, tools locales y MCP.
   chat cuando sabe generar; se ven en la consola y en Telegram llegan como foto.
 - **Artefactos en el chat**: un bloque `svg` o `html` en la respuesta se
   **renderiza en el mensaje** (sin archivo ni servidor): el dibujo se ve y el
-  código queda a mano. Las URLs que escribe el agente (o vos) son
+  código queda a mano. Cualquier bloque de código se abre en un **visor** con
+  pestañas de código y vista previa, y el artefacto se puede ver **a pantalla
+  completa**. Las URLs que escribe el agente (o vos) son
   **clickeables** y abren en una pestaña nueva.
 - **Capacidades por modelo**: cada modelo declara qué sabe (visión, imagen,
   video, voz, escucha, tools, razonamiento) y las tools resuelven con el mismo

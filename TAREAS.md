@@ -77,12 +77,71 @@
   corre `npm uninstall -g` por su cuenta: indica el comando. Sin `--yes` sólo muestra
   qué haría.
 
+## Mejoras propuestas (anotadas 2026-12-12)
+
+### Hecho en esta sesión
+
+- [x] **Visor de artefactos en modal** (`public/artifacts.js`, `#viewer-modal`):
+  todo bloque de código suma `ampliar` y cada artefacto `svg`/`html` un `ver`. El
+  modal tiene pestañas **código** (gutter + resaltado) y **vista previa** (iframe
+  sandbox / `<img>`), ancho por dispositivo, `copiar`, `descargar`, `abrir` y
+  **maximizar**. `enhanceArtifacts` engancha el visor en los bloques ya renderizados.
+- [x] **Abrir fuera de la consola sin heredar el origen**: `externalDocument`
+  envuelve el `html`/`svg` en un documento sin scripts con `<iframe sandbox>`
+  (`<img>` para el SVG); antes el blob era del origen de la consola.
+- [x] **Maximizado a prueba de zoom**: el modal usa `inset: 0` + tarjeta `100%`
+  en vez de `100vw`/`100dvh` (la escala de la apariencia aplica `zoom` al `<html>`
+  y los `vw`/`vh` se multiplicaban). Test: `test/fileModal.test.js` con zoom 1 y 1.25.
+
+### Pendientes, por prioridad
+
+- [ ] **P0 · Partir `AGENTS.md`**: hoy pesa ~97 KB y el **runtime del agente**
+  (DeepSeek Harness, **no** Tamnora) lo trunca a 64 KiB (65.536 bytes) al armar
+  el prompt: en esta sesión pasó de 96.559 a 65.143 bytes, así que el agente
+  trabaja con instrucciones incompletas sin saberlo. Dejar un `AGENTS.md` corto
+  con lo esencial y mover el detalle a `docs/*.md` que se lean bajo demanda.
+  Además, que `loadInstructions` de Tamnora **avise** si el archivo no entra en
+  el contexto del modelo (hoy no hay ningún aviso).
+- [ ] **P0 · Preview de HTML del workspace sin dev server**:
+  `POST /api/files/preview` arranca un sitio estático en el puerto 8080 y exige
+  `processes.enabled`; para mirar un HTML suelto es desproporcionado. Reusar el
+  envoltorio sandbox y una ruta de assets confinada al workspace, sin procs.
+- [ ] **P1 · Unificar el visor de archivos y el de artefactos**: `#file-modal` y
+  `#viewer-modal` comparten CSS y concepto; el de archivos debería ganar las
+  pestañas y el de artefactos, editar/guardar cuando el contenido es un archivo.
+- [ ] **P1 · Preview en vivo al editar** (html/svg/md): al guardar, refrescar el
+  iframe/imagen sin cerrar y reabrir el modal.
+- [ ] **P1 · Abrir cualquier archivo en el visor nuevo**: desde el explorador,
+  ofrecer las mismas pestañas código/vista previa (hoy el HTML depende del dev
+  server y el SVG solo alterna imagen/código).
+- [ ] **P2 · Artefactos multiarchivo** (html + css + js): pestañas por archivo y
+  persistencia del bundle. Hoy un bloque de código = un archivo.
+- [ ] **P2 · Saneador DOM en vez de regex**: `sanitizeSvg`/`sanitizeHtml` son
+  regex (frágiles ante mXSS); pasar a un allowlist con `DOMParser`/`template` y
+  sumar un corpus de payloads. El `<iframe sandbox>` sigue como segunda capa.
+- [ ] **P2 · Archivos de más de 200 KB**: `GET /api/files/content` los rechaza
+  (`MAX_PREVIEW`); el visor del chat no tiene tope, el explorador sí.
+- [ ] **P3 · Visor de código: buscar (`Ctrl+F`), wrap y permalinks de línea**;
+  `Esc` ya cierra el modal.
+- [ ] **P3 · Deep links a un mensaje/artefacto** y **exportar** el artefacto a
+  PNG/PDF o el bundle a zip.
+- [ ] **P3 · Diff lado a lado** en el modal de git (el core ya tiene `diffRows`).
+- [ ] **P3 · Partir `chat.js`** (1.447 líneas) y `settings.js` (1.337): el test
+  del grafo de módulos hace el refactor seguro.
+- [ ] **P3 · Tests del visor en móvil**: `fileModal.test.js` cubre 1280×800 con
+  zoom; sumar 360/390 px y el modal de artefactos (hoy verificado a mano).
+
 ## Limpieza
 
 - [x] Temporales y basura del árbol de trabajo: `.tmp-ui-home/` (casa de pruebas con `app.json`), `.tmp-ui-shot/` (capturas y `shot.mjs`), `.tmp-obj.log`, `.playwright-mcp/` (snapshots y consolas de MCP) y la carpeta `-p/` que dejó un flag mal parseado.
   - Todos estaban ignorados por git: nada versionado que sacar (`git ls-files` filtrado por `.tmp`/`.bak`/`.orig`/`.log` no devuelve nada).
   - `.tamnora/` no se toca: es la casa del proyecto (`procs.json`, la base).
   - `website/website.zip` (1,1 MB) queda a la espera de decisión: no está trackeado (`*.zip` ignorado), pero puede ser un export que convenga conservar.
+- [x] Limpieza 2026-12-12: `console.log('` (archivo vacío de un comando mal
+  escrito), `funciones-preview.png` (captura de prueba en la raíz),
+  `tmp-server.log` (log viejo del puerto ocupado 4599) y las capturas de
+  verificación `capturas/visor-*.png`. `para_uso_temporal/` y `.playwright-mcp/`
+  no se tocan: son del usuario y del MCP de Playwright, respectivamente.
 
 ## Release
 
