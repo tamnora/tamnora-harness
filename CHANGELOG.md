@@ -26,6 +26,13 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 - **Procesos con su proyecto**: la pestaña **procs** muestra el nombre del
   proyecto (último segmento del `cwd`) de cada proceso y separa las acciones en
   su propia fila para que el comando y el estado se lean completos.
+- **Fondo propio para temas claros y oscuros**: en Ajustes → **Apariencia** hay
+  un color para los temas claros y otro para los oscuros (`bgLight`/`bgDark`).
+  El elegido se aplica al esquema activo y se guarda en `app.json`, así sigue en
+  todos los dispositivos; las tarjetas, la barra lateral, los bloques de código y
+  los modales se derivan del color conservando su transparencia y su contraste
+  (`deriveSurfaceVars`), en vez de quedar con el tinte del tema anterior. Si el
+  color no acompaña al esquema, el panel avisa.
 
 ### Seguridad
 

@@ -36,7 +36,7 @@ export const SETTINGS_GROUPS = [
   {
     id: 'interfaz',
     label: 'Interfaz',
-    sections: [{ id: 'apariencia', label: 'Apariencia', keywords: 'tema colores oscuro claro tipografia fuente tamano escala' }],
+    sections: [{ id: 'apariencia', label: 'Apariencia', keywords: 'tema colores fondo oscuro claro tipografia fuente tamano escala' }],
   },
 ];
 

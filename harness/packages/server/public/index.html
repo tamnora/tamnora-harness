@@ -1121,11 +1121,33 @@
             <h2>Apariencia</h2>
           </div>
           <p class="muted verify-line">
-            Tema, tipografía y tamaño de la consola. Se guardan en tu casa y te siguen entre
-            dispositivos.
+            Tema, fondo, tipografía y tamaño de la consola. Se guardan en tu casa y te siguen
+            entre dispositivos.
           </p>
           <label class="field"><span>tema</span></label>
           <div id="apariencia-themes" class="theme-grid"></div>
+          <div class="apariencia-bg">
+            <span class="apariencia-bg-title">fondo personalizado</span>
+            <div class="apariencia-bg-row" id="apariencia-bg-light-row">
+              <span class="apariencia-bg-name">temas claros</span>
+              <input id="apariencia-bg-light" type="color" value="#f5efe2" aria-label="color de fondo de los temas claros" />
+              <button id="apariencia-bg-light-clear" class="btn icon" type="button" title="volver al fondo del tema" aria-label="quitar el fondo personalizado de los temas claros" disabled>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5" />
+                </svg>
+              </button>
+            </div>
+            <div class="apariencia-bg-row" id="apariencia-bg-dark-row">
+              <span class="apariencia-bg-name">temas oscuros</span>
+              <input id="apariencia-bg-dark" type="color" value="#101107" aria-label="color de fondo de los temas oscuros" />
+              <button id="apariencia-bg-dark-clear" class="btn icon" type="button" title="volver al fondo del tema" aria-label="quitar el fondo personalizado de los temas oscuros" disabled>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5" />
+                </svg>
+              </button>
+            </div>
+            <span id="apariencia-bg-msg" class="summary" role="status"></span>
+          </div>
           <label class="field"><span>tipografía</span>
             <select id="apariencia-font"></select>
           </label>

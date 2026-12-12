@@ -3,9 +3,11 @@ import {
   FONT_PRESETS,
   THEMES,
   applyAppearance,
+  backgroundHint,
   clampChatFont,
   clampScale,
   nextTheme,
+  normalizeBg,
   normalizeAppearance,
   readLocalAppearance,
 } from './appearance.js';
@@ -368,6 +370,35 @@ export const chatFontRange = $('#apariencia-chat-font');
 export const chatFontOut = $('#apariencia-chat-font-out');
 export const scaleRange = $('#apariencia-scale');
 export const scaleOut = $('#apariencia-scale-out');
+export const bgMsg = $('#apariencia-bg-msg');
+
+const BG_FIELDS = [
+  { key: 'bgLight', scheme: 'light', input: $('#apariencia-bg-light'), clear: $('#apariencia-bg-light-clear'), row: $('#apariencia-bg-light-row') },
+  { key: 'bgDark', scheme: 'dark', input: $('#apariencia-bg-dark'), clear: $('#apariencia-bg-dark-clear'), row: $('#apariencia-bg-dark-row') },
+];
+
+/** Fondo del tema que corresponde al esquema, para mostrar el color cuando no
+ *  hay uno propio (el color de la tarjeta del tema es el fondo del tema). */
+function themeBgFor(scheme) {
+  const active = THEMES.find((t) => t.id === appearance.theme);
+  const theme = active && active.scheme === scheme ? active : THEMES.find((t) => t.scheme === scheme);
+  return theme ? theme.metaColor : '#000000';
+}
+
+function renderBgControls() {
+  const hints = [];
+  for (const field of BG_FIELDS) {
+    const value = appearance[field.key] || '';
+    if (field.input && field.input.value !== (value || themeBgFor(field.scheme))) {
+      field.input.value = value || themeBgFor(field.scheme);
+    }
+    field.row?.classList.toggle('is-custom', Boolean(value));
+    if (field.clear) field.clear.disabled = !value;
+    const hint = backgroundHint(field.scheme, value);
+    if (hint) hints.push(hint);
+  }
+  if (bgMsg) bgMsg.textContent = hints.join(' ');
+}
 
 export function renderAppearanceControls() {
   if (themeGrid) {
@@ -384,6 +415,7 @@ export function renderAppearanceControls() {
     const label = THEMES.find((t) => t.id === appearance.theme)?.label ?? appearance.theme;
     themeToggle.title = `tema: ${label}`;
   }
+  renderBgControls();
 }
 
 export function persistAppearance() {
@@ -441,6 +473,21 @@ export function buildAppearanceControls() {
     if (scaleOut) scaleOut.textContent = `${Math.round(appearance.scale * 100)}%`;
   });
   scaleRange?.addEventListener('change', persistAppearance);
+  for (const field of BG_FIELDS) {
+    field.input?.addEventListener('input', () => {
+      appearance[field.key] = normalizeBg(field.input.value);
+      applyAppearance(appearance, { persist: false });
+      renderBgControls();
+    });
+    field.input?.addEventListener('change', () => {
+      appearance[field.key] = normalizeBg(field.input.value);
+      persistAppearance();
+    });
+    field.clear?.addEventListener('click', () => {
+      appearance[field.key] = '';
+      persistAppearance();
+    });
+  }
   $('#apariencia-reset')?.addEventListener('click', () => {
     appearance = normalizeAppearance(DEFAULTS);
     persistAppearance();
@@ -1003,4 +1050,3 @@ export async function createFolder() {
   await loadFolders(created.path);
   setFolderStatus(`carpeta «${name}» creada · usala para el nuevo proyecto`, 'ok');
 }
-

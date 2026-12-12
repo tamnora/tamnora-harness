@@ -550,6 +550,17 @@ pnpm tamnora db                 # base de la casa: tamano, ocupacion y sesiones 
 - **Temas y CSS** (`public/styles.css`): los 4 temas (Papel, GitHub, Oscuro,
   Mocha) declaran las mismas variables; la sintaxis usa `--tok-*` (ocho tokens) y
   el estado de grabación/manos libres `--live`, todos por tema.
+  La pestaña **Apariencia** deja elegir un **fondo propio para los temas claros y
+  otro para los oscuros** (`bgLight`/`bgDark`, `#rgb`/`#rrggbb`): el color se
+  guarda en `app.json` (y en `localStorage` para el primer paint) y se aplica al
+  esquema activo. `applyAppearance` lee las superficies del tema
+  (`--bg`/`--panel`/`--rail`/`--theirs`/`--solid`), les conserva el alpha y les
+  corre la luminosidad por el mismo salto que usa el tema, con el tono y la
+  saturación del color elegido (`deriveSurfaceVars`, puro y testeado): cambiar
+  solo `--bg` dejaba las tarjetas y los modales con el tinte del tema anterior.
+  `boot.js` aplica las variables ya derivadas (`bgCss`) antes del primer paint.
+  Un color que no acompaña al esquema (fondo oscuro en tema claro y viceversa)
+  se acepta pero avisa en el panel; no se recorta ni se corrige solo.
   `test/themes.test.js` + `test/themeCss.js` verifican completitud de variables y
   **pisos de contraste
   WCAG** (texto principal 7:1, texto de UI y estados 4.5:1, sintaxis y `--live`

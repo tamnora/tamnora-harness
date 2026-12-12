@@ -101,6 +101,12 @@
   contexto con `POST /api/sessions/:id/note` sin correr el modelo.
 - [x] **Procesos con proyecto**: la card muestra el proyecto del `cwd`, separa
   las acciones en otra fila y el estado vacío de procs ya tiene padding lateral.
+- [x] **Fondo propio por esquema**: Apariencia suma un color de fondo para los
+  temas claros y otro para los oscuros (`bgLight`/`bgDark`, guardados en
+  `app.json`). `deriveSurfaceVars` deriva paneles, barra, bloques y modales del
+  color elegido conservando alpha y salto de luminosidad; `boot.js` aplica las
+  variables antes del primer paint y el panel avisa si el color rompe el
+  contraste del esquema.
 
 ### Pendientes, por prioridad
 
