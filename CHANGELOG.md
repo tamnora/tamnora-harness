@@ -5,6 +5,55 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Agregado
+
+- **Tareas programadas con historial de corridas**: cada corrida guarda su
+  informe en la tabla `schedule_runs` (`report` en markdown, tokens, rondas y
+  duración, con retención de las últimas 30), así el resultado de la tarea ya no
+  depende de que su sesión exista ni aparezca en el sidebar. Se leen con
+  `GET /api/schedules/:id/runs` y `GET /api/schedules/runs/:runId`, y la sesión
+  de cada corrida es **efímera** (contexto limpio: antes una sola sesión
+  acumulaba y se reenviaba entera todos los días).
+- **Vista Tareas propia** en el menú `⋮`: lista de tareas a la izquierda y, a la
+  derecha, el informe en markdown de la corrida elegida con el historial de
+  corridas al costado (`correr`, `pausar`, `editar`, `borrar`). Ya no vive dentro
+  de Configuración: Ajustes queda con 12 secciones.
+- **La corrida siguiente recibe el informe de la anterior** (recortado a 6000
+  caracteres) para no repetir lo mismo y comparar el corte.
+- **`POST /api/schedules/:id/run` responde 202** con el `runId` en cuanto
+  arranca, y la consola sigue la corrida hasta que termina para refrescar el
+  informe sola. Las tareas `shell`, que son sincrónicas, responden `200`.
+
+### Cambiado
+
+- **Las tareas programadas salen de Ajustes** a su propia vista; `settingsNav`
+  pierde la sección y la búsqueda de ajustes ya no las lista.
+- Un turno de tarea programada ahora corre en una sesión efímera nueva por
+  corrida (marcada `meta.ephemeral`), salvo que la tarea declare `sessionId`.
+
+### Corregido
+
+- **Una tarea ya no corre dos veces a la vez**: con la sesión efímera cada
+  corrida abría la suya y el freno de `runs.start` dejó de separarlas, así que dos
+  clics en «correr» (o el tick coincidiendo con un run manual) lanzaban dos turnos
+  en paralelo sobre el mismo workspace. El planificador lleva las corridas en
+  vuelo y la API responde `409`.
+- **Las corridas podadas ya no dejan basura**: al recortar el historial se borran
+  también las sesiones efímeras de esas corridas, y `DELETE /api/schedules/:id`
+  arrastra las suyas. Antes cada corrida dejaba una sesión con sus mensajes para
+  siempre, fuera del sidebar pero en la base.
+- **Tareas `shell` con informe**: su corrida ya no queda con el informe vacío y
+  la consola no dice «corriendo…» cuando la tarea ya terminó.
+- **El historial importado de las tareas viejas respeta la retención** (guardaba
+  cientos de corridas que el listado nunca podía mostrar) y **`GET
+  /api/schedules` resuelve `runCount`/`lastRunAt` en una sola consulta** en vez de
+  dos por tarea.
+- Pausar una tarea ya no escribe `last_run`: reprogramar no es una corrida.
+- Las corridas se ordenan con `rowid` como desempate, así dos corridas en el
+  mismo milisegundo no se mezclan ni se poda una al azar.
+
 ## [0.29.9] - 2026-12-12
 
 ### Agregado
