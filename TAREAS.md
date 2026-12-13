@@ -165,21 +165,25 @@
   limpiaron **2.779 carpetas `tamnora-*` con 3,8 GB** (`mkdtemp` de `startServer` y
   de los tests del core, que nadie borra). Falta la causa: que cada suite borre su
   carpeta al cerrar.
-- [ ] **P1 · Unificar el visor de archivos y el de artefactos**: `#file-modal` y
-  `#viewer-modal` comparten CSS y concepto; el de archivos debería ganar las
-  pestañas y el de artefactos, editar/guardar cuando el contenido es un archivo.
-- [ ] **P1 · Preview en vivo al editar** (html/svg/md): al guardar, refrescar el
-  iframe/imagen sin cerrar y reabrir el modal.
-- [ ] **P1 · Abrir cualquier archivo en el visor nuevo**: desde el explorador,
-  ofrecer las mismas pestañas código/vista previa (hoy el HTML depende del dev
-  server y el SVG solo alterna imagen/código).
+- [x] **P1 · Unificar el visor de archivos y el de artefactos**: **hecho** el
+  2026-12-13. El de archivos usa las mismas pestañas (`#file-tabs`,
+  `.viewer-tab` + `role="tab"`) y el de artefactos gana `editar` cuando el
+  artefacto es un archivo (`openViewer({ file })`, que delega en el editor del
+  visor de archivos). Test: `server/test/fileTabs.test.js`.
+- [x] **P1 · Preview en vivo al editar** (html/svg/md): **hecho**. Al guardar, la
+  vista previa abierta se refresca sin cerrar el modal (`tamnora:file-saved`; el
+  HTML se reabre con un id nuevo, markdown/imagen se redibujan).
+- [x] **P1 · Abrir cualquier archivo en el visor con pestañas**: **hecho**. El HTML
+  ya no depende de un dev server (preview-inline) y el SVG tiene su pestaña de
+  código además de la imagen.
 - [ ] **P2 · Artefactos multiarchivo** (html + css + js): pestañas por archivo y
   persistencia del bundle. Hoy un bloque de código = un archivo.
 - [ ] **P2 · Saneador DOM en vez de regex**: `sanitizeSvg`/`sanitizeHtml` son
   regex (frágiles ante mXSS); pasar a un allowlist con `DOMParser`/`template` y
   sumar un corpus de payloads. El `<iframe sandbox>` sigue como segunda capa.
-- [ ] **P2 · Archivos de más de 200 KB**: `GET /api/files/content` los rechaza
-  (`MAX_PREVIEW`); el visor del chat no tiene tope, el explorador sí.
+- [x] **P2 · Archivos de más de 200 KB**: **hecho**. `GET /api/files/content`
+  los sirve **parciales** (`truncated: true`, primeros 200 KB) en vez de un 413;
+  la consola lo dice y deshabilita editar/guardar (guardar escribiría el fragmento).
 - [ ] **P3 · Visor de código: buscar (`Ctrl+F`), wrap y permalinks de línea**;
   `Esc` ya cierra el modal.
 - [ ] **P3 · Deep links a un mensaje/artefacto** y **exportar** el artefacto a

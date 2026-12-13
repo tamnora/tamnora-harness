@@ -18,8 +18,7 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 - **Preview en vivo al editar**: al guardar en el visor, la vista previa abierta se
   refresca sin cerrarlo — el HTML se reabre con un id de vista previa nuevo y
   markdown/imagen se redibujan (`tamnora:file-saved`).
-- **Las suites ya no llenan `%TEMP%`**: `pnpm test` corre con `tmpdir()` apuntado a
-  una carpeta por corrida (`harness/scripts/test.mjs`) y la borra al terminar, en
+- **Las suites ya no llenan `%TEMP%`**: `pnpm test` corre con `tmpdir()` apuntado a  una carpeta por corrida (`harness/scripts/test.mjs`) y la borra al terminar, en
   cualquier caso. El 2026-12-13 había **2.779 carpetas `tamnora-*` con 3,8 GB** de
   restos de `mkdtemp` que nadie limpiaba. `TAMNORA_KEEP_TEMP=1` conserva la carpeta
   e imprime su ruta, y al arrancar se podan las corridas y los perfiles de
@@ -35,6 +34,10 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
   `Content-Security-Policy: sandbox` sin `allow-same-origin`, así no puede leer
   cookies ni el almacenamiento de la consola ni abierto en una pestaña. Sigue
   funcionando con `processes.enabled = false`.
+- **Archivos de más de 200 KB en el explorador**: `GET /api/files/content` ya no
+  responde `413`: sirve los **primeros 200 KB** con `truncated: true` y el tamaño
+  real, así un log o un bundle se puede mirar. La consola avisa que es una vista
+  parcial y deshabilita editar/guardar (guardar escribiría solo el fragmento).
 - **El router acepta un `*` final** (`params.rest`): es lo que permite servir
   assets con subcarpetas sin declarar un segmento por nivel.
 - **`/reiniciar-pc` y `/apagar-pc`**: reinician o apagan la máquina desde la

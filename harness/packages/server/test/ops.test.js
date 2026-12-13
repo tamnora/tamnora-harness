@@ -377,6 +377,25 @@ test('lists and previews workspace files, confining to the root', async () => {
   }
 });
 
+test('un archivo de mas de 200 KB se sirve parcial en vez de rechazarse', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'tamnora-grande-'));
+  // 300 KB de texto: antes era un 413 y el explorador no podia abrirlo.
+  const grande = 'x'.repeat(300 * 1024);
+  await writeFile(path.join(root, 'grande.txt'), grande);
+  const { instance, base } = await startServer();
+  try {
+    const out = await (
+      await fetch(`${base}/api/files/content?${new URLSearchParams({ root, path: 'grande.txt' })}`)
+    ).json();
+    assert.equal(out.truncated, true);
+    assert.equal(out.size, grande.length);
+    assert.equal(out.content.length, 200 * 1024);
+    assert.equal(out.content.startsWith('xxx'), true);
+  } finally {
+    await instance.close();
+  }
+});
+
 test('sirve archivos del workspace en crudo: imágenes inline, el resto como descarga', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'tamnora-raw-'));
   await writeFile(path.join(root, 'cap.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]));

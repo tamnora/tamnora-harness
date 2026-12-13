@@ -191,13 +191,19 @@ export function registerFiles(route, ctx) {
       return sendError(res, 404, 'El archivo no existe.');
     }
     if (!stat.isFile()) return sendError(res, 400, 'No es un archivo.');
-    if (stat.size > MAX_PREVIEW) {
-      return sendError(res, 413, `Archivo demasiado grande (${stat.size} bytes; máximo ${MAX_PREVIEW}).`);
-    }
 
     let buffer;
     try {
-      buffer = await fsp.readFile(resolved.target);
+      // Un archivo grande se sirve **parcial** en vez de rechazarse: el explorador
+      // puede leerlo (las primeras 200 KB) y la consola avisa que es un corte.
+      const handle = await fsp.open(resolved.target, 'r');
+      try {
+        const size = Math.min(stat.size, MAX_PREVIEW);
+        buffer = Buffer.alloc(size);
+        await handle.read(buffer, 0, size, 0);
+      } finally {
+        await handle.close();
+      }
     } catch (error) {
       return sendError(res, 500, error.message);
     }
@@ -206,6 +212,7 @@ export function registerFiles(route, ctx) {
     sendJson(res, 200, {
       path: toPosix(path.relative(resolved.root, resolved.target)),
       size: stat.size,
+      truncated: stat.size > MAX_PREVIEW,
       content: buffer.toString('utf8'),
     });
   });

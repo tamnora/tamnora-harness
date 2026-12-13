@@ -299,7 +299,7 @@ export function refreshTwisty(li, open) {
   twisty.appendChild(icon(open ? 'chevron-down' : 'chevron-right', 14));
 }
 
-export const filePreviewState = { current: null, kind: null, lang: null, loaded: false, open: false, content: '' };
+export const filePreviewState = { current: null, kind: null, lang: null, loaded: false, open: false, content: '', truncated: false };
 
 export const filePreviewTools = setupPreviewTools({
   container: $('#file-modal'),
@@ -392,9 +392,15 @@ export async function openFilePreview(relPath, name, size = 0) {
   filePreviewState.loaded = false;
   filePreviewState.open = false;
   filePreviewState.content = data.content;
+  filePreviewState.truncated = Boolean(data.truncated);
 
   $('#file-title').textContent = name;
   $('#file-meta').textContent = lang ? `${data.size} bytes · ${lang}` : `${data.size} bytes`;
+  // Un archivo cortado se dice: si no, parece que el archivo termina ahi.
+  if (data.truncated) {
+    $('#file-meta').textContent += ' · vista parcial (primeros 200 KB)';
+    setExplorerStatus('archivo grande: se muestran los primeros 200 KB; no se puede editar desde aca', true);
+  }
   renderCodeView(data.content, lang);
   code.classList.toggle('has-lang', Boolean(lang));
 
@@ -415,7 +421,7 @@ export async function openFilePreview(relPath, name, size = 0) {
   $('#file-image').hidden = true;
   $('#file-editor').hidden = true;
   code.hidden = false;
-  setFileActions(true);
+  setFileActions(!filePreviewState.truncated);
   filePreviewTools.setMax(false);
   filePreviewTools.applyDevice();
 
@@ -488,6 +494,11 @@ export function cancelFileEdit() {
 export async function saveFileEdit() {
   const current = filePreviewState.current;
   if (!current) return;
+  // Guardar un archivo que se mostro cortado escribiria solo el fragmento.
+  if (filePreviewState.truncated) {
+    setExplorerStatus('archivo grande: se muestra parcial, no se guarda desde aca', true);
+    return;
+  }
   const content = $('#file-editor').value;
   const data = await api('/api/files/content', {
     method: 'PUT',
