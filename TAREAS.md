@@ -202,8 +202,11 @@
 - [ ] **P3 · Diff lado a lado** en el modal de git (el core ya tiene `diffRows`).
 - [ ] **P3 · Partir `chat.js`** (~1.547 líneas) y `settings.js` (1.529): el test
   del grafo de módulos hace el refactor seguro.
-- [ ] **P3 · Tests del visor en móvil**: `fileModal.test.js` cubre 1280×800 con
-  zoom; sumar 360/390 px y el modal de artefactos (hoy verificado a mano).
+- [x] **P3 · Tests del visor en móvil**: **hecho** el 2026-12-13.
+  `test/viewerMobile.test.js` recorre 360 y 390 px con el visor de archivos (un
+  `.js` de 30 líneas y un `.html` con sus dos pestañas) y el de artefactos:
+  la página no desborda, el modal entra, cada botón visible entra y mide al menos
+  28 px, y el buscador (abierto con Ctrl+F) queda usable.
 
 ## Limpieza
 

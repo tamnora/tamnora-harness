@@ -64,6 +64,11 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
   (abrir el archivo con ese hash va a la línea). Los dos visores comparten
   `public/codeView.js`. Tests: `test/codeView.test.js`.
 
+- **El visor se prueba en teléfono**: 360 y 390 px, con el visor de archivos
+  (código y HTML con pestañas) y el de artefactos: la página no desborda, el modal
+  entra, cada botón visible mide al menos 28 px y el buscador queda usable
+  (`test/viewerMobile.test.js`).
+
 ### Seguridad
 
 - **El saneado de artefactos parsea el DOM en vez de mirar el texto con regex**

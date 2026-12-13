@@ -105,6 +105,15 @@
   cerrar el modal: el HTML se reabre con un id nuevo, y markdown/imagen se
   redibujan (`document.dispatchEvent('tamnora:file-saved')` desde
   `saveFileEdit`).
+  Buscar, ajustar y permalinks viven en `public/codeView.js` (uno por visor):
+  `Ctrl/Cmd+F` abre el **buscador** dentro del modal (contador `n/m`, Enter y
+  Shift+Enter navegan, la coincidencia se selecciona y se trae a la vista, y
+  `Esc` cierra solo el buscador, no el visor); **ajustar** envuelve las líneas y
+  esconde el gutter (ya no alinearía); el **click en un número de línea** deja el
+  permalink `#L12` y, al abrir un archivo con ese hash, el visor va a la línea (el
+  visor de artefactos no escribe el hash: apuntaría al visor equivocado). En móvil
+  (360/390 px) el modal y su fila de acciones entran y cada botón mide ≥28 px
+  (`test/viewerMobile.test.js`).
   El **visor de artefactos** (`#viewer-modal`) gana `editar` cuando el artefacto
   corresponde a un archivo del workspace (`openViewer({ file })`): cierra el visor
   y abre el de archivos en modo edición, con un solo camino de guardado
