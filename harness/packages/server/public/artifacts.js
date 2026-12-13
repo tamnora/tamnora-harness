@@ -13,6 +13,7 @@
 
 import { $, el } from './core.js';
 import { highlight } from './markdown.js';
+import { canUseDom, sanitizeHtmlDom, sanitizeSvgDom } from './sanitize.js';
 
 const SVG_LANGS = new Set(['svg', 'svg+xml']);
 const HTML_LANGS = new Set(['html', 'htm']);
@@ -38,6 +39,9 @@ export function artifactLang(kind) {
  * y enlaces `javascript:`.
  */
 export function sanitizeSvg(source) {
+  // En el navegador manda el allowlist sobre el DOM (ver `sanitize.js`); el regex
+  // de abajo queda para Node, donde no hay parser.
+  if (canUseDom()) return sanitizeSvgDom(source);
   let out = String(source ?? '');
   out = out.replace(/<!--[\s\S]*?-->/g, '');
   out = out.replace(/<!DOCTYPE[^>]*>/gi, '');
@@ -74,6 +78,7 @@ export function svgDataUrl(source) {
  * iframe con sandbox, asi que este no necesita estar tan cerrado.
  */
 export function sanitizeHtml(source) {
+  if (canUseDom()) return sanitizeHtmlDom(source);
   let out = String(source ?? '');
   out = out.replace(/<script[\s\S]*?<\/script\s*>/gi, '');
   out = out.replace(/<script[^>]*\/?>/gi, '');

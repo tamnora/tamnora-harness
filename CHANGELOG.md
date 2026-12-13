@@ -57,6 +57,20 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
   lo contiene (sus vecinos), pidiendo permiso como cualquier otra tool (default
   `ask`, editable en Ajustes). `write`/`edit` siguen confinados.
 
+### Seguridad
+
+- **El saneado de artefactos parsea el DOM en vez de mirar el texto con regex**
+  (`public/sanitize.js`): `DOMParser` + recorrido del árbol con allowlist saca
+  `script`/`iframe`/`object`/`embed`/`base`/`form`/`foreignObject`, todo `on*`,
+  los nombres de atributo con caracteres de control y las URLs ejecutables. Un
+  `<style>`/`<title>` cuyo texto esconde markup se va entero. El regex queda como
+  fallback donde no hay DOM, y una pre-limpieza textual corre antes del parseo
+  (Chrome reporta una violación de CSP al ver un `on*=` inerte en un documento de
+  `DOMParser`). Nuevo `test/artifactsSanitize.test.js` con un corpus de 21
+  payloads mXSS: cada uno se ejecuta en un iframe sin sandbox y se inspecciona el
+  árbol re-parseado. El corpus encontró dos agujeros reales: el markup escondido
+  como texto en `<style>` y el `onload` en la **raíz** del `<svg>`.
+
 ## [0.30.0] - 2026-12-12
 
 ### Agregado

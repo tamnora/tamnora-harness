@@ -138,8 +138,16 @@
   muestra en una pestaña nueva **dentro de un envoltorio con `<iframe sandbox>`**
   (`externalDocument`): abrir el HTML saneado como documento `blob:` heredaría el
   origen de la consola y una evasión del saneado por regex ya no estaría
-  contenida. El saneado (`sanitizeSvg`) le saca scripts, `on*`,
-  `foreignObject` y enlaces `javascript:`. Se dibuja cuando el mensaje ya está
+  contenida. El saneado (`public/sanitize.js`) parsea con **`DOMParser`** y recorre
+  el árbol: saca `script`/`iframe`/`object`/`embed`/`base`/`form`/`foreignObject`,
+  todo `on*`, los nombres de atributo con caracteres de control y las URLs
+  `javascript:`/`vbscript:`/`data:text/html`; un `<style>`/`<title>` cuyo texto
+  esconde markup se va entero (es el resto de un mXSS, no estilo). Antes de parsear
+  hace una **pre-limpieza textual** —defensa en profundidad y porque Chrome reporta
+  una violación de CSP al ver un `on*=` inerte en un documento de `DOMParser`— y sin
+  DOM (Node) cae al saneado por regex. El corpus de 21 payloads mXSS vive en
+  `test/artifactsSanitize.test.js`: cada uno se ejecuta en un iframe sin sandbox y se
+  inspecciona el árbol re-parseado. Se dibuja cuando el mensaje ya está
   completo (`enhanceArtifacts` en el evento `done` y en el replay de la sesión),
   nunca durante el streaming, para no recargar el preview en cada fragmento.
   **Visor en modal** (`#viewer-modal`): todo bloque de código suma un botón

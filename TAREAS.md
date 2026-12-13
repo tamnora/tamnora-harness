@@ -178,9 +178,14 @@
   código además de la imagen.
 - [ ] **P2 · Artefactos multiarchivo** (html + css + js): pestañas por archivo y
   persistencia del bundle. Hoy un bloque de código = un archivo.
-- [ ] **P2 · Saneador DOM en vez de regex**: `sanitizeSvg`/`sanitizeHtml` son
-  regex (frágiles ante mXSS); pasar a un allowlist con `DOMParser`/`template` y
-  sumar un corpus de payloads. El `<iframe sandbox>` sigue como segunda capa.
+- [x] **P2 · Saneador DOM en vez de regex**: **hecho** el 2026-12-13.
+  `public/sanitize.js` parsea con `DOMParser` y recorre el arbol (allowlist de
+  elementos, `on*`, caracteres de control y URLs ejecutables), con una
+  pre-limpieza textual porque Chrome reporta CSP al parsear un `on*=` inerte; el
+  regex queda de fallback sin DOM (Node). El corpus de 21 payloads mXSS está en
+  `test/artifactsSanitize.test.js` (conducta en iframe sin sandbox + inspección
+  del árbol re-parseado). Dos bugs que encontró el corpus: el markup escondido como
+  texto en `<style>`/`<title>` y el `onload` en la **raíz** del `<svg>`.
 - [x] **P2 · Archivos de más de 200 KB**: **hecho**. `GET /api/files/content`
   los sirve **parciales** (`truncated: true`, primeros 200 KB) en vez de un 413;
   la consola lo dice y deshabilita editar/guardar (guardar escribiría el fragmento).
