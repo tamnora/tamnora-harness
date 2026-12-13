@@ -16,6 +16,11 @@ pnpm tamnora doctor --voz       # verifica Node, casa, puerto, base, version nue
 pnpm tamnora db                 # base de la casa: tamano, ocupacion y sesiones (--vacuum, --prune-days)
 ```
 
+- **Rutas** (`register*` en `routes/`): `route(method, pattern, handler)` separa el
+  pattern por `/` y matchea por cantidad de segmentos, con `:param` para un
+  segmento. Un **`*` final** captura el resto del camino en `params.rest`
+  (`/api/preview/:id/*`), que es lo que deja servir los assets de una vista previa
+  con subcarpetas sin un segmento por nivel.
 - **Navegador opt-in**: `tamnora server` **no** abre la consola sola; `--web` la
   abre en el navegador predeterminado al quedar escuchando (tambien si ya estaba
   corriendo). El flag viaja al hijo detached (el hijo es quien hace `listen()`).

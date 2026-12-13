@@ -155,14 +155,16 @@
 - [x] **P0 · Partir `AGENTS.md`**: **hecho** en la 0.29.9. Medido el 2026-12-13:
   **12.255 bytes / 207 líneas** (venía de 103 KB y el runtime cortaba en 64 KiB).
   El detalle vive en `docs/*.md`, que se leen bajo demanda.
-- [ ] **P0 · Preview de HTML del workspace sin dev server**:
-  `POST /api/files/preview` arranca un sitio estático en el puerto 8080 y exige
-  `processes.enabled`; para mirar un HTML suelto es desproporcionado. Reusar el
-  envoltorio sandbox y una ruta de assets confinada al workspace, sin procs.
-- [ ] **P1 · Limpiar `%TEMP%` y que los tests limpien lo suyo**: el 2026-12-13 había
-  **2.749 carpetas `tamnora-*` con 3,8 GB** (`mkdtemp` de `startServer` y de los
-  tests del core, que nadie borra). La limpieza es trivial; la causa no: conviene
-  que cada suite borre su carpeta al cerrar.
+- [x] **P0 · Preview de HTML del workspace sin dev server**: **hecho** el
+  2026-12-13. `POST /api/files/preview-inline` abre un id en memoria y el server
+  sirve el archivo y sus assets relativos bajo `GET /api/preview/:id/*`
+  (`lib/previewFiles.js`, vence a los 30 min), sin procs y con
+  `Content-Security-Policy: sandbox` (origen opaco). El router ahora acepta un `*`
+  final (`params.rest`). Tests: `server/test/previewInline.test.js`.
+- [ ] **P1 · Limpiar `%TEMP%` y que los tests limpien lo suyo**: el 2026-12-13 se
+  limpiaron **2.779 carpetas `tamnora-*` con 3,8 GB** (`mkdtemp` de `startServer` y
+  de los tests del core, que nadie borra). Falta la causa: que cada suite borre su
+  carpeta al cerrar.
 - [ ] **P1 · Unificar el visor de archivos y el de artefactos**: `#file-modal` y
   `#viewer-modal` comparten CSS y concepto; el de archivos debería ganar las
   pestañas y el de artefactos, editar/guardar cuando el contenido es un archivo.

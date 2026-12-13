@@ -54,9 +54,11 @@ function docPaths() {
   const paths = new Set();
   for (const file of docFiles()) {
     const text = readFileSync(file, 'utf8');
-    for (const m of text.matchAll(/\/api\/[A-Za-z0-9_\-/:.]+/g)) {
+    // El `*` entra en la clase: el router acepta un comodin final
+    // (`/api/preview/:id/*`) y sin esto la doc se leia cortada en el asterisco.
+    for (const m of text.matchAll(/\/api\/[A-Za-z0-9_\-/:.*]+/g)) {
       const p = m[0].replace(/[.,;:]+$/, '');
-      if (/^\/api\/?$/.test(p)) continue; // menciones comodin ("/api/..."), no rutas
+      if (/^\/api\/?\**$/.test(p)) continue; // menciones comodin ("/api/...", "/api/*"), no rutas
       paths.add(p);
     }
   }

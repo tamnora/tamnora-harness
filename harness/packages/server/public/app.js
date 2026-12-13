@@ -792,7 +792,9 @@ $('#file-preview-toggle')?.addEventListener('click', async () => {
   device.hidden = false;
   maxButton.hidden = false;
   if (!filePreviewState.loaded) {
-    const data = await api('/api/files/preview', {
+    // Sin dev server: el propio server sirve el archivo (y sus assets relativos)
+    // bajo un id de vista previa que vence solo.
+    const data = await api('/api/files/preview-inline', {
       method: 'POST',
       body: { root: state.cwd, path: current.relPath },
     }).catch((error) => ({ error: error.message }));

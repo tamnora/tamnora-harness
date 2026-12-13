@@ -57,6 +57,12 @@ La pestaña **preview** embebe un dev server. Si la consola corre en la misma
 maquina, `http://127.0.0.1:puerto` alcanza; si se accede **remoto** (tablet por
 tailscale), ese loopback apunta al dispositivo, así que hay que publicar el puerto.
 
+> Para mirar **un archivo** del workspace no hace falta dev server ni procs: el
+> visor de archivos usa `POST /api/files/preview-inline` y el propio server sirve
+> el HTML y sus assets bajo `/api/preview/:id/*` (`lib/previewFiles.js`, id
+> aleatorio que vence a los 30 min). El dev server queda para lo que sí es una
+> app (Vite, PHP, etc.).
+
 - **Provider** (`tamnora.json` -> `preview`): `tailscale` (default; privado) o
   `none`. No hay proveedor publico.
 - **Tailscale** (`startTailscalePreview`, `core/src/tunnel.js`): corre

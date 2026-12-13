@@ -28,7 +28,9 @@
 | `GET /api/folders` / `POST /api/folders` | navegador y creacion de carpetas (solo loopback) |
 | `GET /api/files`, `GET /api/files/dirs`, `GET /api/files/content`, `GET /api/files/raw` | explorador del workspace: listado, **árbol de carpetas** (para `/static-server`), preview de texto y archivo en crudo (imágenes y svg inline, con CSP propia; `download=1` para bajar cualquier tipo) |
 | `POST /api/files/create`, `PUT /api/files/content`, `POST /api/files/rename`, `DELETE /api/files`, `POST /api/files/upload` | CRUD del explorador: crear, editar, renombrar, eliminar y subir (base64); confinado al workspace, protege `.git`/`.tamnora` (solo loopback) |
-| `POST /api/files/preview` | prepara la vista previa de un archivo (arranca el dev server si hace falta; solo loopback) |
+| `POST /api/files/preview` | prepara la vista previa de un archivo arrancando un **dev server** estático en procs (exige `processes.enabled`; solo loopback) |
+| `POST /api/files/preview-inline` | vista previa de un archivo **sin dev server**: devuelve la URL bajo `/api/preview/:id/*` (solo loopback) |
+| `GET /api/preview/:id/*` | sirve el archivo y sus assets relativos de una vista previa abierta (id aleatorio que vence a los 30 min; `Content-Security-Policy: sandbox`, sin `allow-same-origin`) |
 | `GET /api/instructions?cwd=&context=` | mide `AGENTS.md` (bytes, tokens, % de la ventana) y lo parte por secciones para `/evaluar-agents`; lista las reglas por path (solo lectura) |
 | `GET /api/screenshots/:name` | captura PNG del tool `screenshot` (vive en la casa, no en el workspace) |
 | `GET /api/git/status`, `GET /api/git/diff?path=&staged=` | estado del arbol git y diff por archivo (solo loopback, solo lectura) |

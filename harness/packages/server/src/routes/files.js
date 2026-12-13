@@ -4,6 +4,7 @@ import path from 'node:path';
 import { readJson, sendJson, sendError } from '../lib/http.js';
 import { staticServerChip, screenshotsDir } from '../lib/core.js';
 import { isInside, localOk, requireLocal, resolveDirOr400 } from '../lib/workspace.js';
+import { createPreviewRoot, previewMime, previewRootFor } from '../lib/previewFiles.js';
 
 const MAX_PREVIEW = 200 * 1024;
 const MAX_UPLOAD = 25 * 1024 * 1024;
@@ -207,6 +208,65 @@ export function registerFiles(route, ctx) {
       size: stat.size,
       content: buffer.toString('utf8'),
     });
+  });
+
+  // Vista previa de un archivo del workspace **sin dev server**: se abre una
+  // raiz en memoria y el archivo se sirve bajo `/api/preview/:id/*`, asi las
+  // rutas relativas del HTML (./styles.css, img/x.png) resuelven solas.
+  route('POST', '/api/files/preview-inline', async ({ req, res }) => {
+    if (!requireLocal(req, res, 'La vista previa solo está disponible en conexiones locales.')) return;
+    const body = await readJson(req);
+    const root = resolveDirOr400(res, body.root, ctx.cwd);
+    if (!root) return;
+    const rel = String(body.path ?? '').replace(/^[/\\]+/, '');
+    const target = path.resolve(root, rel);
+    if (!isInside(root, target)) return sendError(res, 400, 'La ruta queda fuera del workspace.');
+    const id = createPreviewRoot(root);
+    sendJson(res, 200, { url: `/api/preview/${id}/${toPosix(rel)}`, inline: true });
+  });
+
+  // Archivos de una vista previa abierta. `:id` ata la ruta a un root que ya se
+  // autorizo: no acepta un `?root=` arbitrario.
+  route('GET', '/api/preview/:id/*', ({ req, res, params }) => {
+    if (!localOk(req) && !ctx.authEnabled) {
+      return sendError(res, 403, 'La vista previa solo está disponible en conexiones locales.');
+    }
+    const root = previewRootFor(params.id);
+    if (!root) return sendError(res, 404, 'La vista previa expiró: volvé a abrirla desde el visor.');
+    let target = path.resolve(root, String(params.rest ?? ''));
+    if (!isInside(root, target)) return sendError(res, 404, 'La ruta queda fuera del workspace.');
+
+    let info;
+    try {
+      info = fs.statSync(target);
+    } catch {
+      return sendError(res, 404, 'El archivo no existe.');
+    }
+    if (info.isDirectory()) {
+      target = path.join(target, 'index.html');
+      if (!isInside(root, target)) return sendError(res, 404, 'La ruta queda fuera del workspace.');
+      try {
+        info = fs.statSync(target);
+      } catch {
+        return sendError(res, 404, 'La carpeta no tiene index.html.');
+      }
+    }
+    if (!info.isFile()) return sendError(res, 404, 'No es un archivo.');
+
+    res.writeHead(200, {
+      'Content-Type': previewMime(target),
+      'Content-Length': info.size,
+      'Cache-Control': 'no-store',
+      // El documento vive en un origen opaco (sandbox): sin esto sus
+      // `<script type="module">` y sus `fetch` fallan por CORS. `*` no lleva
+      // credenciales, y el id aleatorio es lo unico que da acceso.
+      'Access-Control-Allow-Origin': '*',
+      // Sandbox del documento: aun abierto en una pestana, el HTML del proyecto
+      // queda en un origen opaco y no puede leer cookies ni el almacenamiento de
+      // la consola (el `<iframe>` del visor lleva el mismo sandbox).
+      'Content-Security-Policy': 'sandbox allow-scripts allow-forms',
+    });
+    fs.createReadStream(target).pipe(res);
   });
 
   route('POST', '/api/files/preview', async ({ req, res }) => {

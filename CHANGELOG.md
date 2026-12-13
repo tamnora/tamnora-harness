@@ -9,6 +9,19 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
 ### Agregado
 
+- **Preview de HTML del workspace sin dev server**: el visor de archivos ya no
+  arranca un sitio estático en procs para mirar un `index.html`.
+  `POST /api/files/preview-inline` abre un id de vista previa en memoria y el
+  propio server sirve el archivo bajo `GET /api/preview/:id/*`, así las rutas
+  relativas (`./css/app.css`, `img/x.png`) resuelven solas y una carpeta sirve su
+  `index.html` (`lib/previewFiles.js`; el id vence a los 30 minutos). El HTML del
+  proyecto queda en un **origen opaco**: el iframe lleva
+  `sandbox="allow-scripts allow-forms"` y la respuesta
+  `Content-Security-Policy: sandbox` sin `allow-same-origin`, así no puede leer
+  cookies ni el almacenamiento de la consola ni abierto en una pestaña. Sigue
+  funcionando con `processes.enabled = false`.
+- **El router acepta un `*` final** (`params.rest`): es lo que permite servir
+  assets con subcarpetas sin declarar un segmento por nivel.
 - **`/reiniciar-pc` y `/apagar-pc`**: reinician o apagan la máquina desde la
   consola, con confirmación previa (diálogo de peligro) y solo en la conexión
   local (`POST /api/power`). En Windows va con `shutdown /s|/r /t 5`: los 5

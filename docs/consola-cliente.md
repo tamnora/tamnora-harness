@@ -90,6 +90,14 @@
   multiplicados por ese zoom (el modal quedaba más ancho que la ventana y los
   botones de la derecha se salían). Lo cubre `test/fileModal.test.js` con zoom
   100 % y 125 %.
+  El HTML se previsualiza **sin dev server**: `POST /api/files/preview-inline`
+  abre un id de vista previa y el archivo se sirve bajo `/api/preview/:id/*`, así
+  sus rutas relativas (`./css/app.css`, `img/x.png`) resuelven solas y una carpeta
+  sirve su `index.html`. El iframe lleva `sandbox="allow-scripts allow-forms"` y la
+  respuesta `Content-Security-Policy: sandbox` (sin `allow-same-origin`): el HTML
+  del proyecto corre en un **origen opaco** y no puede leer las cookies ni el
+  almacenamiento de la consola, ni siquiera abierto en una pestaña. El id es
+  aleatorio y vence a los 30 minutos.
 - **Markdown y scroll**: `public/markdown.js` renderiza **tablas** (`|`, con
   alineación y escape de celdas) e **imágenes inline** (`![alt](url)`: solo
   http(s), `data:image/...` y rutas propias `/api/screenshots/:name`,

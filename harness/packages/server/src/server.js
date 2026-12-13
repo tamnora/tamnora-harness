@@ -81,6 +81,14 @@ const DEFAULT_PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)
 const AUTH_OPEN = new Set(['/api/health', '/api/auth/login', '/api/auth/me']);
 
 /**
+ * Assets de una vista previa (`/api/preview/<id>/...`). Van exentos de login: el
+ * documento vive en un origen opaco (sandbox) y no puede mandar la cookie, asi
+ * que el id aleatorio —que vence a los 30 minutos— **es** la capacidad. No
+ * incluye `/api/preview` ni `/api/preview/tunnel`, que siguen pidiendo sesion.
+ */
+const isPreviewAsset = (pathname) => /^\/api\/preview\/[A-Za-z0-9_-]{12}\//.test(pathname);
+
+/**
  * Create the harness HTTP server (REST + SSE) bound to a project directory.
  * Does not start listening; call `listen()`.
  *
@@ -476,10 +484,15 @@ export async function createTamnoraServer({
   function matchRoute(method, pathname) {
     const parts = pathname.split('/').filter(Boolean);
     for (const r of routes) {
-      if (r.method !== method || r.segments.length !== parts.length) continue;
+      if (r.method !== method) continue;
+      // Un `*` final captura el resto del camino (`/api/preview/:id/*`), que es lo
+      // que necesita servir archivos con subcarpetas sin un segmento por nivel.
+      const star = r.segments.length > 0 && r.segments[r.segments.length - 1] === '*';
+      const fixed = star ? r.segments.length - 1 : r.segments.length;
+      if (star ? parts.length < fixed : parts.length !== fixed) continue;
       const params = {};
       let ok = true;
-      for (let i = 0; i < r.segments.length; i++) {
+      for (let i = 0; i < fixed; i++) {
         const segment = r.segments[i];
         if (segment.startsWith(':')) params[segment.slice(1)] = decodeURIComponent(parts[i]);
         else if (segment !== parts[i]) {
@@ -487,7 +500,9 @@ export async function createTamnoraServer({
           break;
         }
       }
-      if (ok) return { handler: r.handler, params };
+      if (!ok) continue;
+      if (star) params.rest = parts.slice(fixed).map((part) => decodeURIComponent(part)).join('/');
+      return { handler: r.handler, params };
     }
     return null;
   }
@@ -510,7 +525,7 @@ export async function createTamnoraServer({
       // CSRF drive-by. Una web ajena no puede leer ni mutar el server local.
       if (!requireTrustedHost(req, res, config.server?.allowedHosts)) return;
       if (req.method !== 'GET' && req.method !== 'HEAD' && !requireSameOrigin(req, res)) return;
-      if (authEnabled && !AUTH_OPEN.has(url.pathname)) {
+      if (authEnabled && !AUTH_OPEN.has(url.pathname) && !isPreviewAsset(url.pathname)) {
         if (!requireLogin(app, req, res)) return;
         if (req.method !== 'GET' && req.method !== 'HEAD' && !requireCsrf(app, req, res)) return;
       }
