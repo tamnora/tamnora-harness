@@ -119,6 +119,7 @@ import {
   previewFrame,
   previewTools,
   previewUrlInput,
+  rawFileUrl,
   refreshExplorerMode,
   removeStoppedProcs,
   renameCurrentFile,
@@ -128,6 +129,7 @@ import {
   setExplorerMode,
   setExplorerOpen,
   setExplorerStatus,
+  setFileTabUi,
   setPreviewStatus,
   setTunnelUi,
   startFileEdit,
@@ -738,80 +740,113 @@ vozPitchEl?.addEventListener('input', renderVozSliders);
   });
 }
 
-$('#file-preview-toggle')?.addEventListener('click', async () => {
-  const toggle = $('#file-preview-toggle');
+/* --- pestañas del visor de archivos (código / vista previa) --------------- */
+
+// Mismo componente que el visor de artefactos (`#viewer-tabs`): dos pestañas en
+// vez del botón que alternaba, así los dos visores se ven y se usan igual.
+
+const FILE_TABS = ['code', 'preview'];
+
+
+/** Muestra una pestaña del archivo abierto. `preview` necesita un `kind`. */
+async function setFileTab(tab) {
+  const current = filePreviewState.current;
+  if (!current) return;
+  const kind = filePreviewState.kind;
+  const preview = tab === 'preview' && Boolean(kind);
   const code = $('#file-code');
   const stage = $('#file-stage');
   const frame = $('#file-frame');
   const render = $('#file-render');
+  const image = $('#file-image');
   const device = $('#file-device');
   const maxButton = $('#file-max');
-  const current = filePreviewState.current;
-  if (!current) return;
+  const tabs = $('#file-tabs');
 
-  filePreviewState.open = !filePreviewState.open;
+  if (tabs) tabs.hidden = !kind;
+  filePreviewState.open = preview;
+  setFileTabUi(preview ? 'preview' : 'code');
+  code.hidden = preview;
 
-  // La imagen es la vista principal; el toggle alterna con su código (svg).
-  if (filePreviewState.kind === 'image') {
-    const showCode = filePreviewState.open;
-    toggle.textContent = showCode ? 'vista previa' : 'ver código';
-    $('#file-image').hidden = showCode;
-    code.hidden = !showCode;
+  if (!preview) {
+    image.hidden = true;
     stage.hidden = true;
     render.hidden = true;
     device.hidden = true;
     maxButton.hidden = false;
-    if (showCode) renderCodeView(filePreviewState.content, filePreviewState.lang);
+    $('#file-modal')?.classList.remove('preview-maximized');
+    // La imagen abre en la vista previa; su código (svg) se dibuja al pedirlo.
+    if (kind === 'image') renderCodeView(filePreviewState.content, filePreviewState.lang);
     return;
   }
 
-  const off = () => {
-    toggle.textContent = 'vista previa';
-    code.hidden = false;
+  if (kind === 'image') {
+    image.hidden = false;
     stage.hidden = true;
     render.hidden = true;
     device.hidden = true;
     maxButton.hidden = false;
-    $('#file-modal').classList.remove('preview-maximized');
-  };
-  if (!filePreviewState.open) return off();
+    return;
+  }
 
-  if (filePreviewState.kind === 'markdown') {
+  image.hidden = true;
+  if (kind === 'markdown') {
     // Las imagenes relativas del .md se resuelven contra su carpeta.
     const dir = String(current.relPath ?? '').split('/').slice(0, -1).join('/');
     setMarkdown(render, filePreviewState.content, mdImageOpts(state.cwd, dir));
-    code.hidden = true;
     stage.hidden = true;
     render.hidden = false;
     device.hidden = true;
     maxButton.hidden = false;
-    toggle.textContent = 'ver código';
     return;
   }
 
+  // HTML: el propio server sirve el archivo y sus assets relativos, sin dev server.
+  render.hidden = true;
   device.hidden = false;
   maxButton.hidden = false;
   if (!filePreviewState.loaded) {
-    // Sin dev server: el propio server sirve el archivo (y sus assets relativos)
-    // bajo un id de vista previa que vence solo.
     const data = await api('/api/files/preview-inline', {
       method: 'POST',
       body: { root: state.cwd, path: current.relPath },
     }).catch((error) => ({ error: error.message }));
     if (data?.error) {
       setExplorerStatus(data.error, true);
-      filePreviewState.open = false;
-      return off();
+      filePreviewState.loaded = false;
+      return setFileTab('code');
     }
     frame.src = data.url;
     filePreviewState.loaded = true;
     filePreviewTools.applyDevice();
   }
-  toggle.textContent = 'ver código';
-  code.hidden = true;
-  render.hidden = true;
   stage.hidden = false;
-});
+}
+
+for (const tab of FILE_TABS) {
+  $(`#file-tab-${tab}`)?.addEventListener('click', () => setFileTab(tab));
+}
+
+/**
+ * Refresca la vista previa sin cerrar el modal. Un archivo servido por
+ * `/api/preview/:id/*` se reabre (id nuevo) para no pelearse con la cache.
+ */
+function refreshFilePreview() {
+  const kind = filePreviewState.kind;
+  if (!filePreviewState.open || !kind) return;
+  if (kind === 'markdown') return setFileTab('preview');
+  if (kind === 'image') {
+    const current = filePreviewState.current;
+    if (current) $('#file-image').src = `${rawFileUrl(current.relPath)}?v=${Date.now()}`;
+    return undefined;
+  }
+  filePreviewState.loaded = false;
+  $('#file-frame').src = 'about:blank';
+  return setFileTab('preview');
+}
+
+// Guardar en el visor de archivos (explorer.js) avisa por evento: así el refresco
+// vive con las pestañas y no hay import circular entre los dos modulos.
+document.addEventListener('tamnora:file-saved', () => refreshFilePreview());
 
 document.querySelectorAll('.xtab').forEach((tab) => tab.addEventListener('click', () => setExplorerMode(tab.dataset.xp)));
 

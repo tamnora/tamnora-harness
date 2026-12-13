@@ -98,6 +98,17 @@
   del proyecto corre en un **origen opaco** y no puede leer las cookies ni el
   almacenamiento de la consola, ni siquiera abierto en una pestaña. El id es
   aleatorio y vence a los 30 minutos.
+  El visor usa **las mismas dos pestañas que el de artefactos** (`#file-tabs`,
+  `.viewer-tab`): `código` y `vista previa`, con el mismo aspecto y el mismo
+  manejo de teclado (`role="tab"`, `aria-selected`). Antes era un botón que
+  alternaba. Al **guardar** una edición, la vista previa abierta se refresca sin
+  cerrar el modal: el HTML se reabre con un id nuevo, y markdown/imagen se
+  redibujan (`document.dispatchEvent('tamnora:file-saved')` desde
+  `saveFileEdit`).
+  El **visor de artefactos** (`#viewer-modal`) gana `editar` cuando el artefacto
+  corresponde a un archivo del workspace (`openViewer({ file })`): cierra el visor
+  y abre el de archivos en modo edición, con un solo camino de guardado
+  (`PUT /api/files/content`). Un artefacto del chat no muestra el botón.
 - **Markdown y scroll**: `public/markdown.js` renderiza **tablas** (`|`, con
   alineación y escape de celdas) e **imágenes inline** (`![alt](url)`: solo
   http(s), `data:image/...` y rutas propias `/api/screenshots/:name`,

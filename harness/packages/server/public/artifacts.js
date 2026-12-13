@@ -270,7 +270,9 @@ function buildHtml(code) {
 
 const VIEWER_TITLE = { svg: 'SVG', html: 'HTML' };
 
-const viewerState = { kind: null, code: '', lang: '', tab: 'code' };
+// `file` (opcional) es la ruta relativa cuando el artefacto es un archivo del
+// workspace: con eso el visor ofrece `editar`, que delega en el visor de archivos.
+const viewerState = { kind: null, code: '', lang: '', tab: 'code', file: null };
 
 let viewerWired = false;
 
@@ -291,6 +293,7 @@ function viewerEls() {
     copy: $('#viewer-copy'),
     download: $('#viewer-download'),
     open: $('#viewer-open'),
+    edit: $('#viewer-edit'),
     max: $('#viewer-max'),
     close: $('#viewer-close'),
   };
@@ -326,6 +329,8 @@ function renderViewer() {
   els.title.textContent = VIEWER_TITLE[viewerState.kind] ?? (viewerState.lang || 'código');
   const lines = viewerState.code ? viewerState.code.split('\n').length : 0;
   els.meta.textContent = `${lines} línea${lines === 1 ? '' : 's'} · ${viewerBytes(viewerState.code)} bytes`;
+
+  if (els.edit) els.edit.hidden = !viewerState.file;
 
   els.tabCode.hidden = !hasPreview;
   els.tabPreview.hidden = !hasPreview;
@@ -409,6 +414,7 @@ function wireViewer() {
   els.copy.addEventListener('click', copyViewerCode);
   els.download.addEventListener('click', downloadViewerCode);
   els.open.addEventListener('click', openViewerExternal);
+  els.edit?.addEventListener('click', openViewerEdit);
   els.max.addEventListener('click', () => setViewerMax(!els.modal.classList.contains('preview-maximized')));
   els.device.addEventListener('change', () => {
     const value = els.device.value || 'auto';
@@ -433,12 +439,13 @@ function wireViewer() {
  * Abre el visor con un artefacto (`kind`: `svg` | `html`) o con código suelto.
  * Devuelve el estado que quedó a la vista (o `null` si no hay modal en la página).
  */
-export function openViewer({ code = '', kind = null, lang = '', title = '' } = {}) {
+export function openViewer({ code = '', kind = null, lang = '', title = '', file = null } = {}) {
   const modal = $('#viewer-modal');
   if (!modal) return null;
   wireViewer();
   const normalized = kind === 'svg' || kind === 'html' ? kind : null;
   viewerState.kind = normalized;
+  viewerState.file = file ? String(file) : null;
   viewerState.code = String(code ?? '');
   viewerState.lang = normalized ? artifactLang(normalized) : String(lang ?? '').trim();
   viewerState.tab = normalized ? 'preview' : 'code';
@@ -446,4 +453,18 @@ export function openViewer({ code = '', kind = null, lang = '', title = '' } = {
   if (title) $('#viewer-title').textContent = title;
   if (!modal.open) modal.showModal();
   return { ...viewerState };
+}
+
+/**
+ * Editar el artefacto cuando es un archivo del workspace: cierra este visor y abre
+ * el de archivos (`#file-modal`) en modo edicion, que ya tiene guardar, descargar y
+ * renombrar. Un artefacto del chat (sin archivo) no lo ofrece.
+ */
+async function openViewerEdit() {
+  const relPath = viewerState.file;
+  if (!relPath) return;
+  const { openFilePreview, startFileEdit } = await import('./explorer.js');
+  $('#viewer-modal')?.close();
+  await openFilePreview(relPath, relPath.split('/').pop());
+  startFileEdit();
 }

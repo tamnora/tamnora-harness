@@ -407,7 +407,10 @@
                 <option value="1280">laptop</option>
                 <option value="1600">pc</option>
               </select>
-              <button id="file-preview-toggle" type="button" class="btn" hidden>vista previa</button>
+              <div class="viewer-tabs" id="file-tabs" role="tablist" aria-label="qué ver del archivo">
+                <button id="file-tab-code" type="button" class="btn viewer-tab is-active" role="tab" aria-selected="true" aria-controls="file-code">código</button>
+                <button id="file-tab-preview" type="button" class="btn viewer-tab" role="tab" aria-selected="false" aria-controls="file-stage">vista previa</button>
+              </div>
               <button id="file-edit" type="button" class="btn" hidden>editar</button>
               <button id="file-save" type="button" class="btn primary" hidden>guardar</button>
               <button id="file-download" type="button" class="btn" hidden>descargar</button>
@@ -457,6 +460,7 @@
                 <option value="1600">pc</option>
               </select>
               <button id="viewer-copy" type="button" class="btn">copiar</button>
+              <button id="viewer-edit" type="button" class="btn" hidden>editar</button>
               <button id="viewer-download" type="button" class="btn">descargar</button>
               <button id="viewer-open" type="button" class="btn">abrir</button>
               <button id="viewer-max" type="button" class="btn icon" title="maximizar" aria-pressed="false" aria-label="maximizar el visor">

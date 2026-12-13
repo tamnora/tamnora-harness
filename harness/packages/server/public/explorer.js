@@ -316,6 +316,20 @@ export function filePreviewKind(name) {
   return null;
 }
 
+/** Marca la pestaña activa del visor de archivos (`code` | `preview`). */
+export function setFileTabUi(tab) {
+  const preview = tab === 'preview';
+  const codeTab = $('#file-tab-code');
+  const previewTab = $('#file-tab-preview');
+  codeTab?.classList.toggle('is-active', !preview);
+  previewTab?.classList.toggle('is-active', preview);
+  codeTab?.setAttribute('aria-selected', String(!preview));
+  previewTab?.setAttribute('aria-selected', String(preview));
+  if (codeTab) codeTab.tabIndex = preview ? -1 : 0;
+  if (previewTab) previewTab.tabIndex = preview ? 0 : -1;
+}
+
+
 export const CODE_LANGS = {
   js: 'js', mjs: 'js', cjs: 'js', jsx: 'js',
   ts: 'ts', tsx: 'ts',
@@ -384,13 +398,13 @@ export async function openFilePreview(relPath, name, size = 0) {
   renderCodeView(data.content, lang);
   code.classList.toggle('has-lang', Boolean(lang));
 
-  const toggle = $('#file-preview-toggle');
+  const tabs = $('#file-tabs');
   const device = $('#file-device');
   const maxButton = $('#file-max');
   const modal = $('#file-modal');
 
-  toggle.hidden = !filePreviewState.kind;
-  toggle.textContent = 'vista previa';
+  if (tabs) tabs.hidden = !filePreviewState.kind;
+  setFileTabUi('code');
   device.hidden = true;
   device.value = 'auto';
   maxButton.hidden = false;
@@ -431,9 +445,9 @@ export function openImagePreview(relPath, name, size = 0, content = '') {
   img.alt = name;
   $('#file-code').classList.toggle('has-lang', Boolean(filePreviewState.lang));
 
-  const toggle = $('#file-preview-toggle');
-  toggle.hidden = !editable;
-  toggle.textContent = 'ver código';
+  const tabs = $('#file-tabs');
+  if (tabs) tabs.hidden = false;
+  setFileTabUi('preview');
   $('#file-device').hidden = true;
   $('#file-max').hidden = false;
   $('#file-frame').src = 'about:blank';
@@ -485,6 +499,9 @@ export async function saveFileEdit() {
   if (filePreviewState.kind === 'image') $('#file-image').src = rawFileUrl(current.relPath);
   cancelFileEdit();
   setExplorerStatus(`guardado ${data.path} (${data.size} bytes)`);
+  // Las pestañas del visor (app.js) refrescan la vista previa abierta sin cerrar
+  // el modal: el HTML se reabre con un id nuevo y markdown/imagen se redibujan.
+  document.dispatchEvent(new CustomEvent('tamnora:file-saved', { detail: { path: data.path } }));
   refreshExplorer();
 }
 

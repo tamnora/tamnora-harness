@@ -9,6 +9,15 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
 ### Agregado
 
+- **Un solo visor con pestañas**: el visor de archivos usa las mismas dos pestañas
+  del visor de artefactos (`código` / `vista previa`) en vez del botón que
+  alternaba, así los dos modales se ven y se manejan igual (`role="tab"`,
+  `aria-selected` y teclado). El de artefactos suma **`editar`** cuando el
+  artefacto es un archivo del workspace (`openViewer({ file })`), que delega en el
+  editor del visor de archivos: un solo camino de guardado.
+- **Preview en vivo al editar**: al guardar en el visor, la vista previa abierta se
+  refresca sin cerrarlo — el HTML se reabre con un id de vista previa nuevo y
+  markdown/imagen se redibujan (`tamnora:file-saved`).
 - **Las suites ya no llenan `%TEMP%`**: `pnpm test` corre con `tmpdir()` apuntado a
   una carpeta por corrida (`harness/scripts/test.mjs`) y la borra al terminar, en
   cualquier caso. El 2026-12-13 había **2.779 carpetas `tamnora-*` con 3,8 GB** de
