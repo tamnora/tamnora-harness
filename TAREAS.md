@@ -189,8 +189,14 @@
 - [x] **P2 · Archivos de más de 200 KB**: **hecho**. `GET /api/files/content`
   los sirve **parciales** (`truncated: true`, primeros 200 KB) en vez de un 413;
   la consola lo dice y deshabilita editar/guardar (guardar escribiría el fragmento).
-- [ ] **P3 · Visor de código: buscar (`Ctrl+F`), wrap y permalinks de línea**;
-  `Esc` ya cierra el modal.
+- [x] **P3 · Visor de código: buscar (`Ctrl+F`), wrap y permalinks de línea**:
+  **hecho** el 2026-12-13. `public/codeView.js` se instala en los dos visores:
+  **buscar** (Ctrl/Cmd+F dentro del modal, cuenta `n/m`, Enter/Shift+Enter
+  navegan, la coincidencia se selecciona y se trae a la vista, Esc cierra solo el
+  buscador), **ajustar** (envuelve y esconde el gutter, que ya no alinearía) y
+  **permalinks de línea** (click en el número deja `#L12`; abrir con ese hash va a
+  la línea; el visor de artefactos no escribe el hash). Tests:
+  `test/codeView.test.js` (4, en navegador).
 - [ ] **P3 · Deep links a un mensaje/artefacto** y **exportar** el artefacto a
   PNG/PDF o el bundle a zip.
 - [ ] **P3 · Diff lado a lado** en el modal de git (el core ya tiene `diffRows`).

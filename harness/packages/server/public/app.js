@@ -136,6 +136,7 @@ import {
   syncPreviewTunnel,
   uploadFiles,
 } from './explorer.js';
+import { lineFromHash, setupCodeView } from './codeView.js';
 import { setMarkdown } from './markdown.js';
 import { wireModelPicker } from './models.js';
 import { restoreTabs, startNewSession } from './sessions.js';
@@ -821,6 +822,24 @@ async function setFileTab(tab) {
   }
   stage.hidden = false;
 }
+
+// Buscar (Ctrl/Cmd+F), ajustar el ancho y permalinks de linea (#L12).
+const fileCodeView = setupCodeView({
+  modal: $('#file-modal'),
+  codeView: $('#file-code'),
+  gutter: $('#file-gutter'),
+  source: $('#file-content'),
+  searchBox: $('#file-search'),
+  searchInput: $('#file-search-input'),
+  searchCount: $('#file-search-count'),
+  wrapButton: $('#file-wrap'),
+});
+
+// Un enlace `#L12` abre el archivo ya en su linea (lo abre el explorador).
+document.addEventListener('tamnora:file-opened', () => {
+  const linea = lineFromHash();
+  if (linea) fileCodeView.gotoLine(linea);
+});
 
 for (const tab of FILE_TABS) {
   $(`#file-tab-${tab}`)?.addEventListener('click', () => setFileTab(tab));

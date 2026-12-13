@@ -14,6 +14,7 @@
 import { $, el } from './core.js';
 import { highlight } from './markdown.js';
 import { canUseDom, sanitizeHtmlDom, sanitizeSvgDom } from './sanitize.js';
+import { lineFromHash, renderGutter, setupCodeView } from './codeView.js';
 
 const SVG_LANGS = new Set(['svg', 'svg+xml']);
 const HTML_LANGS = new Set(['html', 'htm']);
@@ -348,7 +349,7 @@ function renderViewer() {
 
   // Código: gutter + resaltado. Sin lenguaje, texto crudo (nunca HTML).
   const gutterLines = viewerState.code.replace(/\r\n?/g, '\n').split('\n');
-  els.gutter.textContent = gutterLines.map((_, i) => i + 1).join('\n');
+  renderGutter(els.gutter, gutterLines.length);
   if (viewerState.lang) els.source.innerHTML = highlight(viewerState.code, viewerState.lang);
   else els.source.textContent = viewerState.code;
   els.code.classList.toggle('has-lang', Boolean(viewerState.lang));
@@ -407,11 +408,30 @@ function openViewerExternal() {
   openExternal(viewerState.code, viewerState.kind);
 }
 
+// Se arma en `wireViewer()` y no al importar: en Node no hay `document` y los
+// tests puros importan este archivo.
+let viewerCodeView = null;
+
 function wireViewer() {
   if (viewerWired) return;
   const els = viewerEls();
   if (!els.modal) return;
   viewerWired = true;
+
+  // Buscar (Ctrl/Cmd+F), ajustar el ancho y lineas clickeables, igual que en el
+  // visor de archivos. Aca el click no escribe el hash: el artefacto no es un
+  // archivo, asi que un `#L12` apuntaria al visor equivocado.
+  viewerCodeView = setupCodeView({
+    modal: $('#viewer-modal'),
+    codeView: $('#viewer-code'),
+    gutter: $('#viewer-gutter'),
+    source: $('#viewer-source'),
+    searchBox: $('#viewer-search'),
+    searchInput: $('#viewer-search-input'),
+    searchCount: $('#viewer-search-count'),
+    wrapButton: $('#viewer-wrap'),
+    permalink: false,
+  });
 
   els.close.addEventListener('click', () => els.modal.close());
   els.tabCode.addEventListener('click', () => setViewerTab('code'));
@@ -440,6 +460,7 @@ function wireViewer() {
   });
 }
 
+
 /**
  * Abre el visor con un artefacto (`kind`: `svg` | `html`) o con código suelto.
  * Devuelve el estado que quedó a la vista (o `null` si no hay modal en la página).
@@ -457,6 +478,8 @@ export function openViewer({ code = '', kind = null, lang = '', title = '', file
   renderViewer();
   if (title) $('#viewer-title').textContent = title;
   if (!modal.open) modal.showModal();
+  const linea = lineFromHash();
+  if (linea) viewerCodeView.gotoLine(linea);
   return { ...viewerState };
 }
 

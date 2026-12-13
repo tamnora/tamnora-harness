@@ -2,6 +2,7 @@ import { restorePreviewMax } from './app.js';
 import { panels, setStatusText } from './chrome.js';
 import { $, api, button, clear, el, emptyState, icon, showConfirm, showPrompt, state, storage } from './core.js';
 import { fileIconMeta } from './fileIcons.js';
+import { renderGutter } from './codeView.js';
 import { highlight } from './markdown.js';
 
 /* --- explorer (right panel) ----------------------------------------------- */
@@ -352,11 +353,11 @@ export function renderCodeView(content, lang) {
   const node = $('#file-content');
   if (!lang) {
     node.textContent = content;
-    if (gutter) gutter.textContent = '';
+    if (gutter) renderGutter(gutter, 0);
     return;
   }
   const lines = content.replace(/\r\n?/g, '\n').split('\n');
-  if (gutter) gutter.textContent = lines.map((_, i) => i + 1).join('\n');
+  renderGutter(gutter, lines.length);
   node.innerHTML = highlight(content, lang);
 }
 
@@ -426,6 +427,8 @@ export async function openFilePreview(relPath, name, size = 0) {
   filePreviewTools.applyDevice();
 
   modal.showModal();
+  // Un enlace `#L12` se aplica al abrir (lo escucha app.js).
+  document.dispatchEvent(new CustomEvent('tamnora:file-opened', { detail: { path: relPath } }));
 }
 
 /**

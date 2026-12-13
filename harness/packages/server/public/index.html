@@ -411,6 +411,11 @@
                 <button id="file-tab-code" type="button" class="btn viewer-tab is-active" role="tab" aria-selected="true" aria-controls="file-code">código</button>
                 <button id="file-tab-preview" type="button" class="btn viewer-tab" role="tab" aria-selected="false" aria-controls="file-stage">vista previa</button>
               </div>
+              <div id="file-search" class="code-search" hidden>
+                <input id="file-search-input" class="code-search-input" type="search" placeholder="buscar en el código…" aria-label="buscar en el código" autocomplete="off" spellcheck="false" />
+                <span id="file-search-count" class="code-search-count muted"></span>
+              </div>
+              <button id="file-wrap" type="button" class="btn" aria-pressed="false" title="ajustar las líneas al ancho">ajustar</button>
               <button id="file-edit" type="button" class="btn" hidden>editar</button>
               <button id="file-save" type="button" class="btn primary" hidden>guardar</button>
               <button id="file-download" type="button" class="btn" hidden>descargar</button>
@@ -459,6 +464,11 @@
                 <option value="1280">laptop</option>
                 <option value="1600">pc</option>
               </select>
+              <div id="viewer-search" class="code-search" hidden>
+                <input id="viewer-search-input" class="code-search-input" type="search" placeholder="buscar en el código…" aria-label="buscar en el código" autocomplete="off" spellcheck="false" />
+                <span id="viewer-search-count" class="code-search-count muted"></span>
+              </div>
+              <button id="viewer-wrap" type="button" class="btn" aria-pressed="false" title="ajustar las líneas al ancho">ajustar</button>
               <button id="viewer-copy" type="button" class="btn">copiar</button>
               <button id="viewer-edit" type="button" class="btn" hidden>editar</button>
               <button id="viewer-download" type="button" class="btn">descargar</button>

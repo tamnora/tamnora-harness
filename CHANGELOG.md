@@ -57,6 +57,13 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
   lo contiene (sus vecinos), pidiendo permiso como cualquier otra tool (default
   `ask`, editable en Ajustes). `write`/`edit` siguen confinados.
 
+- **Buscar, ajustar el ancho y permalinks de línea en el visor de código**: dentro
+  del visor, `Ctrl/Cmd+F` abre un buscador con contador `n/m` (Enter y
+  Shift+Enter navegan, Esc cierra solo el buscador), `ajustar` envuelve las líneas
+  y esconde el gutter, y el click en un número de línea deja el permalink `#L12`
+  (abrir el archivo con ese hash va a la línea). Los dos visores comparten
+  `public/codeView.js`. Tests: `test/codeView.test.js`.
+
 ### Seguridad
 
 - **El saneado de artefactos parsea el DOM en vez de mirar el texto con regex**

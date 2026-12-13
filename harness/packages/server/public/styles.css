@@ -2377,6 +2377,44 @@ details.tg-help > summary {
 }
 .code-view:not(.has-lang) .code-gutter { display: none; }
 
+/* Buscar en el codigo, ajustar el ancho y permalinks de linea (#L12). */
+.code-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.code-search-input {
+  width: 190px;
+  padding: 5px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--theirs);
+  color: var(--text);
+  font: 12px var(--mono);
+}
+.code-search-count {
+  min-width: 84px;
+  font: 11px var(--mono);
+  white-space: nowrap;
+}
+/* Ajustar: el codigo envuelve y el gutter deja de alinear, asi que se esconde. */
+.code-view.wrap .file-preview {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.code-view.wrap .code-gutter { display: none; }
+.code-gutter .ln {
+  display: inline-block;
+  min-width: 2.2ch;
+  cursor: pointer;
+  border-radius: 3px;
+}
+.code-gutter .ln:hover { color: var(--text); }
+.code-gutter .ln.is-active {
+  background: var(--accent-soft, var(--mine-soft));
+  color: var(--text);
+}
+
 .file-render {
   margin: 0;
   padding: 14px 16px;
