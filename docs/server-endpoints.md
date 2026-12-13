@@ -38,6 +38,7 @@
 | `GET /api/ports/:port`, `POST /api/ports/kill` | estado de un puerto y matar su proceso (`/port`, `/portkill`; solo loopback) |
 | `POST /api/chat` | **SSE**: `start`, `text`, `reasoning`, `usage`, `stall`, `retry`, `trim`, `tool_call`, `tool_result`, `verify`, `objective`, `agent_*`, `done`, `warning`, `error` (los de progreso llevan `say`: la frase hablada); con `interrupt: true` cancela el run en curso y espera a que termine antes de arrancar el nuevo; con `objective` corre el **agente por objetivo** (ver más abajo) |
 | `POST /api/sessions/:id/stop` | cancela el run en curso de la sesion |
+| `GET/POST /api/sessions/:id/autonomy` | full autónomo de la sesión (`/full-autonomo si\|no`): aprueba permisos y `ask_user` sin intervención; vive en memoria |
 | `GET /api/sessions/:id/stream?from=` | **SSE** de reconexion: reproduce el run log y sigue en vivo (`resumed`, `idle`) |
 | `GET /api/state` | **la verdad**: snapshot chico con `running`/`awaiting` de cada sesion + permisos pendientes (sin mensajes) |
 | `GET /api/events` | **SSE** global (uno por pestana), solo atajo de latencia: `snapshot`, `run_start`, `run_end`, `permission`, `permission_resolved` |
@@ -56,4 +57,6 @@
 | `GET /api/update` / `POST /api/update` | version nueva (cache) y actualizar con un click (`POST` solo loopback, reinicia el server) |
 | `POST /api/server/restart` | reiniciar el server (`/server-reload`; script detached que lo relanza con el mismo comando; solo loopback) |
 | `POST /api/bridge/reload` | abrir o reiniciar el puente de tailscale y devolver su URL (`/bridgereload`; solo loopback) |
+| `POST /api/power` | apagar (`shutdown`) o reiniciar (`restart`) la máquina (`/apagar-pc`, `/reiniciar-pc`; solo loopback; 5 s de gracia) |
+| `GET /api/autostart`, `POST /api/autostart` | estado del arranque automático del server y instalarlo/quitarlo (`/inicio-automatico`; `POST` solo loopback) |
 | `GET /` | consola web (vanilla JS, sin build) |

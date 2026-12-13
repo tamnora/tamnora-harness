@@ -5,6 +5,27 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Agregado
+
+- **`/reiniciar-pc` y `/apagar-pc`**: reinician o apagan la máquina desde la
+  consola, con confirmación previa (diálogo de peligro) y solo en la conexión
+  local (`POST /api/power`). En Windows va con `shutdown /s|/r /t 5`: los 5
+  segundos dejan salir la respuesta y se pueden cancelar con `shutdown /a`.
+- **`/inicio-automatico`**: consulta `GET /api/autostart` y ofrece **instalar** o
+  **quitar** el arranque automático del server según el estado, siempre
+  confirmando (`POST /api/autostart`, solo loopback). Corre el mismo
+  `tamnora autostart install|remove` del CLI, con la casa de este server.
+- **`/full-autonomo si|no`**: full autónomo por sesión
+  (`GET/POST /api/sessions/:id/autonomy`). Esa sesión aprueba los permisos sola y
+  los formularios de `ask_user` se responden con `full autónomo: decidí vos` en
+  vez de esperar a un humano. Sin argumento informa el estado actual.
+- **Lectura de proyectos vecinos** (seudo-tool `read_outer`): `read`/`list`/
+  `glob`/`grep` pueden leer fuera del workspace si el path cae en la carpeta que
+  lo contiene (sus vecinos), pidiendo permiso como cualquier otra tool (default
+  `ask`, editable en Ajustes). `write`/`edit` siguen confinados.
+
 ## [0.30.0] - 2026-12-12
 
 ### Agregado

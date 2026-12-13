@@ -62,6 +62,13 @@
   arma un plan de corte (no escribe hasta el OK; `aplicar` lo ejecuta).
   `/server-reload` reinicia el servidor (la consola espera y se recarga sola) y
   `/bridgereload` abre o reinicia el puente remoto de tailscale.
+  `/reiniciar-pc` y `/apagar-pc` reinician o apagan la máquina: piden
+  **confirmación** en un diálogo de peligro antes de llamar a `POST /api/power`
+  (solo loopback; el sistema avisa que se puede cancelar con `shutdown /a`).
+  `/inicio-automatico` consulta `GET /api/autostart` y, según el estado, ofrece
+  **instalar** o **quitar** el arranque automático del server (siempre
+  confirmando). `/full-autonomo si` (o `no`) pone la sesión en **full autónomo**:
+  no pide permisos ni abre formularios, y sin argumento informa el estado.
 - **Administración de archivos** (panel *estructura*): toolbar para **crear
   archivo/carpeta y subir**, menú `⋮` por carpeta (crear/subir adentro,
   renombrar, eliminar) y en el visor **editar/guardar, descargar, renombrar y

@@ -1,7 +1,7 @@
 import { readFile, writeFile, mkdir, stat, readdir } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
-import { resolveInRoot, toRel } from './paths.js';
+import { resolveInRoot, resolveReadable, toRel } from './paths.js';
 import { globToRegExp, walkFiles } from './glob.js';
 import { diffLines } from './diff.js';
 import { captureScreenshot, readConsole } from '../browser/index.js';
@@ -162,8 +162,8 @@ export async function fetchUrlTool(_root, { url, maxLength, raw } = {}) {
   }
 }
 
-export async function readTool(root, { path: p, offset, limit } = {}) {
-  const abs = resolveInRoot(root, p);
+export async function readTool(root, { path: p, offset, limit } = {}, { outerRoot } = {}) {
+  const abs = resolveReadable(root, p, outerRoot);
   let text;
   try {
     text = await readFile(abs, 'utf8');
@@ -240,8 +240,8 @@ export async function editTool(root, { path: p, oldString, newString, replaceAll
   return diff ? `${head}\n${diff}` : head;
 }
 
-export async function listTool(root, { path: p } = {}) {
-  const abs = resolveInRoot(root, p ?? '.');
+export async function listTool(root, { path: p } = {}, { outerRoot } = {}) {
+  const abs = resolveReadable(root, p ?? '.', outerRoot);
   let entries;
   try {
     entries = await readdir(abs, { withFileTypes: true });
@@ -255,9 +255,9 @@ export async function listTool(root, { path: p } = {}) {
   return `Contenido de ${toRel(root, abs)}:\n${lines.join('\n') || '(vacío)'}`;
 }
 
-export async function globTool(root, { pattern, path: p } = {}) {
+export async function globTool(root, { pattern, path: p } = {}, { outerRoot } = {}) {
   if (!pattern) return 'Error: falta "pattern".';
-  const base = resolveInRoot(root, p ?? '.');
+  const base = resolveReadable(root, p ?? '.', outerRoot);
   const re = globToRegExp(pattern);
   const results = [];
   for await (const file of walkFiles(base)) {
@@ -270,7 +270,7 @@ export async function globTool(root, { pattern, path: p } = {}) {
   return results.length ? results.join('\n') : 'Sin coincidencias';
 }
 
-export async function grepTool(root, { pattern, include, path: p } = {}) {
+export async function grepTool(root, { pattern, include, path: p } = {}, { outerRoot } = {}) {
   if (!pattern) return 'Error: falta "pattern".';
   let re;
   try {
@@ -278,7 +278,7 @@ export async function grepTool(root, { pattern, include, path: p } = {}) {
   } catch (err) {
     return `Error: regex inválida (${err.message}).`;
   }
-  const base = resolveInRoot(root, p ?? '.');
+  const base = resolveReadable(root, p ?? '.', outerRoot);
   const includeRe = include ? globToRegExp(include) : null;
   const results = [];
 

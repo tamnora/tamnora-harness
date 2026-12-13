@@ -368,6 +368,7 @@ const PERMISSION_TOOLS = [
   ['bash', 'ejecutar comandos'],
   ['git_commit', 'commitear'],
   ['generate_image', 'generar imagenes'],
+  ['read_outer', 'leer proyectos vecinos (solo lectura)'],
   ['install_mcp', 'instalar servidores MCP'],
   ['install_skill', 'instalar skills'],
   ['install_plugin', 'instalar plugins'],

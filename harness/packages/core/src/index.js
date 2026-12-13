@@ -113,6 +113,7 @@ export {
   evaluatePermission,
   bashGuard,
   resolveInRoot,
+  resolveReadable,
   toRel,
   realpathDeep,
   MCP_ROUTER_NAME,

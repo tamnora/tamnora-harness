@@ -146,6 +146,13 @@ La tabla completa de tools (que hace cada una y con que permiso) esta en
   `env`/`printenv` no filtran las claves del proceso (conserva `PATH`/`HOME`/
   `SSH_AUTH_SOCK`). Mismo scrub en los `git` locales.
 - `--tools read,list,grep` limita las tools; `--no-tools` las desactiva.
+- **Vecinos de solo lectura** (`read_outer`): `read`/`list`/`glob`/`grep` aceptan un
+  path fuera del workspace si cae en la carpeta que lo **contiene** (los proyectos
+  vecinos), y lo preguntan con el seudo-tool `read_outer` (default `ask`; se edita
+  en Ajustes). `write`/`edit` siguen confinados al workspace.
+- **Full autónomo** (`/full-autonomo si|no` → `POST /api/sessions/:id/autonomy`):
+  esa sesión aprueba los permisos sola y `ask_user` se responde con
+  `full autónomo: decidí vos` en vez de esperar a un humano. Vive en memoria.
 
 ## Memoria y reglas por path
 

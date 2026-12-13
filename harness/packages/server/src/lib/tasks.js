@@ -83,6 +83,7 @@ export function createSubagentTool(ctx, options) {
     mcpPinned = [],
     signal,
     exclude = [],
+    outerRoot,
     emit,
     parentMode = null,
     agents = [],
@@ -156,6 +157,7 @@ export function createSubagentTool(ctx, options) {
 
     const local = createTools({
       root: cwd,
+      outerRoot,
       enabled,
       permissions,
       writeExtensions: mode.writeExtensions,

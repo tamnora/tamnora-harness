@@ -52,6 +52,31 @@ export function resolveInRoot(root, input) {
   return target;
 }
 
+/**
+ * Como `resolveInRoot`, pero permite ademas lo que vive dentro de `outer` (la
+ * carpeta que contiene al workspace y a sus proyectos vecinos). Es solo para
+ * tools de lectura: el permiso se pregunta en el registry (`read_outer`) y sin
+ * `outer` se comporta igual que `resolveInRoot`.
+ *
+ * @param {string} root - workspace root
+ * @param {string} input - path pedido por el modelo
+ * @param {string} [outer] - carpeta contenedora (vecinos), opcional
+ */
+export function resolveReadable(root, input, outer) {
+  try {
+    return resolveInRoot(root, input);
+  } catch (error) {
+    if (!outer) throw error;
+    const base = path.resolve(root);
+    const raw = String(input ?? '.').trim() || '.';
+    const target = path.isAbsolute(raw) ? path.resolve(raw) : path.resolve(base, raw);
+    const outerBase = path.resolve(outer);
+    if (escapes(outerBase, target)) throw error;
+    if (escapes(realpathDeep(outerBase), realpathDeep(target))) throw error;
+    return target;
+  }
+}
+
 /** Path relative to the root, using forward slashes, or '.' for the root. */
 export function toRel(root, absolute) {
   const rel = path.relative(path.resolve(root), absolute);

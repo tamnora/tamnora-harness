@@ -61,6 +61,19 @@ pnpm tamnora db                 # base de la casa: tamano, ocupacion y sesiones 
   enlaces y los marcadores internos `\uE000`, que ya no se pueden forjar desde el
   texto).
 
+- **Acciones sobre la máquina** (`routes/system.js` + `lib/power.js` / `lib/autostart.js`):
+  `POST /api/power` (`shutdown`|`restart`) apaga o reinicia la máquina con
+  `shutdown /s|/r /t 5` en Windows (`osascript` en macOS, `shutdown -h|-r now` en
+  Linux); el margen de 5 s deja salir la respuesta y se puede cancelar con
+  `shutdown /a`. `GET/POST /api/autostart` informa y cambia el arranque automático
+  corriendo el mismo `tamnora autostart install|remove --home <casa>` del CLI (la
+  ruta del lanzador se importa de `cli/src/commands/autostart.js`, no se copia).
+  Las dos son **solo loopback**.
+- **Full autónomo por sesión** (`GET/POST /api/sessions/:id/autonomy`): enciende el
+  mismo `autoApproved` que el botón *autorizar todo* de una tarjeta de permiso, y
+  además **responde solo los `ask_user`**: `onQuestion` devuelve la directiva
+  `full autónomo: decidí vos` en vez de emitir el formulario y esperar 15 minutos.
+  Vive en memoria (se pierde al reiniciar el server).
 - **Runs durables** (`server/src/lib/runManager.js` + tabla `session_events`):
   desconectar el cliente **no cancela** el run (solo se cancela con `.../stop` o
   abortando entre tools). `POST /api/sessions/:id/stop` aborta el `AbortController`

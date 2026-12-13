@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import path from 'node:path';
 import {
   runAgent,
   runObjective,
@@ -95,6 +96,20 @@ export function registerChat(route, ctx) {
   route('GET', '/api/questions', ({ res, query }) => {
     const sessionId = query.get('sessionId') ?? undefined;
     sendJson(res, 200, { pending: ctx.questions.list({ sessionId }) });
+  });
+
+  // Full autonomo: la sesion aprueba los permisos sola y no abre formularios.
+  // Vive en memoria (se pierde al reiniciar el server), igual que el
+  // auto-approve que activa el boton "autorizar todo" de una tarjeta.
+  route('GET', '/api/sessions/:id/autonomy', ({ res, params }) => {
+    sendJson(res, 200, { sessionId: params.id, autonomy: ctx.isAutoApprove(params.id) });
+  });
+
+  route('POST', '/api/sessions/:id/autonomy', async ({ req, res, params }) => {
+    if (!ctx.store.getSession(params.id)) return sendError(res, 404, 'Sesión inexistente.');
+    const body = await readJson(req).catch(() => ({}));
+    ctx.setAutoApprove(params.id, body?.on === true);
+    sendJson(res, 200, { ok: true, sessionId: params.id, autonomy: body?.on === true });
   });
 
   route('POST', '/api/sessions/:id/stop', ({ res, params }) => {
@@ -288,6 +303,14 @@ export function registerChat(route, ctx) {
           return allow;
         };
     const onQuestion = async ({ title, questions }) => {
+      // Full autonomo: no hay humano mirando, asi que el formulario se responde
+      // solo en vez de dejar el turno colgado 15 minutos. El modelo recibe la
+      // instruccion explicita de decidir por su cuenta.
+      if (ctx.isAutoApprove(sessionId)) {
+        const answers = {};
+        for (const q of questions ?? []) answers[q.id] = 'full autónomo: decidí vos';
+        return { answers, auto: true };
+      }
       const askId = randomUUID();
       ctx.runs.emit(sessionId, 'question', { askId, sessionId, title, questions });
       const result = await ctx.questions.ask(askId, { sessionId, title, questions });
@@ -296,6 +319,9 @@ export function registerChat(route, ctx) {
     };
     const local = createTools({
       root: sessionCwd,
+      // Los proyectos vecinos (la carpeta que contiene al workspace) se pueden
+      // leer con permiso explicito: `read_outer`.
+      outerRoot: path.dirname(sessionCwd),
       enabled,
       permissions: ctx.effectivePermissions(),
       writeExtensions: mode.writeExtensions,
@@ -315,6 +341,7 @@ export function registerChat(route, ctx) {
     const tasks = createSubagentTool(ctx, {
       sessionId,
       cwd: sessionCwd,
+      outerRoot: path.dirname(sessionCwd),
       providerId,
       model,
       parentMode: mode,

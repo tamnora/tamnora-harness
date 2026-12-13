@@ -183,6 +183,10 @@ export const COMMANDS = [
   ['/procs-init', 'crear o editar los dev servers del proyecto (sin tocar el JSON)'],
   ['/static-server', 'servir una carpeta con Node, Python o PHP (elige puerto)'],
   ['/server-reload', 'reiniciar el servidor (la consola se reconecta sola)'],
+  ['/reiniciar-pc', 'reiniciar la máquina (pide confirmación)'],
+  ['/apagar-pc', 'apagar la máquina (pide confirmación)'],
+  ['/inicio-automatico', 'instalar o quitar el arranque automático del servidor'],
+  ['/full-autonomo <si|no>', 'no pedir permisos ni formularios en esta sesión'],
   ['/bridgereload', 'abrir o reiniciar el puente remoto (tailscale)'],
   ['/autoskill', 'instalar las skills del stack del proyecto (autoskills)'],
   ['/help', 'mostrar esta ayuda'],
@@ -427,6 +431,82 @@ export async function runCommand(name, arg) {
       const version = await waitServerVersion();
       if (version) location.reload();
       else notify('No pude confirmar el reinicio. Recargá la página en unos segundos.', 'notice err');
+      return { handled: true };
+    }
+    case 'reiniciar-pc':
+    case 'apagar-pc': {
+      const apagar = name === 'apagar-pc';
+      const ok = await showConfirm(
+        apagar
+          ? '¿Apagar la máquina? Se cierran todos los programas.'
+          : '¿Reiniciar la máquina? Se cierran todos los programas.',
+        { title: apagar ? 'Apagar' : 'Reiniciar', confirmLabel: apagar ? 'apagar' : 'reiniciar', danger: true }
+      );
+      if (!ok) return { handled: true };
+      const out = await api('/api/power', {
+        method: 'POST',
+        body: { action: apagar ? 'shutdown' : 'restart' },
+      }).catch((error) => ({ error: error.message }));
+      if (out.error) return notify(`No se pudo ${apagar ? 'apagar' : 'reiniciar'}: ${out.error}`, 'notice err');
+      // El margen (y su `shutdown /a`) existe solo en el comando de Windows.
+      const margen = String(out.command ?? '').includes('/t') ? ' Tenés unos segundos para cancelar con `shutdown /a`.' : '';
+      notify(`${apagar ? 'Apagando' : 'Reiniciando'} la máquina${out.command ? ` (\`${out.command}\`)` : ''}.${margen}`);
+      return { handled: true };
+    }
+    case 'inicio-automatico':
+    case 'autostart': {
+      const st = await api('/api/autostart').catch((error) => ({ error: error.message }));
+      if (st.error) return notify(`No pude consultar el arranque automático: ${st.error}`, 'notice err');
+      const quitar = Boolean(st.installed);
+      const ok = await showConfirm(
+        quitar
+          ? `El arranque automático está instalado (${st.path}). ¿Quitarlo?`
+          : `¿Instalar el arranque automático del servidor? Queda en ${st.path}.`,
+        { title: 'arranque automático', confirmLabel: quitar ? 'quitar' : 'instalar', danger: quitar }
+      );
+      if (!ok) return { handled: true };
+      const out = await api('/api/autostart', {
+        method: 'POST',
+        body: { action: quitar ? 'remove' : 'install' },
+      }).catch((error) => ({ error: error.message }));
+      if (out.error) return notify(`No se pudo ${quitar ? 'quitar' : 'instalar'}: ${out.error}`, 'notice err');
+      notify(
+        [
+          quitar ? '**Arranque automático quitado.**' : '**Arranque automático instalado.**',
+          out.output ? `\n${out.output}` : '',
+        ].join('\n')
+      );
+      return { handled: true };
+    }
+    case 'full-autonomo':
+    case 'fullautonomo': {
+      if (!state.sessionId) return needSession();
+      const arg = String(arg ?? '')
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+      if (!arg) {
+        const st = await api(`/api/sessions/${state.sessionId}/autonomy`).catch((error) => ({ error: error.message }));
+        if (st.error) return notify(`No pude consultar el modo: ${st.error}`, 'notice err');
+        return notify(
+          `Full autónomo: **${st.autonomy ? 'activo' : 'inactivo'}**. Cambialo con \`/full-autonomo si\` o \`/full-autonomo no\`.`
+        );
+      }
+      if (arg !== 'si' && arg !== 'no') {
+        return notify('Uso: `/full-autonomo si` o `/full-autonomo no`.', 'notice err');
+      }
+      const on = arg === 'si';
+      const out = await api(`/api/sessions/${state.sessionId}/autonomy`, {
+        method: 'POST',
+        body: { on },
+      }).catch((error) => ({ error: error.message }));
+      if (out.error) return notify(`No se pudo cambiar el modo: ${out.error}`, 'notice err');
+      notify(
+        on
+          ? '**Full autónomo activo.** No voy a pedir permisos ni formularios en esta sesión: resuelvo solo. Se apaga con `/full-autonomo no`.'
+          : '**Full autónomo desactivado.** Vuelvo a pedir permiso antes de escribir o ejecutar.'
+      );
       return { handled: true };
     }
     case 'bridgereload':

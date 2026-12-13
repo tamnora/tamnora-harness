@@ -130,19 +130,39 @@
   corte. No escribe hasta el OK; `/evaluar-agents aplicar` lo ejecuta. Tests:
   unitario de la auditoría y del informe, e integración de la ruta.
 
+### Hecho el 2026-12-13
+
+- [x] **Comandos de máquina**: `/reiniciar-pc` y `/apagar-pc` (confirmación de
+  peligro, `POST /api/power`, solo loopback; en Windows `shutdown /s|/r /t 5`, que
+  deja salir la respuesta y se cancela con `shutdown /a`).
+- [x] **`/inicio-automatico`**: consulta `GET /api/autostart` y hace lo contrario de
+  lo que encuentra (instala o quita), siempre confirmando. Corre el mismo
+  `tamnora autostart install|remove --home <casa>` del CLI; la ruta del lanzador se
+  importa de `cli/src/commands/autostart.js`.
+- [x] **`/full-autonomo si|no`**: full autónomo por sesión
+  (`GET/POST /api/sessions/:id/autonomy`). Reusa el auto-approve del botón
+  *autorizar todo* y **además** contesta los `ask_user` con `full autónomo: decidí
+  vos` en vez de emitir el formulario (que esperaba 15 min).
+- [x] **Lectura de proyectos vecinos** (seudo-tool `read_outer`, default `ask`):
+  `read`/`list`/`glob`/`grep` pueden salir del workspace hacia la carpeta que lo
+  contiene, pidiendo permiso con la ruta exacta. `write`/`edit` siguen confinados.
+  El permiso se edita en Ajustes → Agente.
+- Tests: `core/test/outerRead.test.js` (7) y `server/test/system.test.js` (9).
+  `pnpm lint` en verde y suite completa: 766 tests, 763 pass, 0 fail, 3 skipped.
+
 ### Pendientes, por prioridad
 
-- [ ] **P0 · Partir `AGENTS.md`**: hoy pesa ~103 KB y el **runtime del agente**
-  (DeepSeek Harness, **no** Tamnora) lo trunca a 64 KiB (65.536 bytes) al armar
-  el prompt: en esta sesión pasó de 96.559 a 65.143 bytes, así que el agente
-  trabaja con instrucciones incompletas sin saberlo. Dejar un `AGENTS.md` corto
-  con lo esencial y mover el detalle a `docs/*.md` que se lean bajo demanda.
-  El aviso y la herramienta (`/evaluar-agents`) ya están hechos; falta correr el
-  corte y aplicar el plan.
+- [x] **P0 · Partir `AGENTS.md`**: **hecho** en la 0.29.9. Medido el 2026-12-13:
+  **12.255 bytes / 207 líneas** (venía de 103 KB y el runtime cortaba en 64 KiB).
+  El detalle vive en `docs/*.md`, que se leen bajo demanda.
 - [ ] **P0 · Preview de HTML del workspace sin dev server**:
   `POST /api/files/preview` arranca un sitio estático en el puerto 8080 y exige
   `processes.enabled`; para mirar un HTML suelto es desproporcionado. Reusar el
   envoltorio sandbox y una ruta de assets confinada al workspace, sin procs.
+- [ ] **P1 · Limpiar `%TEMP%` y que los tests limpien lo suyo**: el 2026-12-13 había
+  **2.749 carpetas `tamnora-*` con 3,8 GB** (`mkdtemp` de `startServer` y de los
+  tests del core, que nadie borra). La limpieza es trivial; la causa no: conviene
+  que cada suite borre su carpeta al cerrar.
 - [ ] **P1 · Unificar el visor de archivos y el de artefactos**: `#file-modal` y
   `#viewer-modal` comparten CSS y concepto; el de archivos debería ganar las
   pestañas y el de artefactos, editar/guardar cuando el contenido es un archivo.
@@ -163,7 +183,7 @@
 - [ ] **P3 · Deep links a un mensaje/artefacto** y **exportar** el artefacto a
   PNG/PDF o el bundle a zip.
 - [ ] **P3 · Diff lado a lado** en el modal de git (el core ya tiene `diffRows`).
-- [ ] **P3 · Partir `chat.js`** (~1.640 líneas) y `settings.js` (1.337): el test
+- [ ] **P3 · Partir `chat.js`** (~1.547 líneas) y `settings.js` (1.529): el test
   del grafo de módulos hace el refactor seguro.
 - [ ] **P3 · Tests del visor en móvil**: `fileModal.test.js` cubre 1280×800 con
   zoom; sumar 360/390 px y el modal de artefactos (hoy verificado a mano).
