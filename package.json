@@ -48,7 +48,7 @@
     "serve": "node --disable-warning=ExperimentalWarning harness/packages/server/bin/tamnora-server.mjs",
     "mock": "node harness/scripts/mock-provider.mjs",
     "canary": "node harness/scripts/canary.mjs",
-    "test": "node --disable-warning=ExperimentalWarning --test \"harness/packages/*/test/*.test.js\"",
+    "test": "node harness/scripts/test.mjs",
     "lint": "eslint .",
     "release": "node scripts/release.mjs",
     "release:dry": "node scripts/release.mjs --dry-run",

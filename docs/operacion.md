@@ -32,6 +32,12 @@
   (`scripts/release.mjs`). Actualiza `package.json` + `CHANGELOG.md`, commitea
   `chore(release): vX.Y.Z`, taggea, hace push y publica en npm. `--dry-run`,
   `--tag`, `--notes`, `--preid`, `--yes`, `--skip-tests`, `--no-push`.
+- **`pnpm test` y el temporal** (`harness/scripts/test.mjs`): la corrida apunta
+  `tmpdir()` (`TEMP`/`TMP`/`TMPDIR`) a **una** carpeta propia y la borra al
+  terminar. Antes cada `mkdtemp` de los tests quedaba para siempre: el 2026-12-13
+  había 2.779 carpetas `tamnora-*` y 3,8 GB en `%TEMP%`. `TAMNORA_KEEP_TEMP=1`
+  conserva la carpeta e imprime la ruta (para mirar la base de un test que falló);
+  al arrancar se podan las corridas y los perfiles de navegador de más de 6 h.
 
 ## Estado y persistencia
 

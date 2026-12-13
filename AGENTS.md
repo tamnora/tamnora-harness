@@ -28,7 +28,7 @@ pnpm tamnora <cmd>  # CLI del harness (run | mcp | serve | init | config | REPL 
 pnpm serve          # consola web del harness en localhost
 pnpm mock           # proveedor local de prueba (OpenAI-compatible + Ollama)
 pnpm canary         # prueba los servicios vivos (TTS de Edge, STT de Google) contra la red real
-pnpm test           # tests (node:test)
+pnpm test           # tests (node:test), con el temporal de la corrida aislado
 pnpm lint           # ESLint
 ```
 

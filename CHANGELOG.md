@@ -9,6 +9,12 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
 ### Agregado
 
+- **Las suites ya no llenan `%TEMP%`**: `pnpm test` corre con `tmpdir()` apuntado a
+  una carpeta por corrida (`harness/scripts/test.mjs`) y la borra al terminar, en
+  cualquier caso. El 2026-12-13 había **2.779 carpetas `tamnora-*` con 3,8 GB** de
+  restos de `mkdtemp` que nadie limpiaba. `TAMNORA_KEEP_TEMP=1` conserva la carpeta
+  e imprime su ruta, y al arrancar se podan las corridas y los perfiles de
+  navegador de más de 6 horas (una corrida muerta de golpe no alcanza a limpiar).
 - **Preview de HTML del workspace sin dev server**: el visor de archivos ya no
   arranca un sitio estático en procs para mirar un `index.html`.
   `POST /api/files/preview-inline` abre un id de vista previa en memoria y el
