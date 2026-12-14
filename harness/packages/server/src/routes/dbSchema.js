@@ -1,9 +1,20 @@
 // Esquema de la base del proyecto (`<cwd>/.tamnora/db-schema`). Lo escribe el
 // agente con la tool `db_schema`; la consola lo muestra en la pestaña Base de
-// datos (solo lectura: el índice markdown y el JSON de tablas).
+// datos y guarda las posiciones del canvas con `PUT /api/db-schema/layout`.
 
-import { schemaRoot, readSchema, renderSchemaMarkdown, emptySchema, tableGroup, relationLabel } from '../lib/core.js';
-import { sendJson } from '../lib/http.js';
+import {
+  schemaRoot,
+  readSchema,
+  writeSchema,
+  renderSchemaMarkdown,
+  emptySchema,
+  tableGroup,
+  relationLabel,
+  moveTable,
+  autoLayoutSchema,
+  LAYOUT,
+} from '../lib/core.js';
+import { readJson, sendJson, sendError } from '../lib/http.js';
 
 function schemaView(cwd) {
   const schema = readSchema(cwd) ?? emptySchema();
@@ -18,10 +29,13 @@ function schemaView(cwd) {
     root: schemaRoot(cwd),
     engine: schema.engine,
     updatedAt: schema.updatedAt,
+    layout: LAYOUT,
     tables: schema.tables.map((table) => ({
       name: table.name,
       group: tableGroup(table.name),
       comment: table.comment ?? '',
+      x: table.x ?? 0,
+      y: table.y ?? 0,
       columns: table.columns.map((column) => ({
         name: column.name,
         type: column.type,
@@ -39,5 +53,33 @@ function schemaView(cwd) {
 export function registerDbSchema(route, ctx) {
   route('GET', '/api/db-schema', ({ res }) => {
     sendJson(res, 200, schemaView(ctx.cwd));
+  });
+
+  // Posiciones del canvas: `{ positions: [{ table, x, y }] }` para el arrastre,
+  // o `{ auto: true }` para reubicar todo con el layout por grupos.
+  route('PUT', '/api/db-schema/layout', async ({ req, res }) => {
+    const body = await readJson(req);
+    const schema = readSchema(ctx.cwd);
+    if (!schema || !schema.tables.length) return sendError(res, 404, 'No hay un esquema guardado.');
+
+    if (body.auto === true) {
+      const moved = autoLayoutSchema(schema, { columns: Number(body.columns) || LAYOUT.columns });
+      await writeSchema(ctx.cwd, schema);
+      return sendJson(res, 200, { moved, view: schemaView(ctx.cwd) });
+    }
+
+    const positions = Array.isArray(body.positions) ? body.positions : [];
+    if (!positions.length) return sendError(res, 400, 'Pasá "positions" o "auto: true".');
+    if (positions.length > 500) return sendError(res, 400, 'Demasiadas posiciones en un solo pedido.');
+    const moved = [];
+    try {
+      for (const position of positions) {
+        moved.push(moveTable(schema, position ?? {}));
+      }
+    } catch (error) {
+      return sendError(res, 400, error.message);
+    }
+    await writeSchema(ctx.cwd, schema);
+    sendJson(res, 200, { moved, view: schemaView(ctx.cwd) });
   });
 }

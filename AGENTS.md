@@ -172,7 +172,12 @@ La tabla completa de tools (que hace cada una y con que permiso) esta en
   bloque `## Esquema de la base` acotado (40 tablas, 8 columnas por tabla) por
   workspace, solo si hay esquema. El JSON usa el
   formato del diseñador visual (`tables[].{id,name,x,y,columns}`, `fk` en la
-  columna) para que se pueda abrir ahí. Config `dbSchema.enabled` (default on).
+  columna) para que se pueda abrir ahí. La pestaña **Base de datos** de Ajustes lo
+  dibuja como **canvas** (`#dbschema-canvas`): las tarjetas se arrastran y la
+  posición se guarda con `PUT /api/db-schema/layout` (`positions`), que además
+  acepta `{ auto: true }` para el layout por grupos (`moveTable` /
+  `autoLayoutSchema` en el core, puros y testeados). Config `dbSchema.enabled`
+  (default on).
 - **Reglas por path** (`core/src/rules/index.js`): archivos `.md` (config `rules`,
   default `['.tamnora/rules/*.md']`) con frontmatter `paths:` (globs). Las que no
   tienen `paths` son estáticas y van al system prompt (como las instrucciones). Las

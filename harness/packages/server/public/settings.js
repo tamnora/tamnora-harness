@@ -350,7 +350,9 @@ export async function refreshLimits() {
 }
 
 export function setStatus(node, text, cls = '') {
-  const elNode = $(node);
+  // Acepta el elemento o su selector: pasar un nodo a `$()` lo descartaba en
+  // silencio y el mensaje no se veía (ni el error).
+  const elNode = node?.nodeType === 1 ? node : $(node);
   if (!elNode) return;
   setSummaryText(elNode, text, cls);
 }
@@ -973,9 +975,23 @@ export async function saveMemoryIndex() {
 /* --- ajustes: Base de datos (esquema) ------------------------------------ */
 
 export const dbSchemaTablesEl = $('#dbschema-tables');
+export const dbSchemaCanvasEl = $('#dbschema-canvas');
+export const dbSchemaLinksEl = $('#dbschema-links');
+export const dbSchemaWrapEl = $('#dbschema-canvas-wrap');
+export const dbSchemaToolbarEl = $('#dbschema-toolbar');
 export const dbSchemaSummaryEl = $('#dbschema-summary');
 export const dbSchemaRelationsEl = $('#dbschema-relations');
 export const dbSchemaRelationsWrapEl = $('#dbschema-relations-wrap');
+export const dbSchemaZoomEl = $('#dbschema-zoom');
+
+const ZOOM_MIN = 0.4;
+const ZOOM_MAX = 1.8;
+/** Margen del canvas alrededor de la tabla más lejana. */
+const CANVAS_PAD = 80;
+
+let schemaView = null;
+let schemaZoom = 1;
+let dragging = false;
 
 function schemaStamp(iso) {
   const text = String(iso ?? '');
@@ -984,8 +1000,134 @@ function schemaStamp(iso) {
   return Number.isNaN(when.getTime()) ? '' : ` · actualizado ${when.toLocaleString()}`;
 }
 
+function sameText(node, text) {
+  if (node.textContent !== text) node.textContent = text;
+}
+
+/** Tamaño del canvas: la tabla más lejana más un margen. */
+function sizeCanvas() {
+  if (!dbSchemaCanvasEl) return;
+  let width = 0;
+  let height = 0;
+  for (const table of schemaView?.tables ?? []) {
+    width = Math.max(width, (table.x ?? 0) + (schemaView.layout?.width ?? 260));
+    height = Math.max(height, (table.y ?? 0) + 240);
+  }
+  dbSchemaCanvasEl.style.width = `${Math.max(width + CANVAS_PAD, 320)}px`;
+  dbSchemaCanvasEl.style.height = `${Math.max(height + CANVAS_PAD, 240)}px`;
+  if (dbSchemaLinksEl) {
+    dbSchemaLinksEl.setAttribute('width', dbSchemaCanvasEl.style.width);
+    dbSchemaLinksEl.setAttribute('height', dbSchemaCanvasEl.style.height);
+    dbSchemaLinksEl.setAttribute('viewBox', `0 0 ${parseFloat(dbSchemaCanvasEl.style.width)} ${parseFloat(dbSchemaCanvasEl.style.height)}`);
+  }
+}
+
+function cardFor(name) {
+  return [...(dbSchemaTablesEl?.querySelectorAll('.dbschema-table') ?? [])].find(
+    (node) => node.dataset.table === name
+  );
+}
+
+function columnAnchor(card, columnName, side) {
+  const left = Number.parseFloat(card.style.left) || 0;
+  const top = Number.parseFloat(card.style.top) || 0;
+  const rows = [...card.querySelectorAll('.dbschema-col')];
+  const row = rows.find((node) => node.dataset.column === columnName);
+  const offset = row ? row.offsetTop + row.offsetHeight / 2 : 24;
+  const x = side === 'right' ? left + card.offsetWidth : left;
+  return { x, y: top + offset };
+}
+
+/** Dibuja una curva por cada relación entre la columna que lleva la FK y su destino. */
+export function drawSchemaLinks() {
+  if (!dbSchemaLinksEl) return;
+  dbSchemaLinksEl.replaceChildren();
+  for (const relation of schemaView?.relations ?? []) {
+    const [fromTable, fromColumn] = String(relation.from).split('.');
+    const [toTable, toColumn] = String(relation.to).split('.');
+    const from = cardFor(fromTable);
+    const to = cardFor(toTable);
+    if (!from || !to) continue;
+    const start = columnAnchor(from, fromColumn, 'right');
+    const end = columnAnchor(to, toColumn, 'left');
+    const bend = Math.max(36, Math.abs(end.x - start.x) * 0.4);
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute(
+      'd',
+      `M ${start.x} ${start.y} C ${start.x + bend} ${start.y}, ${end.x - bend} ${end.y}, ${end.x} ${end.y}`
+    );
+    path.setAttribute('class', 'dbschema-link');
+    path.dataset.from = relation.from;
+    path.dataset.to = relation.to;
+    dbSchemaLinksEl.appendChild(path);
+  }
+}
+
+function applyZoom(value) {
+  schemaZoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round(value * 100) / 100));
+  if (dbSchemaCanvasEl) dbSchemaCanvasEl.style.zoom = String(schemaZoom);
+  sameText(dbSchemaZoomEl, `${Math.round(schemaZoom * 100)}%`);
+}
+
+/** Encuadra todas las tablas dentro del ancho visible. */
+function fitZoom() {
+  if (!dbSchemaWrapEl || !schemaView?.tables?.length) return;
+  const widest = Math.max(...schemaView.tables.map((t) => (t.x ?? 0) + (schemaView.layout?.width ?? 260)));
+  const available = dbSchemaWrapEl.clientWidth - 24;
+  applyZoom(available > 0 ? Math.min(1, available / Math.max(widest, 1)) : 1);
+  dbSchemaWrapEl.scrollTo({ left: 0, top: 0 });
+}
+
+async function saveLayout(positions, message = 'guardado') {
+  const status = $('#dbschema-save');
+  setStatus(status, 'guardando…');
+  try {
+    const out = await api('/api/db-schema/layout', { method: 'PUT', body: { positions } });
+    if (out?.view) schemaView = out.view;
+    setStatus(status, message, 'ok');
+    setTimeout(() => {
+      if (status?.textContent === message) setStatus(status, '');
+    }, 1800);
+  } catch (error) {
+    setStatus(status, error.message, 'err');
+  }
+}
+
+function startDrag(event, table, card) {
+  if (event.button !== 0 || event.target.closest('button')) return;
+  event.preventDefault();
+  dragging = true;
+  card.classList.add('dragging');
+  const startX = event.clientX;
+  const startY = event.clientY;
+  const fromX = table.x ?? 0;
+  const fromY = table.y ?? 0;
+  const move = (ev) => {
+    const dx = (ev.clientX - startX) / schemaZoom;
+    const dy = (ev.clientY - startY) / schemaZoom;
+    table.x = Math.max(0, Math.round(fromX + dx));
+    table.y = Math.max(0, Math.round(fromY + dy));
+    card.style.left = `${table.x}px`;
+    card.style.top = `${table.y}px`;
+    sizeCanvas();
+    drawSchemaLinks();
+  };
+  const end = async () => {
+    dragging = false;
+    card.classList.remove('dragging');
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', end);
+    window.removeEventListener('pointercancel', end);
+    await saveLayout([{ table: table.name, x: table.x ?? 0, y: table.y ?? 0 }]);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', end);
+  window.addEventListener('pointercancel', end);
+}
+
 function schemaColumnRow(column) {
   const li = el('li', 'dbschema-col');
+  li.dataset.column = column.name;
   const marks = el('span', 'dbschema-marks');
   if (column.pk) marks.appendChild(el('span', 'dbschema-mark pk', 'PK'));
   if (column.nn && !column.pk) marks.appendChild(el('span', 'dbschema-mark', 'NN'));
@@ -996,16 +1138,15 @@ function schemaColumnRow(column) {
   return li;
 }
 
-export async function refreshDbSchema() {
-  if (!dbSchemaTablesEl) return;
-  const data = await api('/api/db-schema').catch(() => null);
-  if (!data) return setStatus('#dbschema-status', 'no se pudo leer el esquema', 'err');
+function renderSchema(view) {
+  schemaView = view;
   clear(dbSchemaTablesEl);
   clear(dbSchemaSummaryEl);
   clear(dbSchemaRelationsEl);
   dbSchemaRelationsWrapEl.hidden = true;
+  dbSchemaToolbarEl.hidden = true;
 
-  if (!data.tables?.length) {
+  if (!view.tables?.length) {
     setStatus('#dbschema-status', 'sin esquema');
     dbSchemaTablesEl.appendChild(
       emptyState(
@@ -1016,20 +1157,27 @@ export async function refreshDbSchema() {
     return;
   }
 
-  const columns = data.tables.reduce((total, table) => total + table.columns.length, 0);
-  setStatus('#dbschema-status', `${data.tables.length} tablas · ${columns} columnas`);
+  const columns = view.tables.reduce((total, table) => total + table.columns.length, 0);
+  setStatus('#dbschema-status', `${view.tables.length} tablas · ${columns} columnas`);
   dbSchemaSummaryEl.append(
-    el('span', 'dbschema-chip', String(data.engine || 'mysql')),
-    el('span', 'muted', schemaStamp(data.updatedAt))
+    el('span', 'dbschema-chip', String(view.engine || 'mysql')),
+    el('span', 'muted', schemaStamp(view.updatedAt))
   );
-  if (data.root) dbSchemaSummaryEl.appendChild(el('code', 'dbschema-path', data.root));
+  if (view.root) dbSchemaSummaryEl.appendChild(el('code', 'dbschema-path', view.root));
+  dbSchemaToolbarEl.hidden = false;
 
-  for (const table of data.tables) {
+  for (const table of view.tables) {
     const card = el('article', 'dbschema-table');
+    card.dataset.table = table.name;
+    card.style.left = `${table.x ?? 0}px`;
+    card.style.top = `${table.y ?? 0}px`;
+    card.style.width = `${view.layout?.width ?? 260}px`;
     const head = el('header', 'dbschema-table-head');
+    head.title = 'arrastrá para mover la tabla';
     head.append(el('b', 'dbschema-table-name', table.name));
     if (table.group) head.appendChild(el('span', 'dbschema-mark', table.group));
     head.appendChild(el('span', 'muted', `${table.columns.length}`));
+    head.addEventListener('pointerdown', (event) => startDrag(event, table, card));
     card.appendChild(head);
     if (table.comment) card.appendChild(el('p', 'dbschema-table-comment muted', table.comment));
     const list = el('ul', 'dbschema-cols');
@@ -1038,14 +1186,71 @@ export async function refreshDbSchema() {
     dbSchemaTablesEl.appendChild(card);
   }
 
-  if (data.relations?.length) {
+  if (view.relations?.length) {
     dbSchemaRelationsWrapEl.hidden = false;
-    for (const relation of data.relations) {
+    for (const relation of view.relations) {
       const li = el('li', 'dbschema-relation');
       li.append(el('code', '', relation.from), el('span', 'muted', '→'), el('code', '', relation.to));
       dbSchemaRelationsEl.appendChild(li);
     }
   }
+
+  sizeCanvas();
+  drawSchemaLinks();
+}
+
+export async function refreshDbSchema() {
+  if (!dbSchemaTablesEl) return;
+  const data = await api('/api/db-schema').catch(() => null);
+  if (!data) return setStatus('#dbschema-status', 'no se pudo leer el esquema', 'err');
+  renderSchema(data);
+  // Un esquema importado sin pasar por el canvas tiene todo en (0,0): se ubica
+  // solo la primera vez para que se vea legible sin tocar nada.
+  const amontonadas = data.tables?.length > 1 && data.tables.every((table) => !table.x && !table.y);
+  if (amontonadas) {
+    const out = await api('/api/db-schema/layout', { method: 'PUT', body: { auto: true } }).catch(() => null);
+    if (out?.view) renderSchema(out.view);
+  }
+  if (!dragging) fitZoom();
+}
+
+export async function autoLayoutDbSchema() {
+  const status = $('#dbschema-save');
+  setStatus(status, 'reubicando…');
+  try {
+    const out = await api('/api/db-schema/layout', { method: 'PUT', body: { auto: true } });
+    if (out?.view) {
+      renderSchema(out.view);
+      if (dbSchemaWrapEl) dbSchemaWrapEl.scrollTo({ left: 0, top: 0 });
+      fitZoom();
+    }
+    setStatus(status, 'guardado', 'ok');
+    setTimeout(() => {
+      if (status?.textContent === 'guardado') setStatus(status, '');
+    }, 1800);
+  } catch (error) {
+    setStatus(status, error.message, 'err');
+  }
+}
+
+export function buildDbSchemaControls() {
+  $('#dbschema-auto')?.addEventListener('click', autoLayoutDbSchema);
+  $('#dbschema-zoom-in')?.addEventListener('click', () => applyZoom(schemaZoom + 0.1));
+  $('#dbschema-zoom-out')?.addEventListener('click', () => applyZoom(schemaZoom - 0.1));
+  $('#dbschema-zoom-fit')?.addEventListener('click', fitZoom);
+  dbSchemaWrapEl?.addEventListener(
+    'wheel',
+    (event) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      applyZoom(schemaZoom + (event.deltaY > 0 ? -0.1 : 0.1));
+    },
+    { passive: false }
+  );
+  window.addEventListener('resize', () => {
+    if (dragging || !schemaView?.tables?.length) return;
+    drawSchemaLinks();
+  });
 }
 
 /* --- ajustes: Tareas programadas ----------------------------------------- */

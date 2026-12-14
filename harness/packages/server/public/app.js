@@ -146,6 +146,7 @@ import {
   addPerfilFieldRow,
   agentForm,
   agentModal,
+  buildDbSchemaControls,
   closeAgentForm,
   closeMcpForm,
   closeMemoryForm,
@@ -405,6 +406,7 @@ strictInput?.addEventListener('change', () =>
 themeToggle?.addEventListener('click', cycleTheme);
 
 buildAppearanceControls();
+buildDbSchemaControls();
 
 if (logout) {
   logout.addEventListener('click', async (event) => {

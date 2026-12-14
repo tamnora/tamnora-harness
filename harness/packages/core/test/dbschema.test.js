@@ -24,6 +24,10 @@ import {
   parseSqlDdl,
   importSql,
   MAX_SQL_BYTES,
+  LAYOUT,
+  moveTable,
+  tableHeight,
+  autoLayoutSchema,
 } from '../src/dbschema/index.js';
 
 async function workspace() {
@@ -347,4 +351,70 @@ test('importSql avisa de las FK que no puede resolver', () => {
   assert.equal(result.relations, 0);
   assert.match(result.warnings.join(' '), /clientes_fantasma/);
 });
+
+test('moveTable mueve, acota las coordenadas y falla con una tabla inexistente', () => {
+  const schema = emptySchema();
+  upsertTable(schema, { name: 'usuarios', columns: [{ name: 'id', type: 'INT', pk: true }] });
+  assert.deepEqual(moveTable(schema, { table: 'usuarios', x: 120, y: 40 }), {
+    table: 'usuarios',
+    x: 120,
+    y: 40,
+  });
+  assert.equal(schema.tables[0].x, 120);
+  // Fuera de rango: negativos a 0 y el resto al tope, redondeado.
+  assert.deepEqual(moveTable(schema, { table: 'usuarios', x: -80, y: 99.4 }), { table: 'usuarios', x: 0, y: 99 });
+  assert.equal(moveTable(schema, { table: 'usuarios', x: 'nada' }).x, 0);
+  assert.equal(moveTable(schema, { table: 'usuarios', y: 9e9 }).y, 200000);
+  assert.throws(() => moveTable(schema, { table: 'fantasma', x: 1, y: 1 }), /No hay una tabla "fantasma"/);
+});
+
+test('autoLayoutSchema ubica todo, no solapa y es determinista', () => {
+  const schema = emptySchema();
+  for (const name of ['crm_clientes', 'crm_vendedores', 'crm_notas', 'pedidos', 'usuarios', 'facturas']) {
+    upsertTable(schema, {
+      name,
+      columns: Array.from({ length: 3 }, (_, i) => ({ name: `col_${i}`, type: 'INT' })),
+    });
+  }
+  assert.equal(autoLayoutSchema(schema), 6);
+  const cajas = schema.tables.map((table) => ({
+    name: table.name,
+    x1: table.x,
+    y1: table.y,
+    x2: table.x + LAYOUT.width,
+    y2: table.y + tableHeight(table),
+  }));
+  for (const caja of cajas) {
+    assert.ok(caja.x1 >= 0 && caja.y1 >= 0, `${caja.name} quedo en negativo`);
+  }
+  for (let i = 0; i < cajas.length; i += 1) {
+    for (let j = i + 1; j < cajas.length; j += 1) {
+      const a = cajas[i];
+      const b = cajas[j];
+      const solapa = a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2;
+      assert.equal(solapa, false, `${a.name} se solapa con ${b.name}`);
+    }
+  }
+  // Mismo esquema, mismas posiciones.
+  const primera = cajas.map((c) => `${c.name}:${c.x1},${c.y1}`).join('|');
+  autoLayoutSchema(schema);
+  const segunda = schema.tables.map((t) => `${t.name}:${t.x},${t.y}`).join('|');
+  assert.equal(segunda, primera);
+});
+
+test('autoLayoutSchema agrupa por prefijo y acepta columnas', () => {
+  const schema = emptySchema();
+  upsertTable(schema, { name: 'crm_clientes', columns: [{ name: 'id', type: 'INT', pk: true }] });
+  upsertTable(schema, { name: 'crm_notas', columns: [{ name: 'id', type: 'INT', pk: true }] });
+  upsertTable(schema, { name: 'pedidos', columns: [{ name: 'id', type: 'INT', pk: true }] });
+  autoLayoutSchema(schema, { columns: 1 });
+  const [clientes, notas, pedidos] = schema.tables;
+  // Con una sola columna, los tres grupos van uno debajo del otro.
+  assert.equal(clientes.x, 0);
+  assert.equal(notas.x, 0);
+  assert.ok(notas.y > clientes.y);
+  assert.ok(pedidos.y > notas.y);
+  assert.equal(autoLayoutSchema(emptySchema()), 0);
+});
+
 

@@ -320,6 +320,87 @@ export function tableGroup(name) {
   return match && match[1].length >= 3 ? match[1].toLowerCase() : '';
 }
 
+/* =========================================================
+   POSICIONES (canvas de la consola)
+   ========================================================= */
+
+/** Medidas del layout, compartidas con el canvas de la consola. */
+export const LAYOUT = {
+  width: 260,
+  gapX: 56,
+  gapY: 36,
+  columns: 4,
+  headHeight: 58,
+  rowHeight: 21,
+  groupGap: 44,
+};
+
+const MAX_COORD = 200000;
+
+function coordinate(value, fallback) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return fallback;
+  return Math.max(0, Math.min(MAX_COORD, Math.round(number)));
+}
+
+/** Mueve una tabla a `(x, y)`. Devuelve `{ table, x, y }`. */
+export function moveTable(schema, { table, x, y } = {}) {
+  const target = findTable(schema, table);
+  if (!target) throw new Error(`No hay una tabla "${table}" en el esquema.`);
+  target.x = coordinate(x, target.x ?? 0);
+  target.y = coordinate(y, target.y ?? 0);
+  schema.updatedAt = new Date().toISOString();
+  return { table: target.name, x: target.x, y: target.y };
+}
+
+/** Alto estimado de una tarjeta: cabecera + una fila por columna. */
+export function tableHeight(table) {
+  const rows = Math.max(1, (table?.columns ?? []).length);
+  return LAYOUT.headHeight + rows * LAYOUT.rowHeight + (table?.comment ? 20 : 0);
+}
+
+/**
+ * Ubica las tablas en una grilla por grupos (`crm_*`), eligiendo siempre la
+ * columna mas corta para que no se solapen. Es determinista: mismo esquema, mismas
+ * posiciones. Devuelve cuantas movio.
+ */
+export function autoLayoutSchema(schema, { columns = LAYOUT.columns } = {}) {
+  const tables = [...(schema?.tables ?? [])];
+  if (!tables.length) return 0;
+  const total = Math.max(1, Math.min(8, Math.round(Number(columns) || LAYOUT.columns)));
+  const heights = Array.from({ length: total }, () => 0);
+  const groups = new Map();
+  for (const table of tables) {
+    const group = tableGroup(table.name);
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group).push(table);
+  }
+  const order = [...groups.keys()].sort((a, b) => {
+    if (a === b) return 0;
+    if (!a) return 1;
+    if (!b) return -1;
+    return a.localeCompare(b, 'es');
+  });
+  const gap = 14;
+  let bottom = 0;
+  for (const key of order) {
+    for (const column of heights.keys()) heights[column] = bottom;
+    const list = groups.get(key).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    for (const table of list) {
+      let shortest = 0;
+      for (let i = 1; i < heights.length; i += 1) {
+        if (heights[i] < heights[shortest]) shortest = i;
+      }
+      table.x = shortest * (LAYOUT.width + LAYOUT.gapX);
+      table.y = heights[shortest];
+      heights[shortest] += tableHeight(table) + LAYOUT.gapY;
+    }
+    bottom = Math.max(...heights) + gap + LAYOUT.groupGap;
+  }
+  schema.updatedAt = new Date().toISOString();
+  return tables.length;
+}
+
 function columnLine(schema, column) {
   const flags = [];
   if (column.pk) flags.push('PK');

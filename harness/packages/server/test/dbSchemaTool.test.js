@@ -215,6 +215,79 @@ test('GET /api/db-schema responde vacio cuando el proyecto no tiene esquema', as
   }
 });
 
+test('PUT /api/db-schema/layout guarda posiciones y hace auto layout', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-dbschema-layout-'));
+  await mkdir(path.join(cwd, '.tamnora', 'db-schema'), { recursive: true });
+  await writeFile(
+    path.join(cwd, '.tamnora', 'db-schema', 'schema.json'),
+    JSON.stringify({
+      version: 1,
+      engine: 'mysql',
+      tables: [
+        { id: 't_1', name: 'usuarios', x: 0, y: 0, columns: [{ id: 'c_1', name: 'id', type: 'INT', pk: true }] },
+        { id: 't_2', name: 'pedidos', x: 0, y: 0, columns: [{ id: 'c_2', name: 'id', type: 'INT', pk: true }] },
+      ],
+    }),
+    'utf8'
+  );
+  const { instance, base } = await startServer({ cwd });
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    const moved = await fetch(`${base}/api/db-schema/layout`, {
+      method: 'PUT',
+      headers: json,
+      body: JSON.stringify({ positions: [{ table: 'usuarios', x: 40, y: 90 }] }),
+    });
+    assert.equal(moved.status, 200);
+    const out = await moved.json();
+    assert.deepEqual(out.moved, [{ table: 'usuarios', x: 40, y: 90 }]);
+    const saved = JSON.parse(await readFile(path.join(cwd, '.tamnora', 'db-schema', 'schema.json'), 'utf8'));
+    assert.equal(saved.tables.find((t) => t.name === 'usuarios').x, 40);
+    assert.equal(saved.tables.find((t) => t.name === 'usuarios').y, 90);
+
+    const auto = await fetch(`${base}/api/db-schema/layout`, {
+      method: 'PUT',
+      headers: json,
+      body: JSON.stringify({ auto: true }),
+    });
+    assert.equal(auto.status, 200);
+    const autoOut = await auto.json();
+    assert.equal(autoOut.moved, 2);
+    const after = JSON.parse(await readFile(path.join(cwd, '.tamnora', 'db-schema', 'schema.json'), 'utf8'));
+    assert.ok(after.tables.some((t) => t.x > 0 || t.y > 0));
+
+    const bad = await fetch(`${base}/api/db-schema/layout`, {
+      method: 'PUT',
+      headers: json,
+      body: JSON.stringify({ positions: [{ table: 'fantasma', x: 1, y: 1 }] }),
+    });
+    assert.equal(bad.status, 400);
+    const empty = await fetch(`${base}/api/db-schema/layout`, {
+      method: 'PUT',
+      headers: json,
+      body: JSON.stringify({}),
+    });
+    assert.equal(empty.status, 400);
+  } finally {
+    await instance.close();
+  }
+});
+
+test('PUT /api/db-schema/layout responde 404 sin esquema', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-dbschema-layout-vacio-'));
+  const { instance, base } = await startServer({ cwd });
+  try {
+    const res = await fetch(`${base}/api/db-schema/layout`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ auto: true }),
+    });
+    assert.equal(res.status, 404);
+  } finally {
+    await instance.close();
+  }
+});
+
 test('el esquema guardado se inyecta en el system prompt', async () => {
   const cwd = await workspace();
   const { run } = tools();

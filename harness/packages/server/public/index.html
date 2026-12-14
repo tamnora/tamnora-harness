@@ -984,7 +984,25 @@
             herramienta <code>db_schema</code>; acá la podés revisar.
           </p>
           <div id="dbschema-summary" class="dbschema-summary"></div>
-          <div id="dbschema-tables" class="dbschema-tables"></div>
+          <div id="dbschema-toolbar" class="dbschema-toolbar" hidden>
+            <button id="dbschema-auto" class="btn" type="button" title="reubicar las tablas por grupos">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>
+              auto layout
+            </button>
+            <div class="dbschema-zoom">
+              <button id="dbschema-zoom-out" class="btn icon" type="button" aria-label="alejar">−</button>
+              <span id="dbschema-zoom" class="dbschema-zoom-value">100%</span>
+              <button id="dbschema-zoom-in" class="btn icon" type="button" aria-label="acercar">+</button>
+              <button id="dbschema-zoom-fit" class="btn" type="button">ajustar</button>
+            </div>
+            <span id="dbschema-save" class="summary"></span>
+          </div>
+          <div id="dbschema-canvas-wrap" class="dbschema-canvas-wrap">
+            <div id="dbschema-canvas" class="dbschema-canvas">
+              <svg id="dbschema-links" class="dbschema-links" aria-hidden="true"></svg>
+              <div id="dbschema-tables" class="dbschema-tables"></div>
+            </div>
+          </div>
           <div id="dbschema-relations-wrap" hidden>
             <h3 class="dbschema-h3">Relaciones</h3>
             <ul id="dbschema-relations" class="dbschema-relations"></ul>

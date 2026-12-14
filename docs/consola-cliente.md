@@ -40,6 +40,21 @@
   cubrir toda la pantalla. El mensaje del usuario es una **card** con el tinte
   suave del acento (`background: var(--mine-soft)`, esquinas redondeadas) además
   del borde izquierdo, así se distingue de los mensajes del agente.
+- **Base de datos (canvas del esquema)**: la pestaña *Base de datos* de Ajustes
+  dibuja el esquema como un **canvas con arrastre** (`#dbschema-canvas`): una
+  tarjeta por tabla, posicionada con `left/top` del `schema.json`, y las
+  relaciones como **curvas SVG** (`drawSchemaLinks`, del borde derecho de la
+  columna con FK al borde izquierdo de la columna destino). El arrastre va por
+  **pointer events** sobre la cabecera (`touch-action: none`, así funciona con el
+  dedo), mueve en coordenadas del mundo (divide por el zoom) y **al soltar**
+  guarda con `PUT /api/db-schema/layout`; el estado se ve en `#dbschema-save`.
+  Las medidas del layout vienen del server (`LAYOUT` en el core), así el
+  *auto layout* (`{ auto: true }`, agrupa por prefijo) y el navegador coinciden.
+  Zoom con botones, *ajustar* y `Ctrl/Cmd` + rueda (`style.zoom`, el mismo
+  mecanismo que la escala de la apariencia). Un esquema importado sin pasar por
+  el canvas tiene todo en (0,0): se ordena solo la primera vez que se abre.
+  Lo cubre `test/dbSchemaCanvas.test.js` (arrastre real, persistencia, zoom,
+  auto layout y sin desborde).
 - **Comandos `/` y `!`**: al ejecutar un comando el input se **limpia de una**
   (algunos tardan: `compactar`, `resumir`), asi no queda el texto escrito mientras
   corren. `/compact` deja una **tarjeta** (`contexto compactado`) con el resumen en
