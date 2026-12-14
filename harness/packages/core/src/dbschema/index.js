@@ -331,6 +331,283 @@ function columnLine(schema, column) {
   return `- \`${column.name}\` ${column.type}${extra}`;
 }
 
+/* =========================================================
+   IMPORTAR DDL (portado de db-schema-designer)
+   ========================================================= */
+
+export const MAX_SQL_BYTES = 4 * 1024 * 1024;
+
+const SQL_TAIL = /^\s*(SET|USE|DROP|ALTER|GRANT|REVOKE|FLUSH|LOCK|UNLOCK|START|COMMIT|ROLLBACK|CALL|SHOW|DESCRIBE|EXPLAIN|LOAD|INTO|OUTFILE|DUMP)\b[^;]*;/gim;
+const IDENT = /"([^"]+)"|`([^`]+)`|\[([^\]]+)\]|(\w+)/;
+const CONSTRAINT_RE = /\b(PRIMARY\s+KEY|NOT\s+NULL|NULL|UNIQUE|DEFAULT|REFERENCES|CHECK|AUTO_INCREMENT|AUTOINCREMENT|GENERATED|COMMENT|ON\s+UPDATE|CHARACTER\s+SET|COLLATE|CONSTRAINT)\b/i;
+
+function identOf(...groups) {
+  return groups.find((value) => value !== undefined && value !== null) ?? '';
+}
+
+/** Primer identificador de un fragmento (`"x"`, con backticks, `[x]` o `x`). */
+function firstIdent(text) {
+  const pattern = new RegExp('^\\s*(?:' + IDENT.source + ')', 'i');
+  const match = pattern.exec(String(text ?? ''));
+  return match ? identOf(match[1], match[2], match[3], match[4]) : '';
+}
+
+/** Separa por comas de primer nivel, respetando paréntesis y strings. */
+function splitTopLevel(text, separator = ',') {
+  const items = [];
+  let depth = 0;
+  let current = '';
+  let quote = '';
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    const next = text[i + 1];
+    if (quote) {
+      current += ch;
+      if (ch === quote && next === quote) {
+        current += next;
+        i += 1;
+      } else if (ch === quote) quote = '';
+      else if (ch === '\\') {
+        current += next ?? '';
+        i += 1;
+      }
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') {
+      quote = ch;
+      current += ch;
+      continue;
+    }
+    if (ch === '(') depth += 1;
+    else if (ch === ')') depth -= 1;
+    else if (ch === separator && depth === 0) {
+      items.push(current);
+      current = '';
+      continue;
+    }
+    current += ch;
+  }
+  if (current.trim()) items.push(current);
+  return items;
+}
+
+/** Todas las sentencias `CREATE TABLE` del dump: `{ name, body }`. */
+export function parseCreateTables(sql) {
+  const text = String(sql ?? '');
+  const results = [];
+  const regex = /\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:TEMPORARY\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?/gi;
+  let match;
+  while ((match = regex.exec(text)) !== null) {
+    let i = match.index + match[0].length;
+    while (i < text.length && /\s/.test(text[i])) i += 1;
+    let name = '';
+    if (text[i] === '`' || text[i] === '"' || text[i] === '[') {
+      const close = text[i] === '[' ? ']' : text[i];
+      i += 1;
+      while (i < text.length && text[i] !== close) {
+        name += text[i];
+        i += 1;
+      }
+      if (text[i] === close) i += 1;
+    } else {
+      while (i < text.length && /[A-Za-z0-9_$.]/.test(text[i])) {
+        name += text[i];
+        i += 1;
+      }
+    }
+    // `esquema.tabla` (Postgres) -> quedarse con la tabla.
+    name = name.split('.').pop() ?? name;
+    while (i < text.length && text[i] !== '(' && text[i] !== ';') i += 1;
+    if (text[i] !== '(') continue;
+    const start = i + 1;
+    let depth = 1;
+    let quote = '';
+    i += 1;
+    while (i < text.length && depth > 0) {
+      const ch = text[i];
+      const next = text[i + 1];
+      if (quote) {
+        if (ch === quote && next === quote) i += 1;
+        else if (ch === quote) quote = '';
+        else if (ch === '\\') i += 1;
+      } else if (ch === '`' || ch === '"' || ch === "'") quote = ch;
+      else if (ch === '(') depth += 1;
+      else if (ch === ')') depth -= 1;
+      i += 1;
+    }
+    results.push({ name, body: text.slice(start, i - 1) });
+  }
+  return results;
+}
+
+/** Una columna del DDL (o `null` si no se entiende). */
+function parseColumnDefinition(definition) {
+  const text = String(definition ?? '').trim();
+  if (!text) return null;
+  const namePattern = new RegExp('^\\s*(?:' + IDENT.source + ')\\s+([\\s\\S]+)$', 'i');
+  const nameMatch = namePattern.exec(text);
+  if (!nameMatch) return null;
+  const name = identOf(nameMatch[1], nameMatch[2], nameMatch[3], nameMatch[4]);
+  const rest0 = nameMatch[5];
+  if (!name || !rest0) return null;
+  let rest = rest0.trim();
+  const keyword = CONSTRAINT_RE.exec(rest);
+  const type = (keyword ? rest.slice(0, keyword.index) : rest).replace(/\s+/g, ' ').trim();
+  if (!/^[A-Za-z]/.test(type)) return null;
+  rest = keyword ? rest.slice(keyword.index) : '';
+  const column = {
+    name,
+    type: type.slice(0, MAX_TYPE),
+    pk: /\bPRIMARY\s+KEY\b/i.test(rest),
+    nn: /\bNOT\s+NULL\b/i.test(rest),
+    unique: /\bUNIQUE\b/i.test(rest),
+  };
+  if (column.pk) column.nn = true;
+  const refPattern = new RegExp(
+    '\\bREFERENCES\\s+(?:' + IDENT.source + ')\\s*\\(\\s*(?:' + IDENT.source + ')\\s*\\)',
+    'i'
+  );
+  const ref = refPattern.exec(rest);
+  if (ref) {
+    column.ref = {
+      table: identOf(ref[1], ref[2], ref[3], ref[4]),
+      column: identOf(ref[5], ref[6], ref[7], ref[8]),
+    };
+    column.nn = true;
+  }
+  return column;
+}
+
+/**
+ * Lee un dump/DDL y devuelve las tablas con sus columnas y FK pendientes
+ * (resueltas por nombre). No toca el esquema: eso lo hace `importSql`.
+ */
+export function parseSqlDdl(sql) {
+  const raw = String(sql ?? '');
+  if (!raw.trim()) throw new Error('Pasá el DDL: no hay SQL para leer.');
+  if (Buffer.byteLength(raw, 'utf8') > MAX_SQL_BYTES) {
+    throw new Error(`El SQL supera el máximo de ${Math.round(MAX_SQL_BYTES / 1024)} KB.`);
+  }
+  const text = raw
+    .replace(/\r\n/g, '\n')
+    .replace(/\/\*!.*?\*\//g, '')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^[ \t]*--.*$/gm, '')
+    .replace(/^[ \t]*#.*$/gm, '')
+    .replace(/DELIMITER\s+(?:\/\/|\$\$)[\s\S]*?DELIMITER\s*;/gi, '')
+    .replace(SQL_TAIL, '');
+
+  const warnings = [];
+  const tables = [];
+  for (const definition of parseCreateTables(text)) {
+    const name = String(definition.name ?? '').trim();
+    if (!isValidName(name)) {
+      warnings.push(`Tabla ignorada por nombre inválido: "${name}".`);
+      continue;
+    }
+    const columns = [];
+    const uniques = [];
+    const fks = [];
+    let primary = [];
+    for (const item of splitTopLevel(definition.body)) {
+      const trimmed = item.trim();
+      if (!trimmed) continue;
+      const primaryMatch = /^(?:CONSTRAINT\s+\S+\s+)?PRIMARY\s+KEY\s*\(([^)]+)\)/i.exec(trimmed);
+      if (primaryMatch) {
+        primary = splitTopLevel(primaryMatch[1]).map(firstIdent).filter(Boolean);
+        continue;
+      }
+      const uniqueMatch = /^(?:CONSTRAINT\s+\S+\s+)?UNIQUE\s+(?:KEY\s+)?(?:\S+\s+)?\(([^)]+)\)/i.exec(trimmed);
+      if (uniqueMatch) {
+        uniques.push(...splitTopLevel(uniqueMatch[1]).map(firstIdent).filter(Boolean));
+        continue;
+      }
+      const fkPattern = new RegExp(
+        '^(?:CONSTRAINT\\s+\\S+\\s+)?FOREIGN\\s+KEY\\s*\\(\\s*(?:' +
+          IDENT.source +
+          ')\\s*\\)\\s*REFERENCES\\s+(?:' +
+          IDENT.source +
+          ')\\s*\\(\\s*(?:' +
+          IDENT.source +
+          ')\\s*\\)',
+        'i'
+      );
+      const fkMatch = fkPattern.exec(trimmed);
+      if (fkMatch) {
+        fks.push({
+          from: identOf(fkMatch[1], fkMatch[2], fkMatch[3], fkMatch[4]),
+          toTable: identOf(fkMatch[5], fkMatch[6], fkMatch[7], fkMatch[8]),
+          toColumn: identOf(fkMatch[9], fkMatch[10], fkMatch[11], fkMatch[12]),
+        });
+        continue;
+      }
+      if (/^(?:CONSTRAINT\s+\S+\s+)?(?:KEY|INDEX|CHECK|FULLTEXT|SPATIAL)\b/i.test(trimmed)) continue;
+      if (/^CONSTRAINT\s+/i.test(trimmed)) continue;
+      const column = parseColumnDefinition(trimmed);
+      if (!column) {
+        warnings.push(`${name}: no se entendió la definición "${trimmed.slice(0, 80)}".`);
+        continue;
+      }
+      if (column.ref) fks.push({ from: column.name, toTable: column.ref.table, toColumn: column.ref.column });
+      delete column.ref;
+      columns.push(column);
+    }
+    if (!columns.length) {
+      warnings.push(`Tabla "${name}" sin columnas válidas; se ignoró.`);
+      continue;
+    }
+    for (const column of columns) {
+      const lower = column.name.toLowerCase();
+      if (primary.some((item) => item.toLowerCase() === lower)) {
+        column.pk = true;
+        column.nn = true;
+      }
+      if (uniques.some((item) => item.toLowerCase() === lower)) column.unique = true;
+    }
+    tables.push({ name, columns, fks });
+  }
+  if (!tables.length) warnings.push('No se encontraron sentencias CREATE TABLE válidas.');
+  return { tables, warnings };
+}
+
+/**
+ * Aplica un DDL sobre el esquema. `mode: 'merge'` (default) agrega y actualiza
+ * sin borrar lo que ya estaba; `'replace'` arranca de cero.
+ */
+export function importSql(schema, sql, { mode = 'merge' } = {}) {
+  const parsed = parseSqlDdl(sql);
+  const warnings = [...parsed.warnings];
+  const target = mode === 'replace' ? { ...emptySchema(), engine: schema?.engine ?? 'mysql' } : schema;
+  if (!target) throw new Error('Falta el esquema de destino.');
+  let tables = 0;
+  let columns = 0;
+  for (const table of parsed.tables) {
+    const valid = table.columns.filter((column) => {
+      if (isValidName(column.name)) return true;
+      warnings.push(`${table.name}: columna ignorada por nombre inválido "${column.name}".`);
+      return false;
+    });
+    if (!valid.length) continue;
+    upsertTable(target, { name: table.name, columns: valid });
+    tables += 1;
+    columns += valid.length;
+  }
+  let relations = 0;
+  for (const table of parsed.tables) {
+    for (const fk of table.fks) {
+      try {
+        setRelation(target, { from: `${table.name}.${fk.from}`, to: `${fk.toTable}.${fk.toColumn}` });
+        relations += 1;
+      } catch (error) {
+        warnings.push(`FK ${table.name}.${fk.from} → ${fk.toTable}.${fk.toColumn} ignorada: ${error.message}`);
+      }
+    }
+  }
+  target.engine = String(schema?.engine ?? target.engine ?? 'mysql');
+  target.updatedAt = new Date().toISOString();
+  return { schema: target, tables, columns, relations, warnings: [...new Set(warnings)].slice(0, 20) };
+}
+
 /** Índice markdown del esquema (se guarda junto al JSON). */
 export function renderSchemaMarkdown(schema) {
   const tables = schema?.tables ?? [];

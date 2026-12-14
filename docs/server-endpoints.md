@@ -19,6 +19,7 @@
 | `GET/POST /api/schedules`, `PUT/DELETE /api/schedules/:id`, `POST /api/schedules/:id/toggle`, `POST /api/schedules/:id/run` | tareas programadas (CRUD + on/off + correr ahora). `run` responde `202` con `runId` para una tarea `agent` (`409` si ya está corriendo) y `200` sincrónico para `shell` |
 | `GET /api/schedules/:id/runs`, `GET /api/schedules/runs/:runId` | historial de corridas de la tarea (`?limit=`, default 30, tope 200) y el informe de una corrida; el listado de tareas trae `runCount` y `lastRunAt` |
 | `GET/PUT /api/memory`, `GET/PUT/DELETE /api/memory/:name` | memoria durable del proyecto (índice + un tema por archivo) |
+| `GET /api/db-schema` | esquema de la base del proyecto (solo lectura): motor, tablas con sus columnas y marcas PK/NN/UNIQUE/FK, relaciones y el índice markdown de `.tamnora/db-schema/` |
 | `GET/POST /api/skills`, `GET/PUT/DELETE /api/skills/:id`, `POST /api/skills/:id/toggle`, `POST /api/skills/import` | skills (CRUD, on/off, importar por ref/URL de skills.sh; `?cwd=` acota al proyecto) |
 | `POST /api/autoskill` | corre el CLI oficial `npx autoskills` en la carpeta de la sesión: sin `yes` va con `--dry-run` y devuelve lo que instalaría (`?cwd=` acota) |
 | `GET /api/agents`, `GET/PUT/DELETE /api/agents/:id`, `POST /api/agents/:id/toggle` | subagentes (CRUD, on/off; `AGENT.md` en la casa o en `.tamnora/agents`; `?cwd=` acota al proyecto) |

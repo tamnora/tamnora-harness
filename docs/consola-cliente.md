@@ -20,12 +20,12 @@
   emergentes. Panel y ventana comparten `renderReport`.
 - **Ajustes y accesos de la consola**: el panel *ajustes* usa una **navegación
   agrupada** (Trabajo · Contexto · Voz y canales · Interfaz) con **buscador**
-  (Enter abre el primer resultado, Escape lo limpia) en vez de 12 pestañas
+  (Enter abre el primer resultado, Escape lo limpia) en vez de 13 pestañas
   seguidas; en móvil son dos pantallas (lista → detalle, con *volver*). El mapa
   de secciones/grupos vive en `public/settingsNav.js` (puro, testeado por
   `test/settingsNav.test.js`, que lo cruza contra `index.html`) y lo comparten el
   panel y la **palette** (Ctrl+K lista las secciones de ajustes y salta directo).
-  Los 12 paneles conservan su `data-panel`, así `activateAjustesPanel` sigue
+  Los 13 paneles conservan su `data-panel`, así `activateAjustesPanel` sigue
   sirviendo de API. El bloque modo/proveedor/modelo/auto se comparte (se muda de
   slot) entre la pestaña Agente y el modal. El footer `#statusbar` abre ese modal
   al hacer click, y el input del chat muestra un menú de comandos `/` al escribir

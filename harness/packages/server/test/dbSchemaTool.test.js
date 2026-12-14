@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createAgentTools } from '../src/lib/agentTools.js';
@@ -103,6 +103,116 @@ test('db_schema devuelve el error de validacion sin romper el turno', async () =
   assert.match(bad.out, /No se pudo actualizar el esquema: Nombre de tabla inválido/);
   const unknown = await run({ action: 'explotar' }, cwd);
   assert.match(unknown.out, /Acción de db_schema desconocida/);
+});
+
+test('db_schema import_sql vuelca el DDL del texto y de un archivo del workspace', async () => {
+  const cwd = await workspace();
+  const { run } = tools();
+
+  const fromText = await run(
+    {
+      action: 'import_sql',
+      sql: `CREATE TABLE usuarios (
+        id INT NOT NULL PRIMARY KEY,
+        email VARCHAR(255) NOT NULL UNIQUE
+      );
+      CREATE TABLE pedidos (
+        id INT NOT NULL PRIMARY KEY,
+        usuario_id INT NOT NULL,
+        FOREIGN KEY (usuario_id) REFERENCES usuarios (id)
+      );`,
+    },
+    cwd
+  );
+  assert.match(fromText.out, /DDL importado \(merge\): 2 tablas, 4 columnas, 1 relación/);
+
+  const json = JSON.parse(await readFile(schemaJsonPath(cwd), 'utf8'));
+  assert.equal(json.tables.length, 2);
+  assert.match(await readFile(schemaMarkdownPath(cwd), 'utf8'), /`usuario_id` INT · NN · FK → usuarios\.id/);
+
+  await writeFile(path.join(cwd, 'dump.sql'), 'CREATE TABLE notas (id INT NOT NULL PRIMARY KEY, texto TEXT);', 'utf8');
+  const fromFile = await run({ action: 'import_sql', path: 'dump.sql' }, cwd);
+  assert.match(fromFile.out, /DDL importado \(merge\): 1 tabla, 2 columnas/);
+  const after = JSON.parse(await readFile(schemaJsonPath(cwd), 'utf8'));
+  assert.deepEqual(after.tables.map((t) => t.name).sort(), ['notas', 'pedidos', 'usuarios']);
+});
+
+test('db_schema import_sql rechaza archivos fuera del workspace y el modo replace vacia', async () => {
+  const cwd = await workspace();
+  const { run } = tools();
+  await run({ action: 'table', table: 'vieja', columns: [{ name: 'id', type: 'INT', pk: true }] }, cwd);
+
+  const outside = await run({ action: 'import_sql', path: '../../etc/passwd' }, cwd);
+  assert.match(outside.out, /tiene que estar dentro de la carpeta de trabajo/);
+
+  const missing = await run({ action: 'import_sql' }, cwd);
+  assert.match(missing.out, /Pasá "sql"/);
+
+  const replaced = await run(
+    { action: 'import_sql', mode: 'replace', sql: 'CREATE TABLE nueva (id INT NOT NULL PRIMARY KEY);' },
+    cwd
+  );
+  assert.match(replaced.out, /DDL importado \(replace\): 1 tabla, 1 columnas/);
+  const json = JSON.parse(await readFile(schemaJsonPath(cwd), 'utf8'));
+  assert.deepEqual(json.tables.map((t) => t.name), ['nueva']);
+});
+
+test('GET /api/db-schema devuelve tablas, marcas y relaciones', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-dbschema-route-'));
+  await mkdir(path.join(cwd, '.tamnora', 'db-schema'), { recursive: true });
+  await writeFile(
+    path.join(cwd, '.tamnora', 'db-schema', 'schema.json'),
+    JSON.stringify({
+      version: 1,
+      engine: 'mariadb',
+      tables: [
+        {
+          id: 't_1',
+          name: 'usuarios',
+          columns: [
+            { id: 'c_1', name: 'id', type: 'INT', pk: true, nn: true },
+            { id: 'c_2', name: 'email', type: 'VARCHAR(255)', unique: true },
+          ],
+        },
+        {
+          id: 't_2',
+          name: 'pedidos',
+          columns: [
+            { id: 'c_3', name: 'id', type: 'INT', pk: true },
+            { id: 'c_4', name: 'usuario_id', type: 'INT', nn: true, fk: { tableId: 't_1', columnId: 'c_1' } },
+          ],
+        },
+      ],
+    }),
+    'utf8'
+  );
+  const { instance, base } = await startServer({ cwd });
+  try {
+    const data = await (await fetch(`${base}/api/db-schema`)).json();
+    assert.equal(data.engine, 'mariadb');
+    assert.deepEqual(data.tables.map((t) => t.name), ['usuarios', 'pedidos']);
+    assert.equal(data.tables[0].columns[0].pk, true);
+    assert.equal(data.tables[0].columns[1].unique, true);
+    assert.equal(data.tables[1].columns[1].fk, 'usuarios.id');
+    assert.deepEqual(data.relations, [{ from: 'pedidos.usuario_id', to: 'usuarios.id' }]);
+    assert.match(data.markdown, /# Esquema de la base/);
+    assert.match(data.root, /db-schema$/);
+  } finally {
+    await instance.close();
+  }
+});
+
+test('GET /api/db-schema responde vacio cuando el proyecto no tiene esquema', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-dbschema-empty-'));
+  const { instance, base } = await startServer({ cwd });
+  try {
+    const data = await (await fetch(`${base}/api/db-schema`)).json();
+    assert.deepEqual(data.tables, []);
+    assert.deepEqual(data.relations, []);
+    assert.equal(data.markdown, '');
+  } finally {
+    await instance.close();
+  }
 });
 
 test('el esquema guardado se inyecta en el system prompt', async () => {

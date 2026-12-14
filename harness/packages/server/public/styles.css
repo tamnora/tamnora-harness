@@ -2110,6 +2110,159 @@ dialog.modal.run-modal {
   background: var(--danger);
 }
 
+/* esquema de la base (ajustes) -------------------------------------------- */
+.dbschema-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 12px;
+  font-size: 12.5px;
+}
+
+.dbschema-chip {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 1px 9px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.dbschema-path {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dbschema-tables {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.dbschema-table {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--panel);
+  min-width: 0;
+}
+
+.dbschema-table-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.dbschema-table-name {
+  font-family: var(--mono);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dbschema-table-head .muted {
+  margin-left: auto;
+  font-size: 11.5px;
+}
+
+.dbschema-table-comment {
+  margin: 2px 0 6px;
+  font-size: 12px;
+}
+
+.dbschema-cols {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dbschema-col {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12.5px;
+  min-width: 0;
+}
+
+.dbschema-col-name {
+  font-family: var(--mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dbschema-col-type {
+  color: var(--muted);
+  font-size: 11.5px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.dbschema-col-fk {
+  color: var(--mine);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.dbschema-marks {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.dbschema-mark {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 4px;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.dbschema-mark.pk {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+
+.dbschema-h3 {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin: 18px 0 6px;
+}
+
+.dbschema-relations {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dbschema-relation {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.dbschema-relation code {
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+
 .tareas-empty {
   margin: 0;
 }

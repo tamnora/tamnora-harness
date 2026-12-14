@@ -184,6 +184,10 @@ export {
   renderSchemaMarkdown,
   writeSchema,
   schemaPrompt,
+  MAX_SQL_BYTES,
+  parseCreateTables,
+  parseSqlDdl,
+  importSql,
 } from './dbschema/index.js';
 export {
   parseRuleMarkdown,

@@ -16,7 +16,7 @@ test('foldText ignora mayusculas y acentos', () => {
 test('sin consulta devuelve todas las secciones, en el orden de los grupos', () => {
   assert.deepEqual(ids(filterSettings('')), ids(SETTINGS_SECTIONS));
   assert.deepEqual(ids(filterSettings('   ')), ids(SETTINGS_SECTIONS));
-  assert.equal(SETTINGS_SECTIONS.length, 12);
+  assert.equal(SETTINGS_SECTIONS.length, 13);
 });
 
 test('busca por nombre sin importar acentos ni mayusculas', () => {
@@ -35,7 +35,7 @@ test('busca por palabra clave y por grupo', () => {
   assert.ok(ids(filterSettings('dictado')).includes('transcripcion'));
   // Las tareas ya no son un panel de ajustes: tienen su propia vista.
   assert.deepEqual(ids(filterSettings('cron')), []);
-  assert.deepEqual(ids(filterSettings('contexto')), ['perfil', 'memoria', 'skills', 'agentes', 'mcp']);
+  assert.deepEqual(ids(filterSettings('contexto')), ['perfil', 'memoria', 'basedatos', 'skills', 'agentes', 'mcp']);
 });
 
 test('todas las palabras de la consulta tienen que coincidir', () => {

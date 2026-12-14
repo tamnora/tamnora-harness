@@ -970,6 +970,84 @@ export async function saveMemoryIndex() {
   refreshMemory();
 }
 
+/* --- ajustes: Base de datos (esquema) ------------------------------------ */
+
+export const dbSchemaTablesEl = $('#dbschema-tables');
+export const dbSchemaSummaryEl = $('#dbschema-summary');
+export const dbSchemaRelationsEl = $('#dbschema-relations');
+export const dbSchemaRelationsWrapEl = $('#dbschema-relations-wrap');
+
+function schemaStamp(iso) {
+  const text = String(iso ?? '');
+  if (!text) return '';
+  const when = new Date(text);
+  return Number.isNaN(when.getTime()) ? '' : ` · actualizado ${when.toLocaleString()}`;
+}
+
+function schemaColumnRow(column) {
+  const li = el('li', 'dbschema-col');
+  const marks = el('span', 'dbschema-marks');
+  if (column.pk) marks.appendChild(el('span', 'dbschema-mark pk', 'PK'));
+  if (column.nn && !column.pk) marks.appendChild(el('span', 'dbschema-mark', 'NN'));
+  if (column.unique) marks.appendChild(el('span', 'dbschema-mark', 'UNIQUE'));
+  const name = el('span', 'dbschema-col-name', column.name);
+  li.append(name, el('span', 'dbschema-col-type', column.type), marks);
+  if (column.fk) li.appendChild(el('span', 'dbschema-col-fk', `→ ${column.fk}`));
+  return li;
+}
+
+export async function refreshDbSchema() {
+  if (!dbSchemaTablesEl) return;
+  const data = await api('/api/db-schema').catch(() => null);
+  if (!data) return setStatus('#dbschema-status', 'no se pudo leer el esquema', 'err');
+  clear(dbSchemaTablesEl);
+  clear(dbSchemaSummaryEl);
+  clear(dbSchemaRelationsEl);
+  dbSchemaRelationsWrapEl.hidden = true;
+
+  if (!data.tables?.length) {
+    setStatus('#dbschema-status', 'sin esquema');
+    dbSchemaTablesEl.appendChild(
+      emptyState(
+        'Sin esquema todavía',
+        'El agente lo arma con la herramienta db_schema (o importando un dump CREATE TABLE).'
+      )
+    );
+    return;
+  }
+
+  const columns = data.tables.reduce((total, table) => total + table.columns.length, 0);
+  setStatus('#dbschema-status', `${data.tables.length} tablas · ${columns} columnas`);
+  dbSchemaSummaryEl.append(
+    el('span', 'dbschema-chip', String(data.engine || 'mysql')),
+    el('span', 'muted', schemaStamp(data.updatedAt))
+  );
+  if (data.root) dbSchemaSummaryEl.appendChild(el('code', 'dbschema-path', data.root));
+
+  for (const table of data.tables) {
+    const card = el('article', 'dbschema-table');
+    const head = el('header', 'dbschema-table-head');
+    head.append(el('b', 'dbschema-table-name', table.name));
+    if (table.group) head.appendChild(el('span', 'dbschema-mark', table.group));
+    head.appendChild(el('span', 'muted', `${table.columns.length}`));
+    card.appendChild(head);
+    if (table.comment) card.appendChild(el('p', 'dbschema-table-comment muted', table.comment));
+    const list = el('ul', 'dbschema-cols');
+    for (const column of table.columns) list.appendChild(schemaColumnRow(column));
+    card.appendChild(list);
+    dbSchemaTablesEl.appendChild(card);
+  }
+
+  if (data.relations?.length) {
+    dbSchemaRelationsWrapEl.hidden = false;
+    for (const relation of data.relations) {
+      const li = el('li', 'dbschema-relation');
+      li.append(el('code', '', relation.from), el('span', 'muted', '→'), el('code', '', relation.to));
+      dbSchemaRelationsEl.appendChild(li);
+    }
+  }
+}
+
 /* --- ajustes: Tareas programadas ----------------------------------------- */
 
 export function fmtWhen(ms) {

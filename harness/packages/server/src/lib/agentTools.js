@@ -4,7 +4,7 @@
 
 import path from 'node:path';
 import { existsSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import {
   parseSkillMarkdown,
   parseSkillRef,
@@ -33,6 +33,7 @@ import {
   dropColumn,
   setRelation,
   renderSchemaMarkdown,
+  importSql,
   resolveMode,
 } from './core.js';
 import { SKILL_ID_PATTERN, skillsView, writeSkill, setSkillEnabled, findSkill } from './skills.js';
@@ -163,12 +164,22 @@ const DEFINITIONS = [
   ),
   definition(
     'db_schema',
-    'Ayuda memoria de la estructura de la base de datos del proyecto, guardada en .tamnora/db-schema/ (schema.json + schema.md). Acciones: read (índice de tablas, columnas y relaciones), table (crear o actualizar una tabla con sus columnas), remove_table, column (agregar o cambiar una columna), drop_column y relation (marcar una columna como FK de otra). Registrá ahí cómo está compuesta la base para no tener que redescubrirla en cada sesión.',
+    'Ayuda memoria de la estructura de la base de datos del proyecto, guardada en .tamnora/db-schema/ (schema.json + schema.md). Acciones: read (índice de tablas, columnas y relaciones), table (crear o actualizar una tabla con sus columnas), remove_table, column (agregar o cambiar una columna), drop_column, relation (marcar una columna como FK de otra) e import_sql (leer un dump/DDL CREATE TABLE y volcarlo al esquema). Registrá ahí cómo está compuesta la base para no tener que redescubrirla en cada sesión.',
     {
       action: {
         type: 'string',
-        enum: ['read', 'table', 'remove_table', 'column', 'drop_column', 'relation'],
+        enum: ['read', 'table', 'remove_table', 'column', 'drop_column', 'relation', 'import_sql'],
         description: 'Acción a ejecutar',
+      },
+      sql: { type: 'string', description: 'DDL o dump SQL con CREATE TABLE (action=import_sql)' },
+      path: {
+        type: 'string',
+        description: 'Archivo .sql del workspace con el DDL, alternativa a "sql" (action=import_sql)',
+      },
+      mode: {
+        type: 'string',
+        enum: ['merge', 'replace'],
+        description: 'import_sql: merge (default) agrega y actualiza sin borrar; replace arranca de cero',
       },
       table: { type: 'string', description: 'Nombre de la tabla (action=table, remove_table, column, drop_column)' },
       comment: { type: 'string', description: 'Para qué sirve la tabla (action=table)' },
@@ -605,8 +616,28 @@ export function createAgentTools(ctx) {
           } else if (action === 'relation') {
             const result = setRelation(current, { from: args.from, to: args.to });
             summary = `FK ${result.from} → ${result.to}.`;
+          } else if (action === 'import_sql') {
+            let sql = String(args.sql ?? '');
+            if (!sql.trim() && args.path) {
+              const file = path.resolve(root, String(args.path));
+              const inside = file === root || file.startsWith(root + path.sep);
+              if (!inside) return 'El archivo del DDL tiene que estar dentro de la carpeta de trabajo.';
+              try {
+                sql = await readFile(file, 'utf8');
+              } catch (error) {
+                return `No se pudo leer "${args.path}": ${error.message}`;
+              }
+            }
+            if (!sql.trim()) return 'Pasá "sql" con el DDL o "path" a un archivo .sql del workspace.';
+            const mode = args.mode === 'replace' ? 'replace' : 'merge';
+            const imported = importSql(current, sql, { mode });
+            const savedSchema = await writeSchema(root, imported.schema);
+            const detalle = imported.warnings.length
+              ? ` Avisos: ${imported.warnings.slice(0, 5).join(' ')}`
+              : '';
+            return `DDL importado (${mode}): ${imported.tables} tabla${imported.tables === 1 ? '' : 's'}, ${imported.columns} columnas, ${imported.relations} relación${imported.relations === 1 ? '' : 'es'}. Esquema guardado en .tamnora/db-schema/schema.json (${savedSchema.tables.length} tabla${savedSchema.tables.length === 1 ? '' : 's'}).${detalle}`;
           } else {
-            return `Acción de db_schema desconocida: "${action}". Usá read, table, remove_table, column, drop_column o relation.`;
+            return `Acción de db_schema desconocida: "${action}". Usá read, table, remove_table, column, drop_column, relation o import_sql.`;
           }
           const saved = await writeSchema(root, current);
           return `${summary} Esquema guardado en .tamnora/db-schema/schema.json (${saved.tables.length} tabla${saved.tables.length === 1 ? '' : 's'}).`;

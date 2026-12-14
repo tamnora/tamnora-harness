@@ -26,6 +26,7 @@ import {
   activateAjustesPanel,
   refreshAgents,
   refreshChannels,
+  refreshDbSchema,
   refreshLimits,
   refreshMcp,
   refreshMcpCatalog,
@@ -79,7 +80,7 @@ export function activateTab(name) {
   if (name === 'providers') refreshProviders();
   if (name !== 'tareas') stopScheduleWatchers();
   if (name === 'tareas') refreshSchedules();
-  if (name === 'ajustes') { setAjustesLevel('list'); refreshMcp(); refreshMcpCatalog(); refreshSkills(); refreshSkillCatalog(); refreshAgents(); refreshMemory(); refreshChannels(); refreshLimits(); refreshVoz(); refreshTranscribe(); refreshProfile(); }
+  if (name === 'ajustes') { setAjustesLevel('list'); refreshMcp(); refreshMcpCatalog(); refreshSkills(); refreshSkillCatalog(); refreshAgents(); refreshMemory(); refreshDbSchema(); refreshChannels(); refreshLimits(); refreshVoz(); refreshTranscribe(); refreshProfile(); }
 }
 
 /* --- settings modal (modo / proveedor / modelo / auto) -------------------- */

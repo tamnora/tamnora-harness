@@ -730,6 +730,7 @@
               <span class="ajustes-group-title" aria-hidden="true">Contexto</span>
               <button type="button" class="ajustes-tab" id="ajustes-tab-perfil" data-panel="perfil" role="tab" aria-selected="false" aria-controls="ajustes-panel-perfil">Perfil</button>
               <button type="button" class="ajustes-tab" id="ajustes-tab-memoria" data-panel="memoria" role="tab" aria-selected="false" aria-controls="ajustes-panel-memoria">Memoria</button>
+              <button type="button" class="ajustes-tab" id="ajustes-tab-basedatos" data-panel="basedatos" role="tab" aria-selected="false" aria-controls="ajustes-panel-basedatos">Base de datos</button>
               <button type="button" class="ajustes-tab" id="ajustes-tab-skills" data-panel="skills" role="tab" aria-selected="false" aria-controls="ajustes-panel-skills">Skills</button>
         <button type="button" class="ajustes-tab" id="ajustes-tab-agentes" data-panel="agentes" role="tab" aria-selected="false" aria-controls="ajustes-panel-agentes">Subagentes</button>
               <button type="button" class="ajustes-tab" id="ajustes-tab-mcp" data-panel="mcp" role="tab" aria-selected="false" aria-controls="ajustes-panel-mcp">MCP</button>
@@ -971,6 +972,23 @@
             <button id="memory-save-index" class="btn" type="button">guardar índice</button>
           </div>
           <ul id="memory-list" class="providers"></ul>
+        </div>
+
+        <div class="panel ajustes-panel" id="ajustes-panel-basedatos" data-panel="basedatos" role="tabpanel" aria-labelledby="ajustes-tab-basedatos">
+          <div class="row between">
+            <h2>Base de datos</h2>
+            <span id="dbschema-status" class="summary">cargando…</span>
+          </div>
+          <p class="muted verify-line">
+            Cómo está compuesta la base del proyecto (<code>.tamnora/db-schema/</code>). La mantiene el agente con la
+            herramienta <code>db_schema</code>; acá la podés revisar.
+          </p>
+          <div id="dbschema-summary" class="dbschema-summary"></div>
+          <div id="dbschema-tables" class="dbschema-tables"></div>
+          <div id="dbschema-relations-wrap" hidden>
+            <h3 class="dbschema-h3">Relaciones</h3>
+            <ul id="dbschema-relations" class="dbschema-relations"></ul>
+          </div>
         </div>
 
         <div class="panel ajustes-panel" id="ajustes-panel-telegram" data-panel="telegram" role="tabpanel" aria-labelledby="ajustes-tab-telegram">

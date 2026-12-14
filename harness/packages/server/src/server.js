@@ -52,6 +52,7 @@ import { registerMcp } from './routes/mcp.js';
 import { registerSkills } from './routes/skills.js';
 import { registerAgents } from './routes/agents.js';
 import { registerMemory } from './routes/memory.js';
+import { registerDbSchema } from './routes/dbSchema.js';
 import { registerChannels } from './routes/channels.js';
 import { registerProfile } from './routes/profile.js';
 import { registerTts } from './routes/tts.js';
@@ -437,6 +438,7 @@ export async function createTamnoraServer({
   registerSkills(route, ctx);
   registerAgents(route, ctx);
   registerMemory(route, ctx);
+  registerDbSchema(route, ctx);
   registerChannels(route, ctx);
   registerProfile(route, ctx);
   registerTts(route, ctx);

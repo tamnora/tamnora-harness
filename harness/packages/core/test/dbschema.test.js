@@ -21,6 +21,9 @@ import {
   renderSchemaMarkdown,
   schemaPrompt,
   parseColumnRef,
+  parseSqlDdl,
+  importSql,
+  MAX_SQL_BYTES,
 } from '../src/dbschema/index.js';
 
 async function workspace() {
@@ -238,3 +241,110 @@ test('schemaPrompt acota tablas y columnas sin perder el aviso', async () => {
   assert.match(block, /… y 5 tablas más/);
   assert.match(block, /col_0 INT, col_1 INT, .*col_7 INT, \+2/);
 });
+
+const DDL = `
+-- dump de ejemplo
+/*!40101 SET NAMES utf8 */;
+SET FOREIGN_KEY_CHECKS=0;
+USE crm;
+
+CREATE TABLE \`crm_clientes\` (
+  \`id\` INT NOT NULL AUTO_INCREMENT,
+  \`nombre\` VARCHAR(180) NOT NULL COMMENT 'razon social',
+  \`email\` VARCHAR(255) DEFAULT NULL,
+  \`vendedor_id\` INT NOT NULL,
+  \`activo\` TINYINT(1) NOT NULL DEFAULT 1,
+  PRIMARY KEY (\`id\`),
+  UNIQUE KEY \`uk_email\` (\`email\`),
+  KEY \`idx_nombre\` (\`nombre\`),
+  CONSTRAINT \`fk_cliente_vendedor\` FOREIGN KEY (\`vendedor_id\`) REFERENCES \`crm_vendedores\` (\`id\`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE crm_vendedores (
+  id INT NOT NULL,
+  email VARCHAR(255) NOT NULL,
+  PRIMARY KEY (id)
+) ENGINE=InnoDB;
+
+CREATE TABLE crm_notas (
+  id INT NOT NULL,
+  cliente_id INT NOT NULL REFERENCES crm_clientes(id),
+  texto TEXT,
+  PRIMARY KEY (id)
+);
+`;
+
+test('parseSqlDdl lee columnas, PK, UNIQUE y FK (inline y por tabla)', () => {
+  const { tables, warnings } = parseSqlDdl(DDL);
+  assert.deepEqual(tables.map((t) => t.name), ['crm_clientes', 'crm_vendedores', 'crm_notas']);
+  assert.deepEqual(warnings, []);
+
+  const clientes = tables[0];
+  assert.deepEqual(clientes.columns.map((c) => c.name), ['id', 'nombre', 'email', 'vendedor_id', 'activo']);
+  const id = clientes.columns[0];
+  assert.equal(id.pk, true);
+  assert.equal(id.nn, true);
+  assert.equal(id.type, 'INT');
+  const email = clientes.columns[2];
+  assert.equal(email.unique, true);
+  assert.equal(email.type, 'VARCHAR(255)');
+  assert.equal(clientes.columns[3].type, 'INT');
+  assert.deepEqual(clientes.fks, [{ from: 'vendedor_id', toTable: 'crm_vendedores', toColumn: 'id' }]);
+  // La FK inline también se detecta.
+  assert.deepEqual(tables[2].fks, [{ from: 'cliente_id', toTable: 'crm_clientes', toColumn: 'id' }]);
+});
+
+test('parseSqlDdl ignora comentarios, SET/USE/DROP y rechaza lo vacío', () => {
+  const { tables } = parseSqlDdl(`-- nada\nSET NAMES utf8;\nDROP TABLE IF EXISTS x;\n/* bloque */\n`);
+  assert.deepEqual(tables, []);
+  assert.throws(() => parseSqlDdl('   '), /no hay SQL para leer/);
+  assert.throws(() => parseSqlDdl('x'.repeat(MAX_SQL_BYTES + 10)), /supera el máximo/);
+  // CREATE VIEW no se confunde con una tabla.
+  const view = parseSqlDdl('CREATE VIEW v AS SELECT 1;');
+  assert.deepEqual(view.tables, []);
+});
+
+test('importSql vuelca el DDL y resuelve las relaciones por nombre', () => {
+  const result = importSql(emptySchema(), DDL);
+  assert.equal(result.tables, 3);
+  assert.equal(result.columns, 10);
+  assert.equal(result.relations, 2);
+  assert.deepEqual(result.warnings, []);
+  const clientes = result.schema.tables.find((t) => t.name === 'crm_clientes');
+  const vendedores = result.schema.tables.find((t) => t.name === 'crm_vendedores');
+  assert.deepEqual(relationLabel(result.schema, clientes.columns[3]), 'crm_vendedores.id');
+  assert.equal(vendedores.columns.length, 2);
+});
+
+test('importSql merge conserva lo que ya estaba y replace arranca de cero', () => {
+  const existente = emptySchema();
+  upsertTable(existente, {
+    name: 'pedidos',
+    columns: [
+      { name: 'id', type: 'INT', pk: true },
+      { name: 'usuario_id', type: 'INT' },
+    ],
+  });
+  const merged = importSql(existente, DDL);
+  assert.deepEqual(
+    merged.schema.tables.map((t) => t.name).sort(),
+    ['crm_clientes', 'crm_notas', 'crm_vendedores', 'pedidos']
+  );
+  const replaced = importSql(existente, DDL, { mode: 'replace' });
+  assert.deepEqual(
+    replaced.schema.tables.map((t) => t.name).sort(),
+    ['crm_clientes', 'crm_notas', 'crm_vendedores']
+  );
+});
+
+test('importSql avisa de las FK que no puede resolver', () => {
+  const sql = `CREATE TABLE notas (
+    id INT NOT NULL PRIMARY KEY,
+    cliente_id INT NOT NULL REFERENCES clientes_fantasma(id)
+  );`;
+  const result = importSql(emptySchema(), sql);
+  assert.equal(result.tables, 1);
+  assert.equal(result.relations, 0);
+  assert.match(result.warnings.join(' '), /clientes_fantasma/);
+});
+

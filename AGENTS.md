@@ -166,9 +166,11 @@ La tabla completa de tools (que hace cada una y con que permiso) esta en
 - **Esquema de la base** (`core/src/dbschema/index.js`): por **proyecto** en
   `<cwd>/.tamnora/db-schema/` (`schema.json` fuente de verdad + `schema.md` índice
   derivado). Lo escribe el agente con la tool `db_schema` (`read`/`table`/
-  `remove_table`/`column`/`drop_column`/`relation`; `read` = `allow`, el resto `ask`)
-  y `createPromptBuilder` inyecta un bloque `## Esquema de la base` acotado (40
-  tablas, 8 columnas por tabla) por workspace, solo si hay esquema. El JSON usa el
+  `remove_table`/`column`/`drop_column`/`relation`/`import_sql`; `read` = `allow`,
+  el resto `ask`). `import_sql` vuelca un dump `CREATE TABLE` (texto o un `.sql`
+  del workspace) y resuelve las FK por nombre. `createPromptBuilder` inyecta un
+  bloque `## Esquema de la base` acotado (40 tablas, 8 columnas por tabla) por
+  workspace, solo si hay esquema. El JSON usa el
   formato del diseñador visual (`tables[].{id,name,x,y,columns}`, `fk` en la
   columna) para que se pueda abrir ahí. Config `dbSchema.enabled` (default on).
 - **Reglas por path** (`core/src/rules/index.js`): archivos `.md` (config `rules`,
