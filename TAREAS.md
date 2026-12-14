@@ -161,10 +161,13 @@
   (`lib/previewFiles.js`, vence a los 30 min), sin procs y con
   `Content-Security-Policy: sandbox` (origen opaco). El router ahora acepta un `*`
   final (`params.rest`). Tests: `server/test/previewInline.test.js`.
-- [ ] **P1 · Limpiar `%TEMP%` y que los tests limpien lo suyo**: el 2026-12-13 se
-  limpiaron **2.779 carpetas `tamnora-*` con 3,8 GB** (`mkdtemp` de `startServer` y
-  de los tests del core, que nadie borra). Falta la causa: que cada suite borre su
-  carpeta al cerrar.
+- [x] **P1 · Limpiar `%TEMP%` y que los tests limpien lo suyo**: **hecho** el
+  2026-12-13 en `6c23ad2`. `pnpm test` pasa por `harness/scripts/test.mjs`, que
+  apunta `TEMP`/`TMP`/`TMPDIR` a una carpeta por corrida y la borra al terminar en
+  cualquier caso (`TAMNORA_KEEP_TEMP=1` la conserva para depurar); al arrancar se
+  podan las corridas y los perfiles de navegador de más de 6 h, porque una corrida
+  muerta de golpe no alcanza a limpiar la suya. Motivación: el 2026-12-13 había
+  **2.779 carpetas `tamnora-*` con 3,8 GB** de `mkdtemp` que nadie borraba.
 - [x] **P1 · Unificar el visor de archivos y el de artefactos**: **hecho** el
   2026-12-13. El de archivos usa las mismas pestañas (`#file-tabs`,
   `.viewer-tab` + `role="tab"`) y el de artefactos gana `editar` cuando el
@@ -199,7 +202,12 @@
   `test/codeView.test.js` (4, en navegador).
 - [ ] **P3 · Deep links a un mensaje/artefacto** y **exportar** el artefacto a
   PNG/PDF o el bundle a zip.
-- [ ] **P3 · Diff lado a lado** en el modal de git (el core ya tiene `diffRows`).
+- [x] **P3 · Diff lado a lado** en el modal de git: **hecho** el 2026-12-14.
+  `public/diffView.js` parsea el diff unificado a filas enfrentadas (un `-` y su
+  `+` en la misma fila, hueco rayado cuando falta la pareja) y el modal tiene dos
+  pestañas: **lado a lado** y **unificado**. Las dos vistas se dibujan al abrir, así
+  que alternar no vuelve a pedir el diff; en ≤820 px arranca unificado porque dos
+  columnas no se leen. Tests: `server/test/gitDiffSides.test.js`.
 - [ ] **P3 · Partir `chat.js`** (~1.547 líneas) y `settings.js` (1.529): el test
   del grafo de módulos hace el refactor seguro.
 - [x] **P3 · Tests del visor en móvil**: **hecho** el 2026-12-13.

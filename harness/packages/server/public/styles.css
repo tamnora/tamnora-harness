@@ -1935,19 +1935,165 @@ pre.code code { background: none; border: 0; padding: 0; font-size: 0.92em; }
   margin-bottom: 6px;
 }
 
+/* El informe se lee como una pagina de diario: serif en todo el texto, titular
+   centrado sobre un filete doble, capitular en la entrada y los titulos de
+   seccion en versalitas con el acento. El color queda para el filete, la
+   capitular y los marcadores: el cuerpo sigue siendo texto. */
 .tareas-md {
-  font-size: 13.5px;
-  line-height: 1.55;
+  font-family: var(--serif);
+  font-size: 14.5px;
+  line-height: 1.62;
   max-height: 52vh;
   overflow: auto;
   overflow-wrap: anywhere;
 }
 
+.tareas-md > :first-child {
+  margin-top: 0;
+}
+
 .tareas-md h1,
-.tareas-md h2,
-.tareas-md h3 {
-  font-size: 1.05em;
-  margin: 0.8em 0 0.4em;
+.tareas-md h2 {
+  font-size: 1.45em;
+  line-height: 1.22;
+  text-align: center;
+  letter-spacing: 0.01em;
+  margin: 0 0 0.5em;
+  padding-bottom: 0.4em;
+  border-bottom: 3px double var(--border);
+}
+
+.tareas-md h3,
+.tareas-md h4 {
+  font-size: 0.82em;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+  margin: 1.5em 0 0.55em;
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tareas-md > p.lead::first-letter {
+  float: left;
+  font-size: 2.8em;
+  line-height: 0.84;
+  padding: 0.05em 0.12em 0 0;
+  color: var(--accent);
+}
+
+.tareas-md p {
+  margin: 0 0 0.8em;
+}
+
+.tareas-md li {
+  margin: 0.15em 0;
+}
+
+.tareas-md li::marker {
+  color: var(--accent);
+}
+
+.tareas-md hr {
+  border: 0;
+  border-top: 3px double var(--border);
+  margin: 1.3em 0;
+}
+
+.tareas-md blockquote {
+  margin: 1em 0;
+  padding: 0.1em 0 0.1em 0.9em;
+  border-left: 2px solid var(--accent);
+  color: var(--muted);
+  font-style: italic;
+}
+
+.tareas-md blockquote p {
+  margin: 0;
+}
+
+.tareas-md table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95em;
+  margin: 0.6em 0 1em;
+}
+
+.tareas-md thead th {
+  text-align: left;
+  padding: 3px 8px 4px 0;
+  color: var(--muted);
+  font-size: 0.8em;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  border-bottom: 1px solid var(--accent);
+}
+
+.tareas-md tbody td {
+  padding: 4px 8px 4px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.tareas-md tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.tareas-md code,
+.tareas-md pre {
+  font-family: var(--mono);
+  font-size: 0.84em;
+}
+
+/* El epigrafe del informe (fecha de la corrida) va en el color del acento. */
+.tareas-report .tareas-label {
+  color: var(--accent);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 4px;
+  margin-bottom: 10px;
+}
+
+/* Las corridas se leen como una lista de ediciones: la elegida se marca con una
+   barra al costado en vez de depender solo del color del borde. */
+.tareas-runs .providers li.active {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.tareas-runs .providers li:hover {
+  background: var(--theirs);
+}
+
+/* Ventana de lectura de una corrida: el informe a lo ancho de la pantalla, con
+   el mismo texto editorial que el panel pero sin el tope de alto del panel.
+   Va con `dialog.` porque `dialog.modal` fija los 760 px de los formularios. */
+dialog.modal.run-modal {
+  width: min(1180px, calc(100vw - 40px));
+}
+
+.run-modal .modal-card {
+  max-height: calc(100dvh - 60px);
+  overflow: hidden;
+}
+
+.run-modal-md {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  overflow: auto;
+  font-size: 16px;
+  line-height: 1.7;
+  padding-right: 4px;
+}
+
+.run-modal-md h1,
+.run-modal-md h2 {
+  font-size: 1.9em;
+}
+
+.run-modal-md h3,
+.run-modal-md h4 {
+  font-size: 0.86em;
 }
 
 .tareas-runs .providers {
@@ -1977,6 +2123,11 @@ pre.code code { background: none; border: 0; padding: 0; font-size: 0.92em; }
   .tareas-md,
   .tareas-runs .providers {
     max-height: none;
+  }
+
+  /* En una columna angosta el capitular se come media linea de texto. */
+  .tareas-md > p.lead::first-letter {
+    font-size: 2.3em;
   }
 }
 
@@ -2300,6 +2451,71 @@ pre.code code { background: none; border: 0; padding: 0; font-size: 0.92em; }
 .git-diff .diff-eq { color: var(--muted); }
 .git-diff .diff-sep { color: var(--accent); opacity: 0.8; }
 .git-diff .diff-meta { color: var(--muted); opacity: 0.7; }
+
+/* Diff lado a lado: dos columnas con el numero de linea al costado. Cada fila es
+   una grilla de dos celdas para que las dos mitades queden alineadas aunque el
+   texto envuelva distinto. */
+.diff-sides {
+  max-height: 320px;
+  overflow: auto;
+  margin: 2px 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--theirs);
+  font: 11px/1.5 var(--mono);
+}
+
+.diff-sides[hidden] { display: none; }
+
+.diff-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.diff-row:last-child { border-bottom: 0; }
+
+.diff-cell {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  min-width: 0;
+}
+
+.diff-cell + .diff-cell { border-left: 1px solid var(--border); }
+
+.diff-no {
+  padding: 0 6px;
+  text-align: right;
+  color: var(--muted);
+  opacity: 0.7;
+  user-select: none;
+}
+
+.diff-text {
+  padding: 0 8px 0 2px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.diff-cell.diff-add { background: var(--ok-soft); }
+.diff-cell.diff-del { background: var(--danger-soft); }
+.diff-cell.diff-add .diff-text { color: var(--ok); }
+.diff-cell.diff-del .diff-text { color: var(--danger); }
+.diff-cell.diff-eq .diff-text { color: var(--muted); }
+.diff-cell.diff-gap { background: repeating-linear-gradient(45deg, transparent 0 5px, var(--muted-soft) 5px 10px); }
+
+.diff-hunk,
+.diff-file {
+  padding: 2px 8px;
+  color: var(--muted);
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.diff-hunk { color: var(--accent); }
 .import-bar { display: flex; gap: 6px; margin: 4px 0 10px; }
 .import-bar input { flex: 1; min-width: 0; }
 

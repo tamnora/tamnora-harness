@@ -4,6 +4,7 @@ import { $, api, button, clear, el, emptyState, icon, showConfirm, showPrompt, s
 import { fileIconMeta } from './fileIcons.js';
 import { renderGutter } from './codeView.js';
 import { highlight } from './markdown.js';
+import { defaultDiffView, parseUnifiedDiff, renderSideBySide } from './diffView.js';
 
 /* --- explorer (right panel) ----------------------------------------------- */
 
@@ -1232,6 +1233,9 @@ export async function openGitDiff(entry, staged) {
     return;
   }
   renderGitDiff(gitDiffEl, data.diff);
+  // Las dos vistas se dibujan juntas: alternar no vuelve a pedir el diff.
+  renderSideBySide($('#git-diff-sides'), parseUnifiedDiff(data.diff).rows);
+  setGitDiffView(defaultDiffView(window.innerWidth));
 }
 
 export function renderGitDiff(node, text) {
@@ -1249,4 +1253,24 @@ export function renderGitDiff(node, text) {
     else if (line.startsWith('-')) cls = 'diff-del';
     node.appendChild(el('span', `diff-line ${cls}`, line));
   }
+}
+
+/**
+ * Cambia entre lado a lado y unificado sin volver a pedir el diff: las dos vistas
+ * ya estan dibujadas al abrir el modal.
+ */
+export function setGitDiffView(mode) {
+  const sides = mode !== 'unified';
+  const sidesEl = $('#git-diff-sides');
+  const unifiedEl = $('#git-diff');
+  if (sidesEl) sidesEl.hidden = !sides;
+  if (unifiedEl) unifiedEl.hidden = sides;
+  $('#git-view-sides')?.classList.toggle('is-active', sides);
+  $('#git-view-unified')?.classList.toggle('is-active', !sides);
+  $('#git-view-sides')?.setAttribute('aria-selected', String(sides));
+  $('#git-view-unified')?.setAttribute('aria-selected', String(!sides));
+}
+
+export function currentGitDiffView() {
+  return $('#git-diff')?.hidden ? 'sides' : 'unified';
 }

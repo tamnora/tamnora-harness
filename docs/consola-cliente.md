@@ -10,7 +10,14 @@
   solo. **Tareas** tiene vista propia (no es un panel de ajustes): lista de tareas
   a la izquierda y, a la derecha, el informe de la corrida elegida con el historial
   de corridas al costado (`refreshSchedules` + `watchScheduleRun`, que sondea la
-  corrida en curso y refresca sola al terminar).
+  corrida en curso y refresca sola al terminar). El informe se lee como una página
+  de diario (serif, titular centrado con filete doble, secciones en versalitas y
+  capitular en la entrada); `setReport` marca con `p.lead` el primer párrafo que es
+  prosa, así el capitular no cae sobre la ficha de datos (`Fecha: …`). Al hacer
+  click en una corrida el informe se abre además en la **ventana de lectura**
+  (`#run-modal`, `openRunReader`), que es un `dialog` ancho y no un `window.open`:
+  la consola se autentica por cookie y el navegador bloquea las ventanas
+  emergentes. Panel y ventana comparten `renderReport`.
 - **Ajustes y accesos de la consola**: el panel *ajustes* usa una **navegación
   agrupada** (Trabajo · Contexto · Voz y canales · Interfaz) con **buscador**
   (Enter abre el primer resultado, Escape lo limpia) en vez de 12 pestañas
@@ -114,6 +121,12 @@
   visor de artefactos no escribe el hash: apuntaría al visor equivocado). En móvil
   (360/390 px) el modal y su fila de acciones entran y cada botón mide ≥28 px
   (`test/viewerMobile.test.js`).
+  El **modal de git** (`#git-modal`) tiene dos vistas del mismo diff: **lado a
+  lado** y **unificado**. `public/diffView.js` parte el texto unificado en filas
+  enfrentadas (un `-` y su `+` en la misma fila, raya cuando la línea no tiene
+  pareja) y las dos se dibujan al abrir, así que alternar no vuelve a pedir el
+  diff; en ≤820 px arranca unificado porque dos columnas no se leen
+  (`defaultDiffView`).
   El **visor de artefactos** (`#viewer-modal`) gana `editar` cuando el artefacto
   corresponde a un archivo del workspace (`openViewer({ file })`): cierra el visor
   y abre el de archivos en modo edición, con un solo camino de guardado

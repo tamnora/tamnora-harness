@@ -496,6 +496,10 @@
               <h3 id="git-title">cambios</h3>
               <div class="file-actions">
                 <span id="git-meta" class="muted"></span>
+                <div class="viewer-tabs" role="tablist" aria-label="cómo ver el diff">
+                  <button id="git-view-sides" type="button" class="btn viewer-tab is-active" role="tab" aria-selected="true" aria-controls="git-diff-sides">lado a lado</button>
+                  <button id="git-view-unified" type="button" class="btn viewer-tab" role="tab" aria-selected="false" aria-controls="git-diff">unificado</button>
+                </div>
                 <button id="git-close" type="button" class="btn icon" title="cerrar" aria-label="cerrar">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M18 6 6 18M6 6l12 12" />
@@ -503,7 +507,8 @@
                 </button>
               </div>
             </div>
-            <pre id="git-diff" class="file-preview git-diff"></pre>
+            <div id="git-diff-sides" class="diff-sides" role="tabpanel" aria-labelledby="git-view-sides"></div>
+            <pre id="git-diff" class="file-preview git-diff" role="tabpanel" aria-labelledby="git-view-unified" hidden></pre>
           </div>
         </dialog>
 
@@ -1520,6 +1525,23 @@
         </div>
         <div id="sc-status" class="summary"></div>
       </form>
+    </dialog>
+
+    <dialog id="run-modal" class="modal run-modal" aria-labelledby="run-modal-title">
+      <div class="modal-card">
+        <div class="row between">
+          <div class="grow">
+            <h3 id="run-modal-title">informe</h3>
+            <div id="run-modal-meta" class="pmeta"></div>
+          </div>
+          <button type="button" id="run-modal-close" class="btn icon" title="cerrar" aria-label="cerrar el informe">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <div id="run-modal-body" class="run-modal-md tareas-md"></div>
+      </div>
     </dialog>
 
     <dialog id="palette-modal" class="modal palette-modal">

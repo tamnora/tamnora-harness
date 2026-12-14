@@ -130,6 +130,7 @@ import {
   setExplorerOpen,
   setExplorerStatus,
   setFileTabUi,
+  setGitDiffView,
   setPreviewStatus,
   setTunnelUi,
   startFileEdit,
@@ -208,6 +209,7 @@ import {
   vozPitchEl,
   vozRateEl,
   wireAjustesNav,
+  wireRunReader,
 } from './settings.js';
 import {
   brandVerEl,
@@ -739,6 +741,7 @@ vozPitchEl?.addEventListener('input', renderVozSliders);
   scheduleModal?.addEventListener('click', (event) => {
     if (event.target === scheduleModal) closeScheduleForm();
   });
+  wireRunReader();
 }
 
 /* --- pestañas del visor de archivos (código / vista previa) --------------- */
@@ -960,6 +963,8 @@ $('#file-modal').addEventListener('click', (event) => {
   if (event.target === $('#file-modal')) $('#file-modal').close();
 });
 $('#git-close')?.addEventListener('click', () => gitModalEl?.close());
+$('#git-view-sides')?.addEventListener('click', () => setGitDiffView('sides'));
+$('#git-view-unified')?.addEventListener('click', () => setGitDiffView('unified'));
 gitModalEl?.addEventListener('click', (event) => {
   if (event.target === gitModalEl) gitModalEl.close();
 });

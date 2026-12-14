@@ -1131,19 +1131,57 @@ export async function loadScheduleRuns(id) {
     main.append(el('div', '', fmtShort(r.startedAt)), el('div', 'pmeta', meta.filter(Boolean).join(' · ')));
     li.appendChild(main);
     li.dataset.run = r.id;
-    li.addEventListener('click', () => selectRun(r.id));
+    // Al elegir una corrida se abre su informe en la ventana de lectura: el
+    // panel queda como indice y la noticia se lee a lo ancho.
+    li.addEventListener('click', () => selectRun(r.id, { open: true }));
     list.appendChild(li);
   }
   await selectRun(selectedRunId);
 }
 
-export async function selectRun(runId) {
+export async function selectRun(runId, { open = false } = {}) {
   selectedRunId = runId;
   for (const li of $('#schedule-runs')?.querySelectorAll('li[data-run]') ?? []) {
     li.classList.toggle('active', li.dataset.run === runId);
   }
   const data = await api(`/api/schedules/runs/${encodeURIComponent(runId)}`).catch(() => null);
-  setReport(data?.run ?? null);
+  if (!data?.run) {
+    // Sin esto el panel diria "Sin corridas todavia", que es falso: la corrida
+    // existe, lo que fallo fue leerla.
+    const node = $('#schedule-report');
+    const label = $('#schedule-report-label');
+    if (label) label.textContent = 'informe';
+    if (node) node.innerHTML = '<p class="muted">No se pudo leer el informe de esta corrida.</p>';
+    return;
+  }
+  setReport(data.run);
+  if (open) openRunReader(data.run);
+}
+
+/**
+ * Dibuja un informe en `node`. Lo comparten el panel y la ventana de lectura, asi
+ * el capitular y el renderizado no se duplican.
+ */
+function renderReport(node, run) {
+  if (!node) return;
+  if (!run) {
+    node.innerHTML = '<p class="muted">Sin corridas todavía.</p>';
+    return;
+  }
+  if (run.status === 'error' && !run.report) {
+    node.innerHTML = '';
+    node.appendChild(el('p', 'muted', run.error || 'La corrida falló sin dejar informe.'));
+    return;
+  }
+  setMarkdown(node, run.report || '');
+  // El capitular va en la entrada en prosa: se saltea la ficha de datos
+  // (`Fecha: …`), las citas y el texto de tablas o bloques de codigo.
+  const lead = [...node.querySelectorAll('p')].find((p) => {
+    if (p.closest('blockquote, table, .code-block')) return false;
+    const text = p.textContent.trim();
+    return text.length >= 80 && !/^.{0,24}:/.test(text);
+  });
+  lead?.classList.add('lead');
 }
 
 /** El informe se dibuja con el mismo renderizador de markdown del chat. */
@@ -1151,18 +1189,46 @@ export function setReport(run) {
   const node = $('#schedule-report');
   const label = $('#schedule-report-label');
   if (!node || !label) return;
-  if (!run) {
-    label.textContent = 'informe';
-    node.innerHTML = '<p class="muted">Sin corridas todavía.</p>';
-    return;
-  }
-  label.textContent = `informe · ${fmtShort(run.startedAt)}${run.status === 'error' ? ' · falló' : ''}`;
-  if (run.status === 'error' && !run.report) {
-    node.innerHTML = '';
-    node.appendChild(el('p', 'muted', run.error || 'La corrida falló sin dejar informe.'));
-    return;
-  }
-  setMarkdown(node, run.report || '');
+  label.textContent = run
+    ? `informe · ${fmtShort(run.startedAt)}${run.status === 'error' ? ' · falló' : ''}`
+    : 'informe';
+  renderReport(node, run);
+}
+
+/**
+ * Ventana de lectura: el informe a todo el ancho de la pantalla. Es un `dialog`
+ * de la consola y no un `window.open` porque la sesion se autentica por cookie
+ * y el navegador bloquea las ventanas emergentes que no salen de un click.
+ */
+export function openRunReader(run) {
+  const modal = $('#run-modal');
+  const body = $('#run-modal-body');
+  if (!modal || !body) return;
+  const schedule = selectedSchedule();
+  $('#run-modal-title').textContent = schedule?.name || schedule?.id || 'informe';
+  const meta = [fmtShort(run.startedAt)];
+  if (run.status) meta.push(run.status);
+  const duration = fmtDuration(run.durationMs);
+  if (duration) meta.push(duration);
+  const tokens = fmtTokens(run.tokens);
+  if (tokens) meta.push(`${tokens} tok`);
+  if (run.rounds) meta.push(`${run.rounds} rondas`);
+  $('#run-modal-meta').textContent = meta.filter(Boolean).join(' · ');
+  renderReport(body, run);
+  body.scrollTop = 0;
+  if (!modal.open) modal.showModal();
+}
+
+let runReaderWired = false;
+
+export function wireRunReader() {
+  const modal = $('#run-modal');
+  if (!modal || runReaderWired) return;
+  runReaderWired = true;
+  $('#run-modal-close')?.addEventListener('click', () => modal.close());
+  modal.addEventListener('click', (event) => {
+    if (event.target === modal) modal.close();
+  });
 }
 
 export async function openScheduleForm(id = null) {

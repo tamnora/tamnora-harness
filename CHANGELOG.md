@@ -9,6 +9,18 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
 ### Agregado
 
+- **El informe de una tarea se lee como una noticia**: en la vista Tareas el
+  informe de la corrida va en serif con titular centrado sobre filete doble,
+  secciones en versalitas y capitular en la entrada (marcada solo en el primer
+  párrafo que es prosa, así no cae sobre la ficha de datos). Al hacer click en una
+  corrida se abre además en una **ventana de lectura** ancha (`#run-modal`, hasta
+  1180 px) con la ficha de esa corrida; se cierra con la ✕, con clic afuera o con
+  Escape.
+- **Diff lado a lado en el modal de git**: el diff de un archivo se ve en dos
+  columnas con el número de línea de cada lado (un `-` y su `+` enfrentados, raya
+  cuando la línea no tiene pareja), con pestañas **lado a lado** / **unificado**.
+  Las dos vistas se dibujan al abrir, así que alternar es instantáneo, y en ≤820 px
+  arranca unificado porque dos columnas no se leen (`public/diffView.js`).
 - **Un solo visor con pestañas**: el visor de archivos usa las mismas dos pestañas
   del visor de artefactos (`código` / `vista previa`) en vez del botón que
   alternaba, así los dos modales se ven y se manejan igual (`role="tab"`,
