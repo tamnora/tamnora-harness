@@ -13,7 +13,7 @@ import path from 'node:path';
 import { homeDir } from '../../../core/src/index.js';
 import { parse } from '../lib/util.js';
 import { readRuntime, pidAlive, stopRunningServer } from '../lib/daemon.js';
-import { autostartPath } from './autostart.js';
+import { autostartPath, bridgeAutostartPath } from './autostart.js';
 
 const IS_WIN = process.platform === 'win32';
 const NPM = IS_WIN ? 'npm.cmd' : 'npm';
@@ -99,6 +99,15 @@ export async function uninstallCommand(argv) {
       console.log('arranque automatico quitado.');
     } catch (error) {
       console.error(`no pude quitar el arranque automatico: ${error?.message ?? error}`);
+    }
+  }
+  const arranqueRemoto = bridgeAutostartPath();
+  if (arranqueRemoto && existsSync(arranqueRemoto)) {
+    try {
+      rmSync(arranqueRemoto, { force: true });
+      console.log('acceso remoto automatico quitado.');
+    } catch (error) {
+      console.error(`no pude quitar el acceso remoto automatico: ${error?.message ?? error}`);
     }
   }
   if (values.purge) {

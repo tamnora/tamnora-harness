@@ -8,11 +8,20 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { homeDir, packageRoot } from './core.js';
-import { autostartPath } from '../../../cli/src/commands/autostart.js';
+import { autostartPath, bridgeAutostartPath, remoteAccessEnabled } from '../../../cli/src/commands/autostart.js';
 
 export function autostartStatus() {
   const target = autostartPath();
-  return { installed: existsSync(target), path: target, platform: process.platform };
+  const remoto = bridgeAutostartPath();
+  return {
+    installed: existsSync(target),
+    path: target,
+    platform: process.platform,
+    // El lanzador tambien levanta el bridge si el acceso remoto esta habilitado
+    // (`tunnel.provider`); `remotePath` es null en Windows, donde va en el mismo .vbs.
+    remote: remoteAccessEnabled(),
+    remotePath: remoto,
+  };
 }
 
 /** Ruta del bin del CLI dentro del paquete instalado. */

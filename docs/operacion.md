@@ -21,9 +21,17 @@
   ultima version. **Detiene el server gestionado antes de instalar** (Windows
   bloquea los archivos) y lo reinicia; avisa si `npm root -g` no coincide con la
   copia en uso (drift entre instalaciones).
-- `tamnora autostart install|remove|status`: arranque automatico del server
-  (acceso directo + `.vbs` en Windows, LaunchAgent en macOS, systemd user en Linux).
-  `status` dice si esta instalado y donde.
+- `tamnora autostart install|remove|status`: arranque automatico del server **y
+  del acceso remoto** (acceso directo + `.vbs` en Windows, LaunchAgent en macOS,
+  systemd user en Linux). `status` dice si esta instalado y donde, y si el bridge
+  quedo incluido. El bridge se agrega solo si el acceso remoto esta habilitado
+  (`app.json` -> `tunnel.provider`, distinto de `none`): en Windows es una segunda
+  linea `sh.Run` del mismo `.vbs` (`tamnora bridge --start`), y en macOS/Linux una
+  entrada aparte (`net.tamnora.bridge.plist` / `tamnora-bridge.service`) que corre
+  `bridge --stream` (con `RestartSec=30`, para no reintentar en bucle si Tailscale
+  todavia no esta conectado en el boot). `remove` (y `tamnora uninstall`) borra las
+  dos. Ojo: una instalacion anterior al cambio no se actualiza sola; hay que
+  reinstalar (`tamnora autostart install` o `/inicio-automatico`).
 - `tamnora uninstall [--yes] [--purge] [--keep-server]`: deshace lo instalado.
   Detiene el server y quita el arranque automatico; **no** borra la casa (tiene el
   historial y las API keys) salvo `--purge`, y **no** corre `npm uninstall -g` por su

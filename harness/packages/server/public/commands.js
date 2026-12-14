@@ -461,7 +461,7 @@ export async function runCommand(name, arg) {
       const ok = await showConfirm(
         quitar
           ? `El arranque automático está instalado (${st.path}). ¿Quitarlo?`
-          : `¿Instalar el arranque automático del servidor? Queda en ${st.path}.`,
+          : `¿Instalar el arranque automático del servidor${st.remote ? ' y del acceso remoto' : ''}? Queda en ${st.path}.`,
         { title: 'arranque automático', confirmLabel: quitar ? 'quitar' : 'instalar', danger: quitar }
       );
       if (!ok) return { handled: true };

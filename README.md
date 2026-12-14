@@ -95,7 +95,7 @@ tamnora server --status
 tamnora server --logs --follow
 tamnora doctor                # verifica Node, casa, puerto, base y version nueva
 tamnora update                # busca/instala una version nueva (reinicia el server)
-tamnora autostart install     # arranque automatico del server
+tamnora autostart install     # arranque automatico del server y del acceso remoto
 ```
 
 `tamnora server` corre en segundo plano y **sobrevive al cierre de la consola**
@@ -313,6 +313,11 @@ tamnora bridge --stop           # tailscale serve reset
 `tamnora bridge --start` muestra la URL y un **QR** para abrirlo desde el celu.
 Sigue protegido por el login del server: configura un usuario antes de exponerlo
 (ver [`SECURITY.md`](SECURITY.md)).
+
+El **arranque automatico** (`tamnora autostart install`, o `/inicio-automatico` en
+la consola) levanta tambien el bridge, asi que el acceso remoto queda arriba en cada
+inicio sin correr nada a mano. Si `tunnel.provider` es `none` (acceso remoto
+apagado), instala solo el server.
 
 El acceso remoto es solo por Tailscale: no hay tuneles publicos ni exposicion a
 Internet.
