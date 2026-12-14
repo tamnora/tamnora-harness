@@ -5,6 +5,25 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Agregado
+
+- **El visor de archivos imprime y exporta a PDF la vista previa**: con una vista
+  previa abierta (markdown, HTML o imagen) el visor suma **imprimir** y **pdf**,
+  que arman el documento en un marco oculto (`printFilePreview`) y abren el
+  diálogo del sistema, donde el destino *Guardar como PDF* propone el nombre del
+  archivo. El markdown se imprime con sus tablas y sobre hoja blanca (no con el
+  tema oscuro de la consola ni el CSS de la página), el HTML tal cual lo sirve
+  `/api/preview/:id/*` con su base para que resuelvan las rutas relativas y la
+  imagen desde `/api/files/raw`. El marco lleva `script-src 'none'`: el JS de la
+  página previsualizada no corre al imprimir.
+- **Los archivos binarios se pueden descargar**: un `.xlsx`, un `.pdf` o un
+  `.zip` no se pueden previsualizar y antes el click en el árbol solo dejaba el
+  error en el pie del explorador. Ahora el visor abre igual
+  (`openBinaryPreview`), con el aviso en lugar del texto y **descargar**,
+  renombrar y eliminar a mano.
+
 ## [0.30.1] - 2026-12-14
 
 ### Agregado
