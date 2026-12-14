@@ -24,6 +24,15 @@ import {
   readMemoryTopic,
   writeMemory,
   searchMemory,
+  emptySchema,
+  readSchema,
+  writeSchema,
+  upsertTable,
+  removeTable,
+  setColumn,
+  dropColumn,
+  setRelation,
+  renderSchemaMarkdown,
   resolveMode,
 } from './core.js';
 import { SKILL_ID_PATTERN, skillsView, writeSkill, setSkillEnabled, findSkill } from './skills.js';
@@ -152,6 +161,42 @@ const DEFINITIONS = [
     },
     ['action']
   ),
+  definition(
+    'db_schema',
+    'Ayuda memoria de la estructura de la base de datos del proyecto, guardada en .tamnora/db-schema/ (schema.json + schema.md). Acciones: read (índice de tablas, columnas y relaciones), table (crear o actualizar una tabla con sus columnas), remove_table, column (agregar o cambiar una columna), drop_column y relation (marcar una columna como FK de otra). Registrá ahí cómo está compuesta la base para no tener que redescubrirla en cada sesión.',
+    {
+      action: {
+        type: 'string',
+        enum: ['read', 'table', 'remove_table', 'column', 'drop_column', 'relation'],
+        description: 'Acción a ejecutar',
+      },
+      table: { type: 'string', description: 'Nombre de la tabla (action=table, remove_table, column, drop_column)' },
+      comment: { type: 'string', description: 'Para qué sirve la tabla (action=table)' },
+      columns: {
+        type: 'array',
+        description: 'Columnas de la tabla (action=table). Actualiza las que ya existen con ese nombre y agrega las nuevas.',
+        items: {
+          type: 'object',
+          properties: {
+            name: { type: 'string' },
+            type: { type: 'string', description: 'Tipo SQL, ej. INT, VARCHAR(255), DECIMAL(10,2), DATETIME' },
+            pk: { type: 'boolean', description: 'Parte de la clave primaria' },
+            nn: { type: 'boolean', description: 'NOT NULL' },
+            unique: { type: 'boolean' },
+          },
+          required: ['name', 'type'],
+        },
+      },
+      column: { type: 'string', description: 'Nombre de la columna (action=column, drop_column)' },
+      type: { type: 'string', description: 'Tipo SQL de la columna (action=column)' },
+      pk: { type: 'boolean' },
+      nn: { type: 'boolean' },
+      unique: { type: 'boolean' },
+      from: { type: 'string', description: 'Columna que lleva la FK, en formato tabla.columna (action=relation)' },
+      to: { type: 'string', description: 'Columna referenciada, en formato tabla.columna (action=relation)' },
+    },
+    ['action']
+  ),
 ];
 
 async function fetchText(url) {
@@ -176,6 +221,10 @@ function decisionFor(ctx, name, args) {
   const value = perms[name];
   if (value === 'allow' || value === 'ask' || value === 'deny') return value;
   if (name === 'memory') return String(args?.action ?? 'read').toLowerCase() === 'write' ? 'ask' : 'allow';
+  if (name === 'db_schema') {
+    const action = String(args?.action ?? 'read').toLowerCase();
+    return action === 'read' || action === 'list' ? 'allow' : 'ask';
+  }
   return name.startsWith('list_') || name.startsWith('search_') || name === 'skill' ? 'allow' : 'ask';
 }
 
@@ -516,6 +565,54 @@ export function createAgentTools(ctx) {
           return read.body;
         }
         return readMemoryIndex(root).trim() || 'No hay índice de memoria todavía.';
+      }
+
+      case 'db_schema': {
+        const root = cwd ?? ctx.cwd;
+        const action = String(args.action ?? 'read').toLowerCase();
+        const current = readSchema(root) ?? emptySchema();
+        if (action === 'read' || action === 'list') {
+          if (!current.tables.length) {
+            return 'Todavía no hay esquema guardado para este proyecto. Creá la primera tabla con db_schema { action: "table", table: "nombre", columns: [{ name: "id", type: "INT", pk: true }] }.';
+          }
+          if (String(args.format ?? '').toLowerCase() === 'json') return JSON.stringify(current, null, 2);
+          return renderSchemaMarkdown(current);
+        }
+        try {
+          let summary = '';
+          if (action === 'table') {
+            const result = upsertTable(current, { name: args.table, comment: args.comment, columns: args.columns });
+            const parts = [result.created ? 'creada' : 'actualizada'];
+            if (result.added.length) parts.push(`columnas nuevas: ${result.added.join(', ')}`);
+            if (result.updated.length) parts.push(`actualizadas: ${result.updated.join(', ')}`);
+            summary = `Tabla "${result.table.name}" ${parts.join('; ')}.`;
+          } else if (action === 'remove_table') {
+            const result = removeTable(current, args.table);
+            summary = `Tabla "${result.name}" eliminada (${result.columns} columnas).`;
+          } else if (action === 'column') {
+            const result = setColumn(current, {
+              table: args.table,
+              column: args.column,
+              type: args.type,
+              pk: args.pk,
+              nn: args.nn,
+              unique: args.unique,
+            });
+            summary = `Columna "${result.table}.${result.column}" ${result.created ? 'agregada' : 'actualizada'}.`;
+          } else if (action === 'drop_column') {
+            const result = dropColumn(current, { table: args.table, column: args.column });
+            summary = `Columna "${result.table}.${result.column}" eliminada.`;
+          } else if (action === 'relation') {
+            const result = setRelation(current, { from: args.from, to: args.to });
+            summary = `FK ${result.from} → ${result.to}.`;
+          } else {
+            return `Acción de db_schema desconocida: "${action}". Usá read, table, remove_table, column, drop_column o relation.`;
+          }
+          const saved = await writeSchema(root, current);
+          return `${summary} Esquema guardado en .tamnora/db-schema/schema.json (${saved.tables.length} tabla${saved.tables.length === 1 ? '' : 's'}).`;
+        } catch (error) {
+          return `No se pudo actualizar el esquema: ${error.message}`;
+        }
       }
 
       default:

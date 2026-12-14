@@ -377,6 +377,7 @@ export async function createTamnoraServer({
     capabilityText: () => buildCapabilitiesBlock({ mode: ctx.effectiveMode(), plugins: ctx.pluginsEnabled(ctx.cwd) }),
     ruleFiles: config.rules ?? [],
     memory: config.memory?.enabled !== false,
+    dbSchema: config.dbSchema?.enabled !== false,
   });
   ctx.systemPrompt = (await ctx.systemPromptFor(cwd)) || DEFAULT_SYSTEM_PROMPT;
   ctx.agentTools = createAgentTools(ctx);

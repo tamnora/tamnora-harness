@@ -1,4 +1,4 @@
-import { loadInstructions, loadRules, buildStaticRulesBlock, memoryPrompt, TOOL_NAMES } from './core.js';
+import { loadInstructions, loadRules, buildStaticRulesBlock, memoryPrompt, schemaPrompt, TOOL_NAMES } from './core.js';
 
 export const DEFAULT_SYSTEM_PROMPT =
   'Eres Tamnora, un asistente útil. Responde en el idioma del usuario y usa las herramientas cuando aporten valor.';
@@ -45,6 +45,7 @@ function workspacePreamble(cwd) {
  * @param {() => string} [opts.capabilityText] - capabilities block (how to get a missing tool)
  * @param {string[]} [opts.ruleFiles] - glob patterns of project rule files
  * @param {boolean} [opts.memory] - inject the project memory block
+ * @param {boolean} [opts.dbSchema] - inject the database schema block
  */
 export function createPromptBuilder({
   cwd,
@@ -57,6 +58,7 @@ export function createPromptBuilder({
   capabilityText,
   ruleFiles = [],
   memory = false,
+  dbSchema = false,
 }) {
   const cache = new Map();
 
@@ -105,6 +107,10 @@ export function createPromptBuilder({
     if (memory) {
       const mem = memoryPrompt(key);
       if (mem) parts.push(mem);
+    }
+    if (dbSchema) {
+      const schema = schemaPrompt(key);
+      if (schema) parts.push(schema);
     }
     const scope = typeof scopeText === 'function' ? String(scopeText() ?? '').trim() : '';
     if (scope) parts.push(scope);
