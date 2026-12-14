@@ -2,8 +2,9 @@
 //
 // Un .xlsx no se puede previsualizar (el server responde 415), pero el visor
 // tiene que abrirse igual para poder bajarlo a mano; y una vista previa
-// (markdown, HTML o imagen) ofrece imprimir y exportar a PDF, que es el mismo
-// diálogo del sistema con «Guardar como PDF» como destino.
+// (markdown, HTML o imagen) ofrece imprimir (el diálogo del sistema) y bajar un
+// PDF A4 de verdad: el server lo arma con el navegador headless
+// (`POST /api/files/pdf`) y vuelve como archivo.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -140,6 +141,66 @@ test('el HTML de la vista previa se imprime tal cual lo sirve el server', async 
     assert.match(r.base, /\/api\/preview\/[A-Za-z0-9_-]{12}\/pagina\.html$/, `base de la vista previa: ${r.base}`);
     assert.match(r.raw, /<h1 id="t">hola<\/h1>/, 'se imprime la página del proyecto');
     assert.ok(r.html.includes(`<base href="${r.base}">`), 'sus rutas relativas resuelven contra la vista previa');
+  } finally {
+    await instance.close();
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+test('el botón pdf baja un PDF A4 de verdad (no abre el diálogo)', async (t) => {
+  if (!HAY_NAVEGADOR) return t.skip('sin navegador headless');
+  const cwd = proyecto();
+  const { instance, base } = await startServer({ cwd });
+  try {
+    const r = await medir(
+      base,
+      `(async () => {
+        const ex = await import('/explorer.js');
+        await ex.openFilePreview('nota.md', 'nota.md', 0);
+        const bajado = await ex.exportFilePreviewPdf();
+        return {
+          visible: !document.querySelector('#file-pdf').hidden,
+          nombre: bajado?.name ?? '',
+          bytes: bajado?.size ?? 0,
+          status: document.querySelector('#explorer-status')?.textContent ?? '',
+        };
+      })()`
+    );
+    assert.equal(r.visible, true, 'el botón pdf está a la vista');
+    assert.equal(r.nombre, 'nota.pdf', 'se baja con el nombre del archivo abierto');
+    assert.ok(r.bytes > 1000, `el archivo tiene contenido: ${r.bytes} bytes`);
+    assert.match(r.status, /PDF descargado: nota\.pdf/, `el visor avisa la descarga: ${r.status}`);
+  } finally {
+    await instance.close();
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+test('el PDF sale en A4 (210x297 mm)', async (t) => {
+  if (!HAY_NAVEGADOR) return t.skip('sin navegador headless');
+  const cwd = proyecto();
+  const { instance, base } = await startServer({ cwd });
+  try {
+    const html = [
+      '<!doctype html><html><head><meta charset="utf-8"><title>nota</title>',
+      '<style>@page { margin: 14mm; } body { margin: 0; font: 12pt sans-serif; }</style>',
+      '</head><body><h1>Libro de ventas</h1></body></html>',
+    ].join('');
+    const res = await fetch(`${base}/api/files/pdf`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ html, name: 'nota.pdf' }),
+    });
+    assert.equal(res.status, 200, 'el PDF se genera');
+    assert.match(res.headers.get('content-type') ?? '', /application\/pdf/);
+    assert.match(res.headers.get('content-disposition') ?? '', /nota\.pdf/, 'el nombre viaja en la descarga');
+    const bytes = Buffer.from(await res.arrayBuffer());
+    assert.equal(bytes.subarray(0, 5).toString('latin1'), '%PDF-', 'es un PDF de verdad');
+    // A4 = 210 x 297 mm = 595,28 x 841,89 pt.
+    const caja = /\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]/.exec(bytes.toString('latin1'));
+    assert.ok(caja, 'el PDF declara su MediaBox');
+    assert.ok(Math.abs(Number(caja[1]) - 595.28) < 2, `ancho A4: ${caja[1]} pt`);
+    assert.ok(Math.abs(Number(caja[2]) - 841.89) < 2, `alto A4: ${caja[2]} pt`);
   } finally {
     await instance.close();
     rmSync(cwd, { recursive: true, force: true });

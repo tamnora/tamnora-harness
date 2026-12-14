@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { readJson, sendJson, sendError } from '../lib/http.js';
-import { staticServerChip, screenshotsDir } from '../lib/core.js';
+import { staticServerChip, screenshotsDir, printPdfFromHtml } from '../lib/core.js';
 import { isInside, localOk, requireLocal, resolveDirOr400 } from '../lib/workspace.js';
 import { createPreviewRoot, previewMime, previewRootFor } from '../lib/previewFiles.js';
 
@@ -230,6 +230,36 @@ export function registerFiles(route, ctx) {
     if (!isInside(root, target)) return sendError(res, 400, 'La ruta queda fuera del workspace.');
     const id = createPreviewRoot(root);
     sendJson(res, 200, { url: `/api/preview/${id}/${toPosix(rel)}`, inline: true });
+  });
+
+  // La vista previa abierta exportada a un **PDF A4 de verdad**: la consola manda
+  // el documento imprimible que ya arma para imprimir y el server lo imprime con
+  // el Chrome/Edge headless. El HTML lleva su `<base href>`, asi que las imagenes
+  // y los assets siguen resolviendose contra este server (con la cookie de la
+  // request, para que funcionen tambien con login activo).
+  route('POST', '/api/files/pdf', async ({ req, res }) => {
+    if (!requireLocal(req, res, 'Exportar a PDF solo está disponible en conexiones locales.')) return;
+    const body = await readJson(req);
+    const html = String(body.html ?? '');
+    if (!html.trim()) return sendError(res, 400, 'Falta el documento a exportar.');
+    let pdf;
+    try {
+      pdf = await printPdfFromHtml(html, { cookie: req.headers.cookie ?? '' });
+    } catch (error) {
+      return sendError(res, 500, `No se pudo generar el PDF: ${error.message}`);
+    }
+    const raw = String(body.name ?? '').replace(/[\r\n]+/g, ' ').trim() || 'documento';
+    const name = raw.toLowerCase().endsWith('.pdf') ? raw : `${raw}.pdf`;
+    // El `filename` del header va en ASCII; el nombre real (con acentos) viaja en
+    // `filename*`, que es el que respetan los navegadores.
+    const ascii = name.replace(/[^\x20-\x7e]/g, '').replace(/["\\]/g, '') || 'documento.pdf';
+    res.writeHead(200, {
+      'Content-Type': 'application/pdf',
+      'Content-Length': pdf.length,
+      'Content-Disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`,
+      'Cache-Control': 'no-store',
+    });
+    res.end(pdf);
   });
 
   // Archivos de una vista previa abierta. `:id` ata la ruta a un root que ya se

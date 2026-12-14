@@ -97,17 +97,29 @@
   eliminar**. Un archivo **binario** (xlsx, pdf, zip…: el server responde 415)
   igual **abre el visor** (`openBinaryPreview`), con el aviso en lugar del texto y
   el botón **descargar**, así no hay que buscarlo por fuera.
+  Los botones del visor (las pestañas, ajustar, editar/guardar, imprimir, pdf,
+  descargar, renombrar y eliminar) son **iconos** (`.btn.icon`, 30 px, glifo
+  centrado): el texto quedó en el `title`/`aria-label`. `.file-actions .btn.icon`
+  es una regla propia porque `.file-actions .btn` pesa igual que `.btn.icon` y va
+  después: le pisaba el `padding: 0` y dejaba el SVG descentrado (lo cubre
+  `test/fileModal.test.js`).
   Con **vista previa** (markdown, HTML, imagen) el visor suma **imprimir** y
-  **pdf**: los dos arman el documento en un `<iframe class="print-frame">` fuera de
-  la pantalla (`printFilePreview`) y llaman a `print()`, porque el diálogo del
-  sistema ya trae *Guardar como PDF* y un `window.open` lo bloquean el móvil y la
-  PWA. El markdown se imprime desde el contenido guardado con el renderer de
-  siempre (tablas con borde, hoja blanca, sin el tema oscuro), el HTML se pide por
-  HTTP con la `base` de `/api/preview/:id/*` (corre en origen opaco, no se puede
-  leer su documento) y la imagen se imprime desde `/api/files/raw`. El marco lleva
-  `Content-Security-Policy: script-src 'none'` meta: es del mismo origen que la
-  consola y no tiene que correr el JS de la página previsualizada. Lo cubre
-  `test/fileViewerPrintDownload.test.js`.
+  **pdf**. **Imprimir** arma el documento en un `<iframe class="print-frame">` fuera
+  de la pantalla (`printFilePreview`) y llama a `print()`, porque un `window.open`
+  lo bloquean el móvil y la PWA. **PDF** baja un archivo **A4** de verdad: la
+  consola manda ese mismo documento imprimible a `POST /api/files/pdf` y el server
+  lo imprime con el Chrome/Edge headless (`printPdfFromHtml`, `Page.printToPDF` con
+  papel A4 en pulgadas y el margen del `@page` del documento), y el blob se
+  descarga con el nombre del archivo abierto (`exportFilePreviewPdf`). El markdown
+  se imprime desde el contenido guardado con el renderer de siempre (tablas con
+  borde, hoja blanca, sin el tema oscuro), el HTML se pide por HTTP con la `base`
+  de `/api/preview/:id/*` (corre en origen opaco, no se puede leer su documento) y
+  la imagen se imprime desde `/api/files/raw`; el HTML que va al PDF lleva su
+  `<base href>`, así que sus imágenes y assets siguen resolviéndose contra el
+  server (se le pasa la cookie de la request para que anden con login activo). El
+  marco lleva `Content-Security-Policy: script-src 'none'` meta: es del mismo
+  origen que la consola y no tiene que correr el JS de la página previsualizada. Lo
+  cubre `test/fileViewerPrintDownload.test.js`.
   Eliminar exige **escribir la palabra «eliminar»** para habilitar el
   botón (`showConfirm` con `confirmPhrase`; los nombres van con `showPrompt`).
   Cada archivo del árbol muestra un **icono por tipo** (`public/fileIcons.js`,
@@ -135,8 +147,9 @@
   almacenamiento de la consola, ni siquiera abierto en una pestaña. El id es
   aleatorio y vence a los 30 minutos.
   El visor usa **las mismas dos pestañas que el de artefactos** (`#file-tabs`,
-  `.viewer-tab`): `código` y `vista previa`, con el mismo aspecto y el mismo
-  manejo de teclado (`role="tab"`, `aria-selected`). Antes era un botón que
+  `.viewer-tab`): `código` y `vista previa`, con el mismo manejo de teclado
+  (`role="tab"`, `aria-selected`); en el de archivos son **iconos** (`</>` / ojo,
+  con el texto en el `title`). Antes era un botón que
   alternaba. Al **guardar** una edición, la vista previa abierta se refresca sin
   cerrar el modal: el HTML se reabre con un id nuevo, y markdown/imagen se
   redibujan (`document.dispatchEvent('tamnora:file-saved')` desde

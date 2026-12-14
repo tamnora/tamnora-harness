@@ -2783,6 +2783,17 @@ details.tg-help > summary {
 .file-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .file-actions .spacer { flex: 1 1 auto; min-width: 12px; }
 .file-actions .btn { padding: 6px 12px; min-height: 30px; }
+/* Los botones del visor son de icono: cuadrados y con el glifo centrado. Hace
+   falta la regla propia porque `.file-actions .btn` pesa igual que `.btn.icon`
+   y va despues: le pisaba el `padding: 0` y el SVG quedaba descentrado. */
+.file-actions .btn.icon {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  line-height: 1;
+}
 #file-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file-modal { width: min(880px, calc(100vw - 40px)); }
 .file-preview {

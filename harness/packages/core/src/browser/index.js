@@ -6,6 +6,7 @@
 
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { isBlockedHost, normalizeHost } from '../net/hosts.js';
@@ -354,4 +355,71 @@ export async function readConsole(url, { waitMs = 1500, timeoutMs, allowPrivate 
     const errors = messages.filter((m) => m.level === 'error');
     return { messages, errors };
   });
+}
+
+// Antes de imprimir: fuentes listas e imagenes cargadas. Si no, el PDF sale con
+// los huecos de las imagenes que todavia estaban bajando.
+const PRINT_READY = `(async () => {
+  await (document.fonts?.ready ?? Promise.resolve());
+  const pending = [...(document.images ?? [])].filter((img) => !img.complete);
+  if (pending.length) {
+    await Promise.race([
+      Promise.all(pending.map((img) => new Promise((done) => {
+        img.addEventListener('load', done, { once: true });
+        img.addEventListener('error', done, { once: true });
+      }))),
+      new Promise((done) => setTimeout(done, 4000)),
+    ]);
+  }
+  return true;
+})()`;
+
+/**
+ * PDF (A4) de un documento HTML, con el Chrome/Edge headless del sistema. El
+ * HTML se sirve en un http efimero de loopback —el navegador solo acepta
+ * http(s)— y se imprime con `Page.printToPDF`. `cookie` (opcional, la de la
+ * request que pidio el PDF) se carga para el origen del `<base href>`: las
+ * imagenes y los assets del documento siguen resolviendo con login activo.
+ */
+export async function printPdfFromHtml(html, { cookie = '', timeoutMs } = {}) {
+  const doc = String(html ?? '');
+  const server = http.createServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(doc);
+  });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  try {
+    const { port } = server.address();
+    const url = `http://127.0.0.1:${port}/documento.html`;
+    return await withBrowser(url, { timeoutMs, collectMessages: false, allowPrivate: true }, async ({ cdp, sessionId }) => {
+      const base = /<base\s+href="([^"]+)"/i.exec(doc)?.[1];
+      if (cookie && base) {
+        await cdp.send('Network.enable', {}, sessionId).catch(() => {});
+        for (const pair of String(cookie).split(';')) {
+          const at = pair.indexOf('=');
+          if (at < 1) continue;
+          await cdp
+            .send('Network.setCookie', { name: pair.slice(0, at).trim(), value: pair.slice(at + 1).trim(), url: base }, sessionId)
+            .catch(() => {});
+        }
+      }
+      await cdp
+        .send('Runtime.evaluate', { expression: PRINT_READY, returnByValue: true, awaitPromise: true }, sessionId)
+        .catch(() => {});
+      const { data } = await cdp.send(
+        'Page.printToPDF',
+        // `Page.printToPDF` no tiene `format`: el A4 va en pulgadas (210x297mm).
+        // El margen lo pone el CSS del documento (`@page { margin: 14mm }`), asi
+        // que no se pasan margenes propios; el fondo se imprime igual.
+        { paperWidth: 8.2677, paperHeight: 11.6929, printBackground: true, preferCSSPageSize: false },
+        sessionId
+      );
+      return Buffer.from(data, 'base64');
+    });
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
 }

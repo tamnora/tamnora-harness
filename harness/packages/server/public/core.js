@@ -7,6 +7,11 @@ export function setCsrfToken(token) {
   csrfToken = token || '';
 }
 
+/** Para los POST que no van por `api()` (los que devuelven bytes, como el PDF). */
+export function getCsrfToken() {
+  return csrfToken;
+}
+
 export const $ = (sel) => document.querySelector(sel);
 
 /** `smooth` salvo que el sistema pida movimiento reducido. */

@@ -243,6 +243,7 @@ export {
 export { reconocerGoogle, wavToPcm } from './stt/google.js';
 export { pidAlive, killPidTree } from './pid.js';
 export { openBrowser, openerFor } from './open.js';
+export { printPdfFromHtml } from './browser/index.js';
 export { loadProjectProcs, saveProjectProcs, DEFAULT_PROCESS_ALLOW, PROCS_FILE } from './procs/project.js';
 export { candidateDirs, detectProcCandidates, frameworkOf } from './procs/suggest.js';
 export { PROC_STATES, procState } from './procs/state.js';

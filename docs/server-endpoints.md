@@ -32,6 +32,7 @@
 | `POST /api/files/create`, `PUT /api/files/content`, `POST /api/files/rename`, `DELETE /api/files`, `POST /api/files/upload` | CRUD del explorador: crear, editar, renombrar, eliminar y subir (base64); confinado al workspace, protege `.git`/`.tamnora` (solo loopback) |
 | `POST /api/files/preview` | prepara la vista previa de un archivo arrancando un **dev server** estático en procs (exige `processes.enabled`; solo loopback) |
 | `POST /api/files/preview-inline` | vista previa de un archivo **sin dev server**: devuelve la URL bajo `/api/preview/:id/*` (solo loopback) |
+| `POST /api/files/pdf` | exporta a un **PDF A4** el documento imprimible que manda la consola: lo imprime con el Chrome/Edge headless y lo devuelve como archivo (`application/pdf`, con `Content-Disposition`) (solo loopback) |
 | `GET /api/preview/:id/*` | sirve el archivo y sus assets relativos de una vista previa abierta (id aleatorio que vence a los 30 min; `Content-Security-Policy: sandbox`, sin `allow-same-origin`) |
 | `GET /api/instructions?cwd=&context=` | mide `AGENTS.md` (bytes, tokens, % de la ventana) y lo parte por secciones para `/evaluar-agents`; lista las reglas por path (solo lectura) |
 | `GET /api/screenshots/:name` | captura PNG del tool `screenshot` (vive en la casa, no en el workspace) |

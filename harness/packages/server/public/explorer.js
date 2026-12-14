@@ -1,6 +1,6 @@
 import { restorePreviewMax } from './app.js';
 import { panels, setStatusText } from './chrome.js';
-import { $, api, button, clear, el, emptyState, icon, showConfirm, showPrompt, state, storage } from './core.js';
+import { $, api, button, clear, el, emptyState, getCsrfToken, icon, showConfirm, showPrompt, state, storage } from './core.js';
 import { fileIconMeta } from './fileIcons.js';
 import { renderGutter } from './codeView.js';
 import { mdImageOpts } from './chatFormat.js';
@@ -664,13 +664,12 @@ function waitForImages(doc) {
 }
 
 /**
- * Imprime la vista previa abierta. `pdf` usa el mismo diálogo del sistema, que
- * trae «Guardar como PDF» como destino; el nombre del archivo va en el título
- * del documento, que es el nombre que propone el navegador. Se imprime en un
- * marco oculto y no en una ventana emergente: en móvil y en la PWA el navegador
- * las bloquea.
+ * Imprime la vista previa abierta con el diálogo del sistema. El nombre del
+ * archivo va en el título del documento, que es el nombre que propone el
+ * navegador. Se imprime en un marco oculto y no en una ventana emergente: en
+ * móvil y en la PWA el navegador las bloquea.
  */
-export async function printFilePreview({ pdf = false } = {}) {
+export async function printFilePreview() {
   const source = filePreviewState.current ? await filePreviewPrintSource() : null;
   if (!source) return setExplorerStatus('esta vista no se puede imprimir', true);
   printFrame?.remove();
@@ -687,7 +686,6 @@ export async function printFilePreview({ pdf = false } = {}) {
   const win = frame.contentWindow;
   win.focus();
   win.print();
-  if (pdf) setExplorerStatus('en el diálogo elegí «Guardar como PDF» como destino');
   const cleanup = () => {
     if (printFrame !== frame) return;
     printFrame = null;
@@ -698,8 +696,47 @@ export async function printFilePreview({ pdf = false } = {}) {
   setTimeout(cleanup, 180000);
 }
 
+/**
+ * Exporta la vista previa abierta a un PDF A4: la consola manda el mismo
+ * documento imprimible al server (`POST /api/files/pdf`), que lo imprime con el
+ * navegador headless y lo devuelve como archivo, y se baja con el nombre del
+ * archivo abierto. Antes el botón solo abría el diálogo de imprimir.
+ */
+export async function exportFilePreviewPdf() {
+  const current = filePreviewState.current;
+  const source = current ? await filePreviewPrintSource() : null;
+  if (!source) {
+    setExplorerStatus('esta vista no se puede exportar a PDF', true);
+    return null;
+  }
+  const nombre = `${String(current.name).replace(/\.[^.]+$/, '') || current.name}.pdf`;
+  setExplorerStatus('generando el PDF…');
+  const csrf = getCsrfToken();
+  const res = await fetch('/api/files/pdf', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(csrf ? { 'x-csrf': csrf } : {}) },
+    body: JSON.stringify({ html: printDocumentHtml(source), name: nombre }),
+  }).catch(() => null);
+  if (!res?.ok) {
+    const message = await res?.json().then((data) => data?.error).catch(() => null);
+    setExplorerStatus(message || 'no se pudo generar el PDF', true);
+    return null;
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const link = el('a', '');
+  link.href = url;
+  link.download = nombre;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+  setExplorerStatus(`PDF descargado: ${nombre} (${blob.size} bytes)`);
+  return { name: nombre, size: blob.size };
+}
+
 $('#file-print')?.addEventListener('click', () => printFilePreview());
-$('#file-pdf')?.addEventListener('click', () => printFilePreview({ pdf: true }));
+$('#file-pdf')?.addEventListener('click', () => exportFilePreviewPdf());
 
 export function renameCurrentFile() {
   const current = filePreviewState.current;

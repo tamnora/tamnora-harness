@@ -39,6 +39,60 @@ const MEDIR = (zoom) => `(async () => {
   };
 })()`;
 
+const ICONOS = `(async () => {
+  const ex = await import('/explorer.js');
+  await ex.openFilePreview('dibujo.svg', 'dibujo.svg', 15839, ${JSON.stringify(SVG)});
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  return [...document.querySelectorAll('#file-modal .file-actions .btn')]
+    .filter((b) => b.getClientRects().length)
+    .map((b) => {
+      const caja = b.getBoundingClientRect();
+      const glifo = b.querySelector('svg')?.getBoundingClientRect();
+      return {
+        id: b.id,
+        texto: b.textContent.trim(),
+        icono: Boolean(glifo),
+        // Cuanto se corre el glifo respecto del centro del boton.
+        desvio: glifo
+          ? [
+              Math.round(glifo.left + glifo.width / 2 - (caja.left + caja.width / 2)),
+              Math.round(glifo.top + glifo.height / 2 - (caja.top + caja.height / 2)),
+            ]
+          : null,
+      };
+    });
+})()`;
+
+test('los botones del visor son iconos, sin texto y centrados', async (t) => {
+  if (!HAY_NAVEGADOR) return t.skip('sin navegador headless');
+  const cwd = mkdtempSync(path.join(tmpdir(), 'tamnora-modal-'));
+  writeFileSync(path.join(cwd, 'dibujo.svg'), SVG);
+  const { instance, base } = await startServer({ cwd });
+  try {
+    const shot = await captureScreenshot(base, {
+      allowPrivate: true,
+      width: 1280,
+      height: 800,
+      waitMs: 300,
+      timeoutMs: 30000,
+      preScript: ICONOS,
+    });
+    const botones = shot.preScriptResult;
+    assert.ok(botones?.length >= 6, `faltan botones en el visor: ${JSON.stringify(botones)}`);
+    for (const b of botones) {
+      assert.equal(b.texto, '', `"${b.id}" todavia muestra texto en vez de icono`);
+      assert.equal(b.icono, true, `"${b.id}" no tiene icono`);
+      assert.ok(
+        Math.abs(b.desvio[0]) <= 1 && Math.abs(b.desvio[1]) <= 1,
+        `el icono de "${b.id}" no esta centrado: ${JSON.stringify(b.desvio)}`
+      );
+    }
+  } finally {
+    await instance.close();
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
 test('el visor maximizado entra en la ventana con la escala de la apariencia', async (t) => {
   if (!HAY_NAVEGADOR) return t.skip('sin navegador headless');
   const cwd = mkdtempSync(path.join(tmpdir(), 'tamnora-modal-'));
