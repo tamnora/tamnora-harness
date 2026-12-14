@@ -9,6 +9,12 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
 ### Agregado
 
+- **Artefactos multiarchivo**: un mensaje con bloques `html` + `css` (y `js`) suma
+  el botón **`página`** en la barra del primer bloque. El visor los abre como una
+  sola página con **una pestaña por archivo** (index.html / styles.css / app.js),
+  la vista previa con el CSS aplicado, y `copiar`/`descargar` sobre el archivo
+  elegido (`public/artifactBundle.js`). El CSS va saneado aparte y el JS no se
+  ejecuta: queda como archivo para leer.
 - **El informe de una tarea se lee como una noticia**: en la vista Tareas el
   informe de la corrida va en serif con titular centrado sobre filete doble,
   secciones en versalitas y capitular en la entrada (marcada solo en el primer

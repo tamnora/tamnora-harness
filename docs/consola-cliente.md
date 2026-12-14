@@ -131,6 +131,12 @@
   corresponde a un archivo del workspace (`openViewer({ file })`): cierra el visor
   y abre el de archivos en modo edición, con un solo camino de guardado
   (`PUT /api/files/content`). Un artefacto del chat no muestra el botón.
+  Un mensaje con **varios archivos** (`html` + `css`, y opcionalmente `js`) suma el
+  botón `página`: `public/artifactBundle.js` los junta (`bundleFromBlocks`) y el
+  visor abre una **pestaña por archivo** (`#viewer-files`) con la vista previa de
+  la página (`bundlePreviewHtml`). El CSS se inyecta saneado y el JS **no** corre:
+  queda como archivo para leer (el saneador ya dropea `script`), así el artefacto
+  no gana capacidad de ejecutar código.
 - **Markdown y scroll**: `public/markdown.js` renderiza **tablas** (`|`, con
   alineación y escape de celdas) e **imágenes inline** (`![alt](url)`: solo
   http(s), `data:image/...` y rutas propias `/api/screenshots/:name`,

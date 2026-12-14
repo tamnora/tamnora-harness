@@ -179,8 +179,14 @@
 - [x] **P1 · Abrir cualquier archivo en el visor con pestañas**: **hecho**. El HTML
   ya no depende de un dev server (preview-inline) y el SVG tiene su pestaña de
   código además de la imagen.
-- [ ] **P2 · Artefactos multiarchivo** (html + css + js): pestañas por archivo y
-  persistencia del bundle. Hoy un bloque de código = un archivo.
+- [x] **P2 · Artefactos multiarchivo** (html + css + js): **hecho** el 2026-12-14
+  la parte de **ver**: `public/artifactBundle.js` junta los bloques `html`/`css`/`js`
+  de un mensaje y el visor los abre como una página con **una pestaña por archivo**
+  (`#viewer-files`) y la vista previa con el CSS aplicado (`bundlePreviewHtml`
+  sanea el CSS y el HTML por separado, porque `sanitizeHtml` devuelve el `<body>` y
+  un `<style>` al principio se perdería). El JS no se ejecuta: queda como archivo.
+  **Falta** la persistencia del bundle como archivos del workspace (hoy el bundle
+  vive en el mensaje). Tests: `server/test/artifactBundle.test.js`.
 - [x] **P2 · Saneador DOM en vez de regex**: **hecho** el 2026-12-13.
   `public/sanitize.js` parsea con `DOMParser` y recorre el arbol (allowlist de
   elementos, `on*`, caracteres de control y URLs ejecutables), con una

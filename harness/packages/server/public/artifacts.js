@@ -14,6 +14,7 @@
 import { $, el } from './core.js';
 import { highlight } from './markdown.js';
 import { canUseDom, sanitizeHtmlDom, sanitizeSvgDom } from './sanitize.js';
+import { bundleFromBlocks, bundleStyle } from './artifactBundle.js';
 import { lineFromHash, renderGutter, setupCodeView } from './codeView.js';
 
 const SVG_LANGS = new Set(['svg', 'svg+xml']);
@@ -158,6 +159,14 @@ function sourceDetails() {
 export function enhanceArtifacts(container) {
   if (!container?.querySelectorAll) return 0;
   const blocks = [...container.querySelectorAll('.code-block')].filter((block) => !block.closest('.artifact'));
+  // Los archivos del bundle se leen **antes** de mover el HTML a su artefacto: si
+  // se leyera despues, el bloque html ya no estaria en el contenedor.
+  const bundle = bundleFromBlocks(
+    [...container.querySelectorAll('.code-block')].map((block) => ({
+      lang: block.querySelector('.code-lang')?.textContent ?? '',
+      code: block.querySelector('pre code')?.textContent ?? '',
+    }))
+  );
   let count = 0;
   for (const block of blocks) {
     const kind = artifactKind(block.querySelector('.code-lang')?.textContent ?? '');
@@ -175,7 +184,24 @@ export function enhanceArtifacts(container) {
   // Todo bloque de código (también los de un artefacto) se puede abrir en el
   // visor: ahí está el código con resaltado y, si es html/svg, la vista previa.
   for (const block of container.querySelectorAll('.code-block')) addViewerButton(block);
+  // Un mensaje con html + css (+ js) suma `página`: una sola vista con el CSS
+  // aplicado y una pestaña por archivo.
+  if (bundle) addBundleButton(blocks[0] ?? container.querySelector('.code-block'), bundle);
   return count;
+}
+
+/** Botón `página` en la barra de un bloque: abre el bundle completo en el visor. */
+export function addBundleButton(block, bundle) {
+  const bar = block?.querySelector?.('.code-bar');
+  if (!bar || bar.querySelector('.code-bundle')) return false;
+  const actions = bar.querySelector('.code-actions') ?? bar;
+  const open = el('button', 'code-bundle', 'página');
+  open.type = 'button';
+  open.title = `ver la página con sus ${bundle.files.length} archivos (html + css)`;
+  open.setAttribute('aria-label', 'ver los archivos juntos como una página');
+  open.addEventListener('click', () => openBundleViewer(bundle));
+  actions.appendChild(open);
+  return true;
 }
 
 /**
@@ -278,7 +304,7 @@ const VIEWER_TITLE = { svg: 'SVG', html: 'HTML' };
 
 // `file` (opcional) es la ruta relativa cuando el artefacto es un archivo del
 // workspace: con eso el visor ofrece `editar`, que delega en el visor de archivos.
-const viewerState = { kind: null, code: '', lang: '', tab: 'code', file: null };
+const viewerState = { kind: null, code: '', lang: '', tab: 'code', file: null, bundle: null };
 
 let viewerWired = false;
 
@@ -302,7 +328,55 @@ function viewerEls() {
     edit: $('#viewer-edit'),
     max: $('#viewer-max'),
     close: $('#viewer-close'),
+    files: $('#viewer-files'),
   };
+}
+
+/** Archivo del bundle a la vista (o `null` si el visor abrió un solo artefacto). */
+function activeBundleFile() {
+  if (!viewerState.bundle) return null;
+  return viewerState.bundle.files[viewerState.bundle.index] ?? null;
+}
+
+/**
+ * Documento de la vista previa de un bundle: el CSS y el HTML saneados por
+ * separado. Van por separado porque `sanitizeHtml` devuelve el `<body>`: un
+ * `<style>` al principio del texto lo mandaría al `<head>` y se perdería.
+ */
+export function bundlePreviewHtml(bundle) {
+  if (!bundle) return '';
+  const estilo = bundleStyle(bundle.css);
+  const cuerpo = sanitizeHtml(bundle.html ?? '');
+  return `${estilo.trim() ? `<style>${estilo}</style>` : ''}${cuerpo}`;
+}
+
+/**
+ * Dibuja las pestañas por archivo del bundle. Se arman una sola vez por apertura:
+ * cambiar de archivo solo repinta el código y el estado activo.
+ */
+function renderViewerFiles() {
+  const node = viewerEls().files;
+  if (!node) return;
+  node.textContent = '';
+  node.hidden = !viewerState.bundle;
+  for (const [index, file] of (viewerState.bundle?.files ?? []).entries()) {
+    const tab = el('button', `btn viewer-tab${index === viewerState.bundle.index ? ' is-active' : ''}`, file.name);
+    tab.type = 'button';
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-selected', String(index === viewerState.bundle.index));
+    tab.addEventListener('click', () => selectViewerFile(index));
+    node.appendChild(tab);
+  }
+}
+
+/** Cambia el archivo que muestra la pestaña `código` del bundle. */
+export function selectViewerFile(index) {
+  if (!viewerState.bundle) return;
+  const total = viewerState.bundle.files.length;
+  if (!Number.isInteger(index) || index < 0 || index >= total) return;
+  viewerState.bundle.index = index;
+  renderViewerFiles();
+  renderViewer();
 }
 
 function viewerBytes(code) {
@@ -331,10 +405,21 @@ function renderViewer() {
   if (!els.modal) return;
   const hasPreview = Boolean(viewerState.kind);
   const preview = viewerState.tab === 'preview' && hasPreview;
+  // Con un bundle el código visible es el del archivo elegido; la vista previa
+  // sigue siendo el documento combinado que quedó en `viewerState.code`.
+  const archivo = activeBundleFile();
+  const code = archivo ? archivo.code : viewerState.code;
+  const lang = archivo ? archivo.lang : viewerState.lang;
 
-  els.title.textContent = VIEWER_TITLE[viewerState.kind] ?? (viewerState.lang || 'código');
-  const lines = viewerState.code ? viewerState.code.split('\n').length : 0;
-  els.meta.textContent = `${lines} línea${lines === 1 ? '' : 's'} · ${viewerBytes(viewerState.code)} bytes`;
+  renderViewerFiles();
+  els.title.textContent = viewerState.bundle
+    ? 'página'
+    : VIEWER_TITLE[viewerState.kind] ?? (viewerState.lang || 'código');
+  const lines = code ? code.split('\n').length : 0;
+  const detalle = viewerState.bundle
+    ? `${viewerState.bundle.files.length} archivos · ${archivo?.name ?? ''} · ${lines} líneas`
+    : `${lines} línea${lines === 1 ? '' : 's'} · ${viewerBytes(code)} bytes`;
+  els.meta.textContent = detalle;
 
   if (els.edit) els.edit.hidden = !viewerState.file;
 
@@ -348,11 +433,11 @@ function renderViewer() {
   els.tabPreview.tabIndex = preview ? 0 : -1;
 
   // Código: gutter + resaltado. Sin lenguaje, texto crudo (nunca HTML).
-  const gutterLines = viewerState.code.replace(/\r\n?/g, '\n').split('\n');
+  const gutterLines = code.replace(/\r\n?/g, '\n').split('\n');
   renderGutter(els.gutter, gutterLines.length);
-  if (viewerState.lang) els.source.innerHTML = highlight(viewerState.code, viewerState.lang);
-  else els.source.textContent = viewerState.code;
-  els.code.classList.toggle('has-lang', Boolean(viewerState.lang));
+  if (lang) els.source.innerHTML = highlight(code, lang);
+  else els.source.textContent = code;
+  els.code.classList.toggle('has-lang', Boolean(lang));
   els.code.hidden = preview;
 
   els.stage.hidden = !preview;
@@ -375,7 +460,8 @@ function renderViewer() {
     els.frame.hidden = true;
     els.frame.srcdoc = '';
   } else {
-    els.frame.srcdoc = sanitizeHtml(viewerState.code);
+    // Un bundle ya viene saneado por partes (ver `bundlePreviewHtml`).
+    els.frame.srcdoc = viewerState.bundle ? bundlePreviewHtml(viewerState.bundle) : sanitizeHtml(viewerState.code);
     els.frame.hidden = false;
     els.image.hidden = true;
     els.image.removeAttribute('src');
@@ -385,7 +471,8 @@ function renderViewer() {
 function copyViewerCode() {
   const els = viewerEls();
   if (!navigator.clipboard) return;
-  navigator.clipboard.writeText(viewerState.code).then(() => {
+  const code = activeBundleFile()?.code ?? viewerState.code;
+  navigator.clipboard.writeText(code).then(() => {
     const label = els.copy.textContent;
     els.copy.textContent = 'copiado';
     setTimeout(() => (els.copy.textContent = label), 1200);
@@ -393,11 +480,18 @@ function copyViewerCode() {
 }
 
 function downloadViewerCode() {
-  const type = viewerState.kind === 'html' ? 'text/html' : viewerState.kind === 'svg' ? 'image/svg+xml' : 'text/plain';
-  const url = blobUrl(viewerState.code, type);
+  const archivo = activeBundleFile();
+  const type = archivo
+    ? archivo.type
+    : viewerState.kind === 'html'
+      ? 'text/html'
+      : viewerState.kind === 'svg'
+        ? 'image/svg+xml'
+        : 'text/plain';
+  const url = blobUrl(archivo ? archivo.code : viewerState.code, type);
   const link = el('a');
   link.href = url;
-  link.download = viewerFileName();
+  link.download = archivo ? archivo.name : viewerFileName();
   document.body.appendChild(link);
   link.click();
   link.remove();
@@ -405,7 +499,27 @@ function downloadViewerCode() {
 }
 
 function openViewerExternal() {
+  if (viewerState.bundle) {
+    openBundleExternal(viewerState.bundle);
+    return;
+  }
   openExternal(viewerState.code, viewerState.kind);
+}
+
+/**
+ * Abre el bundle en una pestaña. Mismo patrón que `openExternal`: el documento va
+ * dentro de un `<iframe sandbox>` y no como documento `blob:` propio, así no
+ * hereda el origen de la consola.
+ */
+function openBundleExternal(bundle) {
+  const wrapper =
+    '<!doctype html><meta charset="utf-8"><title>página</title>' +
+    '<iframe sandbox="allow-scripts" referrerpolicy="no-referrer" ' +
+    'style="border:0;width:100%;height:100vh" ' +
+    `srcdoc="${escapeAttr(bundlePreviewHtml(bundle))}"></iframe>`;
+  const url = blobUrl(wrapper, 'text/html');
+  window.open(url, '_blank', 'noopener');
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
 // Se arma en `wireViewer()` y no al importar: en Node no hay `document` y los
@@ -475,11 +589,28 @@ export function openViewer({ code = '', kind = null, lang = '', title = '', file
   viewerState.code = String(code ?? '');
   viewerState.lang = normalized ? artifactLang(normalized) : String(lang ?? '').trim();
   viewerState.tab = normalized ? 'preview' : 'code';
+  // Cualquier otro artefacto cierra el bundle: las pestañas por archivo no aplican.
+  viewerState.bundle = null;
   renderViewer();
   if (title) $('#viewer-title').textContent = title;
   if (!modal.open) modal.showModal();
   const linea = lineFromHash();
   if (linea) viewerCodeView.gotoLine(linea);
+  return { ...viewerState };
+}
+
+/**
+ * Abre un bundle (html + css + js) como una página: el visor arranca en la vista
+ * previa, con el CSS aplicado, y cada archivo tiene su pestaña de código.
+ */
+export function openBundleViewer(bundle) {
+  if (!bundle?.files?.length) return null;
+  const state = openViewer({ code: '', kind: 'html', lang: 'html', title: 'página' });
+  if (!state) return null;
+  viewerState.bundle = { files: bundle.files, index: 0, html: bundle.html ?? '', css: bundle.css ?? '' };
+  viewerState.tab = 'preview';
+  renderViewer();
+  $('#viewer-title').textContent = 'página';
   return { ...viewerState };
 }
 
