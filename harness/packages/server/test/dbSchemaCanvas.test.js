@@ -79,8 +79,14 @@ const RECORRIDO = `(async () => {
   out.zoomIn = document.getElementById('dbschema-zoom').textContent;
   out.canvasZoom = canvas.style.zoom;
 
+  // El PUT del auto layout responde cuando puede: se espera a que el canvas
+  // redibuje las tarjetas en vez de una espera fija (con la suite completa la
+  // respuesta llegaba despues y el DOM quedaba con la posicion vieja).
+  const posiciones = () => [...document.querySelectorAll('.dbschema-table')]
+    .map((n) => n.style.left + '/' + n.style.top).join('|');
+  const antesDelAuto = posiciones();
   document.getElementById('dbschema-auto').click();
-  await wait(700);
+  for (let i = 0; i < 100 && posiciones() === antesDelAuto; i += 1) await wait(100);
   out.trasAuto = [...document.querySelectorAll('.dbschema-table')].map((n) => ({
     name: n.dataset.table, left: n.style.left, top: n.style.top,
   }));
