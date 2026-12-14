@@ -150,6 +150,32 @@
 - Tests: `core/test/outerRead.test.js` (7) y `server/test/system.test.js` (9).
   `pnpm lint` en verde y suite completa: 766 tests, 763 pass, 0 fail, 3 skipped.
 
+### Hecho el 2026-12-14
+
+- [x] **El esquema de la base en un modal grande y a mano desde el chat**: la
+  pestaña *Base de datos* de Ajustes suma **ampliar**, que abre el mismo canvas
+  arrastrable en `#dbschema-modal` (hasta 1180 px de ancho) y además **maximiza**
+  a pantalla completa con la clase `preview-maximized` (`inset: 0`, no
+  `100vw/100dvh` por el zoom de la apariencia). No hay dos canvas: los nodos del
+  panel (`#dbschema-summary`, `#dbschema-toolbar`, `#dbschema-canvas-wrap`) se
+  **mudan** al `#dbschema-modal-body` al abrir y vuelven al panel al cerrar, así
+  que el arrastre, el zoom, el auto layout y el guardado (`PUT
+  /api/db-schema/layout`) son los mismos; al cerrar se redibujan las curvas y se
+  re-encuadra el zoom. La tool `db_schema` deja en el chat una tarjeta
+  (`.schema-card`, `addSchemaCard`) con el motor, el conteo de
+  tablas/columnas/relaciones, los nombres de las tablas y un botón **ver
+  esquema**; se dibuja al llegar el `tool_result` y en el replay de la sesión, y
+  no aparece si no hay esquema guardado. Tests:
+  `server/test/dbSchemaModal.test.js` (2, en navegador: modal, arrastre adentro,
+  maximizar, vuelta al panel y la tarjeta del chat abriendo el modal). Doc:
+  `docs/consola-cliente.md`.
+- [x] **El test del canvas dejó de ser intermitente**: `dbSchemaCanvas.test.js`
+  esperaba 700 ms fijos después de *auto layout* y leía las posiciones del DOM;
+  con la suite completa el `PUT /api/db-schema/layout` llegaba después y la
+  aserción contra `schema.json` fallaba (316px vs 160px, le pasó al `npm
+  publish` de la 0.30.3). Ahora espera a que las tarjetas cambien de lugar
+  (100 × 100 ms). Commit `386ac2c`.
+
 ### Pendientes, por prioridad
 
 - [x] **P0 · Partir `AGENTS.md`**: **hecho** en la 0.29.9. Medido el 2026-12-13:
@@ -214,8 +240,9 @@
   pestañas: **lado a lado** y **unificado**. Las dos vistas se dibujan al abrir, así
   que alternar no vuelve a pedir el diff; en ≤820 px arranca unificado porque dos
   columnas no se leen. Tests: `server/test/gitDiffSides.test.js`.
-- [ ] **P3 · Partir `chat.js`** (~1.547 líneas) y `settings.js` (1.529): el test
-  del grafo de módulos hace el refactor seguro.
+- [ ] **P3 · Partir `chat.js`** y `settings.js`: medido el 2026-12-14,
+  `chat.js` 1.654 líneas (63,5 KB) y `settings.js` 2.066 (77,2 KB). El test
+  del grafo de módulos (`consoleModules.test.js`) hace el refactor seguro.
 - [x] **P3 · Tests del visor en móvil**: **hecho** el 2026-12-13.
   `test/viewerMobile.test.js` recorre 360 y 390 px con el visor de archivos (un
   `.js` de 30 líneas y un `.html` con sus dos pestañas) y el de artefactos:
@@ -227,7 +254,10 @@
 - [x] Temporales y basura del árbol de trabajo: `.tmp-ui-home/` (casa de pruebas con `app.json`), `.tmp-ui-shot/` (capturas y `shot.mjs`), `.tmp-obj.log`, `.playwright-mcp/` (snapshots y consolas de MCP) y la carpeta `-p/` que dejó un flag mal parseado.
   - Todos estaban ignorados por git: nada versionado que sacar (`git ls-files` filtrado por `.tmp`/`.bak`/`.orig`/`.log` no devuelve nada).
   - `.tamnora/` no se toca: es la casa del proyecto (`procs.json`, la base).
-  - `website/website.zip` (1,1 MB) queda a la espera de decisión: no está trackeado (`*.zip` ignorado), pero puede ser un export que convenga conservar.
+  - `website/website.zip` (1,1 MB): **decidido borrarlo** (2026-12-14); ya no estaba en el árbol, así que no hubo nada que sacar. `website/todoJDR_fondo.zip` es otro asset del sitio (1,2 MB, `*.zip` ignorado) y se conserva.
+- [x] Limpieza 2026-12-14: las capturas de verificación de esta sesión
+  (`capturas/dbschema-modal.png` y `capturas/dbschema-modal-max.png`, ignoradas
+  por git) y el `website/website.zip` de arriba. Nada versionado que sacar.
 - [x] Limpieza 2026-12-12: `console.log('` (archivo vacío de un comando mal
   escrito), `funciones-preview.png` (captura de prueba en la raíz),
   `tmp-server.log` (log viejo del puerto ocupado 4599) y las capturas de
@@ -245,3 +275,10 @@
   - Verificado con **6 corridas en paralelo** (6 Chromes y 6 servers a la vez): antes fallaba 1 de 4, ahora 6 de 6 en verde. Y con una **mutación a propósito** en `renderModePill` el test sigue fallando, así que no quedó vacuo.
   - `pnpm lint` en verde y suite completa en verde (621 tests, 618 pass, 0 fail, 3 skipped).
 - [x] Verificado en el registro npm: `latest` = **0.29.0**, con `gitHead bc69387` (el commit `chore(release): v0.29.0`) y el mismo shasum del publish. O sea que la release publicada sí es este árbol, y **no** incluye el arreglo del test (quedó sin commitear después).
+
+### 0.30.3 (2026-12-14)
+
+- [x] Publicada `@danieltmn/tamnora@0.30.3` con el dist-tag `latest`, tag `v0.30.3` en origin y `origin/main` = `386ac2c` (el `gitHead` que reporta el registro). Entra: el esquema de la base en modal + la tarjeta en el chat (`83f29bd`), los botones de icono y el PDF A4 del visor, y el arranque automático que levanta el bridge.
+- [x] El `npm publish` se cayó una vez en su `prepublishOnly` por el test intermitente del canvas: la 1ª suite había pasado (845/845) y ya estaban el commit `chore(release): v0.30.3` y el tag pusheados. Se arregló el test (`386ac2c`), se movió el tag a ese commit (borrar y recrear el remoto) y se repitió solo el `npm publish`. Como no se había publicado nada, se reusó la versión 0.30.3 (no hizo falta 0.30.4).
+- [x] Suite en la corrida del publish: 848 tests, 845 pass, 0 fail, 3 skipped (los canary de red).
+- [ ] **Para la próxima**: un flake en la suite hace fallar la release **después** de pushear el commit y el tag; el arreglo es mover el tag y repetir solo el publish.

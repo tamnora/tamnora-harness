@@ -176,8 +176,10 @@ La tabla completa de tools (que hace cada una y con que permiso) esta en
   dibuja como **canvas** (`#dbschema-canvas`): las tarjetas se arrastran y la
   posición se guarda con `PUT /api/db-schema/layout` (`positions`), que además
   acepta `{ auto: true }` para el layout por grupos (`moveTable` /
-  `autoLayoutSchema` en el core, puros y testeados). Config `dbSchema.enabled`
-  (default on).
+  `autoLayoutSchema` en el core, puros y testeados). El mismo canvas se abre en
+  grande en `#dbschema-modal` (botón *ampliar* del panel y la tarjeta que la
+  tool deja en el chat): los nodos se mudan al modal, no hay dos canvas. Config
+  `dbSchema.enabled` (default on).
 - **Reglas por path** (`core/src/rules/index.js`): archivos `.md` (config `rules`,
   default `['.tamnora/rules/*.md']`) con frontmatter `paths:` (globs). Las que no
   tienen `paths` son estáticas y van al system prompt (como las instrucciones). Las
