@@ -92,7 +92,7 @@ const CAMBIAR = `(async () => {
   const vuelta = await snapshot();
 
   const settings = await guardado(
-    (a) => a.presets?.light === 'github' && a.colors?.dark?.accent === '#7aa2ff'
+    (a) => a.theme === 'light' && a.presets?.light === 'github' && a.colors?.dark?.accent === '#7aa2ff'
   );
   return { listo, inicial, fondo, tinta, github, oscuro, oscuroPropio, vuelta, settings };
 })()`;

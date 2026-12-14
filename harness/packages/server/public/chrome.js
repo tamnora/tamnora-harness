@@ -474,10 +474,38 @@ export function renderAppearanceControls() {
   }
 }
 
+/**
+ * Guardado de la apariencia en serie. Cada cambio manda el objeto completo, asi
+ * que dos PUT en vuelo se pisan entre si (el que llega ultimo gana, y puede ser
+ * el estado viejo: el cambio de tema se perdia en silencio bajo carga). Se manda
+ * uno por vez y, si hubo mas cambios mientras viajaba, se manda el ultimo estado.
+ */
+let appearanceInFlight = null;
+let appearancePending = null;
+
+function putAppearance(payload) {
+  return api('/api/settings', { method: 'PUT', body: { appearance: payload } }).catch(() =>
+    // Un fallo de red no se traga: se reintenta una vez, que es lo que evita
+    // perder el ajuste cuando el server esta ocupado.
+    api('/api/settings', { method: 'PUT', body: { appearance: payload } }).catch(() => null)
+  );
+}
+
+function flushAppearance() {
+  if (appearanceInFlight || !appearancePending) return;
+  const payload = appearancePending;
+  appearancePending = null;
+  appearanceInFlight = putAppearance(payload).finally(() => {
+    appearanceInFlight = null;
+    flushAppearance();
+  });
+}
+
 export function persistAppearance() {
   applyAppearance(appearance, { persist: true });
   renderAppearanceControls();
-  api('/api/settings', { method: 'PUT', body: { appearance } }).catch(() => null);
+  appearancePending = JSON.parse(JSON.stringify(appearance));
+  flushAppearance();
 }
 
 export function buildAppearanceControls() {
