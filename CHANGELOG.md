@@ -5,6 +5,40 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Agregado
+
+- **El esquema de la base se ve en grande y a mano desde el chat**: la pestaña
+  *Base de datos* de Ajustes suma **ampliar**, que abre el mismo canvas
+  arrastrable en un modal grande (`#dbschema-modal`) y además se puede
+  **maximizar** a pantalla completa. No hay dos canvas: los nodos del panel se
+  mudan al modal al abrir y vuelven a su lugar al cerrar, así que arrastrar las
+  tarjetas, el zoom, el auto layout y el guardado de posiciones son los mismos
+  de siempre. La tool `db_schema` deja en el chat una tarjeta con el motor, el
+  conteo de tablas/columnas/relaciones, los nombres de las tablas y un botón
+  **ver esquema** que abre ese modal, también al recargar la sesión.
+- **El visor de archivos exporta un PDF A4 de verdad**: el botón **pdf** ya no
+  abre el diálogo de imprimir; la consola manda el documento imprimible a
+  `POST /api/files/pdf` y el server lo imprime con el Chrome/Edge headless
+  (`printPdfFromHtml`), con el `<base>` del HTML y la cookie de la request para
+  que las imágenes sigan resolviéndose, y el blob se descarga con el nombre del
+  archivo abierto.
+- **El arranque automático levanta también el bridge**: `tamnora autostart
+  install` (y `/inicio-automatico`) incluye el bridge cuando el acceso remoto
+  está habilitado (`tunnel.provider` distinto de `none`): una segunda línea en
+  el `autostart.vbs` de Windows, `net.tamnora.bridge.plist` en macOS y
+  `tamnora-bridge.service` en Linux (`RestartSec=30`). `remove` y `uninstall`
+  borran también la entrada del bridge y `GET /api/autostart` expone
+  `remote`/`remotePath`.
+
+### Cambiado
+
+- **Los botones del visor de archivos son iconos** (pestañas código/vista
+  previa, ajustar, editar, guardar, imprimir, pdf, descargar, renombrar y
+  eliminar), con el texto en `title`/`aria-label` y el glifo centrado: una regla
+  propia de `.file-actions .btn.icon` deja de pisarles el padding.
+
 ## [0.30.2] - 2026-12-14
 
 ### Agregado

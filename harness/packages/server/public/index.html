@@ -1039,7 +1039,13 @@
         <div class="panel ajustes-panel" id="ajustes-panel-basedatos" data-panel="basedatos" role="tabpanel" aria-labelledby="ajustes-tab-basedatos">
           <div class="row between">
             <h2>Base de datos</h2>
-            <span id="dbschema-status" class="summary">cargando…</span>
+            <span class="row">
+              <span id="dbschema-status" class="summary">cargando…</span>
+              <button id="dbschema-expand" class="btn" type="button" title="ver el esquema en un modal grande">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6" /><path d="M9 21H3v-6" /><path d="M21 3l-7 7" /><path d="M3 21l7-7" /></svg>
+                ampliar
+              </button>
+            </span>
           </div>
           <p class="muted verify-line">
             Cómo está compuesta la base del proyecto (<code>.tamnora/db-schema/</code>). La mantiene el agente con la
@@ -1640,6 +1646,30 @@
           </button>
         </div>
         <div id="run-modal-body" class="run-modal-md tareas-md"></div>
+      </div>
+    </dialog>
+
+    <dialog id="dbschema-modal" class="modal dbschema-modal" aria-labelledby="dbschema-modal-title">
+      <div class="modal-card">
+        <div class="row between">
+          <h3 id="dbschema-modal-title">esquema de la base</h3>
+          <div class="row">
+            <button type="button" id="dbschema-modal-max" class="btn icon" title="maximizar" aria-label="maximizar">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 3h6v6" />
+                <path d="M9 21H3v-6" />
+                <path d="M21 3l-7 7" />
+                <path d="M3 21l7-7" />
+              </svg>
+            </button>
+            <button type="button" id="dbschema-modal-close" class="btn icon" title="cerrar" aria-label="cerrar el esquema">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div id="dbschema-modal-body" class="dbschema-modal-body"></div>
       </div>
     </dialog>
 

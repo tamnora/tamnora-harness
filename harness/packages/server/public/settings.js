@@ -1078,6 +1078,54 @@ function fitZoom() {
   dbSchemaWrapEl.scrollTo({ left: 0, top: 0 });
 }
 
+/** Los nodos del canvas se mudan al modal: hay un solo canvas, no dos. */
+function schemaCanvasNodes() {
+  return ['#dbschema-summary', '#dbschema-toolbar', '#dbschema-canvas-wrap']
+    .map((selector) => $(selector))
+    .filter(Boolean);
+}
+
+function mountSchemaCanvas(host) {
+  if (!host || !dbSchemaWrapEl || host.contains(dbSchemaWrapEl)) return;
+  host.append(...schemaCanvasNodes());
+}
+
+function unmountSchemaCanvas() {
+  const anchor = $('#dbschema-relations-wrap');
+  if (!anchor || !dbSchemaWrapEl) return;
+  if (anchor.parentElement?.contains(dbSchemaWrapEl)) return;
+  anchor.before(...schemaCanvasNodes());
+}
+
+/** Abre el esquema en el modal grande, con el mismo canvas arrastrable. */
+export async function openDbSchemaModal() {
+  const modal = $('#dbschema-modal');
+  const host = $('#dbschema-modal-body');
+  if (!modal || !host) return;
+  mountSchemaCanvas(host);
+  if (!modal.open) modal.showModal();
+  await refreshDbSchema();
+  sizeCanvas();
+  drawSchemaLinks();
+  fitZoom();
+}
+
+function setSchemaMaximized(on) {
+  const modal = $('#dbschema-modal');
+  const btn = $('#dbschema-modal-max');
+  if (!modal) return;
+  modal.classList.toggle('preview-maximized', on);
+  if (btn) {
+    btn.title = on ? 'restaurar' : 'maximizar';
+    btn.setAttribute('aria-label', btn.title);
+  }
+  requestAnimationFrame(() => {
+    sizeCanvas();
+    drawSchemaLinks();
+    fitZoom();
+  });
+}
+
 async function saveLayout(positions, message = 'guardado') {
   const status = $('#dbschema-save');
   setStatus(status, 'guardando…');
@@ -1238,6 +1286,22 @@ export function buildDbSchemaControls() {
   $('#dbschema-zoom-in')?.addEventListener('click', () => applyZoom(schemaZoom + 0.1));
   $('#dbschema-zoom-out')?.addEventListener('click', () => applyZoom(schemaZoom - 0.1));
   $('#dbschema-zoom-fit')?.addEventListener('click', fitZoom);
+  $('#dbschema-expand')?.addEventListener('click', () => openDbSchemaModal());
+  const schemaModal = $('#dbschema-modal');
+  $('#dbschema-modal-close')?.addEventListener('click', () => schemaModal?.close());
+  $('#dbschema-modal-max')?.addEventListener('click', () =>
+    setSchemaMaximized(!schemaModal?.classList.contains('preview-maximized'))
+  );
+  schemaModal?.addEventListener('click', (event) => {
+    if (event.target === schemaModal) schemaModal.close();
+  });
+  schemaModal?.addEventListener('close', () => {
+    schemaModal.classList.remove('preview-maximized');
+    unmountSchemaCanvas();
+    sizeCanvas();
+    drawSchemaLinks();
+    fitZoom();
+  });
   dbSchemaWrapEl?.addEventListener(
     'wheel',
     (event) => {

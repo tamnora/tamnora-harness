@@ -8,6 +8,7 @@ import { addMessage, chatInput, paneOf, scrollMessages, sendMessage } from './ch
 import { renderChart } from './chart.js';
 import { imageRef, imageSrc, isFailedToolText, isReadOnlyTool, mdImageOpts, toolSummary } from './chatFormat.js';
 import { setMarkdown } from './markdown.js';
+import { openDbSchemaModal } from './settings.js';
 import { summarizeArgs } from './reconcile.js';
 import { yesInput } from './chrome.js';
 import { reconcile, renderAlertSignals } from './system.js';
@@ -437,6 +438,34 @@ export function addChartCard(container, args = {}) {
   const figure = el('figure', 'chart-figure');
   figure.innerHTML = svg;
   card.appendChild(figure);
+  (container.tools ?? container).appendChild(card);
+  scrollMessages(paneOf(container));
+  return card;
+}
+
+/* --- esquema de la base (db_schema) --------------------------------------- */
+
+/**
+ * Miniatura del esquema que la tool deja en el chat: conteo, tablas y un botón
+ * para abrirlo en el modal grande. Si no hay esquema guardado no dibuja nada.
+ */
+export async function addSchemaCard(container) {
+  if (!container) return null;
+  const view = await api('/api/db-schema').catch(() => null);
+  const tables = view?.tables ?? [];
+  if (!tables.length) return null;
+  const columns = tables.reduce((total, table) => total + (table.columns?.length ?? 0), 0);
+  const card = el('div', 'schema-card');
+  const head = el('div', 'schema-card-head');
+  head.append(
+    el('span', 'dbschema-chip', String(view.engine || 'mysql')),
+    el('span', 'muted', `${tables.length} tablas · ${columns} columnas · ${view.relations?.length ?? 0} relaciones`),
+    button('ver esquema', () => openDbSchemaModal(), 'btn schema-card-open')
+  );
+  card.appendChild(head);
+  const list = el('div', 'schema-card-tables');
+  for (const table of tables) list.appendChild(el('span', 'schema-card-table', table.name));
+  card.appendChild(list);
   (container.tools ?? container).appendChild(card);
   scrollMessages(paneOf(container));
   return card;

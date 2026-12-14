@@ -55,6 +55,21 @@
   el canvas tiene todo en (0,0): se ordena solo la primera vez que se abre.
   Lo cubre `test/dbSchemaCanvas.test.js` (arrastre real, persistencia, zoom,
   auto layout y sin desborde).
+  El mismo canvas se ve **en grande en un modal** (`#dbschema-modal`, boton
+  *ampliar* del panel y tambien desde el chat): no hay dos canvas, los nodos
+  (`#dbschema-summary`, `#dbschema-toolbar`, `#dbschema-canvas-wrap`) se **mudan**
+  al `#dbschema-modal-body` al abrir y vuelven al panel al cerrar (hay un solo
+  juego de handlers y de posiciones). Arrastra, hace zoom y guarda igual que en el
+  panel; ademas **maximiza** a pantalla completa reusando la clase
+  `preview-maximized` (anclada con `inset: 0`, no `100vw/100dvh`). Al cerrar se
+  redibujan las curvas y se re-encuadra el zoom al ancho del panel.
+  **En el chat**, la tool `db_schema` deja una tarjeta (`.schema-card`,
+  `addSchemaCard` en `public/cards.js`) con el motor, el conteo de
+  tablas/columnas/relaciones, los nombres de las tablas y un boton *ver esquema*
+  que abre el modal; se dibuja al llegar el `tool_result` (en vivo) y en el replay
+  de la sesion, y si no hay esquema guardado no aparece. Lo cubre
+  `test/dbSchemaModal.test.js` (modal, arrastre adentro, maximizar, vuelta al
+  panel y la tarjeta del chat abriendo el modal).
 - **Comandos `/` y `!`**: al ejecutar un comando el input se **limpia de una**
   (algunos tardan: `compactar`, `resumir`), asi no queda el texto escrito mientras
   corren. `/compact` deja una **tarjeta** (`contexto compactado`) con el resumen en

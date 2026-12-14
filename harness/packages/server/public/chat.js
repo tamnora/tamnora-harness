@@ -66,6 +66,7 @@ import {
   addPermissionCard,
   addPlanCard,
   addQuestionCard,
+  addSchemaCard,
   addToolCard,
   ensureToolsToggle,
   finishToolCard,
@@ -565,6 +566,7 @@ export function renderStored(message, pane) {
       if (name === 'offer_choices') addChoiceCard(bubble, { question: args.question, options: args.options });
       if (name === 'show_plan') addPlanCard(bubble, { title: args.title, steps: args.steps });
       if (name === 'show_chart') addChartCard(bubble, args);
+      if (name === 'db_schema') addSchemaCard(bubble);
     }
   } else if (message.role === 'tool') {
     const tool = toolCardIndex.get(message.tool_call_id);
@@ -981,6 +983,8 @@ export function handleChatEvent(event, data, turn) {
   } else if (event === 'tool_result') {
     setActivity(turn.assistant(), 'thinking');
     finishToolCard(turn.lastTool, data);
+    // El esquema recien escrito (o leido) queda a mano en el chat.
+    if (turn.lastTool?.name === 'db_schema') addSchemaCard(turn.assistant());
   } else if (event === 'question') {
     if (!liveQuestion(data.askId)) addQuestionCard(turn.assistant(), data);
     state.pendingQuestions.set(data.askId, { sessionId: data.sessionId ?? turn.sessionKey });
