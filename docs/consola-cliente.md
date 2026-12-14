@@ -94,7 +94,21 @@
 - **Administración de archivos** (panel *estructura*): toolbar para **crear
   archivo/carpeta y subir**, menú `⋮` por carpeta (crear/subir adentro,
   renombrar, eliminar) y en el visor **editar/guardar, descargar, renombrar y
-  eliminar**. Eliminar exige **escribir la palabra «eliminar»** para habilitar el
+  eliminar**. Un archivo **binario** (xlsx, pdf, zip…: el server responde 415)
+  igual **abre el visor** (`openBinaryPreview`), con el aviso en lugar del texto y
+  el botón **descargar**, así no hay que buscarlo por fuera.
+  Con **vista previa** (markdown, HTML, imagen) el visor suma **imprimir** y
+  **pdf**: los dos arman el documento en un `<iframe class="print-frame">` fuera de
+  la pantalla (`printFilePreview`) y llaman a `print()`, porque el diálogo del
+  sistema ya trae *Guardar como PDF* y un `window.open` lo bloquean el móvil y la
+  PWA. El markdown se imprime desde el contenido guardado con el renderer de
+  siempre (tablas con borde, hoja blanca, sin el tema oscuro), el HTML se pide por
+  HTTP con la `base` de `/api/preview/:id/*` (corre en origen opaco, no se puede
+  leer su documento) y la imagen se imprime desde `/api/files/raw`. El marco lleva
+  `Content-Security-Policy: script-src 'none'` meta: es del mismo origen que la
+  consola y no tiene que correr el JS de la página previsualizada. Lo cubre
+  `test/fileViewerPrintDownload.test.js`.
+  Eliminar exige **escribir la palabra «eliminar»** para habilitar el
   botón (`showConfirm` con `confirmPhrase`; los nombres van con `showPrompt`).
   Cada archivo del árbol muestra un **icono por tipo** (`public/fileIcons.js`,
   puro y testeado): código, doc, config, datos/sqlite, imagen, comprimido, lock,

@@ -3,7 +3,8 @@ import { panels, setStatusText } from './chrome.js';
 import { $, api, button, clear, el, emptyState, icon, showConfirm, showPrompt, state, storage } from './core.js';
 import { fileIconMeta } from './fileIcons.js';
 import { renderGutter } from './codeView.js';
-import { highlight } from './markdown.js';
+import { mdImageOpts } from './chatFormat.js';
+import { escapeHtml, highlight, renderMarkdown } from './markdown.js';
 import { defaultDiffView, parseUnifiedDiff, renderSideBySide } from './diffView.js';
 
 /* --- explorer (right panel) ----------------------------------------------- */
@@ -364,8 +365,12 @@ export function renderCodeView(content, lang) {
 
 /** Estado de los botones de acción del visor (`editable`: el archivo es texto). */
 function setFileActions(editable) {
+  // Imprimir y PDF necesitan una vista previa: un .js o un binario no la tienen.
+  const printable = Boolean(filePreviewState.kind);
   $('#file-edit').hidden = !editable;
   $('#file-save').hidden = true;
+  $('#file-print').hidden = !printable;
+  $('#file-pdf').hidden = !printable;
   $('#file-download').hidden = false;
   $('#file-rename').hidden = false;
   $('#file-delete').hidden = false;
@@ -380,11 +385,14 @@ export async function openFilePreview(relPath, name, size = 0) {
   const kind = filePreviewKind(name);
   if (kind === 'image' && !isEditableImage(name)) return openImagePreview(relPath, name, size, '');
   const params = new URLSearchParams({ root: state.cwd, path: relPath });
-  const data = await api(`/api/files/content?${params}`).catch((error) => {
-    setExplorerStatus(error.message, true);
-    return null;
-  });
-  if (!data) return;
+  const data = await api(`/api/files/content?${params}`).catch((error) => ({ error }));
+  if (data?.error) {
+    // Binario (xlsx, pdf, zip…): no hay vista previa, pero el visor abre igual
+    // para poder descargarlo, renombrarlo o eliminarlo.
+    if (data.error.status === 415) return openBinaryPreview(relPath, name, size, data.error.message);
+    setExplorerStatus(data.error.message, true);
+    return;
+  }
   if (kind === 'image') return openImagePreview(relPath, name, size, data.content);
   const code = $('#file-code');
   const lang = filePreviewLang(name);
@@ -473,6 +481,45 @@ export function openImagePreview(relPath, name, size = 0, content = '') {
   modal.showModal();
 }
 
+/**
+ * Archivo binario: no se puede mostrar como texto, asi que el visor abre con el
+ * aviso del server y el boton de descargar a mano. Antes el click en un .xlsx
+ * solo dejaba el error en el pie del explorador y no habia forma de bajarlo.
+ */
+export function openBinaryPreview(relPath, name, size = 0, message = '') {
+  const modal = $('#file-modal');
+  filePreviewState.current = { relPath, name };
+  filePreviewState.kind = null;
+  filePreviewState.lang = null;
+  filePreviewState.loaded = false;
+  filePreviewState.open = false;
+  filePreviewState.content = '';
+  filePreviewState.truncated = false;
+
+  $('#file-title').textContent = name;
+  $('#file-meta').textContent = `${size ? `${size} bytes · ` : ''}sin vista previa`;
+  renderCodeView(message || 'Vista previa no disponible para archivos binarios.', null);
+  const code = $('#file-code');
+  code.classList.remove('has-lang');
+  code.hidden = false;
+
+  const tabs = $('#file-tabs');
+  if (tabs) tabs.hidden = true;
+  setFileTabUi('code');
+  $('#file-device').hidden = true;
+  $('#file-max').hidden = false;
+  $('#file-frame').src = 'about:blank';
+  $('#file-stage').hidden = true;
+  $('#file-render').hidden = true;
+  $('#file-render').innerHTML = '';
+  $('#file-image').hidden = true;
+  $('#file-editor').hidden = true;
+  setFileActions(false);
+  filePreviewTools.setMax(false);
+  filePreviewTools.applyDevice();
+  modal.showModal();
+}
+
 /* editar / guardar / descargar desde el visor */
 
 export function startFileEdit() {
@@ -525,6 +572,134 @@ export function downloadFile() {
   if (!current) return;
   window.open(rawFileUrl(current.relPath, { download: true }), '_blank');
 }
+
+/* imprimir y exportar a PDF la vista previa */
+
+// Papel blanco y texto negro: la consola puede estar en tema oscuro y las
+// tablas del markdown no traen borde propio (en pantalla lo pone el CSS).
+const PRINT_CSS = [
+  '@page { margin: 14mm; }',
+  'body { margin: 0; background: #fff; color: #111; font: 12pt/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; }',
+  'h1, h2, h3 { line-height: 1.25; }',
+  'img { max-width: 100%; height: auto; }',
+  'table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 10pt; }',
+  'th, td { border: 1px solid #999; padding: 4px 6px; text-align: left; vertical-align: top; }',
+  'th { background: #eee; }',
+  'thead { display: table-header-group; }',
+  'tr, img, pre { break-inside: avoid; page-break-inside: avoid; }',
+  'pre, code { font-family: ui-monospace, Consolas, monospace; font-size: 10pt; }',
+  'pre { white-space: pre-wrap; overflow-wrap: anywhere; }',
+  'blockquote { margin: 8px 0; padding-left: 10px; border-left: 3px solid #bbb; color: #333; }',
+].join(' ');
+
+let printFrame = null;
+
+/**
+ * Documento imprimible de la vista previa abierta: `{ title, base, body }` o,
+ * para el HTML, `{ title, base, raw }` con la página tal cual la sirve el server.
+ */
+export async function filePreviewPrintSource() {
+  const current = filePreviewState.current;
+  const kind = filePreviewState.kind;
+  if (!current || !kind) return null;
+  const title = escapeHtml(current.name.replace(/\.[^.]+$/, '') || current.name);
+  if (kind === 'image') {
+    return { title, base: `${location.origin}/`, body: `<img src="${rawFileUrl(current.relPath)}" alt="">` };
+  }
+  if (kind === 'markdown') {
+    // Se renderiza desde el contenido guardado y no desde `#file-render`: el
+    // que mira el código (o acaba de editar) tiene la vista previa sin dibujar.
+    const dir = String(current.relPath ?? '').split('/').slice(0, -1).join('/');
+    return {
+      title,
+      base: `${location.origin}/`,
+      body: renderMarkdown(filePreviewState.content ?? '', mdImageOpts(state.cwd, dir)),
+    };
+  }
+  // El HTML corre en un origen opaco (`sandbox`): su documento no se puede leer,
+  // asi que se pide por HTTP y se imprime con la base de la vista previa para que
+  // resuelvan sus rutas relativas (./css/app.css, img/x.png).
+  const src = $('#file-frame')?.getAttribute('src') ?? '';
+  if (!src || src === 'about:blank') return null;
+  const res = await fetch(src).catch(() => null);
+  if (!res?.ok) return null;
+  return { title, base: new URL(src, location.origin).href, raw: await res.text() };
+}
+
+/** Documento completo para el marco de impresion (con script-src none). */
+export function printDocumentHtml(source) {
+  const head = [
+    '<meta charset="utf-8">',
+    // El marco es del mismo origen que la consola: sin esto, el JS de la pagina
+    // previsualizada correria con sus cookies al imprimir.
+    '<meta http-equiv="Content-Security-Policy" content="script-src \'none\'">',
+    `<base href="${source.base}">`,
+    `<title>${source.title}</title>`,
+    `<style>${PRINT_CSS}</style>`,
+  ].join('');
+  if (!source.raw) {
+    return `<!doctype html><html><head>${head}</head><body>${source.body}</body></html>`;
+  }
+  const openHead = source.raw.match(/<head\b[^>]*>/i);
+  if (openHead) return source.raw.replace(openHead[0], () => `${openHead[0]}${head}`);
+  const openHtml = source.raw.match(/<html\b[^>]*>/i);
+  if (openHtml) return source.raw.replace(openHtml[0], () => `${openHtml[0]}<head>${head}</head>`);
+  return `<!doctype html><html><head>${head}</head><body>${source.raw}</body></html>`;
+}
+
+/** Las imagenes del markdown se piden al server: sin esperarlas salen huecos. */
+function waitForImages(doc) {
+  const pending = [...(doc?.images ?? [])].filter((img) => !img.complete);
+  if (!pending.length) return Promise.resolve();
+  const loaded = Promise.all(
+    pending.map(
+      (img) =>
+        new Promise((resolve) => {
+          img.addEventListener('load', resolve, { once: true });
+          img.addEventListener('error', resolve, { once: true });
+        })
+    )
+  );
+  return Promise.race([loaded, new Promise((resolve) => setTimeout(resolve, 4000))]);
+}
+
+/**
+ * Imprime la vista previa abierta. `pdf` usa el mismo diálogo del sistema, que
+ * trae «Guardar como PDF» como destino; el nombre del archivo va en el título
+ * del documento, que es el nombre que propone el navegador. Se imprime en un
+ * marco oculto y no en una ventana emergente: en móvil y en la PWA el navegador
+ * las bloquea.
+ */
+export async function printFilePreview({ pdf = false } = {}) {
+  const source = filePreviewState.current ? await filePreviewPrintSource() : null;
+  if (!source) return setExplorerStatus('esta vista no se puede imprimir', true);
+  printFrame?.remove();
+  const frame = el('iframe', 'print-frame');
+  frame.setAttribute('aria-hidden', 'true');
+  frame.tabIndex = -1;
+  document.body.appendChild(frame);
+  printFrame = frame;
+  const doc = frame.contentDocument;
+  doc.open();
+  doc.write(printDocumentHtml(source));
+  doc.close();
+  await waitForImages(doc);
+  const win = frame.contentWindow;
+  win.focus();
+  win.print();
+  if (pdf) setExplorerStatus('en el diálogo elegí «Guardar como PDF» como destino');
+  const cleanup = () => {
+    if (printFrame !== frame) return;
+    printFrame = null;
+    frame.remove();
+  };
+  win.addEventListener('afterprint', cleanup, { once: true });
+  // Si el navegador no avisa `afterprint`, el marco no queda colgado.
+  setTimeout(cleanup, 180000);
+}
+
+$('#file-print')?.addEventListener('click', () => printFilePreview());
+$('#file-pdf')?.addEventListener('click', () => printFilePreview({ pdf: true }));
 
 export function renameCurrentFile() {
   const current = filePreviewState.current;

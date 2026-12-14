@@ -2895,6 +2895,18 @@ details.tg-help > summary {
 
 .file-frame { border: 0; background: #fff; height: 100%; width: 100%; }
 
+/* Marco que imprime la vista previa (imprimir / PDF): mide una hoja A4 y vive
+   fuera de la pantalla, asi el navegador lo dibuja pero nadie lo ve. */
+.print-frame {
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  width: 794px;
+  height: 1123px;
+  border: 0;
+  pointer-events: none;
+}
+
 /* imagen del workspace en el visor (se sirve desde /api/files/raw) */
 .file-image {
   display: block;
