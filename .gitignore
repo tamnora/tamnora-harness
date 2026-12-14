@@ -69,3 +69,8 @@ capturas/*
 !capturas/.gitkeep
 para_uso_temporal/*
 !para_uso_temporal/.gitkeep
+
+# Restos de trabajo con prefijo tmp- (capturas, dumps, pruebas sueltas).
+# Van ignorados para no ensuciar el arbol ni bloquear un `release`, que aborta
+# si queda algo sin commitear.
+tmp-*

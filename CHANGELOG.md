@@ -9,6 +9,26 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
 ### Agregado
 
+- **El agente guarda el esquema de la base** (tool `db_schema`): una ayuda memoria
+  de cómo está compuesta la base del proyecto en `.tamnora/db-schema/`, con
+  `schema.json` como fuente de verdad y `schema.md` como índice derivado agrupado
+  por prefijo (`crm_*` → `crm`). Acciones: `read`, `table`, `remove_table`,
+  `column`, `drop_column`, `relation` e `import_sql`, que vuelca un dump
+  `CREATE TABLE` (de texto o de un `.sql` del workspace, en modo `merge` o
+  `replace`) resolviendo las FK por nombre. El índice se inyecta acotado en el
+  system prompt (40 tablas, 8 columnas por tabla), así una sesión nueva sabe cómo
+  está armada la base sin leer archivos. `read` es `allow` y el resto `ask`; se
+  apaga con `dbSchema.enabled: false`.
+- **Ajustes → Base de datos, con canvas**: el esquema se ve como tarjetas
+  arrastrables sobre una grilla, con las relaciones dibujadas como curvas SVG de
+  la columna que lleva la FK a la columna destino. El arrastre anda con el dedo
+  (pointer events), mueve en coordenadas del mundo (respeta el zoom) y guarda al
+  soltar (`PUT /api/db-schema/layout`); suma `auto layout` que agrupa por prefijo
+  sin solapar, y zoom con botones, *ajustar* y `Ctrl/Cmd` + rueda. Las medidas del
+  layout viven en el core y viajan en el `GET`, así lo que calcula el server y lo
+  que se ve coinciden. `schema.json` usa el formato del diseñador visual
+  (`tables[].{id,name,x,y,columns}`, `fk` en la columna): se puede abrir ahí.
+
 - **Artefactos multiarchivo**: un mensaje con bloques `html` + `css` (y `js`) suma
   el botón **`página`** en la barra del primer bloque. El visor los abre como una
   sola página con **una pestaña por archivo** (index.html / styles.css / app.js),
@@ -102,6 +122,21 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
   como texto en `<style>` y el `onload` en la **raíz** del `<svg>`.
 
 ### Corregido
+
+- **El tema y los colores se perdían bajo carga**: cada cambio de apariencia
+  mandaba el objeto `appearance` completo en un `PUT /api/settings` propio, sin
+  serializar, así que con dos pedidos en vuelo el que se aplicaba último podía ser
+  el estado viejo y el cambio de tema desaparecía sin aviso. Ahora
+  `persistAppearance` encola el guardado: manda uno por vez y, si hubo más cambios
+  mientras viajaba, manda el último estado; un fallo de red se reintenta una vez.
+  Era la causa de fondo del test intermitente de apariencia: el arreglo anterior
+  ya esperaba la condición, pero su predicado no miraba `theme`, que es justo lo
+  último que cambia. Verificado con 12 corridas del test en paralelo.
+- **Los mensajes de estado de los paneles no se veían**: `setStatus` recibía el
+  nodo y lo pasaba por el helper de selectores, que no acepta un nodo, así que
+  devolvía `null` y salía sin escribir — no aparecía ningún aviso de "guardado" ni
+  de error (por ejemplo al arrastrar una tabla en el canvas). Ahora acepta el nodo
+  o el selector.
 
 - **El test de apariencia ya no es intermitente**: `test/customBackground.test.js`
   verificaba en `app.json` con una espera fija de 300 ms después de cada click, así
