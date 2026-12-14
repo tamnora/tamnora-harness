@@ -95,6 +95,14 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
   árbol re-parseado. El corpus encontró dos agujeros reales: el markup escondido
   como texto en `<style>` y el `onload` en la **raíz** del `<svg>`.
 
+### Corregido
+
+- **El test de apariencia ya no es intermitente**: `test/customBackground.test.js`
+  verificaba en `app.json` con una espera fija de 300 ms después de cada click, así
+  que con la suite completa el último `PUT /api/settings` llegaba tarde y fallaba
+  la aserción de los presets. Ahora espera la condición leyendo
+  `GET /api/settings` hasta que el guardado se ve (60 × 100 ms).
+
 ## [0.30.0] - 2026-12-12
 
 ### Agregado

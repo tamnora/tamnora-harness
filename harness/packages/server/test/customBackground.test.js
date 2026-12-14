@@ -53,6 +53,16 @@ const CAMBIAR = `(async () => {
   });
 
   const listo = await booteado();
+  // El guardado va por PUT /api/settings y es asincronico: esperar un tiempo
+  // fijo hacia fallar el test bajo carga (la ultima escritura llegaba tarde).
+  const guardado = async (pred) => {
+    for (let i = 0; i < 60; i += 1) {
+      const data = await (await fetch('/api/settings')).json();
+      if (pred(data.settings.appearance)) return data.settings.appearance;
+      await wait(100);
+    }
+    return (await (await fetch('/api/settings')).json()).settings.appearance;
+  };
   chrome.openSettingsPanel('apariencia');
   const inicial = await snapshot();
 
@@ -81,7 +91,9 @@ const CAMBIAR = `(async () => {
   await wait(300);
   const vuelta = await snapshot();
 
-  const settings = (await (await fetch('/api/settings')).json()).settings.appearance;
+  const settings = await guardado(
+    (a) => a.presets?.light === 'github' && a.colors?.dark?.accent === '#7aa2ff'
+  );
   return { listo, inicial, fondo, tinta, github, oscuro, oscuroPropio, vuelta, settings };
 })()`;
 
