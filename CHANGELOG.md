@@ -5,6 +5,64 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Agregado
+
+- **`/db-structura`** (alias `/db-schema`): comando de la consola con prompt fijo
+  (`DB_STRUCTURE_PROMPT` en `public/chat.js`) que le pide al agente armar o
+  actualizar el esquema con la tool `db_schema` —leer lo que hay, importar el DDL
+  si existe, revisar columnas y relaciones, no tocar el código de la app—. Está en
+  el menú `/` y en la palette (Ctrl+K), y el agente no queda libre para improvisar:
+  el prompt le marca el orden de las acciones y que pregunte lo dudoso.
+- **El canvas del esquema se lee mejor**: el toolbar trae la **leyenda** de marcas
+  (PK / NN / UNIQUE / → FK) y el atajo del zoom; la fila de una columna con FK va
+  en **dos líneas** (antes la referencia se salía de la tarjeta y el nombre quedaba
+  cortado en `asi…`); y con el puntero sobre una tarjeta se **resaltan sus
+  relaciones**, se atenúan las ajenas y las tablas conectadas quedan con el borde
+  del acento. Al soltar un arrastre el foco vuelve a la tabla que queda debajo del
+  puntero (`elementFromPoint`, porque durante el arrastre no hay `pointerenter`).
+- **Los backoffs del agente por objetivo se configuran**: `tamnora.json` →
+  `objective: { attemptBackoffMs, verifyBackoffMs }` (defaults del core). Lo pasan
+  el chat HTTP, el scheduler y Telegram; los tests lo ponen en cero.
+- **`TAMNORA_TEST_SIN_NAVEGADOR=1 pnpm test`**: saltea los 26 archivos que abren
+  Chrome. La suite pasa de ~6 min a ~45 s para el loop de desarrollo; `pnpm test` a
+  secas y la release siguen corriendo todo.
+
+### Cambiado
+
+- **Los botones táctiles de 40 px dependen del layout, no del puntero**: estaban
+  colgados de `pointer: coarse`, así que una pantalla táctil ancha (portátil con
+  touch, tablet en horizontal) tenía los botones del topbar más grandes que en
+  escritorio. Ahora el alto va con el bloque angosto (`max-width: 820px`) y el
+  bloque táctil conserva los campos a 16 px para que iOS no haga zoom al enfocar.
+- **La suite corre más rápido**: el análisis de ciclos de los módulos de la consola
+  era cuadrático (61 s → 0,4 s) y dos tests de objetivos se llevaban 70 s en
+  esperas (ahora 4 s). Además los tests que esperaban con `sleep` fijo ahora
+  esperan a que la condición se cumpla (boot de la consola, datalist del server
+  estático, posiciones del auto layout).
+- Cada test tiene **tope de 120 s** (`--test-timeout`): si un test de navegador se
+  cuelga, la corrida termina con exit 1 en vez de quedar trabada. Del lado del
+  navegador, `CdpConnection.send` rechaza a los 30 s y `captureScreenshot` ya no se
+  traga el error del `preScript`.
+- Los argumentos de quien invoca (`pnpm test --test-name-pattern=…`) van antes del
+  glob: después, Node los tomaba como archivos de test.
+
+### Corregido
+
+- **El spinner de la pestaña giraba para siempre**: si el stream del run se
+  perdía (red, túnel, una pestaña en segundo plano) el `finally` que apaga el turno
+  nunca corría y la sesión quedaba con el `.tab-spinner` girando aunque
+  `/api/state` ya dijera que no hay run. Ahora `applyState` apaga el turno con
+  `toDetach`, con 2 s de gracia para no cancelar un turno recién marcado (la consola
+  pone `working` antes de que el POST llegue al server).
+- **Botones descentrados en el esquema**: los de zoom (`−` / `+`) tenían el glifo
+  pegado a la izquierda porque `.dbschema-toolbar .btn` (flex) le pisaba el
+  `display: grid` de `.btn.icon`; y un `<svg>` sin tamaño propio dentro de un `.btn`
+  se estiraba hasta el ancho libre (el icono de *ampliar* medía 47 px en un botón
+  de 67 de alto). Medido en el navegador: el glifo de zoom pasó de 1/26 px de
+  márgenes a 13-14 / 13-14.
+
 ## [0.30.3] - 2026-12-14
 
 ### Agregado
