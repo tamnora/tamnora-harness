@@ -28,7 +28,7 @@ import { fraseInicio, fraseFin, fraseError, createFiltroTools } from '../lib/ann
 import { maybeAutoCompact } from '../lib/compact.js';
 import { createRulesInjector } from '../lib/rules.js';
 import { createCheckpointer } from '../lib/checkpoints.js';
-import { createAttemptFiles, createObjectiveVerifier, readObjective } from '../lib/objectives.js';
+import { createAttemptFiles, createObjectiveVerifier, objectiveBackoff, readObjective } from '../lib/objectives.js';
 
 /**
  * Emit streaming partials at most once per `ms` window, keeping only the
@@ -508,6 +508,7 @@ export function registerChat(route, ctx) {
         if (objective) {
           outcome = await runObjective({
             objective,
+            ...objectiveBackoff(ctx.config),
             runAttempt: ({ attempt, report }) => runOnce({ attempt, report }),
             verify: createObjectiveVerifier({
               root: sessionCwd,

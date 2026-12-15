@@ -12,6 +12,9 @@ import path from 'node:path';
 import { isBlockedHost, normalizeHost } from '../net/hosts.js';
 
 const LAUNCH_TIMEOUT_MS = 15000;
+// Tope para cada pedido a DevTools: si el navegador se cuelga a mitad de camino,
+// la promesa rechaza en vez de dejar al test (o al server) esperando para siempre.
+const CDP_TIMEOUT_MS = 30000;
 
 function winPaths() {
   const roots = [process.env['ProgramFiles'], process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA].filter(Boolean);
@@ -127,7 +130,7 @@ function launchBrowser(bin) {
   });
 }
 
-class CdpConnection {
+export class CdpConnection {
   constructor(ws) {
     this.ws = ws;
     this.seq = 0;
@@ -165,11 +168,30 @@ class CdpConnection {
     });
   }
 
-  send(method, params = {}, sessionId) {
+  send(method, params = {}, sessionId, timeoutMs = CDP_TIMEOUT_MS) {
     const id = ++this.seq;
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
-      this.ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error(`el navegador no respondió a ${method} (timeout de ${timeoutMs} ms)`));
+      }, timeoutMs);
+      this.pending.set(id, {
+        resolve: (value) => {
+          clearTimeout(timer);
+          resolve(value);
+        },
+        reject: (error) => {
+          clearTimeout(timer);
+          reject(error);
+        },
+      });
+      try {
+        this.ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
+      } catch (error) {
+        clearTimeout(timer);
+        this.pending.delete(id);
+        reject(error);
+      }
     });
   }
 
@@ -330,9 +352,15 @@ export async function captureScreenshot(url, { fullPage = false, width = 1280, h
     }
     let preScriptResult = null;
     if (preScript) {
-      const evaluado = await cdp
-        .send('Runtime.evaluate', { expression: preScript, returnByValue: true, awaitPromise: true }, sessionId)
-        .catch(() => null);
+      // Sin `.catch`: si el preScript no se puede evaluar (el navegador dejo de
+      // contestar y vencio el tope de CDP, o el contexto se perdio) el error
+      // tiene que verse. Tragarlo dejaba `preScriptResult: null` y el test
+      // fallaba con "el script no devolvio resultado", escondiendo la causa.
+      const evaluado = await cdp.send(
+        'Runtime.evaluate',
+        { expression: preScript, returnByValue: true, awaitPromise: true },
+        sessionId
+      );
       preScriptResult = evaluado?.result?.value ?? evaluado?.value ?? null;
     }
     if (waitMs > 0) await delay(waitMs);

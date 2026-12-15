@@ -13,10 +13,8 @@
 //    valor de un atributo, que no puede ejecutarse.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findBrowserPath, captureScreenshot } from '../../core/src/browser/index.js';
-import { startServer } from './helpers.js';
-
-const HAY_NAVEGADOR = Boolean(findBrowserPath());
+import { captureScreenshot } from '../../core/src/browser/index.js';
+import { HAY_NAVEGADOR, SIN_NAVEGADOR, startServer } from './helpers.js';
 
 // La marca que dejan los payloads si llegaran a ejecutarse. En el iframe sin
 // sandbox `parent` es la consola, y la marca queda en `window.__pwned`.
@@ -131,7 +129,7 @@ const GUION = `(async () => {
 })()`;
 
 test('el saneado sobre el DOM no deja ejecutar nada del corpus', async (t) => {
-  if (!HAY_NAVEGADOR) return t.skip('sin navegador headless');
+  if (!HAY_NAVEGADOR) return t.skip(SIN_NAVEGADOR);
   const { instance, base } = await startServer();
   try {
     const shot = await captureScreenshot(base, {

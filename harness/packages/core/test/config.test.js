@@ -4,6 +4,7 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { loadConfig, loadInstructions, DEFAULT_CONFIG } from '../src/config/index.js';
+import { ATTEMPT_BACKOFF_MS, VERIFY_BACKOFF_MS } from '../src/agent/runObjective.js';
 import { resolveProviderRuntime, getProvider } from '../src/providers/index.js';
 
 test('loadConfig returns defaults when tamnora.json is absent', async () => {
@@ -11,6 +12,15 @@ test('loadConfig returns defaults when tamnora.json is absent', async () => {
   const config = await loadConfig(dir);
   assert.equal(config.provider, DEFAULT_CONFIG.provider);
   assert.equal(config.maxRounds, DEFAULT_CONFIG.maxRounds);
+});
+
+test('la config trae el backoff del objetivo del core', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'tamnora-'));
+  const config = await loadConfig(dir);
+  assert.deepEqual(config.objective, {
+    attemptBackoffMs: ATTEMPT_BACKOFF_MS,
+    verifyBackoffMs: VERIFY_BACKOFF_MS,
+  });
 });
 
 test('loadConfig merges tamnora.json and loadInstructions reads AGENTS.md', async () => {

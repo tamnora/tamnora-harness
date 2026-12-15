@@ -4,10 +4,9 @@
 // queda en blanco o un handler roto aparece aca y no en el uso diario.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findBrowserPath, captureScreenshot } from '../../core/src/browser/index.js';
-import { startServer } from './helpers.js';
+import { captureScreenshot } from '../../core/src/browser/index.js';
+import { HAY_NAVEGADOR, SIN_NAVEGADOR, startServer } from './helpers.js';
 
-const HAY_NAVEGADOR = Boolean(findBrowserPath());
 const RUIDO = /favicon|ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|ERR_CONNECTION|ERR_NETWORK|Failed to load resource/i;
 
 const RECORRIDO = `(async () => {
@@ -47,7 +46,7 @@ const RECORRIDO = `(async () => {
 for (const [label, width, height] of [['escritorio', 1280, 800], ['tablet', 820, 1180], ['movil', 390, 844], ['movil angosto', 360, 740]]) {
   test(
     `consola (${label}): cada vista y cada panel de ajustes se muestra sin errores`,
-    { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 90000 },
+    { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR, timeout: 90000 },
     async () => {
       const { instance, base } = await startServer();
       try {
@@ -151,7 +150,7 @@ const NAVEGACION = `(async () => {
 for (const [label, width, height] of [['escritorio', 1280, 800], ['movil', 390, 844]]) {
   test(
     `ajustes (${label}): buscador, Enter, Escape, volver y palette`,
-    { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 90000 },
+    { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR, timeout: 90000 },
     async () => {
       const { instance, base } = await startServer();
       try {
@@ -214,7 +213,7 @@ const TAMANOS = `(async () => {
 for (const [label, width, height] of [['movil', 390, 844], ['movil angosto', 360, 740]]) {
   test(
     `controles tactiles (${label}): ninguno mide menos de 28 px`,
-    { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 90000 },
+    { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR, timeout: 90000 },
     async () => {
       const { instance, base } = await startServer();
       try {

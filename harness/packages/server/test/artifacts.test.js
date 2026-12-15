@@ -7,10 +7,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { artifactKind, artifactLang, externalDocument, sanitizeHtml, sanitizeSvg, svgDataUrl } from '../public/artifacts.js';
-import { findBrowserPath, captureScreenshot } from '../../core/src/browser/index.js';
-import { startServer } from './helpers.js';
-
-const HAY_NAVEGADOR = Boolean(findBrowserPath());
+import { captureScreenshot } from '../../core/src/browser/index.js';
+import { HAY_NAVEGADOR, SIN_NAVEGADOR, startServer } from './helpers.js';
 
 test('el lenguaje del bloque decide que artefacto es', () => {
   assert.equal(artifactKind('svg'), 'svg');
@@ -112,7 +110,7 @@ const RENDER = `(async () => {
 
 test(
   'la consola renderiza los bloques svg y html del chat',
-  { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 60000 },
+  { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR, timeout: 60000 },
   async () => {
     const { instance, base } = await startServer();
     try {
@@ -186,7 +184,7 @@ const VIEWER = `(async () => {
 
 test(
   'el visor abre el artefacto en un modal con código y vista previa',
-  { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 60000 },
+  { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR, timeout: 60000 },
   async () => {
     const { instance, base } = await startServer();
     try {

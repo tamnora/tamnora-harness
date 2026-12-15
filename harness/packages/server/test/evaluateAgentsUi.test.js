@@ -5,10 +5,8 @@ import assert from 'node:assert/strict';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { captureScreenshot, findBrowserPath } from '../../core/src/browser/index.js';
-import { startServer } from './helpers.js';
-
-const HAY_NAVEGADOR = Boolean(findBrowserPath());
+import { captureScreenshot } from '../../core/src/browser/index.js';
+import { HAY_NAVEGADOR, SIN_NAVEGADOR, startServer } from './helpers.js';
 
 const DOC = ['# Proyecto', '', '## Build', 'texto del build '.repeat(3000), '', '## Consola', 'texto '.repeat(3000), ''].join(
   '\n'
@@ -29,7 +27,7 @@ const evaluar = (cwd) => `(async () => {
 
 test(
   'el comando mide AGENTS.md, avisa el corte de 64 KiB y pide el plan',
-  { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 120000 },
+  { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR, timeout: 120000 },
   async () => {
     const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-eval-agents-'));
     await writeFile(path.join(cwd, 'AGENTS.md'), DOC);

@@ -179,8 +179,7 @@ function sinCadenas(src) {
  * devuelve crudo (para los mensajes de error) pero el balance se cuenta sobre
  * `sinCadenas`, que preserva largos y offsets.
  */
-function statementsTopLevel(src) {
-  const limpio = sinCadenas(src);
+function statementsTopLevel(src, limpio = sinCadenas(src)) {
   const stmts = [];
   let actual = '';
   let inicio = 0;
@@ -222,6 +221,14 @@ function statementsTopLevel(src) {
  */
 function sinDiferidos(stmt) {
   const s = sinCadenas(stmt).replace(/\r?\n/g, ' ');
+  // `s.slice(i)` en cada vuelta hacia el barrido cuadratico (61 s con los
+  // modulos de hoy): los cortes se buscan por indice.
+  const FN = /\bfunction\b\s*[\w$]*\s*\([^)]*\)\s*\{/y;
+  const saltear = (desde) => {
+    let j = desde;
+    while (j < s.length && /\s/.test(s[j])) j += 1;
+    return j;
+  };
   let out = '';
   let i = 0;
   const cortarBloque = (desde) => {
@@ -241,28 +248,29 @@ function sinDiferidos(stmt) {
   };
   while (i < s.length) {
     const c = s[i];
-    const resto = s.slice(i);
     if (c === '=' && s[i + 1] === '>') {
-      const despues = s.slice(i + 2).match(/^\s*([[{])/);
-      if (despues) {
-        const inicio = i + 2 + despues[0].length;
-        i = cortarBloque(inicio);
-      } else {
-        i = s.length; // arrow de expression: su cuerpo corre al invocarlo
+      const inicio = saltear(i + 2);
+      // arrow de expression: su cuerpo corre al invocarlo
+      if (s[inicio] === '{' || s[inicio] === '[') i = cortarBloque(inicio + 1);
+      else i = s.length;
+      continue;
+    }
+    if (c === 'f') {
+      FN.lastIndex = i;
+      const fn = FN.exec(s);
+      if (fn) {
+        out += fn[0].slice(0, -1);
+        i = cortarBloque(i + fn[0].length);
+        continue;
       }
-      continue;
     }
-    const fn = /^\bfunction\b\s*[\w$]*\s*\([^)]*\)\s*\{/.exec(resto);
-    if (fn) {
-      out += fn[0].slice(0, -1);
-      i = cortarBloque(i + fn[0].length);
-      continue;
-    }
-    if (c === '=' && /^\s*[[{]/.test(s.slice(i + 1))) {
-      const inicio = i + 1 + s.slice(i + 1).match(/^\s*[[{]/)[0].length;
-      out += '=';
-      i = cortarBloque(inicio);
-      continue;
+    if (c === '=') {
+      const inicio = saltear(i + 1);
+      if (s[inicio] === '[' || s[inicio] === '{') {
+        out += '=';
+        i = cortarBloque(inicio + 1);
+        continue;
+      }
     }
     out += c;
     i += 1;
@@ -270,14 +278,21 @@ function sinDiferidos(stmt) {
   return out;
 }
 
-/** Profundidad de llaves antes del caracter `hasta` (para saber si es nivel 0). */
-function profundidadEn(src, hasta) {
+/**
+ * Profundidad de llaves en cada posicion (para saber si un statement es de nivel
+ * 0). Se calcula una vez por modulo: recalcularla por statement volvia el
+ * analisis cuadratico (61 s con los modulos de hoy).
+ */
+function profundidades(limpio) {
+  const out = new Int32Array(limpio.length + 1);
   let prof = 0;
-  for (const c of sinCadenas(src).slice(0, hasta)) {
-    if (c === '{') prof += 1;
-    else if (c === '}') prof -= 1;
+  for (let i = 0; i < limpio.length; i += 1) {
+    out[i] = prof;
+    if (limpio[i] === '{') prof += 1;
+    else if (limpio[i] === '}') prof -= 1;
   }
-  return prof;
+  out[limpio.length] = prof;
+  return out;
 }
 
 test('cada import de la consola resuelve a un export real', () => {
@@ -335,10 +350,12 @@ test('los ciclos de la consola son seguros (nada se usa en tiempo de evaluacion)
     const propios = new Set(importsPorModulo.get(miembro).filter((i) => enCiclo.has(i.de)).flatMap((i) => i.nombres));
     if (!propios.size) continue;
     const src = lee(miembro);
-    for (const { texto: stmt, inicio } of statementsTopLevel(src)) {
+    const limpio = sinCadenas(src);
+    const prof = profundidades(limpio);
+    for (const { texto: stmt, inicio } of statementsTopLevel(src, limpio)) {
       // Solo nivel superior: dentro de un `switch` (los `case` de un comando) o
       // de una funcion el codigo corre despues, no al cargar.
-      if (profundidadEn(src, inicio) !== 0) continue;
+      if (prof[inicio] !== 0) continue;
       // Fuera de callbacks y literales: lo que se ejecuta al cargar el modulo.
       const fuera = sinDiferidos(stmt);
       for (const nombre of propios) {

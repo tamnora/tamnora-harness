@@ -13,10 +13,8 @@
 // mano en el HTML).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findBrowserPath, captureScreenshot } from '../../core/src/browser/index.js';
-import { startServer } from './helpers.js';
-
-const HAY_NAVEGADOR = Boolean(findBrowserPath());
+import { captureScreenshot } from '../../core/src/browser/index.js';
+import { HAY_NAVEGADOR, SIN_NAVEGADOR, startServer } from './helpers.js';
 
 const GUION = `(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -114,7 +112,7 @@ const GUION = `(async () => {
 
 test(
   'consola (movil): las pills se leen enteras y el modo se cambia en el modal',
-  { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 90000 },
+  { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR, timeout: 90000 },
   async () => {
     const { instance, base } = await startServer();
     try {

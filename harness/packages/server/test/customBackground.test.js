@@ -3,10 +3,8 @@
 // También verifica el fondo suave de la card "VOS".
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { captureScreenshot, findBrowserPath } from '../../core/src/browser/index.js';
-import { startServer } from './helpers.js';
-
-const HAY_NAVEGADOR = Boolean(findBrowserPath());
+import { captureScreenshot } from '../../core/src/browser/index.js';
+import { HAY_NAVEGADOR, SIN_NAVEGADOR, startServer } from './helpers.js';
 
 const CAMBIAR = `(async () => {
   const chrome = await import('/chrome.js');
@@ -99,7 +97,7 @@ const CAMBIAR = `(async () => {
 
 test(
   'los dos temas editan fondo, texto y acento, y la card VOS toma el tinte',
-  { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 90000 },
+  { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR, timeout: 90000 },
   async () => {
     const { instance, base } = await startServer();
     try {

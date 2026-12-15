@@ -9,12 +9,10 @@
 // Se saltea si no hay navegador: es una verificacion de UI, no del engine.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findBrowserPath, readConsole } from '../../core/src/browser/index.js';
-import { startServer } from './helpers.js';
+import { readConsole } from '../../core/src/browser/index.js';
+import { HAY_NAVEGADOR, SIN_NAVEGADOR, startServer } from './helpers.js';
 
-const HAY_NAVEGADOR = Boolean(findBrowserPath());
-
-test('la consola carga sin errores de consola', { skip: HAY_NAVEGADOR ? false : 'sin navegador headless' }, async () => {
+test('la consola carga sin errores de consola', { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR }, async () => {
   const { instance, base } = await startServer();
   try {
     const { errors } = await readConsole(base, { waitMs: 2500, timeoutMs: 30000, allowPrivate: true });

@@ -9,6 +9,16 @@ import { buildAttemptMessages, normalizeObjective } from '../../core/src/index.j
 
 const json = { 'Content-Type': 'application/json' };
 
+/**
+ * Config de los tests: permisos para correr los criterios y **backoff en cero**
+ * (misma cantidad de reintentos que los defaults, sin las esperas de 2+5 s por
+ * criterio que falla y 5 s entre intentos).
+ */
+const CONFIG_OBJETIVO = {
+  permissions: { bash: 'allow' },
+  objective: { attemptBackoffMs: [0, 0], verifyBackoffMs: [0, 0] },
+};
+
 test('buildAttemptMessages mete el objetivo y, del segundo intento, el informe', () => {
   const objective = normalizeObjective({ goal: 'g', criteria: [{ run: 'pnpm test' }] });
   const first = buildAttemptMessages(objective, { attempt: 1, report: '' });
@@ -83,7 +93,7 @@ async function makeSession(base, cwd) {
 
 test('el objetivo verifica y termina cuando el criterio se cumple', async () => {
   const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-obj-'));
-  await writeFile(path.join(cwd, 'tamnora.json'), JSON.stringify({ permissions: { bash: 'allow' } }));
+  await writeFile(path.join(cwd, 'tamnora.json'), JSON.stringify(CONFIG_OBJETIVO));
   const provider = {
     id: 'obj',
     async streamChat() {
@@ -122,7 +132,7 @@ test('el objetivo verifica y termina cuando el criterio se cumple', async () => 
 
 test('un criterio que falla hace fallar el objetivo y deja el informe', async () => {
   const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-obj-fail-'));
-  await writeFile(path.join(cwd, 'tamnora.json'), JSON.stringify({ permissions: { bash: 'allow' } }));
+  await writeFile(path.join(cwd, 'tamnora.json'), JSON.stringify(CONFIG_OBJETIVO));
   const provider = {
     id: 'objfail',
     async streamChat() {
@@ -159,7 +169,7 @@ test('un criterio que falla hace fallar el objetivo y deja el informe', async ()
 
 test('el objetivo queda guardado en la sesion', async () => {
   const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-obj-meta-'));
-  await writeFile(path.join(cwd, 'tamnora.json'), JSON.stringify({ permissions: { bash: 'allow' } }));
+  await writeFile(path.join(cwd, 'tamnora.json'), JSON.stringify(CONFIG_OBJETIVO));
   const provider = {
     id: 'objmeta',
     async streamChat() {
@@ -236,7 +246,7 @@ test('/api/modes lista el modo autonomo', async () => {
 
 test('el objetivo solo corre en modo Autónomo', async () => {
   const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-obj-mode-'));
-  await writeFile(path.join(cwd, 'tamnora.json'), JSON.stringify({ permissions: { bash: 'allow' } }));
+  await writeFile(path.join(cwd, 'tamnora.json'), JSON.stringify(CONFIG_OBJETIVO));
   const provider = {
     id: 'objmode',
     async streamChat() {
@@ -306,7 +316,7 @@ test('un objetivo inválido no borra el que ya estaba guardado', async () => {
 
 test('la verificación queda guardada como mensaje y no viaja al modelo', async () => {
   const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-obj-stored-'));
-  await writeFile(path.join(cwd, 'tamnora.json'), JSON.stringify({ permissions: { bash: 'allow' } }));
+  await writeFile(path.join(cwd, 'tamnora.json'), JSON.stringify(CONFIG_OBJETIVO));
   let captured = [];
   const provider = {
     id: 'objstored',

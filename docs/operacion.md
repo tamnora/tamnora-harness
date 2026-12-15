@@ -46,6 +46,20 @@
   había 2.779 carpetas `tamnora-*` y 3,8 GB en `%TEMP%`. `TAMNORA_KEEP_TEMP=1`
   conserva la carpeta e imprime la ruta (para mirar la base de un test que falló);
   al arrancar se podan las corridas y los perfiles de navegador de más de 6 h.
+- **Cuelgues: cada test tiene tope** (`--test-timeout=120000` en `test.mjs`, y el
+  mismo en `core/package.json`). La mayoria de los tests de navegador no declara
+  `timeout` propio; si Chrome no contestaba, el test no terminaba nunca y la suite
+  quedaba trabada. Ahora se corta a los 120 s (`cancelled` + exit 1); el `timeout`
+  que declare cada test sigue mandando. Del lado del navegador,
+  `CdpConnection.send` (`core/src/browser/index.js`) rechaza el pedido a los 30 s
+  en vez de esperar para siempre, asi el fallo dice que paso; y `captureScreenshot`
+  ya no se traga el error del `preScript` (antes `.catch(() => null)` lo convertia
+  en `preScriptResult: null` y el test fallaba con "el script no devolvio
+  resultado").
+- **Atajo sin navegador** (`TAMNORA_TEST_SIN_NAVEGADOR=1 pnpm test`): saltea los 26
+  archivos que abren Chrome (la mitad del tiempo de la suite). El gate vive en
+  `server/test/helpers.js` (`HAY_NAVEGADOR` / `SIN_NAVEGADOR`); `pnpm test` a secas
+  y la release los corren siempre.
 
 ## Estado y persistencia
 

@@ -3,7 +3,21 @@ import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createTamnoraServer } from '../src/index.js';
+import { findBrowserPath } from '../../core/src/browser/index.js';
 import { setHome } from '../../core/src/index.js';
+
+/**
+ * Si los tests que abren Chrome corren. Levantar el navegador es la mitad del
+ * tiempo de la suite (~6 min): en el loop de desarrollo se saltean con
+ * `TAMNORA_TEST_SIN_NAVEGADOR=1 pnpm test`. `pnpm test` a secas y la release los
+ * corren siempre.
+ */
+const HAY_NAVEGADOR = Boolean(findBrowserPath()) && !process.env.TAMNORA_TEST_SIN_NAVEGADOR;
+
+/** Por que se saltea un test de navegador (va como motivo del `skip`). */
+const SIN_NAVEGADOR = process.env.TAMNORA_TEST_SIN_NAVEGADOR
+  ? 'TAMNORA_TEST_SIN_NAVEGADOR=1'
+  : 'sin navegador headless';
 
 const fakeProvider = {
   id: 'fake',
@@ -118,4 +132,4 @@ async function readEvents(res, onFrame) {
   return buffer;
 }
 
-export { fakeProvider, startServer, HAS_GIT, gitInit, readSse, waitFor, waitIdle, readEvents };
+export { fakeProvider, startServer, HAS_GIT, gitInit, readSse, waitFor, waitIdle, readEvents, HAY_NAVEGADOR, SIN_NAVEGADOR };

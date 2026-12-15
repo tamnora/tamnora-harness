@@ -4,10 +4,8 @@ import assert from 'node:assert/strict';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { captureScreenshot, findBrowserPath } from '../../core/src/browser/index.js';
-import { startServer } from './helpers.js';
-
-const HAY_NAVEGADOR = Boolean(findBrowserPath());
+import { captureScreenshot } from '../../core/src/browser/index.js';
+import { HAY_NAVEGADOR, SIN_NAVEGADOR, startServer } from './helpers.js';
 
 const MUESTRAS = [
   ['README.md', '# hola'],
@@ -48,7 +46,7 @@ const MIRAR = `(async () => {
 
 test(
   'estructura: cada tipo de archivo tiene su icono y su color',
-  { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 90000 },
+  { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR, timeout: 90000 },
   async () => {
     const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-icons-'));
     for (const [name, content] of MUESTRAS) await writeFile(path.join(cwd, name), content);

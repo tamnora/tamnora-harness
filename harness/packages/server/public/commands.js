@@ -1,4 +1,5 @@
 import {
+  DB_STRUCTURE_PROMPT,
   INSTRUCTIONS_PROMPT,
   activePane,
   addCompactCard,
@@ -57,6 +58,12 @@ export const PALETTE_COMMANDS = [
     label: 'Evaluar si las instrucciones son demasiado grandes',
     hint: '/evaluar-agents',
     run: () => runSlash('evaluar-agents'),
+  },
+  {
+    id: 'db-structura',
+    label: 'Armar o actualizar el esquema de la base (db_schema)',
+    hint: '/db-structura',
+    run: () => runSlash('db-structura'),
   },
   { id: 'resumen', label: 'Resumir la conversación', hint: '/resumen', run: () => runSlash('resumen') },
   { id: 'audioresumen', label: 'Resumen como audio', hint: '/audioresumen', run: () => runSlash('audioresumen') },
@@ -173,6 +180,7 @@ export const COMMANDS = [
   ['/new', 'nueva sesión (elegís carpeta)'],
   ['/instrucciones', 'analizar el proyecto y crear/actualizar AGENTS.md (alias /init)'],
   ['/evaluar-agents', 'medir las instrucciones y proponer cómo partirlas (con `aplicar` las escribe)'],
+  ['/db-structura', 'armar o actualizar el esquema de la base del proyecto (herramienta db_schema)'],
   ['/resumen', 'resumir la conversación (sin borrarla)'],
   ['/audioresumen', 'el resumen como audio'],
   ['/compact', 'resumir la conversación y liberar contexto'],
@@ -248,6 +256,9 @@ export async function runCommand(name, arg) {
     case 'instrucciones':
     case 'init':
       return { handled: false, input: INSTRUCTIONS_PROMPT };
+    case 'db-structura':
+    case 'db-schema':
+      return { handled: false, input: DB_STRUCTURE_PROMPT };
     case 'evaluar-agents':
     case 'evaluar': {
       if (!state.sessionId) return needSession();

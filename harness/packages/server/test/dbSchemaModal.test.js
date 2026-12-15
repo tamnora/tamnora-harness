@@ -7,10 +7,9 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { findBrowserPath, captureScreenshot } from '../../core/src/browser/index.js';
-import { startServer } from './helpers.js';
+import { captureScreenshot } from '../../core/src/browser/index.js';
+import { HAY_NAVEGADOR, SIN_NAVEGADOR, startServer } from './helpers.js';
 
-const HAY_NAVEGADOR = Boolean(findBrowserPath());
 const RUIDO = /favicon|ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|ERR_CONNECTION|ERR_NETWORK|Failed to load resource/i;
 
 const ESQUEMA = {
@@ -130,7 +129,7 @@ async function proyectoConEsquema() {
 
 test(
   'esquema en modal: se abre grande, se arrastra adentro, maximiza y vuelve al panel',
-  { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 90000 },
+  { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR, timeout: 90000 },
   async () => {
     const cwd = await proyectoConEsquema();
     const { instance, base } = await startServer({ cwd });
@@ -181,7 +180,7 @@ test(
 
 test(
   'la tool db_schema deja una tarjeta en el chat que abre el modal',
-  { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 90000 },
+  { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR, timeout: 90000 },
   async () => {
     const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-dbschema-chat-'));
     await writeFile(path.join(cwd, 'tamnora.json'), JSON.stringify({ permissions: { db_schema: 'allow' } }));

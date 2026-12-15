@@ -7,6 +7,16 @@ import { startServer } from './helpers.js';
 
 const json = { 'Content-Type': 'application/json' };
 
+/**
+ * Backoff en cero, con la misma cantidad de reintentos que los defaults
+ * (`[0, 5000]` / `[2000, 5000]`): sin esto los dos tests se llevaban 70 s
+ * esperando entre intentos y reintentos de verificacion.
+ */
+const FRENOS = {
+  permissions: { write: 'allow', bash: 'allow' },
+  objective: { attemptBackoffMs: [0, 0], verifyBackoffMs: [0, 0] },
+};
+
 function parseEvents(text) {
   const events = [];
   for (const frame of text.split('\n\n')) {
@@ -24,7 +34,7 @@ function parseEvents(text) {
  */
 test('la huella de no-progreso mira los archivos que tocó cada intento', async () => {
   const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-obj-files-'));
-  await writeFile(path.join(cwd, 'tamnora.json'), JSON.stringify({ permissions: { write: 'allow', bash: 'allow' } }));
+  await writeFile(path.join(cwd, 'tamnora.json'), JSON.stringify(FRENOS));
   let attempt = 0;
   const provider = {
     id: 'files',
@@ -78,7 +88,7 @@ test('la huella de no-progreso mira los archivos que tocó cada intento', async 
 
 test('sin progreso real corta antes y ofrece decidir', async () => {
   const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-obj-stuck-'));
-  await writeFile(path.join(cwd, 'tamnora.json'), JSON.stringify({ permissions: { bash: 'allow' } }));
+  await writeFile(path.join(cwd, 'tamnora.json'), JSON.stringify(FRENOS));
   const provider = {
     id: 'stuck',
     async streamChat() {

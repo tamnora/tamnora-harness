@@ -9,10 +9,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { captureScreenshot, findBrowserPath } from '../../core/src/browser/index.js';
-import { startServer } from './helpers.js';
-
-const HAY_NAVEGADOR = Boolean(findBrowserPath());
+import { captureScreenshot } from '../../core/src/browser/index.js';
+import { HAY_NAVEGADOR, SIN_NAVEGADOR, startServer } from './helpers.js';
 
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="1915" height="1018"><rect width="1915" height="1018" fill="#0f172a"/></svg>';
 
@@ -64,7 +62,7 @@ const ICONOS = `(async () => {
 })()`;
 
 test('los botones del visor son iconos, sin texto y centrados', async (t) => {
-  if (!HAY_NAVEGADOR) return t.skip('sin navegador headless');
+  if (!HAY_NAVEGADOR) return t.skip(SIN_NAVEGADOR);
   const cwd = mkdtempSync(path.join(tmpdir(), 'tamnora-modal-'));
   writeFileSync(path.join(cwd, 'dibujo.svg'), SVG);
   const { instance, base } = await startServer({ cwd });
@@ -94,7 +92,7 @@ test('los botones del visor son iconos, sin texto y centrados', async (t) => {
 });
 
 test('el visor maximizado entra en la ventana con la escala de la apariencia', async (t) => {
-  if (!HAY_NAVEGADOR) return t.skip('sin navegador headless');
+  if (!HAY_NAVEGADOR) return t.skip(SIN_NAVEGADOR);
   const cwd = mkdtempSync(path.join(tmpdir(), 'tamnora-modal-'));
   writeFileSync(path.join(cwd, 'dibujo.svg'), SVG);
   const { instance, base } = await startServer({ cwd });

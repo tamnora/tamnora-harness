@@ -10,10 +10,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { captureScreenshot, findBrowserPath } from '../../core/src/browser/index.js';
-import { startServer } from './helpers.js';
-
-const HAY_NAVEGADOR = Boolean(findBrowserPath());
+import { captureScreenshot } from '../../core/src/browser/index.js';
+import { HAY_NAVEGADOR, SIN_NAVEGADOR, startServer } from './helpers.js';
 
 const MD = ['# Libro de ventas', '', '| Concepto | Importe |', '| --- | --- |', '| Facturas | 100 |'].join('\n');
 const HTML = '<h1 id="t">hola</h1>';
@@ -42,7 +40,7 @@ async function medir(base, script) {
 }
 
 test('un xlsx abre el visor con la descarga a mano', async (t) => {
-  if (!HAY_NAVEGADOR) return t.skip('sin navegador headless');
+  if (!HAY_NAVEGADOR) return t.skip(SIN_NAVEGADOR);
   const cwd = proyecto();
   const { instance, base } = await startServer({ cwd });
   try {
@@ -82,7 +80,7 @@ test('un xlsx abre el visor con la descarga a mano', async (t) => {
 });
 
 test('el markdown ofrece imprimir y PDF con el contenido renderizado', async (t) => {
-  if (!HAY_NAVEGADOR) return t.skip('sin navegador headless');
+  if (!HAY_NAVEGADOR) return t.skip(SIN_NAVEGADOR);
   const cwd = proyecto();
   const { instance, base } = await startServer({ cwd });
   try {
@@ -117,7 +115,7 @@ test('el markdown ofrece imprimir y PDF con el contenido renderizado', async (t)
 });
 
 test('el HTML de la vista previa se imprime tal cual lo sirve el server', async (t) => {
-  if (!HAY_NAVEGADOR) return t.skip('sin navegador headless');
+  if (!HAY_NAVEGADOR) return t.skip(SIN_NAVEGADOR);
   const cwd = proyecto();
   const { instance, base } = await startServer({ cwd });
   try {
@@ -148,7 +146,7 @@ test('el HTML de la vista previa se imprime tal cual lo sirve el server', async 
 });
 
 test('el botón pdf baja un PDF A4 de verdad (no abre el diálogo)', async (t) => {
-  if (!HAY_NAVEGADOR) return t.skip('sin navegador headless');
+  if (!HAY_NAVEGADOR) return t.skip(SIN_NAVEGADOR);
   const cwd = proyecto();
   const { instance, base } = await startServer({ cwd });
   try {
@@ -177,7 +175,7 @@ test('el botón pdf baja un PDF A4 de verdad (no abre el diálogo)', async (t) =
 });
 
 test('el PDF sale en A4 (210x297 mm)', async (t) => {
-  if (!HAY_NAVEGADOR) return t.skip('sin navegador headless');
+  if (!HAY_NAVEGADOR) return t.skip(SIN_NAVEGADOR);
   const cwd = proyecto();
   const { instance, base } = await startServer({ cwd });
   try {
@@ -208,7 +206,7 @@ test('el PDF sale en A4 (210x297 mm)', async (t) => {
 });
 
 test('imprimir arma el marco oculto con la vista previa adentro', async (t) => {
-  if (!HAY_NAVEGADOR) return t.skip('sin navegador headless');
+  if (!HAY_NAVEGADOR) return t.skip(SIN_NAVEGADOR);
   const cwd = proyecto();
   const { instance, base } = await startServer({ cwd });
   try {

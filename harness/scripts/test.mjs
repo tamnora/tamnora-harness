@@ -59,11 +59,23 @@ function cleanup() {
   }
 }
 
+// Tope por test. Los archivos que abren Chrome muchas veces no declaran
+// `timeout` propio: si una llamada al navegador no volvia (CDP sin respuesta),
+// el test no terminaba nunca y la suite quedaba colgada. Con el tope, ese test
+// sale `cancelled` y la corrida termina con codigo 1 en vez de quedarse ahi.
+// Un test que declara su propio `timeout` sigue mandando (`package.json` de
+// core y cualquier test con `{ timeout }`).
+const TEST_TIMEOUT_MS = 120000;
+
+// Los argumentos del que invoca van antes del glob: si se pasan despues, Node
+// los toma como archivos de test y un `pnpm test --test-name-pattern=foo` no
+// filtra nada.
 const args = [
   '--disable-warning=ExperimentalWarning',
+  `--test-timeout=${TEST_TIMEOUT_MS}`,
   '--test',
-  GLOB,
   ...process.argv.slice(2),
+  GLOB,
 ];
 
 const child = spawn(process.execPath, args, {

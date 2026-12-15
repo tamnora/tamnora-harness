@@ -1,6 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createObjectiveVerifier, createAttemptFiles, readObjective } from '../src/lib/objectives.js';
+import {
+  createObjectiveVerifier,
+  createAttemptFiles,
+  objectiveBackoff,
+  readObjective,
+} from '../src/lib/objectives.js';
 import { fraseFin } from '../src/lib/announcer.js';
 
 test('createAttemptFiles junta solo las escrituras, sin repetir', () => {
@@ -14,6 +19,20 @@ test('createAttemptFiles junta solo las escrituras, sin repetir', () => {
   tracker.lifecycle({ type: 'tool.before', name: 'write', args: { path: 'src/a.js' } });
   tracker.lifecycle({ type: 'tool.before', name: 'write', args: {} });
   assert.deepEqual(tracker.files(), ['src/a.js', 'src/b.js']);
+});
+
+test('objectiveBackoff lee los backoffs de la config y deja los defaults si no estan', () => {
+  assert.deepEqual(objectiveBackoff({ objective: { attemptBackoffMs: [0, 0], verifyBackoffMs: [0] } }), {
+    attemptBackoffMs: [0, 0],
+    verifyBackoffMs: [0],
+  });
+  // Sin la clave, `undefined` y `runObjective` usa los defaults del core.
+  assert.deepEqual(objectiveBackoff({}), { attemptBackoffMs: undefined, verifyBackoffMs: undefined });
+  assert.deepEqual(objectiveBackoff(undefined), { attemptBackoffMs: undefined, verifyBackoffMs: undefined });
+  assert.deepEqual(objectiveBackoff({ objective: { attemptBackoffMs: 0 } }), {
+    attemptBackoffMs: undefined,
+    verifyBackoffMs: undefined,
+  });
 });
 
 test('fraseFin dice el resultado del objetivo, no "Listo"', () => {

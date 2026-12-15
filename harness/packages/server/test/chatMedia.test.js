@@ -4,10 +4,8 @@
 // Es una prueba de UI: necesita un navegador de verdad.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findBrowserPath, captureScreenshot } from '../../core/src/browser/index.js';
-import { startServer } from './helpers.js';
-
-const HAY_NAVEGADOR = Boolean(findBrowserPath());
+import { captureScreenshot } from '../../core/src/browser/index.js';
+import { HAY_NAVEGADOR, SIN_NAVEGADOR, startServer } from './helpers.js';
 
 const SCRIPT = `(async () => {
   const chat = await import('/chat.js');
@@ -51,7 +49,7 @@ const SCRIPT = `(async () => {
 
 test(
   'la imagen del tool se ve en el chat y las URLs del usuario son clickeables',
-  { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 60000 },
+  { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR, timeout: 60000 },
   async () => {
     const { instance, base } = await startServer();
     try {

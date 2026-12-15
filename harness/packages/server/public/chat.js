@@ -759,6 +759,13 @@ export function showPane(id) {
 export const INSTRUCTIONS_PROMPT =
   'Analizá este proyecto (estructura, stack, convenciones, comandos de build/test) y creá o actualizá `AGENTS.md` en la raíz con instrucciones claras para futuros agentes. Inspeccioná archivos reales antes de escribir. Dejalo corto y accionable: lo que sea detalle de un subsistema va a `docs/` o a una regla por path (`.tamnora/rules/*.md` con frontmatter `paths:`) y en `AGENTS.md` queda el puntero. Si ya existe y es grande, no lo reescribas entero sin proponer antes cómo partirlo.';
 
+export const DB_STRUCTURE_PROMPT =
+  'Armá o actualizá la estructura de la base del proyecto con la herramienta `db_schema` (queda en `.tamnora/db-schema/schema.json` + `schema.md`). ' +
+  'Empezá leyendo lo que hay con `db_schema({ action: "read" })`. Si en el workspace hay un dump `.sql` o migraciones, esa es la fuente de verdad: importá las tablas con `import_sql` (o de a una con `table`). ' +
+  'Revisá que cada tabla tenga sus columnas con tipo, PK, NN y UNIQUE, y las relaciones con `relation` (columna con FK -> columna de la tabla destino). ' +
+  'Sacá con `remove_table` / `drop_column` lo que ya no exista en la base real y no inventes tablas ni columnas: si algo es dudoso, preguntámelo antes. ' +
+  'No toques el código de la aplicación: esta tarea es solo el esquema. Al terminar mostrame el resumen (tablas, columnas y relaciones) y qué cambiaste.';
+
 export function createChatTurn(pane, sessionKey) {
   const turn = {
     pane,

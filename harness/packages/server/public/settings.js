@@ -992,6 +992,8 @@ const CANVAS_PAD = 80;
 let schemaView = null;
 let schemaZoom = 1;
 let dragging = false;
+/** Tabla bajo el puntero: sus relaciones quedan resaltadas y el resto atenuado. */
+let schemaFocus = null;
 
 function schemaStamp(iso) {
   const text = String(iso ?? '');
@@ -1038,6 +1040,46 @@ function columnAnchor(card, columnName, side) {
   return { x, y: top + offset };
 }
 
+/** Si la relación toca esa tabla (de cualquiera de los dos lados). */
+function relationTouches(name, relation) {
+  const prefix = `${name}.`;
+  return String(relation.from ?? '').startsWith(prefix) || String(relation.to ?? '').startsWith(prefix);
+}
+
+/**
+ * Con una tabla bajo el puntero se leen sus relaciones: las curvas que no son
+ * suyas se atenuan y las tablas conectadas se marcan con el borde del acento.
+ * Sin foco (`null`) todo queda como siempre.
+ */
+function applySchemaFocus() {
+  const name = schemaFocus;
+  const prefix = name ? `${name}.` : '';
+  for (const path of dbSchemaLinksEl?.querySelectorAll('path') ?? []) {
+    const propia =
+      Boolean(name) &&
+      (String(path.dataset.from ?? '').startsWith(prefix) || String(path.dataset.to ?? '').startsWith(prefix));
+    path.classList.toggle('dim', Boolean(name) && !propia);
+    path.classList.toggle('hot', propia);
+  }
+  const conectadas = new Set();
+  if (name) {
+    for (const relation of schemaView?.relations ?? []) {
+      if (!relationTouches(name, relation)) continue;
+      conectadas.add(String(relation.from).split('.')[0]);
+      conectadas.add(String(relation.to).split('.')[0]);
+    }
+  }
+  for (const card of dbSchemaTablesEl?.querySelectorAll('.dbschema-table') ?? []) {
+    card.classList.toggle('related', conectadas.has(card.dataset.table) && card.dataset.table !== name);
+  }
+}
+
+function focusSchemaTable(name) {
+  if (schemaFocus === name) return;
+  schemaFocus = name;
+  applySchemaFocus();
+}
+
 /** Dibuja una curva por cada relación entre la columna que lleva la FK y su destino. */
 export function drawSchemaLinks() {
   if (!dbSchemaLinksEl) return;
@@ -1061,6 +1103,7 @@ export function drawSchemaLinks() {
     path.dataset.to = relation.to;
     dbSchemaLinksEl.appendChild(path);
   }
+  applySchemaFocus();
 }
 
 function applyZoom(value) {
@@ -1145,6 +1188,7 @@ function startDrag(event, table, card) {
   if (event.button !== 0 || event.target.closest('button')) return;
   event.preventDefault();
   dragging = true;
+  focusSchemaTable(null);
   card.classList.add('dragging');
   const startX = event.clientX;
   const startY = event.clientY;
@@ -1160,12 +1204,16 @@ function startDrag(event, table, card) {
     sizeCanvas();
     drawSchemaLinks();
   };
-  const end = async () => {
+  const end = async (ev) => {
     dragging = false;
     card.classList.remove('dragging');
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', end);
     window.removeEventListener('pointercancel', end);
+    // El foco vuelve a lo que hay debajo del puntero al soltar: `:hover` no
+    // sirve porque durante el arrastre no hay `pointerenter` sobre otra tarjeta.
+    const debajo = document.elementFromPoint?.(ev?.clientX ?? -1, ev?.clientY ?? -1)?.closest?.('.dbschema-table');
+    focusSchemaTable(debajo?.dataset.table ?? null);
     await saveLayout([{ table: table.name, x: table.x ?? 0, y: table.y ?? 0 }]);
   };
   window.addEventListener('pointermove', move);
@@ -1188,6 +1236,7 @@ function schemaColumnRow(column) {
 
 function renderSchema(view) {
   schemaView = view;
+  schemaFocus = null;
   clear(dbSchemaTablesEl);
   clear(dbSchemaSummaryEl);
   clear(dbSchemaRelationsEl);
@@ -1195,6 +1244,8 @@ function renderSchema(view) {
   dbSchemaToolbarEl.hidden = true;
 
   if (!view.tables?.length) {
+    // Sin tablas no hay curvas: si el esquema se vacia quedaban las de antes.
+    if (dbSchemaLinksEl) clear(dbSchemaLinksEl);
     setStatus('#dbschema-status', 'sin esquema');
     dbSchemaTablesEl.appendChild(
       emptyState(
@@ -1231,6 +1282,12 @@ function renderSchema(view) {
     const list = el('ul', 'dbschema-cols');
     for (const column of table.columns) list.appendChild(schemaColumnRow(column));
     card.appendChild(list);
+    card.addEventListener('pointerenter', () => {
+      if (!dragging) focusSchemaTable(table.name);
+    });
+    card.addEventListener('pointerleave', () => {
+      if (!dragging && schemaFocus === table.name) focusSchemaTable(null);
+    });
     dbSchemaTablesEl.appendChild(card);
   }
 

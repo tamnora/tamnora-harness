@@ -1,10 +1,8 @@
 // La consola de "!" vive en un panel a la izquierda y no ensucia el chat.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { captureScreenshot, findBrowserPath } from '../../core/src/browser/index.js';
-import { startServer } from './helpers.js';
-
-const HAY_NAVEGADOR = Boolean(findBrowserPath());
+import { captureScreenshot } from '../../core/src/browser/index.js';
+import { HAY_NAVEGADOR, SIN_NAVEGADOR, startServer } from './helpers.js';
 
 const CORRER = `(async () => {
   const core = await import('/core.js');
@@ -26,7 +24,7 @@ const CORRER = `(async () => {
 
 test(
   'la consola de "!" abre el panel, corre el comando y deja agregarlo al chat',
-  { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 60000 },
+  { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR, timeout: 60000 },
   async () => {
     const { instance, base } = await startServer();
     try {

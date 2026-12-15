@@ -4,10 +4,8 @@
 // tocar. Se agrega un boton de 3 puntos que las despliega sin enfocar el input.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findBrowserPath, captureScreenshot } from '../../core/src/browser/index.js';
-import { startServer } from './helpers.js';
-
-const HAY_NAVEGADOR = Boolean(findBrowserPath());
+import { captureScreenshot } from '../../core/src/browser/index.js';
+import { HAY_NAVEGADOR, SIN_NAVEGADOR, startServer } from './helpers.js';
 
 const GUION = `(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -85,7 +83,7 @@ const GUION = `(async () => {
 
 test(
   'consola (movil): el boton de 3 puntos despliega las herramientas del composer',
-  { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 90000 },
+  { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR, timeout: 90000 },
   async () => {
     const { instance, base } = await startServer();
     try {
@@ -132,7 +130,7 @@ test(
 
 test(
   'consola (escritorio): el boton de 3 puntos no aparece (no hay nada que desplegar)',
-  { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 90000 },
+  { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR, timeout: 90000 },
   async () => {
     const { instance, base } = await startServer();
     try {
@@ -205,7 +203,7 @@ const GUION_FOCO = `(async () => {
 
 test(
   'consola (movil): tocar el input no abre el modal ni mueve la fila',
-  { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 90000 },
+  { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR, timeout: 90000 },
   async () => {
     const { instance, base } = await startServer();
     try {

@@ -24,7 +24,7 @@ import { createSubagentTool } from './tasks.js';
 import { generateImage } from './imagegen.js';
 import { createRulesInjector } from './rules.js';
 import { enabledAgents } from './agents.js';
-import { createObjectiveVerifier } from './objectives.js';
+import { createObjectiveVerifier, objectiveBackoff } from './objectives.js';
 import { objectiveForSession, objectiveReply, objectiveView, saveObjectiveReport } from './objectiveTurn.js';
 
 // Cuantas corridas se guardan por tarea (las mas viejas se descartan).
@@ -187,6 +187,7 @@ async function runAgentSchedule(ctx, schedule) {
     if (objective) {
       outcome = await runObjective({
         objective,
+        ...objectiveBackoff(ctx.config),
         runAttempt: async ({ attempt: n, report }) =>
           attempt(buildAttemptMessages(objective, { attempt: n, report }).map((m) => m.content)),
         // Sin UI: los comandos de los criterios se autorizan porque la tarea

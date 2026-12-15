@@ -24,7 +24,7 @@ import { permissionMessage, permissionKeyboard } from './permissions.js';
 import { enviarCaptura, enviarNotaDeVoz } from './media.js';
 import { generateImage } from '../../imagegen.js';
 import { activeSessionId, projectLabel, sendProjectPicker } from './projects.js';
-import { createObjectiveVerifier } from '../../objectives.js';
+import { createObjectiveVerifier, objectiveBackoff } from '../../objectives.js';
 import {
   objectiveForSession,
   objectiveReply,
@@ -237,6 +237,7 @@ export async function run(T, chatId, input, images = []) {
     if (objective) {
       outcome = await runObjective({
         objective,
+        ...objectiveBackoff(T.ctx.config),
         runAttempt: async ({ attempt: n, report }) => {
           const run = await attempt(buildAttemptMessages(objective, { attempt: n, report }).map((m) => m.content));
           return run.result;

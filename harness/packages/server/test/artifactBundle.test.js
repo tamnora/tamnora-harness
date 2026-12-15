@@ -3,11 +3,9 @@
 // botón y el visor se prueban en la consola de verdad.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { captureScreenshot, findBrowserPath } from '../../core/src/browser/index.js';
+import { captureScreenshot } from '../../core/src/browser/index.js';
 import { bundleFromBlocks, bundleLang, bundleStyle } from '../public/artifactBundle.js';
-import { startServer } from './helpers.js';
-
-const HAY_NAVEGADOR = Boolean(findBrowserPath());
+import { HAY_NAVEGADOR, SIN_NAVEGADOR, startServer } from './helpers.js';
 
 const HTML = '<h1 class="titulo">Hola</h1>\n<p>Texto</p>';
 const CSS = '.titulo { color: #d9704a; }';
@@ -136,7 +134,7 @@ const RECORRIDO = `(async () => {
 
 test(
   'el mensaje con html + css + js suma «página» y el visor los muestra con pestañas',
-  { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 90000 },
+  { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR, timeout: 90000 },
   async () => {
     const { instance, base } = await startServer();
     try {

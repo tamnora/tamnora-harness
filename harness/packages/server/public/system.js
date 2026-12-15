@@ -3,7 +3,7 @@ import { toast } from './commands.js';
 import { $, api, openStream, showConfirm, state, storage } from './core.js';
 import { diffState, localState, pollDelayMs } from './reconcile.js';
 import { followRun } from './runStream.js';
-import { closeTab, renderTabs, showStandalonePermission } from './sessions.js';
+import { closeTab, renderTabs, setWorking, showStandalonePermission } from './sessions.js';
 
 /* --- reconciliacion: la verdad no depende del canal ------------------------ */
 
@@ -11,6 +11,9 @@ import { closeTab, renderTabs, showStandalonePermission } from './sessions.js';
 // pings: menos espera cuando lo que se pierde tiempo es que aparezca un permiso
 // que te esta esperando.
 export const CHANNEL_SILENCE_MS = 30000;
+
+/** Ventana en la que un `toDetach` no apaga un turno recien marcado como activo. */
+const DETACH_GRACE_MS = 2000;
 
 export let lastState = null;
 export let reconciling = false;
@@ -70,6 +73,18 @@ export function applyState(diff) {
   // entero, reconstruia el DOM y perdia la posicion del scroll, que en movil se
   // nota y se paga con datos.
   for (const id of diff.toAttach) reloadPane(id);
+  // `toDetach` apaga el turno local: si el stream del run se perdio (red, tunel,
+  // la pestana en background) el `finally` que llama a `setWorking(false)` nunca
+  // corre y la pestana de la sesion se quedaba con el spinner girando para
+  // siempre, aunque `/api/state` ya dijera que no hay run.
+  for (const id of diff.toDetach) {
+    const record = state.panes.get(id);
+    // La consola marca `working` antes de que el POST llegue al server: un
+    // reconcile que caiga en esa ventana apagaria un turno que recien arranca y
+    // el `toAttach` siguiente recargaria el pane borrando el mensaje en vuelo.
+    if (record && Date.now() - (record.workingSince ?? 0) < DETACH_GRACE_MS) continue;
+    setWorking(id, false);
+  }
   for (const askId of diff.resolvedAsks) {
     state.pendingAsks.delete(askId);
     // `null` = alguien lo resolvio en otro lado: la tarjeta ya se cerro alla y

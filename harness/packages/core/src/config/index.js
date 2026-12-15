@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { ATTEMPT_BACKOFF_MS, VERIFY_BACKOFF_MS } from '../agent/runObjective.js';
 import { databaseFile } from './home.js';
 import { DEFAULT_INSTRUCTION_WARN } from './instructions.js';
 
@@ -32,6 +33,7 @@ export const DEFAULT_CONFIG = {
   preview: { provider: 'tailscale', tailscalePort: 8443, tailscalePorts: [8443, 10000] },
   telegram: { token: '', allowedChatIds: [] },
   agents: { maxRounds: 6 },
+  objective: { attemptBackoffMs: ATTEMPT_BACKOFF_MS, verifyBackoffMs: VERIFY_BACKOFF_MS },
 };
 
 /**

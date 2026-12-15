@@ -8,10 +8,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { captureScreenshot, findBrowserPath } from '../../core/src/browser/index.js';
-import { startServer } from './helpers.js';
-
-const HAY_NAVEGADOR = Boolean(findBrowserPath());
+import { captureScreenshot } from '../../core/src/browser/index.js';
+import { HAY_NAVEGADOR, SIN_NAVEGADOR, startServer } from './helpers.js';
 
 const CODIGO = [
   'const uno = 1;',
@@ -41,7 +39,7 @@ async function medir(base, script) {
 }
 
 test('buscar cuenta, navega y cierra con Esc sin cerrar el visor', async (t) => {
-  if (!HAY_NAVEGADOR) return t.skip('sin navegador headless');
+  if (!HAY_NAVEGADOR) return t.skip(SIN_NAVEGADOR);
   const cwd = proyecto();
   const { instance, base } = await startServer({ cwd });
   try {
@@ -106,7 +104,7 @@ test('buscar cuenta, navega y cierra con Esc sin cerrar el visor', async (t) => 
 });
 
 test('ajustar el ancho envuelve el código y esconde el gutter', async (t) => {
-  if (!HAY_NAVEGADOR) return t.skip('sin navegador headless');
+  if (!HAY_NAVEGADOR) return t.skip(SIN_NAVEGADOR);
   const cwd = proyecto();
   const { instance, base } = await startServer({ cwd });
   try {
@@ -145,7 +143,7 @@ test('ajustar el ancho envuelve el código y esconde el gutter', async (t) => {
 });
 
 test('click en un número de línea deja el permalink #L y lo marca', async (t) => {
-  if (!HAY_NAVEGADOR) return t.skip('sin navegador headless');
+  if (!HAY_NAVEGADOR) return t.skip(SIN_NAVEGADOR);
   const cwd = proyecto();
   const { instance, base } = await startServer({ cwd });
   try {
@@ -180,7 +178,7 @@ test('click en un número de línea deja el permalink #L y lo marca', async (t) 
 });
 
 test('el visor de artefactos tiene lo mismo y no toca el hash', async (t) => {
-  if (!HAY_NAVEGADOR) return t.skip('sin navegador headless');
+  if (!HAY_NAVEGADOR) return t.skip(SIN_NAVEGADOR);
   const cwd = proyecto();
   const { instance, base } = await startServer({ cwd });
   try {

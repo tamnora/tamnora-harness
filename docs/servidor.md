@@ -115,6 +115,11 @@ pnpm tamnora db                 # base de la casa: tamano, ocupacion y sesiones 
     esta esperando), 10 s con un run activo, 25 s idle.
   - `applyState` es el unico que decide. Antes la misma decision estaba
     repartida en el canal global, un sweep y `notePermission`, y se contradijian.
+  - `toDetach` **apaga el turno local** (`setWorking(false)`): si el stream del run
+    se pierde, el `finally` que marca el fin nunca corre y la pestaña de la sesion
+    quedaba con el `.tab-spinner` girando para siempre. Un `toDetach` dentro de los
+    2 s de marcado el turno se ignora: la consola pone `working` antes de que el
+    POST llegue al server.
   - Los fallos **se ven**: `#sb-sync` muestra "sin sincronía" con el motivo en el
     tooltip. Antes cada camino era un `.catch(() => null)`, con lo que un fallo
     de red se veia **exactamente igual** que "no hay nada pendiente".

@@ -50,6 +50,12 @@
   guarda con `PUT /api/db-schema/layout`; el estado se ve en `#dbschema-save`.
   Las medidas del layout vienen del server (`LAYOUT` en el core), así el
   *auto layout* (`{ auto: true }`, agrupa por prefijo) y el navegador coinciden.
+  La fila de una columna con FK va en **dos líneas** (nombre + tipo + marcas, y
+  abajo `→ tabla.columna` a lo ancho): antes la FK era un ítem más de la fila y,
+  como no encoge, se salía de la tarjeta y el nombre quedaba cortado (`asi…`).
+  El toolbar trae la **leyenda** de marcas (PK / NN / UNIQUE / → FK) y el atajo
+  del zoom, y con el puntero sobre una tarjeta se **resaltan sus relaciones** y se
+  marcan las tablas conectadas (`focusSchemaTable` en `settings.js`).
   Zoom con botones, *ajustar* y `Ctrl/Cmd` + rueda (`style.zoom`, el mismo
   mecanismo que la escala de la apariencia). Un esquema importado sin pasar por
   el canvas tiene todo en (0,0): se ordena solo la primera vez que se abre.
@@ -76,7 +82,11 @@
   **markdown con secciones fijas** (`## Estado`, `## Decisiones`, `## Archivos y
   cambios`, `## Hallazgos`, `## Pendientes`). La instruccion vive en
   `COMPACT_INSTRUCTION` (`core/src/agent/compact.js`) y la comparte la
-  auto-compactacion.
+  auto-compactacion. **`/db-structura`** (alias `/db-schema`) no toca el server:
+  manda un prompt fijo (`DB_STRUCTURE_PROMPT` en `public/chat.js`) que le pide al
+  agente armar/actualizar el esquema con la tool `db_schema` (leer lo que hay,
+  importar el DDL si hay, revisar columnas y relaciones, no tocar el codigo de la
+  app), igual que `/instrucciones`. Lo cubre `test/dbStructuraCommand.test.js`.
 - **Entrada del chat**: si el agente esta trabajando, lo que se envia queda en
   una **cola** visible (`#chat-queue`) y se procesa solo al terminar el turno
   (`drainQueue`). Para cortarlo y mandar el mensaje **ya**, el boton de
@@ -302,7 +312,10 @@
   ajustan conservando tono/saturación (HSL). El HTML de la consola no debe traer
   scripts/handlers inline (la CSP los
   bloquearía). Los estilos nuevos van con los bloques táctil
-  (`min-height/min-width` 40 px, inputs a 16 px para que iOS no haga zoom) y
+  (`min-height/min-width` 40 px, inputs a 16 px para que iOS no haga zoom; el
+  alto de los botones va con el layout angosto `max-width: 820px` y no con
+  `pointer: coarse`, que en una pantalla táctil ancha los dejaba más grandes que
+  en escritorio) y
   `prefers-reduced-motion` (apaga pulsos y transiciones; los loaders de progreso
   quedan).
 - **UX de la consola**: las acciones destructivas (deshacer, borrar mensajes,

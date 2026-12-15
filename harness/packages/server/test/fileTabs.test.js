@@ -9,10 +9,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { captureScreenshot, findBrowserPath } from '../../core/src/browser/index.js';
-import { startServer } from './helpers.js';
-
-const HAY_NAVEGADOR = Boolean(findBrowserPath());
+import { captureScreenshot } from '../../core/src/browser/index.js';
+import { HAY_NAVEGADOR, SIN_NAVEGADOR, startServer } from './helpers.js';
 
 const HTML = '<h1 id="t">hola</h1><link rel="stylesheet" href="./css/app.css">';
 const CSS = 'h1 { color: rgb(200, 0, 0); }';
@@ -52,7 +50,7 @@ async function medir(base, script) {
 }
 
 test('el HTML se ve en la pestaña de vista previa, servido por el server', async (t) => {
-  if (!HAY_NAVEGADOR) return t.skip('sin navegador headless');
+  if (!HAY_NAVEGADOR) return t.skip(SIN_NAVEGADOR);
   const cwd = proyecto();
   const { instance, base } = await startServer({ cwd });
   try {
@@ -90,7 +88,7 @@ test('el HTML se ve en la pestaña de vista previa, servido por el server', asyn
 });
 
 test('al guardar, la vista previa se refresca sin cerrar el modal', async (t) => {
-  if (!HAY_NAVEGADOR) return t.skip('sin navegador headless');
+  if (!HAY_NAVEGADOR) return t.skip(SIN_NAVEGADOR);
   const cwd = proyecto();
   const { instance, base } = await startServer({ cwd });
   try {
@@ -125,7 +123,7 @@ test('al guardar, la vista previa se refresca sin cerrar el modal', async (t) =>
 });
 
 test('un svg abre en la vista y su pestaña de código muestra el fuente', async (t) => {
-  if (!HAY_NAVEGADOR) return t.skip('sin navegador headless');
+  if (!HAY_NAVEGADOR) return t.skip(SIN_NAVEGADOR);
   const cwd = proyecto();
   const { instance, base } = await startServer({ cwd });
   try {
@@ -160,7 +158,7 @@ test('un svg abre en la vista y su pestaña de código muestra el fuente', async
 });
 
 test('el markdown se previsualiza como markdown y se refresca al guardar', async (t) => {
-  if (!HAY_NAVEGADOR) return t.skip('sin navegador headless');
+  if (!HAY_NAVEGADOR) return t.skip(SIN_NAVEGADOR);
   const cwd = proyecto();
   const { instance, base } = await startServer({ cwd });
   try {

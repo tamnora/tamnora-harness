@@ -6,11 +6,9 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { captureScreenshot, findBrowserPath } from '../../core/src/browser/index.js';
+import { captureScreenshot } from '../../core/src/browser/index.js';
 import { defaultDiffView, parseUnifiedDiff } from '../public/diffView.js';
-import { HAS_GIT, gitInit, startServer } from './helpers.js';
-
-const HAY_NAVEGADOR = Boolean(findBrowserPath());
+import { HAY_NAVEGADOR, HAS_GIT, gitInit, startServer } from './helpers.js';
 
 const DIFF = [
   'diff --git a/a.txt b/a.txt',

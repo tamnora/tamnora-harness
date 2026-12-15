@@ -8,10 +8,9 @@
 // nunca hay mas de un panel visible.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findBrowserPath, captureScreenshot } from '../../core/src/browser/index.js';
-import { startServer } from './helpers.js';
+import { captureScreenshot } from '../../core/src/browser/index.js';
+import { HAY_NAVEGADOR, SIN_NAVEGADOR, startServer } from './helpers.js';
 
-const HAY_NAVEGADOR = Boolean(findBrowserPath());
 const RUIDO = /favicon|ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|ERR_CONNECTION|ERR_NETWORK|Failed to load resource/i;
 
 const MEDIR = `() => {
@@ -69,7 +68,7 @@ const ABRIR_SESION = `(async () => {
 for (const [label, width, height] of [['movil', 390, 844], ['escritorio', 1280, 800]]) {
   test(
     `consola (${label}): un panel nace oculto y solo hay uno visible`,
-    { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 90000 },
+    { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR, timeout: 90000 },
     async () => {
       const { instance, base } = await startServer();
       try {
@@ -99,7 +98,7 @@ for (const [label, width, height] of [['movil', 390, 844], ['escritorio', 1280, 
 
 test(
   'consola (movil): abrir una sesion deja un solo panel a lo ancho',
-  { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 90000 },
+  { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR, timeout: 90000 },
   async () => {
     const { instance, base } = await startServer();
     try {
@@ -164,7 +163,7 @@ const CARGAR_ANTERIORES = `(async () => {
   return out;
 })()`;
 
-test('consola: el boton carga los mensajes anteriores sin duplicar', { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 90000 }, async () => {
+test('consola: el boton carga los mensajes anteriores sin duplicar', { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR, timeout: 90000 }, async () => {
   const { instance, base } = await startServer();
   try {
     const id = instance.store.createSession({ title: 'sesion larga', provider: 'p', model: 'm', cwd: process.cwd() });
@@ -226,7 +225,7 @@ const COMPACTAR = `(async () => {
   return out;
 })()`;
 
-test('consola (movil): el composer se colapsa en reposo y se expande al usar', { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 90000 }, async () => {
+test('consola (movil): el composer se colapsa en reposo y se expande al usar', { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR, timeout: 90000 }, async () => {
   const { instance, base } = await startServer();
   try {
     const shot = await captureScreenshot(base, {
@@ -256,7 +255,7 @@ test('consola (movil): el composer se colapsa en reposo y se expande al usar', {
   }
 });
 
-test('consola (escritorio): el composer no se colapsa', { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 90000 }, async () => {
+test('consola (escritorio): el composer no se colapsa', { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR, timeout: 90000 }, async () => {
   const { instance, base } = await startServer();
   try {
     const shot = await captureScreenshot(base, {
@@ -314,7 +313,7 @@ const PERMISO_REMOTO = `(async () => {
   };
 })()`;
 
-test('consola: un permiso resuelto desde Telegram deja de decir "requiere aprobación"', { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 90000 }, async () => {
+test('consola: un permiso resuelto desde Telegram deja de decir "requiere aprobación"', { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR, timeout: 90000 }, async () => {
   const { instance, base } = await startServer();
   try {
     const shot = await captureScreenshot(base, {
@@ -361,7 +360,7 @@ const CHIP_ORIGEN = `(async () => {
   return out;
 })()`;
 
-test('consola: el mensaje de Telegram lleva el chip de origen y el de la consola no', { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 90000 }, async () => {
+test('consola: el mensaje de Telegram lleva el chip de origen y el de la consola no', { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR, timeout: 90000 }, async () => {
   const { instance, base } = await startServer();
   try {
     const shot = await captureScreenshot(base, {
@@ -379,6 +378,57 @@ test('consola: el mensaje de Telegram lleva el chip de origen y el de la consola
     assert.equal(r.chips[1], '', 'el de la consola no');
     assert.equal(r.chips[2], '', 'el historial viejo tampoco');
     assert.equal(r.overflow, 0, 'el chip no desborda el pane');
+  } finally {
+    await instance.close();
+  }
+});
+
+// Regresion del bug del spinner infinito: si el stream del run se pierde (red,
+// tunel, la pestana en background) el `finally` que apaga el turno nunca corre y
+// la pestaña de la sesion se quedaba con el `.tab-spinner` girando para siempre,
+// aunque `/api/state` ya dijera que no hay run. `applyState` no usaba `toDetach`.
+const SPINNER_PEGADO = (id) => `(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const sessions = await import('/sessions.js');
+  const system = await import('/system.js');
+  const id = ${JSON.stringify(id)};
+  sessions.registerSession({ id, title: 'spinner', cwd: '' }, []);
+  const spinners = () => document.querySelectorAll('.session-tab .tab-spinner').length;
+  const detach = () =>
+    system.applyState({ gone: [], toAttach: [], toDetach: [id], resolvedAsks: [], newAsks: [], remoteActive: [], sessions: [] });
+  const out = {};
+  sessions.setWorking(id, true);
+  await wait(60);
+  out.encendido = spinners();
+  // En la ventana de gracia (el POST puede no haber llegado al server) no se apaga.
+  detach();
+  await wait(60);
+  out.enGracia = spinners();
+  // Pasada la gracia, el server dice que no hay run: se tiene que apagar.
+  await wait(2200);
+  detach();
+  await wait(60);
+  out.apagado = spinners();
+  return out;
+})()`;
+
+test('consola: un turno sin stream se apaga cuando /api/state dice que ya no corre', { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR, timeout: 90000 }, async () => {
+  const { instance, base } = await startServer();
+  try {
+    const id = instance.store.createSession({ title: 'spinner pegado', cwd: '', provider: 'p', model: 'm' });
+    const shot = await captureScreenshot(base, {
+      allowPrivate: true,
+      width: 1280,
+      height: 900,
+      waitMs: 400,
+      timeoutMs: 30000,
+      preScript: SPINNER_PEGADO(id),
+    });
+    const r = shot.preScriptResult;
+    assert.ok(r, 'el recorrido no devolvio resultado');
+    assert.equal(r.encendido, 1, 'con working el spinner de la pestaña se ve');
+    assert.equal(r.enGracia, 1, 'el detach inmediato no apaga un turno recien marcado');
+    assert.equal(r.apagado, 0, 'el detach tiene que apagar el spinner (si no, gira para siempre)');
   } finally {
     await instance.close();
   }

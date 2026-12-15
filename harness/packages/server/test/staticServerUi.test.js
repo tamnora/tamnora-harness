@@ -6,10 +6,8 @@ import net from 'node:net';
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { captureScreenshot, findBrowserPath } from '../../core/src/browser/index.js';
-import { startServer } from './helpers.js';
-
-const HAY_NAVEGADOR = Boolean(findBrowserPath());
+import { captureScreenshot } from '../../core/src/browser/index.js';
+import { HAY_NAVEGADOR, SIN_NAVEGADOR, startServer } from './helpers.js';
 
 async function freePort() {
   const server = net.createServer();
@@ -31,7 +29,11 @@ const abrirFormulario = (port, cwd) => `(async () => {
     if (document.getElementById('static-server-modal')?.open) break;
     await wait(50);
   }
-  await wait(500);
+  // El datalist de carpetas se llena con un fetch a /api/files/dirs: se espera
+  // a que llegue en vez de dormir un tiempo fijo, que con la suite completa no
+  // alcanzaba y el test fallaba por la carpeta del proyecto.
+  for (let i = 0; i < 100 && !document.querySelector('#static-server-folders option'); i += 1) await wait(50);
+  await wait(200);
   const runtime = document.getElementById('static-server-runtime');
   const folder = document.getElementById('static-server-folder');
   const portInput = document.getElementById('static-server-port');
@@ -65,7 +67,7 @@ const abrirFormulario = (port, cwd) => `(async () => {
 
 test(
   'el formulario de /static-server arranca el servidor y lo deja en procs',
-  { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 120000 },
+  { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR, timeout: 120000 },
   async () => {
     const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-static-ui-'));
     await writeFile(path.join(cwd, 'index.html'), '<h1>raiz</h1>');

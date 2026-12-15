@@ -175,6 +175,63 @@
   aserción contra `schema.json` fallaba (316px vs 160px, le pasó al `npm
   publish` de la 0.30.3). Ahora espera a que las tarjetas cambien de lugar
   (100 × 100 ms). Commit `386ac2c`.
+- [x] **La suite dejó de tardar 6 minutos** (medido el 2026-12-14: 350 s de pared,
+  954 s de suma de los tests, con 8 hilos escalando solo 2,7×):
+  - **`consoleModules` · «los ciclos son seguros»: 61 s → 0,4 s.** El análisis
+    era cuadrático: `profundidadEn` llamaba a `sinCadenas(src)` por cada
+    statement y `sinDiferidos` hacía `s.slice(i)` en cada vuelta. Ahora
+    `profundidades(limpio)` arma el array de profundidades una vez por módulo,
+    `statementsTopLevel` recibe el `limpio` ya calculado y `sinDiferidos` busca
+    los cortes por índice (regex sticky para `function`). Verificado con un
+    script que compara vieja vs nueva sobre los 4282 statements de los 32
+    módulos: **0 diferencias**.
+  - **`objectiveFrenos` (2 tests): 70 s → 4 s.** Los backoffs del loop del
+    objetivo ahora salen de la config: `tamnora.json` →
+    `objective: { attemptBackoffMs, verifyBackoffMs }` (defaults del core,
+    `objectiveBackoff` en `server/src/lib/objectives.js`, usado por el chat
+    HTTP, el scheduler y Telegram). Los tests los ponen en `[0, 0]`, con la
+    misma cantidad de reintentos que los defaults. Igual en `objective.test.js`
+    (30 s → 11 s).
+  - **`TAMNORA_TEST_SIN_NAVEGADOR=1 pnpm test`: 350 s → 45 s.** Los 26 archivos
+    que abren Chrome (508 s de los 954 s) toman el gate de `test/helpers.js`
+    (`HAY_NAVEGADOR` / `SIN_NAVEGADOR`, que además dice el motivo del skip).
+    `pnpm test` a secas y la release los corren siempre.
+- [x] **La suite ya no se cuelga** (2026-12-14): 79 de los tests de navegador no
+  declaran `timeout` propio y `CdpConnection.send` no tenía tope, así que un
+  Chrome que no contestaba dejaba la corrida trabada para siempre.
+  - `harness/scripts/test.mjs` y `core/package.json` pasan
+    `--test-timeout=120000`: el test vencido sale `cancelled` y la corrida termina
+    con **exit 1** (verificado con un test que no resuelve nunca). El `timeout`
+    propio de cada test sigue mandando.
+  - `CdpConnection.send` (`core/src/browser/index.js`) rechaza a los 30 s con
+    "el navegador no respondió a <método>" y limpia el `pending`, así el fallo
+    dice qué pasó. Tests en `core/test/browser.test.js` (3, con un WebSocket de
+    mentira: timeout, respuesta OK y socket caído).
+  - `captureScreenshot` ya no hace `.catch(() => null)` con el `preScript`: ese
+    silencio convertía un Chrome colgado en `preScriptResult: null` y el test
+    fallaba con "el script no devolvio resultado". Ahora sale el error real.
+  - Los argumentos de quien invoca (`pnpm test --test-name-pattern=…`) van **antes**
+    del glob en `test.mjs`: después, Node los tomaba como archivos de test.
+  - `dbSchemaUi.test.js` esperaba 400 + 500 ms fijos a que la consola booteara y
+    con la suite completa fallaba ("el panel quedo activo"); ahora espera
+    `dataset.boot === 'ok'` y a que el panel tenga las tarjetas. Igual
+    `staticServerUi.test.js`: esperaba 500 ms fijos al datalist de carpetas (que
+    se llena con un fetch) y ahora espera a que aparezca la primera opción.
+- [x] **`/db-structura`** (2026-12-14): comando de la consola con prompt fijo
+  (`DB_STRUCTURE_PROMPT` en `public/chat.js`, alias `/db-schema`) para que el
+  agente arme/actualice el esquema con la tool `db_schema`: leer primero, importar
+  el DDL si hay, revisar columnas y relaciones, no tocar el código de la app.
+  Está en la tabla `COMMANDS` (menú `/`), en la palette (Ctrl+K) y tiene su
+  `case` en `runCommand`. Test: `server/test/dbStructuraCommand.test.js`.
+- [x] **UI del canvas del esquema** (2026-12-14): la fila de una columna con FK
+  ahora va en dos líneas (`→ tabla.columna` abajo, a lo ancho) y la tarjeta no
+  desborda; el toolbar trae la leyenda de marcas (PK / NN / UNIQUE / → FK) y la
+  ayuda del zoom; con el puntero sobre una tarjeta se resaltan sus relaciones
+  (`path.hot`) y se atenúan las demás (`path.dim`), y las tablas conectadas quedan
+  con el borde del acento. Al soltar un arrastre el foco vuelve a la tabla que
+  queda debajo del puntero (`elementFromPoint`, no `:hover`). Tests:
+  `dbSchemaUi.test.js` (desborde de las filas, nombres sin cortar, leyenda y hover
+  con una relación ajena que sí se atenúa, en escritorio y móvil).
 
 ### Pendientes, por prioridad
 
@@ -240,6 +297,12 @@
   pestañas: **lado a lado** y **unificado**. Las dos vistas se dibujan al abrir, así
   que alternar no vuelve a pedir el diff; en ≤820 px arranca unificado porque dos
   columnas no se leen. Tests: `server/test/gitDiffSides.test.js`.
+- [ ] **P3 · Suite de navegador: reusar un Chrome por archivo** en vez de uno por
+  captura (`withBrowser` lo levanta y lo mata en cada llamada) y probar 390/820/
+  1280 px con `setDeviceMetricsOverride` sobre la misma carga. Medido el
+  2026-12-14: un arranque cuesta **1,8 s**, hay **42 capturas** en 26 archivos y
+  esos archivos suman **508 s** de los 954 s de la suite; 4 de ellos en paralelo
+  escalan solo 1,6×. Es lo que falta para bajar la suite completa de ~5 min.
 - [ ] **P3 · Partir `chat.js`** y `settings.js`: medido el 2026-12-14,
   `chat.js` 1.654 líneas (63,5 KB) y `settings.js` 2.066 (77,2 KB). El test
   del grafo de módulos (`consoleModules.test.js`) hace el refactor seguro.

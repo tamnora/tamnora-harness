@@ -7,10 +7,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { captureScreenshot, findBrowserPath } from '../../core/src/browser/index.js';
-import { startServer } from './helpers.js';
-
-const HAY_NAVEGADOR = Boolean(findBrowserPath());
+import { captureScreenshot } from '../../core/src/browser/index.js';
+import { HAY_NAVEGADOR, SIN_NAVEGADOR, startServer } from './helpers.js';
 
 const CODIGO = Array.from({ length: 30 }, (_, i) => `const linea${i + 1} = ${i + 1};`).join('\n');
 
@@ -53,7 +51,7 @@ const MEDIR = (archivo, nombre) => `(async () => {
 })()`;
 
 test('el visor entra en 360 y 390 px sin desbordar', async (t) => {
-  if (!HAY_NAVEGADOR) return t.skip('sin navegador headless');
+  if (!HAY_NAVEGADOR) return t.skip(SIN_NAVEGADOR);
   const cwd = proyecto();
   const { instance, base } = await startServer({ cwd });
   try {
@@ -102,7 +100,7 @@ test('el visor entra en 360 y 390 px sin desbordar', async (t) => {
 });
 
 test('el visor de artefactos también entra en móvil', async (t) => {
-  if (!HAY_NAVEGADOR) return t.skip('sin navegador headless');
+  if (!HAY_NAVEGADOR) return t.skip(SIN_NAVEGADOR);
   const cwd = proyecto();
   const { instance, base } = await startServer({ cwd });
   try {

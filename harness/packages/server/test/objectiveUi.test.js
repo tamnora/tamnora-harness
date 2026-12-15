@@ -6,10 +6,8 @@ import assert from 'node:assert/strict';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { findBrowserPath, captureScreenshot } from '../../core/src/browser/index.js';
-import { startServer } from './helpers.js';
-
-const HAY_NAVEGADOR = Boolean(findBrowserPath());
+import { captureScreenshot } from '../../core/src/browser/index.js';
+import { HAY_NAVEGADOR, SIN_NAVEGADOR, startServer } from './helpers.js';
 
 const GUION = `(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -128,7 +126,7 @@ async function runScript(width) {
   }
 }
 
-test('el chip de objetivo aparece en Autónomo y el formulario guarda', { skip: HAY_NAVEGADOR ? false : 'sin navegador headless' }, async () => {
+test('el chip de objetivo aparece en Autónomo y el formulario guarda', { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR }, async () => {
   const { resultado, errores } = await runScript(1280);
   assert.deepEqual(errores, [], 'la consola tiró errores al usar el objetivo');
   assert.equal(resultado.llegoModos, true, 'el boot cargó los modos (loadModes) antes de tiempo');
@@ -152,7 +150,7 @@ test('el chip de objetivo aparece en Autónomo y el formulario guarda', { skip: 
   assert.equal(resultado.quitarVisible, true, 'el botón de quitar es tocable (>= 28 px)');
 });
 
-test('el formulario del objetivo entra en un móvil angosto', { skip: HAY_NAVEGADOR ? false : 'sin navegador headless' }, async () => {
+test('el formulario del objetivo entra en un móvil angosto', { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR }, async () => {
   const { resultado, errores } = await runScript(390);
   assert.deepEqual(errores, []);
   assert.equal(resultado.desbordeDialogo, 0, 'sin scroll horizontal en 390 px');
@@ -193,7 +191,7 @@ const GUION_RECARGA = `(async () => {
   return out;
 })()`;
 
-test('la tarjeta del objetivo se reconstruye al recargar', { skip: HAY_NAVEGADOR ? false : 'sin navegador headless' }, async () => {
+test('la tarjeta del objetivo se reconstruye al recargar', { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR }, async () => {
   const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-obj-reload-'));
   await writeFile(path.join(cwd, 'tamnora.json'), JSON.stringify({ permissions: { bash: 'allow' } }));
   const provider = {

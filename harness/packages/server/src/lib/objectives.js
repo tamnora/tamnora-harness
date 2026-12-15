@@ -67,6 +67,20 @@ export function createAttemptFiles() {
   };
 }
 
+/**
+ * Backoff del loop del objetivo tal como lo declara `tamnora.json` (`objective`).
+ * Sin la clave se usan los defaults del core. Los tests lo ponen en cero: con los
+ * defaults (5 s entre intentos y 7 s por criterio que falla) dos tests de
+ * objetivos se llevaban 70 s de esperas.
+ */
+export function objectiveBackoff(config) {
+  const cfg = config?.objective ?? {};
+  return {
+    attemptBackoffMs: Array.isArray(cfg.attemptBackoffMs) ? cfg.attemptBackoffMs : undefined,
+    verifyBackoffMs: Array.isArray(cfg.verifyBackoffMs) ? cfg.verifyBackoffMs : undefined,
+  };
+}
+
 /** Normaliza lo que llega del cuerpo o de la sesion; null si no hay objetivo usable. */
 export function readObjective(raw) {
   return normalizeObjective(raw);

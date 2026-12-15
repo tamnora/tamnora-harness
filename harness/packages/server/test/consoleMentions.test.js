@@ -4,10 +4,8 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { mentionMatches, mentionQuery } from '../public/chatFormat.js';
-import { captureScreenshot, findBrowserPath } from '../../core/src/browser/index.js';
-import { startServer } from './helpers.js';
-
-const HAY_NAVEGADOR = Boolean(findBrowserPath());
+import { captureScreenshot } from '../../core/src/browser/index.js';
+import { HAY_NAVEGADOR, SIN_NAVEGADOR, startServer } from './helpers.js';
 
 // El menu de menciones `@` del composer y la lista de comandos `/` se arman con
 // datos del server (subagentes) y una tabla que vive en `commands.js`. Los dos
@@ -126,7 +124,7 @@ const GUION = `(async () => {
 
 test(
   'el menu @ del composer lista los subagentes habilitados',
-  { skip: HAY_NAVEGADOR ? false : 'sin navegador headless' },
+  { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR },
   async () => {
     const { instance, base } = await startServer();
     const json = { 'Content-Type': 'application/json' };

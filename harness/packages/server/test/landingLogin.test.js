@@ -12,12 +12,11 @@ import assert from 'node:assert/strict';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { findBrowserPath, captureScreenshot } from '../../core/src/browser/index.js';
+import { captureScreenshot } from '../../core/src/browser/index.js';
 import { setHome, ensureApp, writeApp, makeUser } from '../../core/src/index.js';
 import { createTamnoraServer } from '../src/index.js';
-import { fakeProvider } from './helpers.js';
+import { HAY_NAVEGADOR, SIN_NAVEGADOR, fakeProvider } from './helpers.js';
 
-const HAY_NAVEGADOR = Boolean(findBrowserPath());
 const RUIDO = /favicon|ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|ERR_CONNECTION|ERR_NETWORK|Failed to load resource/i;
 
 // Intercepta fetch para no depender del server aca y para que el submit no
@@ -47,7 +46,7 @@ const LOGIN = `(async () => {
 
 test(
   'la landing loguea: el submit del form llama a /api/auth/login sin romperse',
-  { skip: HAY_NAVEGADOR ? false : 'sin navegador headless', timeout: 90000 },
+  { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR, timeout: 90000 },
   async () => {
     const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-landing-'));
     setHome(cwd);

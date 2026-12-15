@@ -40,6 +40,13 @@ el cwd y `loadInstructions` dejaria de encontrar las instrucciones **en silencio
 
 Antes de dar por terminado un cambio, ejecutar `pnpm lint` y `pnpm test`.
 
+`pnpm test` tarda ~6 min porque 26 archivos abren Chrome (la mitad del tiempo).
+Para el loop de desarrollo se saltean con `TAMNORA_TEST_SIN_NAVEGADOR=1 pnpm test`
+(~45 s); el gate vive en `test/helpers.js` (`HAY_NAVEGADOR` / `SIN_NAVEGADOR`), y
+`pnpm test` a secas y la release los corren siempre. Cada test tiene un **tope de
+120 s** (`--test-timeout` del runner): si un test de navegador se cuelga, la corrida
+termina con exit 1 en vez de quedar trabada (`docs/operacion.md`).
+
 ## Estructura
 
 ```
@@ -178,7 +185,9 @@ La tabla completa de tools (que hace cada una y con que permiso) esta en
   acepta `{ auto: true }` para el layout por grupos (`moveTable` /
   `autoLayoutSchema` en el core, puros y testeados). El mismo canvas se abre en
   grande en `#dbschema-modal` (botón *ampliar* del panel y la tarjeta que la
-  tool deja en el chat): los nodos se mudan al modal, no hay dos canvas. Config
+  tool deja en el chat): los nodos se mudan al modal, no hay dos canvas. El comando
+  `/db-structura` de la consola manda un prompt fijo para que el agente lo arme o
+  lo actualice (`DB_STRUCTURE_PROMPT` en `public/chat.js`). Config
   `dbSchema.enabled` (default on).
 - **Reglas por path** (`core/src/rules/index.js`): archivos `.md` (config `rules`,
   default `['.tamnora/rules/*.md']`) con frontmatter `paths:` (globs). Las que no

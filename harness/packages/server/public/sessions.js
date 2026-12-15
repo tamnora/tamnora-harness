@@ -297,6 +297,7 @@ export function setWorking(id, working) {
   // `replaceChildren` de `renderPane` borra lo que el agente viene haciendo y
   // solo se recupera recargando.
   if (record) record.working = record.attached = working;
+  if (record && working) record.workingSince = Date.now();
   syncComposerCompact();
   renderTabs();
   if (!working) {

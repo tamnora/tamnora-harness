@@ -110,6 +110,14 @@ Hay tres reintentos distintos y conviene no mezclarlos:
 | **Verificación** | un criterio falla | se reintenta el criterio `verifyRetries` veces (default 1 para `run`, 3 para `url`) con `[2 s, 5 s]`. Necesario de verdad: `curl /api/health` recién arrancado el proc da `connection refused` durante un segundo y eso **no** es un fracaso del agente |
 | **Intento** | el objetivo no se cumple | backoff `[0, 5 s, 15 s, 45 s]` entre intentos (evita el loop apretado contra un modelo caro) |
 
+Los dos backoffs del loop (`ATTEMPT_BACKOFF_MS` y `VERIFY_BACKOFF_MS` en
+`core/src/agent/runObjective.js`) se pueden cambiar desde `tamnora.json`:
+`objective: { attemptBackoffMs: [0, 5000], verifyBackoffMs: [2000, 5000] }`
+(`objectiveBackoff` en `server/src/lib/objectives.js`; el chat HTTP, el scheduler
+y Telegram lo pasan a `runObjective`). Los tests lo ponen en `[0, 0]` —mismos
+reintentos, sin las esperas—: con los defaults, dos tests de objetivos tardaban
+70 s.
+
 ### 4. Presupuestos y las tres formas de cortar
 
 El loop no puede ser infinito; lo frenan tres cosas independientes. **Implementado**
