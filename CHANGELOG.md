@@ -5,6 +5,19 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Cambiado
+
+- **La vista de Tareas se lee como un árbol**: a la izquierda cada tarea abre un
+  acordeón con sus corridas colgando (solo la elegida está desplegada; el caret la
+  pliega sin soltar la selección) y a la derecha queda la tarea elegida arriba, la
+  corrida seleccionada debajo en cuatro cajas —fecha, estado, duración y tokens— y
+  el informe ocupando el resto. Se fue la columna aparte de corridas.
+- **El informe de una corrida se lee en el panel**: al elegir una corrida ya no
+  salta la ventana de lectura; el botón de ampliar de la cabecera la abre (es el
+  mismo `#run-modal`, con el informe a todo el ancho).
+
 ## [0.30.4] - 2026-12-15
 
 ### Agregado
