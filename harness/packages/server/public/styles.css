@@ -1884,8 +1884,9 @@ pre.code code { background: none; border: 0; padding: 0; font-size: 0.92em; }
   font-size: 13px;
 }
 
-/* Tareas: maestro-detalle. La lista de tareas a la izquierda; el informe de la
-   corrida elegida a la derecha, con el historial de corridas al costado. */
+/* Tareas: maestro-detalle. A la izquierda el arbol de tareas con sus corridas
+   colgando (acordeon); a la derecha la tarea elegida, su corrida seleccionada y
+   el informe. */
 .tareas-wrap {
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr);
@@ -1929,11 +1930,132 @@ pre.code code { background: none; border: 0; padding: 0; font-size: 0.92em; }
   flex-wrap: wrap;
 }
 
-.tareas-body {
+/* Arbol de tareas: la tarea abre su lista de corridas, indentada y colgada de un
+   filete. Solo la elegida esta desplegada (el resto va con el caret cerrado). */
+.schedule-tree,
+.schedule-runs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.schedule-task {
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--panel);
+  backdrop-filter: blur(10px);
+}
+
+.schedule-task:hover { border-color: var(--accent); }
+.schedule-task.active { border-color: var(--mine); }
+
+.schedule-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  cursor: pointer;
+}
+
+.schedule-caret {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding: 2px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.schedule-caret:hover { color: var(--text); }
+
+.schedule-task .grow,
+.schedule-run .grow { flex: 1; min-width: 0; }
+
+.schedule-task .pdot,
+.schedule-run .pdot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); flex: none; }
+
+.schedule-task .pdot.on,
+.schedule-run .pdot.on { background: var(--ok); }
+
+.schedule-task .pdot.off,
+.schedule-run .pdot.off { background: var(--danger); }
+
+.schedule-task .pmeta,
+.schedule-run .pmeta { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.schedule-runs {
+  margin: 0 0 6px 18px;
+  padding-left: 10px;
+  border-left: 1px solid var(--border);
+  gap: 2px;
+}
+
+.schedule-runs[hidden] { display: none; }
+
+.schedule-run {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.schedule-run:hover { background: var(--theirs); }
+
+/* La corrida elegida se marca con una barra al costado, no solo con el color. */
+.schedule-run.active {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.schedule-run.muted {
+  background: none;
+  color: var(--muted);
+  cursor: default;
+}
+
+.schedule-run.muted:hover { background: none; }
+
+/* Datos de la corrida elegida: fecha, estado, duracion y tokens. */
+.tareas-run { margin-bottom: 14px; }
+
+.tareas-chips {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 210px;
-  gap: 12px;
-  align-items: start;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tareas-chip {
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+
+.tareas-chip-label {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tareas-chip-value {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tareas-label {
@@ -2062,17 +2184,6 @@ pre.code code { background: none; border: 0; padding: 0; font-size: 0.92em; }
   margin-bottom: 10px;
 }
 
-/* Las corridas se leen como una lista de ediciones: la elegida se marca con una
-   barra al costado en vez de depender solo del color del borde. */
-.tareas-runs .providers li.active {
-  background: var(--accent-soft);
-  box-shadow: inset 3px 0 0 var(--accent);
-}
-
-.tareas-runs .providers li:hover {
-  background: var(--theirs);
-}
-
 /* Ventana de lectura de una corrida: el informe a lo ancho de la pantalla, con
    el mismo texto editorial que el panel pero sin el tope de alto del panel.
    Va con `dialog.` porque `dialog.modal` fija los 760 px de los formularios. */
@@ -2103,16 +2214,6 @@ dialog.modal.run-modal {
 .run-modal-md h3,
 .run-modal-md h4 {
   font-size: 0.86em;
-}
-
-.tareas-runs .providers {
-  max-height: 52vh;
-  overflow: auto;
-}
-
-.providers.compact li {
-  padding: 6px 8px;
-  font-size: 12.5px;
 }
 
 .providers .pdot.off {
@@ -2428,13 +2529,15 @@ dialog.modal.run-modal {
 }
 
 @media (max-width: 900px) {
-  .tareas-wrap,
-  .tareas-body {
+  .tareas-wrap {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .tareas-md,
-  .tareas-runs .providers {
+  .tareas-chips {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tareas-md {
     max-height: none;
   }
 

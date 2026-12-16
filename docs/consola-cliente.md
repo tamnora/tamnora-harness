@@ -7,14 +7,17 @@
 - **Vistas**: el menú `⋮` cambia entre `chat`, `resumen`, `proveedores`, `tareas` y
   `ajustes` (`TAB_LABELS` en `public/chrome.js`; cada una es `#view-<tab>`). Un modo
   o vista nueva necesita además su botón `data-tab` en `index.html`: no aparece
-  solo. **Tareas** tiene vista propia (no es un panel de ajustes): lista de tareas
-  a la izquierda y, a la derecha, el informe de la corrida elegida con el historial
-  de corridas al costado (`refreshSchedules` + `watchScheduleRun`, que sondea la
-  corrida en curso y refresca sola al terminar). El informe se lee como una página
+  solo. **Tareas** tiene vista propia (no es un panel de ajustes): a la izquierda
+  el árbol de tareas con sus corridas colgando en un acordeón (solo la elegida está
+  desplegada; el caret la pliega) y, a la derecha, la tarea elegida con la corrida
+  seleccionada —cuatro cajas: fecha, estado, duración y tokens— y su informe debajo
+  (`refreshSchedules` + `watchScheduleRun`, que sondea la corrida en curso y
+  refresca sola al terminar). El informe se lee como una página
   de diario (serif, titular centrado con filete doble, secciones en versalitas y
   capitular en la entrada); `setReport` marca con `p.lead` el primer párrafo que es
   prosa, así el capitular no cae sobre la ficha de datos (`Fecha: …`). Al hacer
-  click en una corrida el informe se abre además en la **ventana de lectura**
+  click en una corrida se elige y se lee en el panel; el botón de ampliar de la
+  cabecera la abre en la **ventana de lectura**
   (`#run-modal`, `openRunReader`), que es un `dialog` ancho y no un `window.open`:
   la consola se autentica por cookie y el navegador bloquea las ventanas
   emergentes. Panel y ventana comparten `renderReport`.

@@ -1416,7 +1416,11 @@ function fmtTokens(tokens) {
 /** Tarea elegida en el maestro-detalle (la que se muestra a la derecha). */
 let selectedScheduleId = null;
 let selectedRunId = null;
+/** Corrida elegida, con su informe: es la que abre la ventana de lectura. */
+let selectedRun = null;
 let lastSchedules = [];
+/** El acordeón de la tarea elegida se puede plegar sin soltar la seleccion. */
+let runsCollapsed = false;
 
 export function selectedSchedule() {
   return lastSchedules.find((s) => s.id === selectedScheduleId) ?? null;
@@ -1428,6 +1432,44 @@ function showDetail(visible) {
   if (!detail || !empty) return;
   detail.hidden = !visible;
   empty.hidden = visible;
+}
+
+/** El item del arbol que corresponde a una tarea. */
+function scheduleItem(id) {
+  for (const li of scheduleListEl?.querySelectorAll('li[data-schedule]') ?? []) {
+    if (li.dataset.schedule === id) return li;
+  }
+  return null;
+}
+
+/** La sub-lista de corridas que cuelga de una tarea. */
+function runsListFor(id) {
+  return scheduleItem(id)?.querySelector('.schedule-runs') ?? null;
+}
+
+/** Solo la tarea elegida esta desplegada: el resto queda con el caret cerrado. */
+function applyScheduleTree() {
+  for (const li of scheduleListEl?.querySelectorAll('li[data-schedule]') ?? []) {
+    const open = li.dataset.schedule === selectedScheduleId && !runsCollapsed;
+    const caret = li.querySelector('.schedule-caret');
+    if (caret) {
+      clear(caret);
+      caret.appendChild(icon(open ? 'chevron-down' : 'chevron-right', 14));
+      caret.setAttribute('aria-expanded', String(open));
+      caret.setAttribute('aria-label', open ? 'plegar las corridas' : 'desplegar las corridas');
+    }
+    const runs = li.querySelector('.schedule-runs');
+    if (runs) runs.hidden = !open;
+  }
+}
+
+export function toggleScheduleRuns(id) {
+  if (id !== selectedScheduleId) {
+    runsCollapsed = false;
+    return selectSchedule(id);
+  }
+  runsCollapsed = !runsCollapsed;
+  applyScheduleTree();
 }
 
 export function scheduleTypeFields() {
@@ -1456,29 +1498,44 @@ export async function refreshSchedules() {
   if (!data.schedules.some((s) => s.id === selectedScheduleId)) {
     selectedScheduleId = data.schedules[0].id;
     selectedRunId = null;
+    runsCollapsed = false;
   }
   for (const s of data.schedules) {
-    const li = el('li', s.id === selectedScheduleId ? 'active' : '');
-    li.appendChild(el('span', `pdot${s.enabled ? ' on' : ''}`));
+    const li = el('li', `schedule-task${s.id === selectedScheduleId ? ' active' : ''}`);
+    li.dataset.schedule = s.id;
+    const row = el('div', 'schedule-row');
+    const caret = el('button', 'schedule-caret');
+    caret.type = 'button';
+    caret.addEventListener('click', (event) => {
+      event.stopPropagation();
+      toggleScheduleRuns(s.id);
+    });
+    row.appendChild(caret);
+    row.appendChild(el('span', `pdot${s.enabled ? ' on' : ''}`));
     const main = el('div', 'grow');
     const meta = [s.type, s.spec];
     if (s.runCount) meta.push(`${s.runCount} corrida${s.runCount === 1 ? '' : 's'}`);
     if (s.lastStatus && s.lastStatus !== 'ok') meta.push(s.lastStatus);
     main.append(el('div', '', s.name || s.id), el('div', 'pmeta', meta.join(' · ')));
-    li.appendChild(main);
-    li.dataset.schedule = s.id;
-    li.addEventListener('click', () => selectSchedule(s.id));
+    row.appendChild(main);
+    row.addEventListener('click', () => selectSchedule(s.id));
+    li.append(row, el('ul', 'schedule-runs'));
     scheduleListEl.appendChild(li);
   }
+  applyScheduleTree();
   await renderScheduleDetail();
 }
 
 export async function selectSchedule(id) {
-  selectedScheduleId = id;
-  selectedRunId = null;
+  if (id !== selectedScheduleId) {
+    selectedScheduleId = id;
+    selectedRunId = null;
+    runsCollapsed = false;
+  }
   for (const li of scheduleListEl?.querySelectorAll('li[data-schedule]') ?? []) {
     li.classList.toggle('active', li.dataset.schedule === id);
   }
+  applyScheduleTree();
   await renderScheduleDetail();
 }
 
@@ -1503,30 +1560,41 @@ export async function renderScheduleDetail() {
   $('#schedule-detail-toggle').onclick = () => toggleSchedule(schedule.id);
   $('#schedule-detail-edit').onclick = () => openScheduleForm(schedule.id);
   $('#schedule-detail-remove').onclick = () => removeSchedule(schedule.id);
+  $('#schedule-report-expand').onclick = () => {
+    if (selectedRun) openRunReader(selectedRun);
+  };
 
   await loadScheduleRuns(schedule.id);
 }
 
-/** Lista de corridas y, si hay, el informe de la corrida elegida. */
+/** El estado de una corrida en una palabra (`error: …` en la base es un fallo). */
+function statusLabel(status) {
+  if (!status) return '—';
+  if (status === 'ok') return 'ok';
+  if (status === 'running') return 'corriendo';
+  if (String(status).startsWith('error')) return 'falló';
+  return String(status);
+}
+
+/** Las corridas de la tarea elegida cuelgan de ella en el arbol de la izquierda. */
 export async function loadScheduleRuns(id) {
-  const list = $('#schedule-runs');
+  const list = runsListFor(id);
   if (!list) return;
   const data = await api(`/api/schedules/${encodeURIComponent(id)}/runs`).catch(() => null);
   clear(list);
   const runs = data?.runs ?? [];
-  const count = $('#schedule-runs-count');
-  if (count) count.textContent = runs.length ? `(${runs.length})` : '';
   if (!runs.length) {
-    list.appendChild(el('li', 'muted', 'Todavía no corrió.'));
+    list.appendChild(el('li', 'schedule-run muted', 'Todavía no corrió.'));
     setReport(null);
     return;
   }
   if (!runs.some((r) => r.id === selectedRunId)) selectedRunId = runs[0].id;
   for (const r of runs) {
-    const li = el('li', r.id === selectedRunId ? 'active' : '');
+    const li = el('li', `schedule-run${r.id === selectedRunId ? ' active' : ''}`);
+    li.dataset.run = r.id;
     li.appendChild(el('span', `pdot${r.status === 'ok' ? ' on' : r.status === 'error' ? ' off' : ''}`));
     const main = el('div', 'grow');
-    const meta = [r.status ?? ''];
+    const meta = [statusLabel(r.status)];
     const duration = fmtDuration(r.durationMs);
     if (duration) meta.push(duration);
     const tokens = fmtTokens(r.tokens);
@@ -1534,10 +1602,9 @@ export async function loadScheduleRuns(id) {
     if (r.status === 'error' && r.error) meta.push(String(r.error).slice(0, 40));
     main.append(el('div', '', fmtShort(r.startedAt)), el('div', 'pmeta', meta.filter(Boolean).join(' · ')));
     li.appendChild(main);
-    li.dataset.run = r.id;
-    // Al elegir una corrida se abre su informe en la ventana de lectura: el
-    // panel queda como indice y la noticia se lee a lo ancho.
-    li.addEventListener('click', () => selectRun(r.id, { open: true }));
+    // La corrida se lee en el panel; la ventana de lectura se abre con el boton
+    // de ampliar, que es el mismo informe a todo el ancho.
+    li.addEventListener('click', () => selectRun(r.id));
     list.appendChild(li);
   }
   await selectRun(selectedRunId);
@@ -1545,7 +1612,7 @@ export async function loadScheduleRuns(id) {
 
 export async function selectRun(runId, { open = false } = {}) {
   selectedRunId = runId;
-  for (const li of $('#schedule-runs')?.querySelectorAll('li[data-run]') ?? []) {
+  for (const li of scheduleListEl?.querySelectorAll('li[data-run]') ?? []) {
     li.classList.toggle('active', li.dataset.run === runId);
   }
   const data = await api(`/api/schedules/runs/${encodeURIComponent(runId)}`).catch(() => null);
@@ -1553,8 +1620,6 @@ export async function selectRun(runId, { open = false } = {}) {
     // Sin esto el panel diria "Sin corridas todavia", que es falso: la corrida
     // existe, lo que fallo fue leerla.
     const node = $('#schedule-report');
-    const label = $('#schedule-report-label');
-    if (label) label.textContent = 'informe';
     if (node) node.innerHTML = '<p class="muted">No se pudo leer el informe de esta corrida.</p>';
     return;
   }
@@ -1588,15 +1653,36 @@ function renderReport(node, run) {
   lead?.classList.add('lead');
 }
 
+/** Las cuatro cajas de la corrida elegida: fecha, estado, duracion y tokens. */
+function renderRunChips(run) {
+  const node = $('#schedule-run-chips');
+  if (!node) return;
+  clear(node);
+  const tokens = fmtTokens(run?.tokens);
+  const chips = [
+    ['fecha', run ? fmtShort(run.startedAt) : ''],
+    ['estado', run ? statusLabel(run.status) : ''],
+    ['duración', run ? fmtDuration(run.durationMs) : ''],
+    ['tokens', tokens ? `${tokens} tok` : ''],
+  ];
+  for (const [label, value] of chips) {
+    const chip = el('div', 'tareas-chip');
+    chip.append(el('span', 'tareas-chip-label', label), el('span', 'tareas-chip-value', value || '—'));
+    node.appendChild(chip);
+  }
+}
+
 /** El informe se dibuja con el mismo renderizador de markdown del chat. */
 export function setReport(run) {
+  selectedRun = run ?? null;
   const node = $('#schedule-report');
   const label = $('#schedule-report-label');
   if (!node || !label) return;
-  label.textContent = run
-    ? `informe · ${fmtShort(run.startedAt)}${run.status === 'error' ? ' · falló' : ''}`
-    : 'informe';
-  renderReport(node, run);
+  label.textContent = 'informe';
+  const expand = $('#schedule-report-expand');
+  if (expand) expand.disabled = !selectedRun;
+  renderRunChips(selectedRun);
+  renderReport(node, selectedRun);
 }
 
 /**

@@ -744,30 +744,37 @@
           <div id="schedule-status" class="summary"></div>
           <div class="tareas-wrap">
             <aside class="tareas-side">
-              <ul id="schedule-list" class="providers"></ul>
+              <ul id="schedule-list" class="schedule-tree"></ul>
             </aside>
             <section id="schedule-detail" class="tareas-main" aria-live="polite" hidden>
               <header class="tareas-head">
                 <div class="grow">
+                  <div class="tareas-label">tarea</div>
                   <h3 id="schedule-detail-name"></h3>
                   <div id="schedule-detail-meta" class="pmeta"></div>
                 </div>
                 <div class="tareas-actions">
+                  <button type="button" class="btn icon" id="schedule-report-expand" title="ampliar el informe" aria-label="ampliar el informe">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M15 3h6v6" />
+                      <path d="M9 21H3v-6" />
+                      <path d="M21 3l-7 7" />
+                      <path d="M3 21l7-7" />
+                    </svg>
+                  </button>
                   <button type="button" class="btn" id="schedule-detail-run">correr</button>
                   <button type="button" class="btn" id="schedule-detail-toggle">pausar</button>
                   <button type="button" class="btn" id="schedule-detail-edit">editar</button>
                   <button type="button" class="btn danger" id="schedule-detail-remove">borrar</button>
                 </div>
               </header>
-              <div class="tareas-body">
-                <div class="tareas-report">
-                  <div class="tareas-label" id="schedule-report-label">último informe</div>
-                  <div id="schedule-report" class="tareas-md"></div>
-                </div>
-                <aside class="tareas-runs">
-                  <div class="tareas-label">corridas <span id="schedule-runs-count"></span></div>
-                  <ul id="schedule-runs" class="providers compact"></ul>
-                </aside>
+              <div class="tareas-run">
+                <div class="tareas-label">corrida seleccionada</div>
+                <div id="schedule-run-chips" class="tareas-chips"></div>
+              </div>
+              <div class="tareas-report">
+                <div class="tareas-label" id="schedule-report-label">informe</div>
+                <div id="schedule-report" class="tareas-md"></div>
               </div>
             </section>
             <p class="tareas-empty muted" id="schedule-empty">
