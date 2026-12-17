@@ -12,15 +12,31 @@
   desplegada; el caret la pliega) y, a la derecha, la tarea elegida con la corrida
   seleccionada —cuatro cajas: fecha, estado, duración y tokens— y su informe debajo
   (`refreshSchedules` + `watchScheduleRun`, que sondea la corrida en curso y
-  refresca sola al terminar). El informe se lee como una página
-  de diario (serif, titular centrado con filete doble, secciones en versalitas y
-  capitular en la entrada); `setReport` marca con `p.lead` el primer párrafo que es
-  prosa, así el capitular no cae sobre la ficha de datos (`Fecha: …`). Al hacer
-  click en una corrida se elige y se lee en el panel; el botón de ampliar de la
-  cabecera la abre en la **ventana de lectura**
-  (`#run-modal`, `openRunReader`), que es un `dialog` ancho y no un `window.open`:
-  la consola se autentica por cookie y el navegador bloquea las ventanas
-  emergentes. Panel y ventana comparten `renderReport`.
+  refresca sola al terminar). El informe se lee como el informe de gestión que se
+   armó para Luma: sans (`Segoe UI`) en todo el texto, titular y secciones (`h2`) en azul con un filete
+   debajo, `h3`/`h4` en el mismo azul y sin versalitas, y una **columna de lectura
+   de 660 px** —la caja de texto de una hoja A4 con márgenes de 16 mm, unos 70
+   caracteres a los 16 px del modal—. En pantalla el azul sale de `--info` y el
+   papel del tema (`--doc-ink`, `--doc-rule` y `--doc-on-ink` en `.tareas-md`); no
+   hay capitular ni titular centrado. `renderReport` convierte en grilla
+   etiqueta/valor (`dl.report-meta`, en sans) el párrafo de la ficha
+   (`**Fecha:** … **Período:** …`) cuando son puros pares etiqueta/valor —si hay
+   prosa u otra negrita queda como párrafo—. Las tablas llevan la cabecera en azul
+   con el texto del papel, filetes en todas las celdas, filas alternadas y scroll
+   propio; las citas van en caja (`blockquote`) y el código en línea con fondo y
+   filete. Al hacer click en una corrida se elige y se lee en el panel; el botón de
+   ampliar de la cabecera la abre en la **ventana de lectura** (`#run-modal`,
+   `openRunReader`), que es un `dialog` de ~900 px (la columna más las tablas, con
+   la cabecera separada por una línea) y no un `window.open`: la consola se
+   autentica por cookie y el navegador bloquea las ventanas emergentes. Esa ventana
+   lleva el botón **PDF** (`#run-modal-pdf`): `reportPdfHtml` arma el documento A4
+   —el mismo HTML que se lee, con la ficha ya armada, y `REPORT_PDF_CSS` con el
+   papel del informe: hoja blanca, azul marino `#0f2b46`, `@page` A4 de
+   20/16/18/16 mm, `thead` repetido al cortar y filas que no se parten— y
+   `exportRunReportPdf` lo manda a `POST /api/files/pdf`, que lo imprime con el
+   Chrome headless y lo devuelve como `informe-<tarea>-<día>.pdf`. Panel, ventana y
+   PDF comparten `renderReport`. Lo cubre `test/reportDesign.test.js`, que mide los
+   estilos computados en el navegador y el documento del PDF.
 - **Ajustes y accesos de la consola**: Ajustes guarda solo lo **del harness**
   (agente, sesiones, límites, perfil, voz, transcripción, Telegram, apariencia):
   usa una **navegación agrupada** (Trabajo · Contexto · Voz y canales · Interfaz)

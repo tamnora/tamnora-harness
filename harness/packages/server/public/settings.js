@@ -10,8 +10,8 @@ import {
   setSummaryText,
   updateStatus,
 } from './chrome.js';
-import { $, api, button, clear, el, emptyState, icon, state } from './core.js';
-import { setMarkdown } from './markdown.js';
+import { $, api, button, clear, el, emptyState, getCsrfToken, icon, state } from './core.js';
+import { escapeHtml, setMarkdown } from './markdown.js';
 import { filterSettings } from './settingsNav.js';
 
 /* --- providers ----------------------------------------------------------- */
@@ -1829,9 +1829,39 @@ export async function selectRun(runId, { open = false } = {}) {
   if (open) openRunReader(data.run);
 }
 
+// Lo que el modelo deja entre una etiqueta de la ficha y la siguiente (`·`, `|`, `—`).
+const META_SEPARATOR = /^[\s·•|/—–,;.]*$/;
+
 /**
- * Dibuja un informe en `node`. Lo comparten el panel y la ventana de lectura, asi
- * el capitular y el renderizado no se duplican.
+ * La ficha del informe (`**Fecha:** … **Período analizado:** …`) llega como un
+ * parrafo con las etiquetas en negrita, y asi se lee como un texto corrido. Si
+ * el parrafo son solo pares etiqueta/valor, se devuelve el `<dl>` para dibujarla
+ * como grilla; si tiene prosa u otra negrita adentro, null y queda como esta.
+ */
+function metaList(paragraph) {
+  const labels = [...paragraph.children].filter((node) => node.tagName === 'STRONG');
+  if (labels.length < 2) return null;
+  if (labels.some((node) => !/:\s*$/.test(node.textContent))) return null;
+  const list = el('dl', 'report-meta');
+  let value = null;
+  for (const node of [...paragraph.childNodes]) {
+    if (node.nodeType === 1 && node.tagName === 'STRONG') {
+      list.appendChild(el('dt', '', node.textContent.replace(/:\s*$/, '').trim()));
+      value = el('dd');
+      list.appendChild(value);
+      continue;
+    }
+    const text = node.textContent ?? '';
+    if (META_SEPARATOR.test(text)) continue;
+    if (!value) return null;
+    value.appendChild(node);
+  }
+  return value ? list : null;
+}
+
+/**
+ * Dibuja un informe en `node`. Lo comparten el panel, la ventana de lectura y el
+ * PDF, asi el renderizado no se duplica.
  */
 function renderReport(node, run) {
   if (!node) return;
@@ -1845,14 +1875,12 @@ function renderReport(node, run) {
     return;
   }
   setMarkdown(node, run.report || '');
-  // El capitular va en la entrada en prosa: se saltea la ficha de datos
-  // (`Fecha: …`), las citas y el texto de tablas o bloques de codigo.
-  const lead = [...node.querySelectorAll('p')].find((p) => {
-    if (p.closest('blockquote, table, .code-block')) return false;
-    const text = p.textContent.trim();
-    return text.length >= 80 && !/^.{0,24}:/.test(text);
-  });
-  lead?.classList.add('lead');
+  // La ficha de datos (`Fecha: …`) se dibuja como grilla etiqueta/valor.
+  for (const paragraph of [...node.querySelectorAll('p')]) {
+    if (paragraph.closest('blockquote, table, .code-block')) continue;
+    const meta = metaList(paragraph);
+    if (meta) paragraph.replaceWith(meta);
+  }
 }
 
 /** Las cuatro cajas de la corrida elegida: fecha, estado, duracion y tokens. */
@@ -1907,6 +1935,11 @@ export function openRunReader(run) {
   if (run.rounds) meta.push(`${run.rounds} rondas`);
   $('#run-modal-meta').textContent = meta.filter(Boolean).join(' · ');
   renderReport(body, run);
+  const status = $('#run-modal-status');
+  if (status) {
+    status.className = 'summary';
+    status.textContent = '';
+  }
   body.scrollTop = 0;
   if (!modal.open) modal.showModal();
 }
@@ -1918,9 +1951,131 @@ export function wireRunReader() {
   if (!modal || runReaderWired) return;
   runReaderWired = true;
   $('#run-modal-close')?.addEventListener('click', () => modal.close());
+  $('#run-modal-pdf')?.addEventListener('click', () => exportRunReportPdf());
   modal.addEventListener('click', (event) => {
     if (event.target === modal) modal.close();
   });
+}
+
+/* --- el informe de una corrida como documento A4 (PDF) -------------------- */
+
+// El papel del informe: hoja blanca y el azul marino con el que se armo el
+// informe de gestion de Luma. Viaja dentro del documento porque el PDF lo
+// imprime el server con su propio Chrome, sin el tema ni las tipografias de la
+// consola: los mismos titulos, tablas y citas que se ven en pantalla, en papel.
+const REPORT_PDF_CSS = [
+  '@page { size: A4; margin: 20mm 16mm 18mm 16mm; }',
+  '* { box-sizing: border-box; }',
+  'body { margin: 0; font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; font-size: 10.2pt; line-height: 1.5; color: #1a1a1a; -webkit-print-color-adjust: exact; print-color-adjust: exact; }',
+  '.doc-head { display: flex; justify-content: space-between; gap: 8mm; margin: 0 0 6mm; padding-bottom: 2mm; border-bottom: 0.6pt solid #c8d4e0; color: #7a8a9a; font-size: 7.6pt; }',
+  'h1 { font-size: 19pt; line-height: 1.25; color: #0f2b46; margin: 0 0 4mm; padding-bottom: 3mm; border-bottom: 2.5pt solid #0f2b46; page-break-after: avoid; }',
+  'h2 { font-size: 13pt; color: #0f2b46; margin: 7mm 0 2.5mm; padding-bottom: 1.2mm; border-bottom: 0.6pt solid #c8d4e0; page-break-after: avoid; }',
+  'h3 { font-size: 11pt; color: #1f4b73; margin: 5mm 0 2mm; page-break-after: avoid; }',
+  'h4, h5, h6 { font-size: 10.5pt; color: #1f4b73; margin: 4mm 0 1.5mm; page-break-after: avoid; }',
+  'p { margin: 0 0 2.6mm; text-align: justify; }',
+  'strong { color: #0b1f33; }',
+  'a { color: #1f4b73; }',
+  'img { max-width: 100%; height: auto; }',
+  'code { font-family: Consolas, ui-monospace, monospace; font-size: 8.8pt; background: #eef2f6; border: 0.4pt solid #d7e0e8; border-radius: 2pt; padding: 0.3mm 1.2mm; color: #112233; }',
+  '.code-block { margin: 2.5mm 0 4mm; page-break-inside: avoid; }',
+  '.code-bar { display: none; }',
+  'pre { margin: 0; padding: 2mm 2.5mm; background: #f5f8fb; border: 0.4pt solid #d7e0e8; border-radius: 2pt; font-family: Consolas, ui-monospace, monospace; font-size: 8.8pt; white-space: pre-wrap; overflow-wrap: anywhere; }',
+  'pre code { background: none; border: 0; padding: 0; }',
+  'hr { border: 0; border-top: 0.5pt solid #d7e0e8; margin: 5mm 0; }',
+  'ul, ol { margin: 0 0 2.8mm; padding-left: 6mm; }',
+  'li { margin-bottom: 1mm; text-align: justify; }',
+  'li::marker { color: #1f4b73; }',
+  'blockquote { margin: 3mm 0; padding: 2pt 0 2pt 4mm; border-left: 2.5pt solid #7a9cbd; background: #f5f8fb; color: #24405c; font-size: 9.6pt; }',
+  'blockquote p { margin: 0; }',
+  '.table-wrap { margin: 2.5mm 0 4mm; overflow: visible; }',
+  'table { width: 100%; border-collapse: collapse; font-size: 8.9pt; }',
+  'thead { display: table-header-group; }',
+  'th { background: #0f2b46; color: #fff; font-weight: 600; text-align: left; padding: 1.6mm 2mm; border: 0.4pt solid #0f2b46; }',
+  'td { padding: 1.4mm 2mm; border: 0.4pt solid #ccd8e3; vertical-align: top; }',
+  'tbody tr:nth-child(even) { background: #f6f9fc; }',
+  'tr { page-break-inside: avoid; }',
+  'dl.report-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 1mm 4mm; margin: 0 0 4mm; padding: 3mm; border: 0.4pt solid #ccd8e3; border-radius: 2mm; font-size: 9pt; page-break-inside: avoid; }',
+  'dl.report-meta dt { color: #1f4b73; font-size: 8.2pt; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }',
+  'dl.report-meta dd { margin: 0; }',
+].join('\n ');
+
+/**
+ * El informe de una corrida como documento A4 para `POST /api/files/pdf`: el
+ * mismo HTML que se lee en la consola (con la ficha ya armada) y el papel del
+ * informe encima, sin el tema. Devuelve null si la corrida no dejo informe.
+ */
+export function reportPdfHtml(run, { taskName = '', when = '' } = {}) {
+  if (!run?.report) return null;
+  const article = el('article');
+  renderReport(article, run);
+  const title = escapeHtml(String(taskName || 'informe'));
+  const head = `<div class="doc-head"><span>${title}</span><span>${escapeHtml(String(when))}</span></div>`;
+  return (
+    `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${title}</title>` +
+    `<style>${REPORT_PDF_CSS}</style></head><body>${head}${article.innerHTML}</body></html>`
+  );
+}
+
+/** `informe-diario-2026-12-17.pdf`: la tarea y el dia de la corrida. */
+export function reportPdfName(taskName, startedAt) {
+  const slug = String(taskName || 'informe')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  const when = new Date(startedAt);
+  const day = Number.isNaN(when.getTime())
+    ? ''
+    : `${when.getFullYear()}-${String(when.getMonth() + 1).padStart(2, '0')}-${String(when.getDate()).padStart(2, '0')}`;
+  return day ? `${slug || 'informe'}-${day}.pdf` : `${slug || 'informe'}.pdf`;
+}
+
+/**
+ * Descarga el informe de la corrida abierta como PDF A4: el server lo imprime
+ * con su Chrome headless (`POST /api/files/pdf`) y el archivo sale con el
+ * nombre de la tarea y el dia. Es el mismo camino que el PDF de la vista previa
+ * de archivos, sin pasar por el dialogo de imprimir.
+ */
+export async function exportRunReportPdf() {
+  const run = selectedRun;
+  const status = $('#run-modal-status');
+  const setStatus = (text, kind = '') => {
+    if (!status) return;
+    status.className = kind ? `summary ${kind}` : 'summary';
+    status.textContent = text;
+  };
+  if (!run?.report) {
+    setStatus('esta corrida no tiene informe para exportar', 'err');
+    return null;
+  }
+  const schedule = selectedSchedule();
+  const taskName = schedule?.name || schedule?.id || '';
+  const html = reportPdfHtml(run, { taskName, when: fmtShort(run.startedAt) });
+  const name = reportPdfName(taskName, run.startedAt);
+  setStatus('generando el PDF…');
+  const csrf = getCsrfToken();
+  const res = await fetch('/api/files/pdf', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(csrf ? { 'x-csrf': csrf } : {}) },
+    body: JSON.stringify({ html, name }),
+  }).catch(() => null);
+  if (!res?.ok) {
+    const message = await res?.json().then((data) => data?.error).catch(() => null);
+    setStatus(message || 'no se pudo generar el PDF', 'err');
+    return null;
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const link = el('a');
+  link.href = url;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+  setStatus(`PDF descargado: ${name}`);
+  return { name, size: blob.size };
 }
 
 export async function openScheduleForm(id = null) {

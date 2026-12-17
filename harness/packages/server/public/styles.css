@@ -1993,14 +1993,19 @@ pre.code code { background: none; border: 0; padding: 0; font-size: 0.92em; }
   margin-bottom: 6px;
 }
 
-/* El informe se lee como una pagina de diario: serif en todo el texto, titular
-   centrado sobre un filete doble, capitular en la entrada y los titulos de
-   seccion en versalitas con el acento. El color queda para el filete, la
-   capitular y los marcadores: el cuerpo sigue siendo texto. */
+/* El informe se lee como el informe de gestion que se armo para Luma: sans
+   (Segoe UI), titular en azul marino con filete solido, secciones en el mismo
+   azul con una linea fina, tablas con la cabecera en azul y filas alternas, y
+   las citas en caja. En pantalla el azul sale de `--info` y el papel del tema;
+   el PDF (`REPORT_PDF_CSS` en `settings.js`) usa el azul marino del documento
+   sobre hoja blanca, que es el mismo texto con el tema apagado. */
 .tareas-md {
-  font-family: var(--serif);
-  font-size: 14.5px;
-  line-height: 1.62;
+  --doc-ink: var(--info);
+  --doc-rule: var(--border);
+  --doc-on-ink: var(--bg);
+  font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
   max-height: 52vh;
   overflow: auto;
   overflow-wrap: anywhere;
@@ -2010,97 +2015,201 @@ pre.code code { background: none; border: 0; padding: 0; font-size: 0.92em; }
   margin-top: 0;
 }
 
-.tareas-md h1,
+.tareas-md h1 {
+  font-size: 1.6em;
+  line-height: 1.25;
+  color: var(--doc-ink);
+  margin: 0 0 0.6em;
+  padding-bottom: 0.35em;
+  border-bottom: 2px solid var(--doc-ink);
+}
+
 .tareas-md h2 {
-  font-size: 1.45em;
-  line-height: 1.22;
-  text-align: center;
-  letter-spacing: 0.01em;
-  margin: 0 0 0.5em;
-  padding-bottom: 0.4em;
-  border-bottom: 3px double var(--border);
+  font-size: 1.16em;
+  line-height: 1.3;
+  color: var(--doc-ink);
+  margin: 1.7em 0 0.5em;
+  padding-bottom: 0.25em;
+  border-bottom: 1px solid var(--doc-rule);
 }
 
-.tareas-md h3,
-.tareas-md h4 {
-  font-size: 0.82em;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--accent);
-  margin: 1.5em 0 0.55em;
-  padding-bottom: 3px;
-  border-bottom: 1px solid var(--border);
+.tareas-md h3 {
+  font-size: 1.08em;
+  line-height: 1.35;
+  color: var(--doc-ink);
+  margin: 1.5em 0 0.45em;
 }
 
-.tareas-md > p.lead::first-letter {
-  float: left;
-  font-size: 2.8em;
-  line-height: 0.84;
-  padding: 0.05em 0.12em 0 0;
-  color: var(--accent);
+.tareas-md h4,
+.tareas-md h5,
+.tareas-md h6 {
+  font-size: 1em;
+  color: var(--doc-ink);
+  margin: 1.3em 0 0.4em;
 }
 
 .tareas-md p {
-  margin: 0 0 0.8em;
+  margin: 0 0 0.85em;
+}
+
+.tareas-md ul,
+.tareas-md ol {
+  margin: 0 0 0.9em;
+  padding-left: 1.2em;
 }
 
 .tareas-md li {
-  margin: 0.15em 0;
+  margin: 0.3em 0;
 }
 
 .tareas-md li::marker {
-  color: var(--accent);
+  color: var(--doc-ink);
+}
+
+.tareas-md a {
+  color: var(--doc-ink);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
 }
 
 .tareas-md hr {
   border: 0;
-  border-top: 3px double var(--border);
-  margin: 1.3em 0;
+  border-top: 1px solid var(--doc-rule);
+  margin: 1.4em 0;
 }
 
+/* La cita va en caja, con el filete a la izquierda y sin cursiva: es el mismo
+   trato que lleva en el PDF. */
 .tareas-md blockquote {
-  margin: 1em 0;
-  padding: 0.1em 0 0.1em 0.9em;
-  border-left: 2px solid var(--accent);
-  color: var(--muted);
-  font-style: italic;
+  margin: 1.1em 0;
+  padding: 0.55em 0.9em;
+  border-left: 3px solid var(--doc-ink);
+  background: var(--muted-soft);
+  color: var(--text);
+  font-style: normal;
 }
 
 .tareas-md blockquote p {
   margin: 0;
 }
 
+/* La ficha del informe (`Fecha: …` · `Período: …`): el markdown la trae como un
+   parrafo con las etiquetas en negrita y `renderReport` lo dibuja como esta
+   grilla etiqueta/valor. Va en sans porque es dato, no prosa. */
+.tareas-md dl.report-meta {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.32em 1.1em;
+  /* `auto` a los costados: la grilla centra en la misma columna que la prosa (la
+     regla de la medida de lectura es menos especifica y no se lo puede pisar). */
+  margin: 0 auto 1.2em;
+  padding: 0.75em 0.9em;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-family: var(--sans);
+  font-size: 0.8em;
+  line-height: 1.5;
+}
+
+.tareas-md dl.report-meta dt {
+  color: var(--muted);
+  font-size: 0.88em;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding-top: 0.16em;
+}
+
+.tareas-md dl.report-meta dd {
+  margin: 0;
+}
+
+@media (max-width: 720px) {
+  .tareas-md dl.report-meta { grid-template-columns: minmax(0, 1fr); gap: 0.15em; }
+  .tareas-md dl.report-meta dt { margin-top: 0.7em; }
+  .tareas-md dl.report-meta dt:first-of-type { margin-top: 0; }
+}
+
+/* La tabla es dato: la cabecera en azul con el texto en el color del papel, las
+   celdas con filete y las filas alternadas, igual que en el PDF. */
+.tareas-md .table-wrap {
+  overflow-x: auto;
+  margin: 0.4em 0 1.1em;
+}
+
 .tareas-md table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.95em;
-  margin: 0.6em 0 1em;
+  margin: 0;
+  font-family: inherit;
+  font-size: 0.86em;
+  line-height: 1.45;
 }
 
 .tareas-md thead th {
   text-align: left;
-  padding: 3px 8px 4px 0;
-  color: var(--muted);
-  font-size: 0.8em;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  border-bottom: 1px solid var(--accent);
+  padding: 5px 10px;
+  background: var(--doc-ink);
+  color: var(--doc-on-ink);
+  font-weight: 600;
+  white-space: nowrap;
+  border: 1px solid var(--doc-ink);
 }
 
 .tareas-md tbody td {
-  padding: 4px 8px 4px 0;
-  border-bottom: 1px solid var(--border);
+  padding: 5px 10px;
+  vertical-align: top;
+  border: 1px solid var(--doc-rule);
 }
 
-.tareas-md tbody tr:last-child td {
-  border-bottom: 0;
+.tareas-md tbody tr:nth-child(even) {
+  background: var(--muted-soft);
 }
 
-.tareas-md code,
+/* El codigo en linea lleva su propio fondo y filete. */
+.tareas-md code {
+  font-family: var(--mono);
+  font-size: 0.82em;
+  background: var(--muted-soft);
+  border: 1px solid var(--doc-rule);
+  border-radius: 3px;
+  padding: 0.05em 0.3em;
+}
+
 .tareas-md pre {
   font-family: var(--mono);
   font-size: 0.84em;
+}
+
+.tareas-md pre code {
+  background: none;
+  border-radius: 0;
+  padding: 0;
+}
+
+/* Medida de lectura: los bloques de prosa no pasan de 660 px, que es la caja
+   de texto de una hoja A4 con los margenes de 16 mm (~70 caracteres en Segoe UI
+   a 16 px): el informe se lee igual en pantalla que impreso. Va en `px` y no en
+   `ch`/`em`/`rem` porque ninguna de las tres sirve aca: `ch` es el ancho del
+   cero de la fuente, `em` cambia de ancho en cada bloque segun su propio tamaño
+   y `rem` depende del `html` (13.5 px en la consola). El zoom de la escala
+   escala las dos cosas juntas, texto y medida. Va al final a proposito: la misma
+   especificidad que el `margin` de cada bloque, y asi el `auto` de los costados
+   no lo pisa el atajo. */
+.tareas-md > p,
+.tareas-md > ul,
+.tareas-md > ol,
+.tareas-md > blockquote,
+.tareas-md > dl,
+.tareas-md > h1,
+.tareas-md > h2,
+.tareas-md > h3,
+.tareas-md > h4,
+.tareas-md > h5,
+.tareas-md > h6,
+.tareas-md > hr {
+  max-width: 660px;
+  margin-inline: auto;
 }
 
 /* El epigrafe del informe (fecha de la corrida) va en el color del acento. */
@@ -2111,16 +2220,26 @@ pre.code code { background: none; border: 0; padding: 0; font-size: 0.92em; }
   margin-bottom: 10px;
 }
 
-/* Ventana de lectura de una corrida: el informe a lo ancho de la pantalla, con
-   el mismo texto editorial que el panel pero sin el tope de alto del panel.
-   Va con `dialog.` porque `dialog.modal` fija los 760 px de los formularios. */
+/* Ventana de lectura de una corrida: el mismo texto que el panel pero sin el
+   tope de alto. El ancho es el de la columna de lectura (660 px, la caja de una
+   A4) mas los margenes y las tablas, no el de la pantalla: a 1180 px la linea se
+   hacia larga y se perdia el renglon. Va con `dialog.` porque
+   `dialog.modal` fija los 760 px de los formularios. */
 dialog.modal.run-modal {
-  width: min(1180px, calc(100vw - 40px));
+  width: min(900px, calc(100vw - 40px));
 }
 
 .run-modal .modal-card {
   max-height: calc(100dvh - 60px);
   overflow: hidden;
+}
+
+/* La cabecera (tarea, fecha y estado de la corrida) queda separada del informe
+   por una linea: el cuerpo scrollea por debajo. */
+.run-modal .modal-card > .row.between {
+  align-items: flex-start;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
 }
 
 .run-modal-md {
@@ -2129,18 +2248,21 @@ dialog.modal.run-modal {
   max-height: none;
   overflow: auto;
   font-size: 16px;
-  line-height: 1.7;
+  line-height: 1.68;
   padding-right: 4px;
 }
 
-.run-modal-md h1,
-.run-modal-md h2 {
-  font-size: 1.9em;
+.run-modal-md h1 {
+  font-size: 1.75em;
 }
 
-.run-modal-md h3,
-.run-modal-md h4 {
-  font-size: 0.86em;
+.run-modal-md h2 {
+  font-size: 1.24em;
+  margin-top: 1.9em;
+}
+
+.run-modal-md h3 {
+  font-size: 1.12em;
 }
 
 .providers .pdot.off {
@@ -2468,10 +2590,6 @@ dialog.modal.run-modal {
     max-height: none;
   }
 
-  /* En una columna angosta el capitular se come media linea de texto. */
-  .tareas-md > p.lead::first-letter {
-    font-size: 2.3em;
-  }
 }
 
 .summary { color: var(--muted); }

@@ -1657,13 +1657,24 @@
             <h3 id="run-modal-title">informe</h3>
             <div id="run-modal-meta" class="pmeta"></div>
           </div>
-          <button type="button" id="run-modal-close" class="btn icon" title="cerrar" aria-label="cerrar el informe">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M18 6 6 18M6 6l12 12" />
-            </svg>
-          </button>
+          <div class="row">
+            <button type="button" id="run-modal-pdf" class="btn icon" title="descargar el informe en PDF (A4)" aria-label="descargar el informe en PDF">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+                <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+                <path d="M12 18v-6" />
+                <path d="m9 15 3 3 3-3" />
+              </svg>
+            </button>
+            <button type="button" id="run-modal-close" class="btn icon" title="cerrar" aria-label="cerrar el informe">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
         </div>
         <div id="run-modal-body" class="run-modal-md tareas-md"></div>
+        <div id="run-modal-status" class="summary"></div>
       </div>
     </dialog>
 
