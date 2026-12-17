@@ -5,6 +5,25 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Cambiado
+
+- **El informe de una corrida se lee como el informe de gestión de Luma**: sans
+  `Segoe UI`, titular y secciones en azul con filete debajo, columna de lectura
+  de 660 px (la caja de una A4 con márgenes de 16 mm), tablas con la cabecera en
+  azul y citas en caja. Se van la serif, el capitular y el titular centrado; en
+  pantalla los colores siguen el tema.
+
+### Agregado
+
+- **PDF del informe**: botón en la ventana de lectura (`#run-modal-pdf`) que baja
+  el informe como A4 —hoja blanca y azul marino, ficha en grilla, `@page` de
+  20/16/18/16 mm y la cabecera de las tablas repetida al cortar— con el nombre
+  de la tarea y el día (`informe-<tarea>-<día>.pdf`). Lo imprime el Chrome
+  headless del server (`POST /api/files/pdf`), sin pasar por el diálogo de
+  imprimir.
+
 ## [0.30.5] - 2026-12-16
 
 ### Cambiado
