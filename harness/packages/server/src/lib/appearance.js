@@ -1,23 +1,32 @@
 // Apariencia de la consola (app.json -> appearance): dos temas (claro/oscuro)
-// con presets de paleta y tres colores editables (fondo, texto, acento).
+// con tres colores editables (fondo, texto, acento).
 // Los ids deben coincidir con public/appearance.js; acá solo se valida y acota.
 
 export const THEME_IDS = ['light', 'dark'];
 
-export const PRESET_IDS = ['paper', 'github', 'dark', 'mocha'];
-
-const PRESET_SCHEMES = { paper: 'light', github: 'light', dark: 'dark', mocha: 'dark' };
+// Ids de los presets viejos: se migran al tema de su esquema.
+const LEGACY_THEME_IDS = { paper: 'light', github: 'light', mocha: 'dark' };
 
 export const COLOR_KEYS = ['bg', 'text', 'accent'];
 
-export const FONT_IDS = ['clasico', 'sistema'];
+export const FONT_IDS = [
+  'clasico',
+  'sistema',
+  'inter',
+  'roboto',
+  'google-sans',
+  'montserrat',
+  'poppins',
+  'lato',
+  'open-sans',
+  'noto-sans-jp',
+];
 
 const DEFAULTS = {
   theme: 'light',
   font: 'clasico',
   chatFont: 14.5,
   scale: 1,
-  presets: { light: 'paper', dark: 'mocha' },
   colors: { light: null, dark: null },
 };
 
@@ -31,8 +40,7 @@ const HEX6 = /^#[0-9a-f]{6}$/i;
 
 export function resolveThemeId(id) {
   if (THEME_IDS.includes(id)) return id;
-  const scheme = PRESET_SCHEMES[id];
-  return scheme || DEFAULTS.theme;
+  return LEGACY_THEME_IDS[id] || DEFAULTS.theme;
 }
 
 export function resolveFontId(id) {
@@ -69,22 +77,9 @@ function normalizeColors(value) {
   return Object.keys(out).length ? out : null;
 }
 
-function validPreset(id, scheme) {
-  return PRESET_IDS.find((preset) => preset === id && PRESET_SCHEMES[preset] === scheme);
-}
-
 /** Normaliza la apariencia completa (incluye migración de ids y del fondo suelto). */
 export function normalizeAppearanceValue(raw) {
   const value = raw && typeof raw === 'object' ? raw : {};
-  const legacyPreset = validPreset(value.theme, PRESET_SCHEMES[value.theme]);
-
-  const presets = { ...DEFAULTS.presets };
-  for (const theme of THEME_IDS) {
-    const id = value.presets?.[theme];
-    if (validPreset(id, theme)) presets[theme] = id;
-  }
-  // Solo si el pedido viejo no traía ya un preset explícito para ese esquema.
-  if (legacyPreset && !value.presets?.[PRESET_SCHEMES[legacyPreset]]) presets[PRESET_SCHEMES[legacyPreset]] = legacyPreset;
 
   const colors = {
     light: normalizeColors(value.colors?.light),
@@ -102,7 +97,6 @@ export function normalizeAppearanceValue(raw) {
     font: resolveFontId(value.font),
     chatFont: clampChatFont(value.chatFont),
     scale: clampScale(value.scale),
-    presets,
     colors,
   };
 }
@@ -120,16 +114,6 @@ export function sanitizeAppearance(body, current = DEFAULT_APPEARANCE) {
   const base = current && typeof current === 'object' ? current : DEFAULT_APPEARANCE;
   const value = body && typeof body === 'object' ? body : {};
   const raw = { ...base, ...value };
-  if (value.presets && typeof value.presets === 'object') {
-    raw.presets = value.presets;
-  } else if (PRESET_SCHEMES[value.theme]) {
-    // Un body viejo manda `theme` con un id de preset: que la migración elija
-    // ese preset en vez de pisarlo, sin perder el preset del otro esquema.
-    raw.presets = { ...base.presets };
-    delete raw.presets[PRESET_SCHEMES[value.theme]];
-  } else {
-    raw.presets = base.presets;
-  }
   if (value.colors && typeof value.colors === 'object') {
     raw.colors = { ...base.colors };
     for (const theme of THEME_IDS) {

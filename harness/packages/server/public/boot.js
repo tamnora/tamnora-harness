@@ -1,32 +1,31 @@
 (function () {
   var root = document.documentElement;
-  var PRESETS = ['paper', 'github', 'dark', 'mocha'];
-  var DARK = ['dark', 'mocha'];
-  // El color de la barra del navegador por preset (evita el flash antes de que
+  var THEMES = ['light', 'dark'];
+  // Ids de los presets viejos: las cachés guardadas se migran a su tema.
+  var LEGACY = { paper: 'light', github: 'light', mocha: 'dark' };
+  // El color de la barra del navegador por tema (evita el flash antes de que
   // carguen los módulos, que son los que aplican la apariencia completa).
-  var META = { paper: '#f5efe2', github: '#ffffff', dark: '#101107', mocha: '#211912' };
+  var META = { light: '#f5efe2', dark: '#211912' };
   var appearance = null;
   try {
     appearance = JSON.parse(localStorage.getItem('tamnora-console-appearance') || 'null');
   } catch {
     appearance = null;
   }
-  // `preset` es el id del preset activo; las cachés viejas guardaban el id del
-  // tema en `theme` (paper/github/dark/mocha), así que sirve el mismo camino.
-  var preset = (appearance && (appearance.preset || appearance.theme)) || null;
-  if (!preset) {
+  var theme = (appearance && appearance.theme) || null;
+  if (!theme) {
     try {
-      preset = localStorage.getItem('tamnora-console-theme');
+      theme = localStorage.getItem('tamnora-console-theme');
     } catch {
-      preset = null;
+      theme = null;
     }
   }
-  if (preset === 'light') preset = 'paper';
-  if (PRESETS.indexOf(preset) < 0) {
-    preset = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'paper';
+  if (LEGACY[theme]) theme = LEGACY[theme];
+  if (THEMES.indexOf(theme) < 0) {
+    theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }
-  root.dataset.theme = preset;
-  root.dataset.scheme = DARK.indexOf(preset) >= 0 ? 'dark' : 'light';
+  root.dataset.theme = theme;
+  root.dataset.scheme = theme;
   // La consola resuelve el acceso con /api/auth/me; mientras tanto, oculta.
   root.dataset.auth = 'pending';
   if (!appearance) return;
@@ -43,9 +42,9 @@
       var themeMeta = document.querySelector('meta[name="theme-color"]');
       if (themeMeta) themeMeta.setAttribute('content', vars['--bg']);
     }
-  } else if (META[preset]) {
+  } else if (META[theme]) {
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', META[preset]);
+    if (meta) meta.setAttribute('content', META[theme]);
   }
   if (appearance.fontCss) {
     root.style.setProperty('--sans', appearance.fontCss.sans);

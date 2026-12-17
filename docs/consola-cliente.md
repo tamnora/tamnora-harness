@@ -329,13 +329,13 @@
   la recorre en **4 anchos** (1280/820/390/360): cada vista y panel se muestra,
   sin scroll horizontal, con la navegación de ajustes funcionando (buscador,
   Enter, Escape, volver, palette) y ningún control táctil bajo de 28 px.
-- **Temas y CSS** (`public/styles.css`): **dos temas** (`light`/`dark`) que se
-  pintan con uno de los **cuatro presets**: Papel y GitHub para claro, Oliva y
-  Mocha para oscuro. Cada preset declara las mismas variables; la sintaxis usa
+- **Temas y CSS** (`public/styles.css`): **dos temas** (`light`/`dark`), sin
+  presets de paleta: la clara la declara `html[data-theme='light']` y la oscura es
+  `:root`. Cada tema declara las mismas variables; la sintaxis usa
   `--tok-*` (ocho tokens) y el estado de grabación/manos libres `--live`.
-  En Ajustes → **Apariencia** cada tema guarda su preset y hasta **tres colores
+  En Ajustes → **Apariencia** cada tema guarda hasta **tres colores
   editables** (`bg`/`text`/`accent`, `#rgb`/`#rrggbb`). Sin colores propios se
-  usa el preset exacto; con alguno, `deriveCustomVars` (puro y testeado)
+  usa la paleta del tema tal cual; con alguno, `deriveCustomVars` (puro y testeado)
   reconstruye la paleta: las superficies (`--panel`/`--rail`/`--theirs`/`--solid`)
   conservan su alpha y el salto de luminosidad; texto y acento se usan tal como
   se eligen (con `ensureContrasts` corrigiendo solo la luminosidad si no llegan a
@@ -344,11 +344,16 @@
   tono, ajustados solo si el fondo nuevo les quita contraste. Así el fondo y los
   colores elegidos no desentonan con el resto.
   `boot.js` aplica las variables ya derivadas (`vars`) antes del primer paint.
-  Las cachés viejas se migran solas (`theme: 'mocha'` → tema oscuro con preset
-  Mocha; `bgLight`/`bgDark` → color del tema). El login (`landing/`) sigue
-  rotando los cuatro presets con `nextPreset`.
+  Las cachés viejas se migran solas (`theme: 'mocha'` → tema oscuro;
+  `paper`/`github` → tema claro; `bgLight`/`bgDark` → color del tema). El login
+  (`landing/`) alterna los dos temas con `nextTheme`.
+  La **tipografía** es un combo de tres familias (`FONT_PRESETS` de
+  `public/appearance.js`: Clásico, Sistema, Inter, Roboto, Google Sans,
+  Montserrat, Poppins, Lato, Open Sans y Noto Sans JP) y cada una inyecta su hoja
+  de Google Fonts con `loadFontPreset`; los ids se validan también en
+  `src/lib/appearance.js` (`FONT_IDS`).
   `test/themes.test.js` + `test/themeCss.js` verifican completitud de variables y
-  que cada preset coincida con el CSS (`metaColor` y los tres colores editables),
+  que cada tema coincida con el CSS (`metaColor` y los tres colores editables),
   además de los **pisos de contraste WCAG** (texto principal 7:1, texto de UI y
   estados 4.5:1, sintaxis y `--live` 3:1) sobre el CSS real; los valores se
   ajustan conservando tono/saturación (HSL). El HTML de la consola no debe traer

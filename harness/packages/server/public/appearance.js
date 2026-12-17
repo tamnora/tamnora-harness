@@ -1,52 +1,40 @@
-// Apariencia de la consola: dos temas (claro/oscuro) con presets de paleta y
-// tres colores editables por tema (fondo, texto, acento). El resto de la paleta
-// se deriva para que no desentone. Los ids de preset deben coincidir con
-// src/lib/appearance.js y con los bloques de styles.css.
+﻿// Apariencia de la consola: dos temas (claro/oscuro) con tres colores editables
+// por tema (fondo, texto, acento). El resto de la paleta se deriva para que no
+// desentone. Los ids de tema deben coincidir con src/lib/appearance.js y con los
+// bloques de styles.css.
 
-export const PRESETS = [
+export const THEMES = [
   {
-    id: 'paper',
-    label: 'Papel',
+    id: 'light',
+    label: 'Claro',
     scheme: 'light',
     metaColor: '#f5efe2',
     colors: { bg: '#f5efe2', text: '#20211d', accent: '#b14f2c' },
   },
   {
-    id: 'github',
-    label: 'GitHub',
-    scheme: 'light',
-    metaColor: '#ffffff',
-    colors: { bg: '#ffffff', text: '#1f2328', accent: '#0969da' },
-  },
-  {
     id: 'dark',
-    label: 'Oliva',
-    scheme: 'dark',
-    metaColor: '#101107',
-    colors: { bg: '#101107', text: '#e9e4d6', accent: '#d9704a' },
-  },
-  {
-    id: 'mocha',
-    label: 'Mocha',
+    label: 'Oscuro',
     scheme: 'dark',
     metaColor: '#211912',
     colors: { bg: '#211912', text: '#f0e5d2', accent: '#e0a878' },
   },
 ];
 
-export const THEMES = [
-  { id: 'light', label: 'Claro', scheme: 'light', preset: 'paper' },
-  { id: 'dark', label: 'Oscuro', scheme: 'dark', preset: 'mocha' },
-];
+// Ids de los presets viejos: se migran al tema de su esquema.
+const LEGACY_THEME_IDS = { paper: 'light', github: 'light', mocha: 'dark' };
 
 export const COLOR_KEYS = ['bg', 'text', 'accent'];
+
+const SANS_FALLBACK = 'system-ui, "Segoe UI", Arial, sans-serif';
+const SERIF_FALLBACK = 'Georgia, "Times New Roman", serif';
+const MONO_FALLBACK = 'ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace';
 
 export const FONT_PRESETS = [
   {
     id: 'clasico',
     label: 'Clásico · Manrope / Libre Baskerville / DM Mono',
-    sans: 'Manrope, system-ui, "Segoe UI", Arial, sans-serif',
-    serif: '"Libre Baskerville", Georgia, "Times New Roman", serif',
+    sans: `Manrope, ${SANS_FALLBACK}`,
+    serif: `"Libre Baskerville", ${SERIF_FALLBACK}`,
     mono: '"DM Mono", ui-monospace, "Cascadia Code", "JetBrains Mono", "SF Mono", Consolas, monospace',
     google: 'family=DM+Mono:wght@400;500&family=Libre+Baskerville:wght@400;700&family=Manrope:wght@400;500;600;700',
   },
@@ -54,9 +42,80 @@ export const FONT_PRESETS = [
     id: 'sistema',
     label: 'Sistema · sin fuentes externas',
     sans: 'system-ui, "Segoe UI", Arial, sans-serif',
-    serif: 'Georgia, "Times New Roman", serif',
-    mono: 'ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace',
+    serif: SERIF_FALLBACK,
+    mono: MONO_FALLBACK,
     google: null,
+  },
+  {
+    id: 'inter',
+    label: 'Inter · Inter / Source Serif 4 / JetBrains Mono',
+    sans: `Inter, ${SANS_FALLBACK}`,
+    serif: `"Source Serif 4", ${SERIF_FALLBACK}`,
+    mono: `"JetBrains Mono", ${MONO_FALLBACK}`,
+    google:
+      'family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:opsz,wght@8..60,400;8..60,700',
+  },
+  {
+    id: 'roboto',
+    label: 'Roboto · Roboto / Roboto Serif / Roboto Mono',
+    sans: `Roboto, ${SANS_FALLBACK}`,
+    serif: `"Roboto Serif", ${SERIF_FALLBACK}`,
+    mono: `"Roboto Mono", ${MONO_FALLBACK}`,
+    google:
+      'family=Roboto:wght@400;500;600;700&family=Roboto+Mono:wght@400;500&family=Roboto+Serif:opsz,wght@8..144,400;8..144,700',
+  },
+  {
+    id: 'google-sans',
+    label: 'Google Sans · Google Sans / Source Serif 4 / Google Sans Code',
+    sans: `"Google Sans", ${SANS_FALLBACK}`,
+    serif: `"Source Serif 4", ${SERIF_FALLBACK}`,
+    mono: `"Google Sans Code", ${MONO_FALLBACK}`,
+    google:
+      'family=Google+Sans:wght@400;500;700&family=Google+Sans+Code:wght@400;500&family=Source+Serif+4:opsz,wght@8..60,400;8..60,700',
+  },
+  {
+    id: 'montserrat',
+    label: 'Montserrat · Montserrat / Source Serif 4 / JetBrains Mono',
+    sans: `Montserrat, ${SANS_FALLBACK}`,
+    serif: `"Source Serif 4", ${SERIF_FALLBACK}`,
+    mono: `"JetBrains Mono", ${MONO_FALLBACK}`,
+    google:
+      'family=JetBrains+Mono:wght@400;500&family=Montserrat:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,700',
+  },
+  {
+    id: 'poppins',
+    label: 'Poppins · Poppins / Lora / JetBrains Mono',
+    sans: `Poppins, ${SANS_FALLBACK}`,
+    serif: `Lora, ${SERIF_FALLBACK}`,
+    mono: `"JetBrains Mono", ${MONO_FALLBACK}`,
+    google: 'family=JetBrains+Mono:wght@400;500&family=Lora:wght@400;700&family=Poppins:wght@400;500;600;700',
+  },
+  {
+    id: 'lato',
+    label: 'Lato · Lato / Libre Baskerville / JetBrains Mono',
+    sans: `Lato, ${SANS_FALLBACK}`,
+    serif: `"Libre Baskerville", ${SERIF_FALLBACK}`,
+    mono: `"JetBrains Mono", ${MONO_FALLBACK}`,
+    google:
+      'family=JetBrains+Mono:wght@400;500&family=Lato:wght@400;700&family=Libre+Baskerville:wght@400;700',
+  },
+  {
+    id: 'open-sans',
+    label: 'Open Sans · Open Sans / Source Serif 4 / IBM Plex Mono',
+    sans: `"Open Sans", ${SANS_FALLBACK}`,
+    serif: `"Source Serif 4", ${SERIF_FALLBACK}`,
+    mono: `"IBM Plex Mono", ${MONO_FALLBACK}`,
+    google:
+      'family=IBM+Plex+Mono:wght@400;500&family=Open+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,700',
+  },
+  {
+    id: 'noto-sans-jp',
+    label: 'Noto Sans JP · Noto Sans JP / Noto Serif JP / Noto Sans Mono',
+    sans: `"Noto Sans JP", ${SANS_FALLBACK}`,
+    serif: `"Noto Serif JP", ${SERIF_FALLBACK}`,
+    mono: `"Noto Sans Mono", ${MONO_FALLBACK}`,
+    google:
+      'family=Noto+Sans+JP:wght@400;500;700&family=Noto+Sans+Mono:wght@400;500&family=Noto+Serif+JP:wght@400;700',
   },
 ];
 
@@ -65,7 +124,6 @@ export const DEFAULTS = {
   font: 'clasico',
   chatFont: 14.5,
   scale: 1,
-  presets: { light: 'paper', dark: 'mocha' },
   colors: { light: null, dark: null },
 };
 
@@ -435,8 +493,7 @@ export function fontIds() {
 /** Acepta `light`/`dark` y, por compatibilidad, un id de preset viejo. */
 export function resolveTheme(id) {
   if (THEMES.some((t) => t.id === id)) return id;
-  const preset = PRESETS.find((p) => p.id === id);
-  return preset ? preset.scheme : DEFAULTS.theme;
+  return LEGACY_THEME_IDS[id] ?? DEFAULTS.theme;
 }
 
 export function resolveFont(id) {
@@ -455,24 +512,14 @@ export function clampScale(value) {
   return Math.min(MAX_SCALE, Math.max(MIN_SCALE, Math.round(n * 100) / 100));
 }
 
-/** Preset que seedea la paleta del tema (por defecto el de su esquema). */
-export function presetFor(appearance, slot = appearance.theme) {
-  const theme = THEMES.find((t) => t.id === slot) ?? THEMES[0];
-  const id = appearance?.presets?.[theme.id];
-  return PRESETS.find((p) => p.id === id && p.scheme === theme.id) ?? PRESETS.find((p) => p.id === theme.preset);
+/** Tema (con su paleta base) que corresponde a un id o a su esquema. */
+export function themeFor(id) {
+  const theme = resolveTheme(id);
+  return THEMES.find((t) => t.id === theme) ?? THEMES[0];
 }
 
 export function normalizeAppearance(raw) {
   const value = raw && typeof raw === 'object' ? raw : {};
-  const legacyPreset = PRESETS.find((p) => p.id === value.theme);
-
-  const presets = { ...DEFAULTS.presets };
-  for (const theme of THEMES) {
-    const id = value.presets?.[theme.id];
-    if (PRESETS.some((p) => p.id === id && p.scheme === theme.id)) presets[theme.id] = id;
-  }
-  // Solo si el pedido viejo no traía ya un preset explícito para ese esquema.
-  if (legacyPreset && !value.presets?.[legacyPreset.scheme]) presets[legacyPreset.scheme] = legacyPreset.id;
 
   const colors = {
     light: normalizeColors(value.colors?.light),
@@ -490,7 +537,6 @@ export function normalizeAppearance(raw) {
     font: resolveFont(value.font),
     chatFont: clampChatFont(value.chatFont),
     scale: clampScale(value.scale),
-    presets,
     colors,
   };
 }
@@ -499,13 +545,6 @@ export function normalizeAppearance(raw) {
 export function nextTheme(id) {
   const ids = themeIds();
   const index = ids.indexOf(resolveTheme(id));
-  return ids[(index + 1) % ids.length];
-}
-
-/** Rota entre los presets (lo usa el login, que no tiene los dos temas). */
-export function nextPreset(id) {
-  const ids = PRESETS.map((p) => p.id);
-  const index = ids.indexOf(id);
   return ids[(index + 1) % ids.length];
 }
 
@@ -523,7 +562,6 @@ export function readLocalAppearance() {
     font: stored.font,
     chatFont: stored.chatFont,
     scale: stored.scale,
-    presets: stored.presets,
     colors: stored.colors,
     bgLight: stored.bgLight,
     bgDark: stored.bgDark,
@@ -557,14 +595,12 @@ export function loadFontPreset(preset) {
 export function writeLocalAppearance(raw, vars = null) {
   const a = normalizeAppearance(raw);
   const font = FONT_PRESETS.find((f) => f.id === a.font) ?? FONT_PRESETS[0];
-  const preset = presetFor(a);
+  const theme = themeFor(a.theme);
   lsSet(
     LS_KEY,
     JSON.stringify({
       theme: a.theme,
-      preset: preset.id,
-      scheme: preset.scheme,
-      presets: a.presets,
+      scheme: theme.scheme,
       colors: a.colors,
       font: a.font,
       fontCss: { sans: font.sans, serif: font.serif, mono: font.mono },
@@ -574,7 +610,7 @@ export function writeLocalAppearance(raw, vars = null) {
       vars: vars && typeof vars === 'object' ? vars : null,
     })
   );
-  lsSet(THEME_KEY, preset.id);
+  lsSet(THEME_KEY, theme.id);
 }
 
 function readThemeColors(root) {
@@ -588,7 +624,7 @@ function readThemeColors(root) {
 
 /**
  * Aplica (o quita) la paleta derivada del tema activo. Se leen los colores del
- * preset *antes* de pisarlos: por eso primero se limpian los overrides.
+ * tema *antes* de pisarlos: por eso primero se limpian los overrides.
  */
 function applyPalette(root, colors) {
   for (const name of CUSTOM_VARS) root.style.removeProperty(name);
@@ -601,15 +637,15 @@ function applyPalette(root, colors) {
   return vars;
 }
 
-/** Aplica tema, presets, colores, tipografía, tamaño de chat y escala. */
+/** Aplica tema, colores, tipografía, tamaño de chat y escala. */
 export function applyAppearance(raw, { persist = true } = {}) {
   const a = normalizeAppearance(raw);
-  const preset = presetFor(a);
+  const theme = themeFor(a.theme);
   const font = FONT_PRESETS.find((f) => f.id === a.font) ?? FONT_PRESETS[0];
   const root = document.documentElement;
 
-  root.dataset.theme = preset.id;
-  root.dataset.scheme = preset.scheme;
+  root.dataset.theme = theme.id;
+  root.dataset.scheme = theme.scheme;
   const vars = applyPalette(root, a.colors[a.theme]);
   loadFontPreset(font);
   root.style.setProperty('--sans', font.sans);
@@ -620,7 +656,7 @@ export function applyAppearance(raw, { persist = true } = {}) {
   root.style.zoom = String(a.scale);
 
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', vars?.['--bg'] || preset.metaColor);
+  if (meta) meta.setAttribute('content', vars?.['--bg'] || theme.metaColor);
 
   if (persist) writeLocalAppearance(a, vars);
   return a;

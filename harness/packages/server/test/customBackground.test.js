@@ -1,5 +1,5 @@
-// Dos temas con presets y tres colores editables (fondo/texto/acento): se
-// aplican en vivo, derivan el resto de la paleta y se guardan en app.json.
+// Dos temas con tres colores editables (fondo/texto/acento): se aplican en
+// vivo, derivan el resto de la paleta y se guardan en app.json.
 // También verifica el fondo suave de la card "VOS".
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -35,7 +35,6 @@ const CAMBIAR = `(async () => {
     meta: document.querySelector('meta[name="theme-color"]').content,
     stored: JSON.parse(localStorage.getItem('tamnora-console-appearance')),
     bgClear: !document.getElementById('apariencia-color-bg-clear').disabled,
-    preset: (document.querySelector('#apariencia-presets .theme-swatch.active') || {}).dataset?.presetPick || null,
     bubbleBg: (() => {
       const msg = document.createElement('div');
       msg.className = 'msg user';
@@ -73,10 +72,6 @@ const CAMBIAR = `(async () => {
   await wait(350);
   const tinta = await snapshot();
 
-  document.querySelector('#apariencia-presets [data-preset-pick="github"]').click();
-  await wait(300);
-  const github = await snapshot();
-
   document.querySelector('#apariencia-themes [data-theme-pick="dark"]').click();
   await wait(300);
   const oscuro = await snapshot();
@@ -90,9 +85,9 @@ const CAMBIAR = `(async () => {
   const vuelta = await snapshot();
 
   const settings = await guardado(
-    (a) => a.theme === 'light' && a.presets?.light === 'github' && a.colors?.dark?.accent === '#7aa2ff'
+    (a) => a.theme === 'light' && a.colors?.light?.bg === '#dfe8ff' && a.colors?.dark?.accent === '#7aa2ff'
   );
-  return { listo, inicial, fondo, tinta, github, oscuro, oscuroPropio, vuelta, settings };
+  return { listo, inicial, fondo, tinta, oscuro, oscuroPropio, vuelta, settings };
 })()`;
 
 test(
@@ -113,10 +108,9 @@ test(
       assert.ok(r, 'el script no devolvio resultado');
       assert.equal(r.listo, true, 'la consola no termino de arrancar');
 
-      // 1. Arranca en el tema claro con su preset, sin overrides.
-      assert.equal(r.inicial.theme, 'paper');
+      // 1. Arranca en el tema claro, sin overrides.
+      assert.equal(r.inicial.theme, 'light');
       assert.equal(r.inicial.scheme, 'light');
-      assert.equal(r.inicial.preset, 'paper');
       assert.equal(r.inicial.bg, '#f5efe2');
       assert.equal(r.inicial.inlineBg, '');
       assert.notEqual(r.inicial.bubbleBg, 'rgba(0, 0, 0, 0)', 'la card VOS tiene fondo');
@@ -136,31 +130,26 @@ test(
       assert.equal(r.tinta.stored.colors.light.text, '#2a2438');
       assert.equal(r.tinta.stored.colors.light.accent, '#5b4bdb');
 
-      // 4. Cambiar de preset limpia los colores y vuelve al preset exacto.
-      assert.equal(r.github.theme, 'github');
-      assert.equal(r.github.bg, '#ffffff');
-      assert.equal(r.github.inlineBg, '');
-      assert.equal(r.github.stored.colors.light, null);
-      assert.equal(r.github.preset, 'github');
-
-      // 5. El tema oscuro guarda sus propios colores, separados del claro.
-      assert.equal(r.oscuro.theme, 'mocha');
+      // 4. El tema oscuro guarda sus propios colores, separados del claro.
+      assert.equal(r.oscuro.theme, 'dark');
       assert.equal(r.oscuro.scheme, 'dark');
       assert.equal(r.oscuro.bg, '#211912');
-      assert.equal(r.oscuro.preset, 'mocha');
+      assert.equal(r.oscuro.inlineBg, '');
+      assert.equal(r.oscuro.stored.colors.dark, null);
       assert.equal(r.oscuroPropio.stored.colors.dark.accent, '#7aa2ff');
       assert.ok(r.oscuroPropio.inlineAccent, 'el acento del tema oscuro se aplica');
 
-      // 6. Volver al claro conserva el preset y no arrastra el acento oscuro.
-      assert.equal(r.vuelta.theme, 'github');
-      assert.equal(r.vuelta.bg, '#ffffff');
-      assert.equal(r.vuelta.stored.colors.light, null);
+      // 5. Volver al claro conserva sus colores y no arrastra el acento oscuro.
+      assert.equal(r.vuelta.theme, 'light');
+      assert.equal(r.vuelta.bg, '#dfe8ff');
+      assert.equal(r.vuelta.stored.colors.light.bg, '#dfe8ff');
+      assert.equal(r.vuelta.stored.colors.light.accent, '#5b4bdb');
 
-      // 7. Lo que quedó en app.json.
+      // 6. Lo que quedó en app.json.
       assert.equal(r.settings.theme, 'light');
-      assert.deepEqual(r.settings.presets, { light: 'github', dark: 'mocha' });
-      assert.equal(r.settings.colors.light, null);
-      assert.equal(r.settings.colors.dark.accent, '#7aa2ff');
+      assert.equal(r.settings.presets, undefined);
+      assert.deepEqual(r.settings.colors.light, { bg: '#dfe8ff', text: '#2a2438', accent: '#5b4bdb' });
+      assert.deepEqual(r.settings.colors.dark, { accent: '#7aa2ff' });
 
       const ruido = /favicon|ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|ERR_CONNECTION|ERR_NETWORK|Failed to load resource/i;
       const reales = shot.consoleErrors.filter((e) => !ruido.test(e.text ?? ''));

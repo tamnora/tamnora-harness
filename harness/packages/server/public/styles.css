@@ -1,44 +1,44 @@
-/* tamnora console — paper / aguada theme (opencode/codex-like) */
+/* tamnora console — temas claro y oscuro (dos paletas y tres colores editables) */
 :root {
-  --bg: #101107;
-  --panel: rgba(21, 22, 16, 0.86);
-  --rail: rgba(17, 18, 12, 0.82);
-  --theirs: #1c1d15;
-  --mine: #d9704a;
-  --mine-soft: rgba(217, 112, 74, 0.12);
-  --text: #e9e4d6;
-  --muted: #9c9789;
-  --border: rgba(240, 234, 219, 0.13);
-  --danger: #e0705c;
-  --accent: #d9704a;
-  --accent-dark: #b8542f;
-  --accent-soft: rgba(217, 112, 74, 0.18);
-  --ok: #8fae7f;
+  --bg: #211912;
+  --panel: rgba(36, 28, 19, 0.88);
+  --rail: rgba(28, 22, 14, 0.85);
+  --theirs: #2d2318;
+  --mine: #e0a878;
+  --mine-soft: rgba(224, 168, 120, 0.14);
+  --text: #f0e5d2;
+  --muted: #b3a288;
+  --border: rgba(240, 229, 210, 0.14);
+  --danger: #e58268;
+  --accent: #e0a878;
+  --accent-dark: #c98d5f;
+  --accent-soft: rgba(224, 168, 120, 0.18);
+  --ok: #9dbb7d;
   --warn: #d9a441;
-  --info: #6f9fd8;
-  --live: #2eb872;
-  --danger-soft: rgba(224, 112, 92, 0.16);
-  --ok-soft: rgba(143, 174, 127, 0.16);
+  --info: #7fa8dc;
+  --live: #3fbd85;
+  --danger-soft: rgba(229, 130, 104, 0.16);
+  --ok-soft: rgba(157, 187, 125, 0.16);
   --warn-soft: rgba(217, 164, 65, 0.16);
-  --info-soft: rgba(111, 159, 216, 0.16);
-  --muted-soft: rgba(156, 151, 137, 0.14);
-  --solid: #12130b;
-  --primary-fg: #101107;
+  --info-soft: rgba(127, 168, 220, 0.16);
+  --muted-soft: rgba(179, 162, 136, 0.14);
+  --solid: #2a2014;
+  --primary-fg: #211912;
   --sans: Manrope, system-ui, "Segoe UI", Arial, sans-serif;
   --serif: "Libre Baskerville", Georgia, "Times New Roman", serif;
   --mono: "DM Mono", ui-monospace, "Cascadia Code", "JetBrains Mono", "SF Mono", Consolas, monospace;
   --font: var(--sans);
   --chat-font: 14.5px;
-  --page-bg: #101107;
+  --page-bg: #211912;
   color-scheme: dark;
-  --tok-comment: #8c8779;
-  --tok-string: #c2a878;
+  --tok-comment: #9c8a70;
+  --tok-string: #c9a87a;
   --tok-number: #e0a05c;
-  --tok-keyword: #e0794f;
-  --tok-tag: #e0794f;
-  --tok-attr: #8fae7f;
+  --tok-keyword: #e0895f;
+  --tok-tag: #e0895f;
+  --tok-attr: #a3b981;
   --tok-selector: #d9a441;
-  --tok-punct: #9c9789;
+  --tok-punct: #a8977c;
 }
 
 html[data-auth='pending'] body { visibility: hidden; }
@@ -77,7 +77,7 @@ html[data-auth='pending'] body { visibility: hidden; }
   50% { opacity: 1; transform: scale(1); }
 }
 
-html[data-theme='paper'] {
+html[data-theme='light'] {
   color-scheme: light;
   --paper: #f5efe2;
   --paper-2: #ebe4d4;
@@ -117,79 +117,6 @@ html[data-theme='paper'] {
   --tok-punct: #7a7669;
 }
 
-html[data-theme='github'] {
-  color-scheme: light;
-  --bg: #ffffff;
-  --panel: rgba(246, 248, 250, 0.85);
-  --rail: rgba(246, 248, 250, 0.85);
-  --theirs: #f6f8fa;
-  --mine: #0969da;
-  --mine-soft: rgba(9, 105, 218, 0.08);
-  --text: #1f2328;
-  --muted: #656d76;
-  --border: rgba(31, 35, 40, 0.16);
-  --danger: #cf222e;
-  --accent: #0969da;
-  --accent-dark: #0757ba;
-  --accent-soft: rgba(9, 105, 218, 0.1);
-  --ok: #1a7f37;
-  --warn: #9a6700;
-  --info: #0969da;
-  --live: #2aa868;
-  --danger-soft: rgba(207, 34, 46, 0.1);
-  --ok-soft: rgba(26, 127, 55, 0.12);
-  --warn-soft: rgba(154, 103, 0, 0.12);
-  --info-soft: rgba(9, 105, 218, 0.1);
-  --muted-soft: rgba(101, 109, 118, 0.12);
-  --solid: #ffffff;
-  --primary-fg: #ffffff;
-  --page-bg: #ffffff;
-  --tok-comment: #6e7781;
-  --tok-string: #0a3069;
-  --tok-number: #0550ae;
-  --tok-keyword: #cf222e;
-  --tok-tag: #116329;
-  --tok-attr: #0550ae;
-  --tok-selector: #0550ae;
-  --tok-punct: #1f2328;
-}
-
-html[data-theme='mocha'] {
-  color-scheme: dark;
-  --bg: #211912;
-  --panel: rgba(36, 28, 19, 0.88);
-  --rail: rgba(28, 22, 14, 0.85);
-  --theirs: #2d2318;
-  --mine: #e0a878;
-  --mine-soft: rgba(224, 168, 120, 0.14);
-  --text: #f0e5d2;
-  --muted: #b3a288;
-  --border: rgba(240, 229, 210, 0.14);
-  --danger: #e58268;
-  --accent: #e0a878;
-  --accent-dark: #c98d5f;
-  --accent-soft: rgba(224, 168, 120, 0.18);
-  --ok: #9dbb7d;
-  --warn: #d9a441;
-  --info: #7fa8dc;
-  --live: #3fbd85;
-  --danger-soft: rgba(229, 130, 104, 0.16);
-  --ok-soft: rgba(157, 187, 125, 0.16);
-  --warn-soft: rgba(217, 164, 65, 0.16);
-  --info-soft: rgba(127, 168, 220, 0.16);
-  --muted-soft: rgba(179, 162, 136, 0.14);
-  --solid: #2a2014;
-  --primary-fg: #211912;
-  --page-bg: #211912;
-  --tok-comment: #9c8a70;
-  --tok-string: #c9a87a;
-  --tok-number: #e0a05c;
-  --tok-keyword: #e0895f;
-  --tok-tag: #e0895f;
-  --tok-attr: #a3b981;
-  --tok-selector: #d9a441;
-  --tok-punct: #a8977c;
-}
 
 /* ajustes: apariencia (tema + tipografía + tamaño) ------------------------ */
 .theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }

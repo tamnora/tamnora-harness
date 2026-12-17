@@ -33,7 +33,6 @@ const DEFAULTS = {
   font: 'clasico',
   chatFont: 14.5,
   scale: 1,
-  presets: { light: 'paper', dark: 'mocha' },
   colors: { light: null, dark: null },
 };
 
@@ -56,10 +55,9 @@ test('la apariencia se guarda en app.json y se valida', async () => {
       body: JSON.stringify({
         appearance: {
           theme: 'dark',
-          font: 'sistema',
+          font: 'inter',
           chatFont: 18,
           scale: 1.1,
-          presets: { light: 'github', dark: 'mocha' },
           colors: { light: { bg: '#DFE8FF' }, dark: { text: '#e8eefc', accent: '#6bb0ff' } },
         },
       }),
@@ -68,10 +66,9 @@ test('la apariencia se guarda en app.json y se valida', async () => {
     const saved = (await put.json()).settings.appearance;
     assert.deepEqual(saved, {
       theme: 'dark',
-      font: 'sistema',
+      font: 'inter',
       chatFont: 18,
       scale: 1.1,
-      presets: { light: 'github', dark: 'mocha' },
       colors: { light: { bg: '#dfe8ff' }, dark: { text: '#e8eefc', accent: '#6bb0ff' } },
     });
     assert.equal(readApp().appearance.theme, 'dark');
@@ -95,7 +92,6 @@ test('la apariencia rechaza valores fuera de rango', async () => {
           font: 'raro',
           chatFont: 99,
           scale: 5,
-          presets: { light: 'mocha', dark: 'github' },
           colors: { light: { bg: 'azul' }, dark: { text: '#12' } },
         },
       }),
@@ -106,7 +102,6 @@ test('la apariencia rechaza valores fuera de rango', async () => {
       font: 'clasico',
       chatFont: 20,
       scale: 1.3,
-      presets: { light: 'paper', dark: 'mocha' },
       colors: { light: null, dark: null },
     });
   } finally {
@@ -114,7 +109,7 @@ test('la apariencia rechaza valores fuera de rango', async () => {
   }
 });
 
-test('un body viejo (theme preset + bgLight) se migra a los dos temas', async () => {
+test('un body viejo (theme con id de preset + bgLight) se migra a su tema', async () => {
   const { instance, base } = await startServer();
   try {
     const put = await fetch(`${base}/api/settings`, {
@@ -124,7 +119,6 @@ test('un body viejo (theme preset + bgLight) se migra a los dos temas', async ()
     });
     const saved = (await put.json()).settings.appearance;
     assert.equal(saved.theme, 'light');
-    assert.deepEqual(saved.presets, { light: 'github', dark: 'mocha' });
     assert.deepEqual(saved.colors, { light: { bg: '#110022' }, dark: null });
   } finally {
     await instance.close();

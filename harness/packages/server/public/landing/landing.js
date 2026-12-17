@@ -1,6 +1,6 @@
 // Tamnora Harness landing: login real contra el server local.
 
-import { nextPreset } from '../appearance.js';
+import { nextTheme } from '../appearance.js';
 
 const userInput = document.getElementById('user');
 const passwordInput = document.getElementById('password');
@@ -13,8 +13,9 @@ const themeToggle = document.getElementById('theme-toggle');
 
 if (themeToggle) {
   themeToggle.addEventListener('click', () => {
-    const next = nextPreset(document.documentElement.dataset.theme);
+    const next = nextTheme(document.documentElement.dataset.theme);
     document.documentElement.dataset.theme = next;
+    document.documentElement.dataset.scheme = next;
     try {
       localStorage.setItem('tamnora-console-theme', next);
     } catch {

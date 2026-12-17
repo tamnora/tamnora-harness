@@ -1,7 +1,6 @@
 import {
   DEFAULTS,
   FONT_PRESETS,
-  PRESETS,
   THEMES,
   applyAppearance,
   backgroundHint,
@@ -12,8 +11,8 @@ import {
   normalizeBg,
   normalizeAppearance,
   parseCssColor,
-  presetFor,
   readLocalAppearance,
+  themeFor,
 } from './appearance.js';
 import { basename, chatInput, scheduleScrollNav, sendMessage } from './chat.js';
 import { $, api, clear, el, state, storage } from './core.js';
@@ -361,12 +360,11 @@ export function updateStatus(extra = {}) {
   if (extra.running) $('#sb-rounds').textContent = 'pensando…';
 }
 
-/* --- apariencia (temas, presets, colores, tipografía, tamaño) -------------- */
+/* --- apariencia (temas, colores, tipografía, tamaño) ----------------------- */
 
 export let appearance = normalizeAppearance(readLocalAppearance());
 export const themeToggle = $('#theme-toggle');
 export const themeGrid = $('#apariencia-themes');
-export const presetGrid = $('#apariencia-presets');
 export const fontSelect = $('#apariencia-font');
 export const chatFontRange = $('#apariencia-chat-font');
 export const chatFontOut = $('#apariencia-chat-font-out');
@@ -380,8 +378,8 @@ const COLOR_FIELDS = [
   { key: 'accent', input: $('#apariencia-color-accent'), clear: $('#apariencia-color-accent-clear'), row: $('#apariencia-color-accent-row') },
 ];
 
-function activePreset() {
-  return presetFor(appearance);
+function activeTheme() {
+  return themeFor(appearance.theme);
 }
 
 function activeColors() {
@@ -398,47 +396,19 @@ function clearColor(key) {
   appearance.colors[appearance.theme] = Object.keys(next).length ? next : null;
 }
 
-function renderPresetGrid() {
-  if (!presetGrid) return;
-  const preset = activePreset();
-  presetGrid.replaceChildren();
-  for (const item of PRESETS.filter((p) => p.scheme === preset.scheme)) {
-    const swatch = document.createElement('button');
-    swatch.type = 'button';
-    swatch.className = 'theme-swatch';
-    swatch.dataset.presetPick = item.id;
-    swatch.title = item.label;
-    swatch.setAttribute('aria-label', `preset ${item.label}`);
-    swatch.classList.toggle('active', item.id === preset.id);
-    const dot = document.createElement('span');
-    dot.className = 'theme-swatch-dot';
-    dot.style.background = item.metaColor;
-    const label = document.createElement('span');
-    label.className = 'theme-swatch-label';
-    label.textContent = item.label;
-    swatch.append(dot, label);
-    swatch.addEventListener('click', () => {
-      appearance.presets[appearance.theme] = item.id;
-      appearance.colors[appearance.theme] = null;
-      persistAppearance();
-    });
-    presetGrid.appendChild(swatch);
-  }
-}
-
 function renderColorControls() {
-  const preset = activePreset();
+  const theme = activeTheme();
   const colors = activeColors();
   for (const field of COLOR_FIELDS) {
-    const value = colors[field.key] || preset.colors[field.key];
+    const value = colors[field.key] || theme.colors[field.key];
     if (field.input && field.input.value !== value) field.input.value = value;
     field.row?.classList.toggle('is-custom', Boolean(colors[field.key]));
     if (field.clear) field.clear.disabled = !colors[field.key];
   }
   const hints = [];
-  const bgHint = backgroundHint(preset.scheme, colors.bg || '');
+  const bgHint = backgroundHint(theme.scheme, colors.bg || '');
   if (bgHint) hints.push(bgHint);
-  const bgColor = parseCssColor(colors.bg || preset.colors.bg);
+  const bgColor = parseCssColor(colors.bg || theme.colors.bg);
   if (colors.text && bgColor && contrastRatio(parseCssColor(colors.text), bgColor) < 7) {
     hints.push('ese texto no llega a 7:1 sobre el fondo: se ajusta la luminosidad.');
   }
@@ -454,7 +424,6 @@ export function renderAppearanceControls() {
       .querySelectorAll('.theme-swatch')
       .forEach((btn) => btn.classList.toggle('active', btn.dataset.themePick === appearance.theme));
   }
-  renderPresetGrid();
   renderColorControls();
   if (fontSelect) fontSelect.value = appearance.font;
   if (chatFontRange) chatFontRange.value = appearance.chatFont;
@@ -463,7 +432,7 @@ export function renderAppearanceControls() {
   if (scaleOut) scaleOut.textContent = `${Math.round(appearance.scale * 100)}%`;
   if (themeToggle) {
     const label = THEMES.find((t) => t.id === appearance.theme)?.label ?? appearance.theme;
-    themeToggle.title = `tema: ${label} · ${activePreset().label}`;
+    themeToggle.title = `tema: ${label}`;
   }
 }
 
@@ -505,7 +474,6 @@ export function buildAppearanceControls() {
   if (themeGrid) {
     themeGrid.replaceChildren();
     for (const theme of THEMES) {
-      const preset = PRESETS.find((p) => p.id === theme.preset);
       const swatch = document.createElement('button');
       swatch.type = 'button';
       swatch.className = 'theme-swatch';
@@ -514,7 +482,7 @@ export function buildAppearanceControls() {
       swatch.setAttribute('aria-label', `tema ${theme.label}`);
       const dot = document.createElement('span');
       dot.className = 'theme-swatch-dot';
-      dot.style.background = preset?.metaColor ?? '#000000';
+      dot.style.background = theme.metaColor ?? '#000000';
       const label = document.createElement('span');
       label.className = 'theme-swatch-label';
       label.textContent = theme.label;
