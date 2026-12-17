@@ -21,16 +21,24 @@
   (`#run-modal`, `openRunReader`), que es un `dialog` ancho y no un `window.open`:
   la consola se autentica por cookie y el navegador bloquea las ventanas
   emergentes. Panel y ventana comparten `renderReport`.
-- **Ajustes y accesos de la consola**: el panel *ajustes* usa una **navegación
-  agrupada** (Trabajo · Contexto · Voz y canales · Interfaz) con **buscador**
-  (Enter abre el primer resultado, Escape lo limpia) en vez de 13 pestañas
-  seguidas; en móvil son dos pantallas (lista → detalle, con *volver*). El mapa
-  de secciones/grupos vive en `public/settingsNav.js` (puro, testeado por
+- **Ajustes y accesos de la consola**: Ajustes guarda solo lo **del harness**
+  (agente, sesiones, límites, perfil, voz, transcripción, Telegram, apariencia):
+  usa una **navegación agrupada** (Trabajo · Contexto · Voz y canales · Interfaz)
+  con **buscador** (Enter abre el primer resultado, Escape lo limpia) en vez de
+  pestañas seguidas; en móvil son dos pantallas (lista → detalle, con *volver*).
+  El mapa de secciones/grupos vive en `public/settingsNav.js` (puro, testeado por
   `test/settingsNav.test.js`, que lo cruza contra `index.html`) y lo comparten el
   panel y la **palette** (Ctrl+K lista las secciones de ajustes y salta directo).
-  Los 13 paneles conservan su `data-panel`, así `activateAjustesPanel` sigue
-  sirviendo de API. El bloque modo/proveedor/modelo/auto se comparte (se muda de
-  slot) entre la pestaña Agente y el modal. El footer `#statusbar` abre ese modal
+  Los paneles conservan su `data-panel`, así `activateAjustesPanel` sigue
+  sirviendo de API. Lo que es **del proyecto** (memoria, esquema de la base,
+  skills, subagentes, MCP) no está en Ajustes: se abre desde el panel derecho,
+  en la pestaña **config** (sub-secciones `memoria` · `skills` · `subagentes` ·
+  `mcp`, `activateXpConfigPanel` / `refreshXpConfig` en `settings.js`) y en la
+  pestaña **schema** (ver abajo). **Todo eso se pide con el `cwd` de la sesión**
+  (`withCwd` en `settings.js`: `?cwd=` en memoria, skills, subagentes, MCP,
+  plugins/hooks y el esquema), así el panel muestra el proyecto seleccionado y no
+  el del server. El bloque modo/proveedor/modelo/auto se comparte
+  (se muda de slot) entre la pestaña Agente y el modal. El footer `#statusbar` abre ese modal
   al hacer click, y el input del chat muestra un menú de comandos `/` al escribir
   `/` (flechas + Enter; los comandos sin argumento se ejecutan al elegir) y un menú
   de **subagentes** `@` al escribir `@` al principio del mensaje (solo los
@@ -43,8 +51,16 @@
   cubrir toda la pantalla. El mensaje del usuario es una **card** con el tinte
   suave del acento (`background: var(--mine-soft)`, esquinas redondeadas) además
   del borde izquierdo, así se distingue de los mensajes del agente.
-- **Base de datos (canvas del esquema)**: la pestaña *Base de datos* de Ajustes
-  dibuja el esquema como un **canvas con arrastre** (`#dbschema-canvas`): una
+- **Base de datos (canvas del esquema)**: la pestaña **schema** del panel derecho
+  (al lado de *git*) muestra el esquema del proyecto como **resumen**
+  (`#dbschema-summary` con el motor, la ruta y el conteo, más
+  `#dbschema-table-list`, una fila por tabla con su cantidad de columnas, y la
+  lista de **Relaciones**) y el botón *ampliar*. El esquema es del **proyecto de
+  la sesión**: `state.cwd` viaja como `cwd` en `GET /api/db-schema` y en
+  `PUT /api/db-schema/layout` (la ruta lo resuelve con `resolveDirOr400`, como
+  `/api/instructions` y `/api/procs`); la tarjeta del chat lo manda también. El
+  **canvas con arrastre** (`#dbschema-canvas`) vive en `#dbschema-canvas-home`
+  (oculto) y se **muda** al modal al ampliar; una
   tarjeta por tabla, posicionada con `left/top` del `schema.json`, y las
   relaciones como **curvas SVG** (`drawSchemaLinks`, del borde derecho de la
   columna con FK al borde izquierdo de la columna destino). El arrastre va por
@@ -52,7 +68,27 @@
   dedo), mueve en coordenadas del mundo (divide por el zoom) y **al soltar**
   guarda con `PUT /api/db-schema/layout`; el estado se ve en `#dbschema-save`.
   Las medidas del layout vienen del server (`LAYOUT` en el core), así el
-  *auto layout* (`{ auto: true }`, agrupa por prefijo) y el navegador coinciden.
+  *auto-ordenar* (`{ auto: true }`) y el navegador coinciden: **una columna por
+  nivel de dependencia** de las FK (la tabla que referencia queda a la izquierda
+  de la referenciada, así las curvas van hacia adelante), apiladas con el alto de
+  cada tarjeta y ordenadas por el barycenter de sus destinos. Sin relaciones cae a
+  la grilla por grupos. `tableHeight` cuenta **dos filas** para la columna con FK:
+  sin eso dos tarjetas de la misma columna se pisaban.
+  **Árbol de columnas**: cada fila de la lista es la rama de una tabla y **al
+  hacer click en el nombre la despliega** (`#dbschema-table-list`,
+  `schemaExpanded` en `settings.js`): las columnas cuelgan de la fila con su tipo,
+  marcas y FK (las mismas `schemaColumnRow` del canvas). Arrancan plegadas, el
+  `li` toma `.open`, el botón lleva `aria-expanded` y el estado se recuerda entre
+  redibujados (se limpia al cambiar de esquema). Desplegar no toca el canvas.
+  **Selección de tablas**: cada fila de la lista trae un tilde y **lo tildado es
+  lo único que se dibuja**, en el canvas y en el modal (`schemaPicked` es la
+  única fuente de verdad: no hay modo aparte). La barra tiene *Seleccionar Todas*
+  (`#dbschema-pick-all`) y *Quitar Selección* (`#dbschema-pick-none`), que tildan
+  o destildan todo; tildar a mano redibuja al instante (`redrawSchema`). El
+  contador dice "N de M seleccionadas". Sin nada tildado el canvas muestra
+  *Ninguna tabla seleccionada*, y la lista de **Relaciones** se filtra a las dos
+  puntas visibles. La lista del panel sigue entera y el estado es de UI: no se
+  guarda en `schema.json`.
   La fila de una columna con FK va en **dos líneas** (nombre + tipo + marcas, y
   abajo `→ tabla.columna` a lo ancho): antes la FK era un ítem más de la fila y,
   como no encoge, se salía de la tarjeta y el nombre quedaba cortado (`asi…`).
@@ -64,14 +100,17 @@
   el canvas tiene todo en (0,0): se ordena solo la primera vez que se abre.
   Lo cubre `test/dbSchemaCanvas.test.js` (arrastre real, persistencia, zoom,
   auto layout y sin desborde).
-  El mismo canvas se ve **en grande en un modal** (`#dbschema-modal`, boton
+  El canvas se ve **en grande en un modal** (`#dbschema-modal`, boton
   *ampliar* del panel y tambien desde el chat): no hay dos canvas, los nodos
   (`#dbschema-summary`, `#dbschema-toolbar`, `#dbschema-canvas-wrap`) se **mudan**
-  al `#dbschema-modal-body` al abrir y vuelven al panel al cerrar (hay un solo
-  juego de handlers y de posiciones). Arrastra, hace zoom y guarda igual que en el
-  panel; ademas **maximiza** a pantalla completa reusando la clase
-  `preview-maximized` (anclada con `inset: 0`, no `100vw/100dvh`). Al cerrar se
-  redibujan las curvas y se re-encuadra el zoom al ancho del panel.
+  al `#dbschema-modal-body` al abrir y vuelven a su lugar (el panel y
+  `#dbschema-canvas-home`) al cerrar (hay un solo juego de handlers y de
+  posiciones). La lista de relaciones se queda en el panel: si entraba al modal,
+  empujaba el canvas y se cortaba. *Ajustar* (`fitZoom`) encuadra **ancho y
+  alto** del area visible (antes solo el ancho, y un esquema de 11 tablas abria
+  con media vista fuera). Arrastra, hace zoom, guarda y **maximiza** a
+  pantalla completa reusando la clase `preview-maximized` (anclada con `inset: 0`,
+  no `100vw/100dvh`). Al cerrar se redibujan las curvas y se re-encuadra el zoom.
   **En el chat**, la tool `db_schema` deja una tarjeta (`.schema-card`,
   `addSchemaCard` en `public/cards.js`) con el motor, el conteo de
   tablas/columnas/relaciones, los nombres de las tablas y un boton *ver esquema*

@@ -412,6 +412,43 @@ test('manages project memory from the console', async () => {
   }
 });
 
+// La memoria es del proyecto de la sesion: la consola manda `cwd` y la ruta
+// tiene que leer y escribir el `.tamnora/memory` de esa carpeta, no el del server.
+test('la memoria se pide por proyecto: ?cwd= manda sobre el cwd del server', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-mem-cwd-'));
+  const otro = await mkdtemp(path.join(tmpdir(), 'tamnora-mem-otro-'));
+  const { instance, base } = await startServer({ cwd });
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    const propio = `${base}/api/memory?cwd=${encodeURIComponent(cwd)}`;
+    const ajeno = `${base}/api/memory?cwd=${encodeURIComponent(otro)}`;
+
+    await fetch(`${base}/api/memory/proyecto-a?cwd=${encodeURIComponent(cwd)}`, {
+      method: 'PUT',
+      headers: json,
+      body: JSON.stringify({ title: 'Proyecto A', body: 'Solo de A.' }),
+    });
+    const enA = await (await fetch(propio)).json();
+    assert.deepEqual(enA.topics.map((t) => t.name), ['proyecto-a.md']);
+    assert.ok(enA.root.startsWith(cwd), `la ruta es la del proyecto pedido: ${enA.root}`);
+
+    // La otra carpeta no ve la memoria de A.
+    const enB = await (await fetch(ajeno)).json();
+    assert.deepEqual(enB.topics, [], 'el otro proyecto no tiene memoria');
+    assert.match(enB.root, /tamnora-mem-otro-/);
+
+    // El índice se guarda en la carpeta pedida.
+    await fetch(propio, { method: 'PUT', headers: json, body: JSON.stringify({ index: '# Memoria de A' }) });
+    assert.match((await (await fetch(propio)).json()).index, /Memoria de A/);
+    assert.doesNotMatch((await (await fetch(ajeno)).json()).index, /Memoria de A/);
+
+    const inexistente = await fetch(`${base}/api/memory?cwd=${encodeURIComponent(path.join(otro, 'no-existe'))}`);
+    assert.equal(inexistente.status, 400);
+  } finally {
+    await instance.close();
+  }
+});
+
 test('skills: modo eager inyecta el body en el system prompt', async () => {
   let captured = '';
   const captureProvider = {

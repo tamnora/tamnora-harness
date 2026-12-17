@@ -15,6 +15,7 @@ import {
   LAYOUT,
 } from '../lib/core.js';
 import { readJson, sendJson, sendError } from '../lib/http.js';
+import { resolveDirOr400 } from '../lib/workspace.js';
 
 function schemaView(cwd) {
   const schema = readSchema(cwd) ?? emptySchema();
@@ -51,21 +52,26 @@ function schemaView(cwd) {
 }
 
 export function registerDbSchema(route, ctx) {
-  route('GET', '/api/db-schema', ({ res }) => {
-    sendJson(res, 200, schemaView(ctx.cwd));
+  // `?cwd=` es el proyecto de la sesion: el esquema vive en su `.tamnora/`.
+  route('GET', '/api/db-schema', ({ res, query }) => {
+    const cwd = resolveDirOr400(res, query.get('cwd'), ctx.cwd);
+    if (!cwd) return;
+    sendJson(res, 200, schemaView(cwd));
   });
 
   // Posiciones del canvas: `{ positions: [{ table, x, y }] }` para el arrastre,
   // o `{ auto: true }` para reubicar todo con el layout por grupos.
   route('PUT', '/api/db-schema/layout', async ({ req, res }) => {
     const body = await readJson(req);
-    const schema = readSchema(ctx.cwd);
+    const cwd = resolveDirOr400(res, body.cwd, ctx.cwd);
+    if (!cwd) return;
+    const schema = readSchema(cwd);
     if (!schema || !schema.tables.length) return sendError(res, 404, 'No hay un esquema guardado.');
 
     if (body.auto === true) {
       const moved = autoLayoutSchema(schema, { columns: Number(body.columns) || LAYOUT.columns });
-      await writeSchema(ctx.cwd, schema);
-      return sendJson(res, 200, { moved, view: schemaView(ctx.cwd) });
+      await writeSchema(cwd, schema);
+      return sendJson(res, 200, { moved, view: schemaView(cwd) });
     }
 
     const positions = Array.isArray(body.positions) ? body.positions : [];
@@ -79,7 +85,7 @@ export function registerDbSchema(route, ctx) {
     } catch (error) {
       return sendError(res, 400, error.message);
     }
-    await writeSchema(ctx.cwd, schema);
-    sendJson(res, 200, { moved, view: schemaView(ctx.cwd) });
+    await writeSchema(cwd, schema);
+    sendJson(res, 200, { moved, view: schemaView(cwd) });
   });
 }

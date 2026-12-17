@@ -27,7 +27,7 @@ workspace no puede apuntar afuera) y permisos:
 | `git_status` / `git_diff` / `git_log` | estado, diff y log (solo lectura, `allow`) |
 | `git_commit` | `add` opcional + `commit`; **no** hace push (`ask`) |
 | `memory` | memoria durable del proyecto (`.tamnora/memory/`): `read` / `write` / `search` / `list`; `write` = `ask` |
-| `db_schema` | ayuda memoria de la **estructura de la base** del proyecto (`.tamnora/db-schema/schema.json` + `schema.md`): `read` / `table` / `remove_table` / `column` / `drop_column` / `relation` / `import_sql` (dump `CREATE TABLE` desde `sql` o desde un `.sql` del workspace con `path`, en modo `merge` o `replace`); `read` = `allow`, el resto `ask`. El JSON conserva el formato del diseñador visual (`tables[].{id,name,x,y,columns}`, `fk = {tableId, columnId}` en la columna), y el índice se inyecta acotado en el system prompt. Se revisa en Ajustes → **Base de datos** |
+| `db_schema` | ayuda memoria de la **estructura de la base** del proyecto (`.tamnora/db-schema/schema.json` + `schema.md`): `read` / `table` / `remove_table` / `column` / `drop_column` / `relation` / `import_sql` (dump `CREATE TABLE` desde `sql` o desde un `.sql` del workspace con `path`, en modo `merge` o `replace`); `read` = `allow`, el resto `ask`. El JSON conserva el formato del diseñador visual (`tables[].{id,name,x,y,columns}`, `fk = {tableId, columnId}` en la columna), y el índice se inyecta acotado en el system prompt. Se revisa en la pestaña **schema** del panel derecho (el canvas se amplía en un modal) |
 
 ## UI interactiva (formularios)
 

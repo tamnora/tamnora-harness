@@ -16,7 +16,7 @@ test('foldText ignora mayusculas y acentos', () => {
 test('sin consulta devuelve todas las secciones, en el orden de los grupos', () => {
   assert.deepEqual(ids(filterSettings('')), ids(SETTINGS_SECTIONS));
   assert.deepEqual(ids(filterSettings('   ')), ids(SETTINGS_SECTIONS));
-  assert.equal(SETTINGS_SECTIONS.length, 13);
+  assert.equal(SETTINGS_SECTIONS.length, 8);
 });
 
 test('busca por nombre sin importar acentos ni mayusculas', () => {
@@ -35,7 +35,7 @@ test('busca por palabra clave y por grupo', () => {
   assert.ok(ids(filterSettings('dictado')).includes('transcripcion'));
   // Las tareas ya no son un panel de ajustes: tienen su propia vista.
   assert.deepEqual(ids(filterSettings('cron')), []);
-  assert.deepEqual(ids(filterSettings('contexto')), ['perfil', 'memoria', 'basedatos', 'skills', 'agentes', 'mcp']);
+  assert.deepEqual(ids(filterSettings('contexto')), ['perfil']);
 });
 
 test('todas las palabras de la consulta tienen que coincidir', () => {
@@ -44,9 +44,12 @@ test('todas las palabras de la consulta tienen que coincidir', () => {
   assert.deepEqual(ids(filterSettings('nada que ver')), []);
 });
 
-test('las coincidencias por nombre van antes que las de palabra clave', () => {
-  const result = ids(filterSettings('mcp'));
-  assert.equal(result[0], 'mcp');
+test('las secciones del proyecto ya no viven en ajustes: se abren desde el panel derecho', () => {
+  for (const id of ['memoria', 'basedatos', 'skills', 'agentes', 'mcp']) {
+    assert.ok(!hasSettingsSection(id), `${id} no deberia estar en ajustes`);
+  }
+  assert.deepEqual(ids(filterSettings('esquema')), []);
+  assert.deepEqual(ids(filterSettings('memoria')), []);
 });
 
 test('hasSettingsSection distingue ids reales', () => {

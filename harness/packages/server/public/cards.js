@@ -451,7 +451,7 @@ export function addChartCard(container, args = {}) {
  */
 export async function addSchemaCard(container) {
   if (!container) return null;
-  const view = await api('/api/db-schema').catch(() => null);
+  const view = await api(`/api/db-schema?${new URLSearchParams({ cwd: state.cwd ?? '' })}`).catch(() => null);
   const tables = view?.tables ?? [];
   if (!tables.length) return null;
   const columns = tables.reduce((total, table) => total + (table.columns?.length ?? 0), 0);

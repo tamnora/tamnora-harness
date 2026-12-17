@@ -353,20 +353,61 @@ export function moveTable(schema, { table, x, y } = {}) {
   return { table: target.name, x: target.x, y: target.y };
 }
 
-/** Alto estimado de una tarjeta: cabecera + una fila por columna. */
+/**
+ * Alto estimado de una tarjeta: cabecera + una fila por columna. La columna con
+ * FK lleva la referencia en una segunda linea (el canvas la dibuja a lo ancho,
+ * asi no se corta el nombre), asi que cuenta dos filas.
+ */
 export function tableHeight(table) {
-  const rows = Math.max(1, (table?.columns ?? []).length);
+  const columns = table?.columns ?? [];
+  const rows = Math.max(1, columns.length + columns.filter((column) => column.fk).length);
   return LAYOUT.headHeight + rows * LAYOUT.rowHeight + (table?.comment ? 20 : 0);
 }
 
+/** Nombres de las tablas que referencia cada tabla (sus FK, sin las que no resuelven). */
+function referencesOf(schema) {
+  const byId = new Map((schema.tables ?? []).map((table) => [table.id, table]));
+  const refs = new Map();
+  for (const table of schema.tables ?? []) {
+    const targets = new Set();
+    for (const column of table.columns ?? []) {
+      const target = column.fk ? byId.get(column.fk.tableId) : null;
+      if (target && target.name !== table.name) targets.add(target.name);
+    }
+    refs.set(table.name, targets);
+  }
+  return refs;
+}
+
 /**
- * Ubica las tablas en una grilla por grupos (`crm_*`), eligiendo siempre la
- * columna mas corta para que no se solapen. Es determinista: mismo esquema, mismas
- * posiciones. Devuelve cuantas movio.
+ * Nivel de dependencia de cada tabla: 0 si no referencia a ninguna y
+ * `1 + max(nivel de las referenciadas)` en el resto. Los ciclos se cortan (la
+ * arista que vuelve a la pila no cuenta), asi que siempre termina.
  */
-export function autoLayoutSchema(schema, { columns = LAYOUT.columns } = {}) {
-  const tables = [...(schema?.tables ?? [])];
-  if (!tables.length) return 0;
+function dependencyLevels(refs) {
+  const levels = new Map();
+  const visit = (name, stack) => {
+    if (levels.has(name)) return levels.get(name);
+    if (stack.has(name)) return 0;
+    stack.add(name);
+    let level = 0;
+    for (const target of refs.get(name) ?? []) {
+      if (!refs.has(target)) continue;
+      level = Math.max(level, visit(target, stack) + 1);
+    }
+    stack.delete(name);
+    levels.set(name, level);
+    return level;
+  };
+  for (const name of refs.keys()) visit(name, new Set());
+  return levels;
+}
+
+/**
+ * Grilla por grupos (`crm_*`), eligiendo siempre la columna mas corta para que
+ * no se solapen. Es el layout de un esquema sin relaciones.
+ */
+function gridLayout(tables, columns) {
   const total = Math.max(1, Math.min(8, Math.round(Number(columns) || LAYOUT.columns)));
   const heights = Array.from({ length: total }, () => 0);
   const groups = new Map();
@@ -397,6 +438,65 @@ export function autoLayoutSchema(schema, { columns = LAYOUT.columns } = {}) {
     }
     bottom = Math.max(...heights) + gap + LAYOUT.groupGap;
   }
+}
+
+/**
+ * Layout por relaciones: una columna por nivel de dependencia. La tabla que
+ * lleva la FK queda a la izquierda de la referenciada, asi las curvas van hacia
+ * adelante, y dentro de cada columna se ordena por la posicion media de los
+ * destinos ya colocados (barycenter) para no cruzarlas de mas. Nunca solapa: una
+ * columna por nivel y cada tarjeta apilada con su alto real.
+ */
+function layeredLayout(tables, refs) {
+  const levels = dependencyLevels(refs);
+  const layers = [];
+  for (const table of tables) {
+    const level = levels.get(table.name) ?? 0;
+    if (!layers[level]) layers[level] = [];
+    layers[level].push(table);
+  }
+  const maxLevel = layers.length - 1;
+  const placed = new Map();
+  for (let level = 0; level < layers.length; level += 1) {
+    const layer = layers[level] ?? [];
+    const middle = (name) => {
+      const box = placed.get(name);
+      return box ? box.y + box.height / 2 : null;
+    };
+    const barycenter = (table) => {
+      const targets = [...(refs.get(table.name) ?? [])].map(middle).filter((y) => y !== null);
+      return targets.length ? targets.reduce((sum, y) => sum + y, 0) / targets.length : Number.POSITIVE_INFINITY;
+    };
+    const sorted = [...layer].sort((a, b) => {
+      const diff = barycenter(a) - barycenter(b);
+      if (diff !== 0 && Number.isFinite(diff)) return diff;
+      return a.name.localeCompare(b.name, 'es');
+    });
+    const x = (maxLevel - level) * (LAYOUT.width + LAYOUT.gapX);
+    let y = 0;
+    for (const table of sorted) {
+      const height = tableHeight(table);
+      table.x = x;
+      table.y = y;
+      placed.set(table.name, { y, height });
+      y += height + LAYOUT.gapY;
+    }
+  }
+}
+
+/**
+ * Ubica las tablas sin solaparse. Con relaciones las ordena por dependencia
+ * (columnas por nivel; ver `layeredLayout`); sin relaciones cae a una grilla por
+ * grupos de `columns` columnas. Es determinista: mismo esquema, mismas
+ * posiciones. Devuelve cuantas movio.
+ */
+export function autoLayoutSchema(schema, { columns = LAYOUT.columns } = {}) {
+  const tables = [...(schema?.tables ?? [])];
+  if (!tables.length) return 0;
+  const refs = referencesOf(schema);
+  const conRelaciones = [...refs.values()].some((targets) => targets.size > 0);
+  if (conRelaciones) layeredLayout(tables, refs);
+  else gridLayout(tables, columns);
   schema.updatedAt = new Date().toISOString();
   return tables.length;
 }

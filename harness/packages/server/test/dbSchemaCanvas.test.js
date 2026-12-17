@@ -41,10 +41,12 @@ const ESQUEMA = {
 const RECORRIDO = `(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const out = { pasos: [] };
-  document.querySelector('#more-menu button[data-tab="ajustes"]').click();
-  await wait(400);
-  document.getElementById('ajustes-tab-basedatos').click();
-  await wait(700);
+  const explorer = await import('/explorer.js');
+  explorer.setExplorerOpen(true);
+  explorer.setExplorerMode('schema');
+  await wait(600);
+  document.getElementById('dbschema-expand').click();
+  await wait(900);
 
   const canvas = document.getElementById('dbschema-canvas');
   const card = document.querySelector('.dbschema-table[data-table="usuarios"]');

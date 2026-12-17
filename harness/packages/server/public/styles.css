@@ -2722,6 +2722,40 @@ dialog.modal.run-modal {
 .xp-bar input { flex: 1; min-width: 0; }
 .xp-bar .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 8px; }
+/* config del proyecto (memoria · skills · subagentes · mcp) */
+.xp-config-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 9px 12px 0; }
+.xp-config-tab { flex: 0 0 auto; border: 0; background: none; color: var(--muted); cursor: pointer; font: 600 12px var(--sans); padding: 4px 7px; border-radius: 7px; }
+.xp-config-tab:hover { background: var(--theirs); color: var(--text); }
+.xp-config-tab.is-active { background: var(--theirs); color: var(--text); }
+.xp-config-panel { display: none; flex-direction: column; gap: 8px; flex: 1; min-height: 0; overflow-y: auto; padding: 0 12px 14px; }
+.xp-config-panel.is-active { display: flex; }
+.xp-config-panel .xp-bar { padding: 9px 0 0; }
+.xp-config-panel .import-bar { flex-wrap: wrap; }
+/* esquema de la base: resumen (tabla) en el panel derecho */
+#xp-schema { overflow-y: auto; }
+.dbschema-tables-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 12px 8px; }
+.dbschema-tables-bar .btn { padding: 5px 10px; font-size: 11.5px; min-height: 28px; }
+.dbschema-tables-bar .grow { flex: 1; min-width: 0; text-align: right; }
+.dbschema-table-list { list-style: none; margin: 0; padding: 0 12px 12px; display: flex; flex-direction: column; gap: 6px; }
+.dbschema-table-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--panel); }
+.dbschema-table-pick { flex: 0 0 auto; width: 15px; height: 15px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.dbschema-table-cols { margin-left: auto; flex: 0 0 auto; font: 500 11px var(--mono); }
+/* La tabla es la rama del arbol: el nombre despliega sus columnas. */
+.dbschema-table-toggle { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.dbschema-table-toggle:hover .dbschema-table-name { color: var(--accent); }
+.dbschema-tw { flex: 0 0 auto; width: 14px; height: 14px; display: grid; place-items: center; color: var(--muted); }
+/* `border-box`: con `flex-basis: 100%` el padding y el borde del arbol sumaban
+   ancho y el panel derecho quedaba con scroll horizontal. */
+.dbschema-columns { flex: 0 0 100%; box-sizing: border-box; list-style: none; margin: 2px 0 0; padding: 2px 0 2px 16px; display: flex; flex-direction: column; gap: 3px; border-left: 1px solid var(--border); }
+.dbschema-columns * { box-sizing: border-box; }
+.dbschema-columns[hidden] { display: none; }
+#xp-schema .dbschema-summary { padding: 0 12px; }
+#xp-schema .verify-line { padding: 0 12px; }
+#xp-schema #dbschema-relations-wrap { padding: 0 12px 14px; }
+/* En el panel angosto la relacion no entra en una linea: el `→` y el destino
+   bajan en vez de estirar el panel (el `code` no encoge por si solo). */
+#xp-schema .dbschema-relation { flex-wrap: wrap; }
+#xp-schema .dbschema-relation code { min-width: 0; overflow-wrap: anywhere; }
 
 /* Aviso del panel procs: puerto liberado/ocupado y errores al arrancar.
    Va arriba de las cards, con el mismo lenguaje que las alertas de permisos. */

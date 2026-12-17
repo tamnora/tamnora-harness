@@ -17,11 +17,6 @@ export const SETTINGS_GROUPS = [
     label: 'Contexto',
     sections: [
       { id: 'perfil', label: 'Perfil', keywords: 'nombre idioma notas como llamarte usuario datos' },
-      { id: 'memoria', label: 'Memoria', keywords: 'recuerdos proyecto notas durable indice' },
-      { id: 'basedatos', label: 'Base de datos', keywords: 'esquema tablas columnas relaciones fk sql ddl db schema' },
-      { id: 'skills', label: 'Skills', keywords: 'habilidades instrucciones skill catalogo' },
-      { id: 'agentes', label: 'Subagentes', keywords: 'agentes subagentes delegar task modelo skills esfuerzo' },
-      { id: 'mcp', label: 'MCP', keywords: 'servidores herramientas tools conectores catalogo playwright' },
     ],
   },
   {

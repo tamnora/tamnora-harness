@@ -211,6 +211,7 @@ import {
   vozRateEl,
   wireAjustesNav,
   wireRunReader,
+  wireXpConfig,
 } from './settings.js';
 import {
   brandVerEl,
@@ -608,6 +609,7 @@ providerModal.addEventListener('click', (event) => {
 });
 
 wireAjustesNav();
+wireXpConfig();
 wireSummary();
 
 $('#limits-save')?.addEventListener('click', async () => {

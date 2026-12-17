@@ -42,16 +42,18 @@ const ESQUEMA = {
 const MODAL = `(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const out = {};
-  document.querySelector('#more-menu button[data-tab="ajustes"]').click();
-  await wait(400);
-  document.getElementById('ajustes-tab-basedatos').click();
-  await wait(700);
+  const explorer = await import('/explorer.js');
+  explorer.setExplorerOpen(true);
+  explorer.setExplorerMode('schema');
+  await wait(600);
 
   const modal = document.getElementById('dbschema-modal');
   const wrap = document.getElementById('dbschema-canvas-wrap');
-  const panel = document.getElementById('ajustes-panel-basedatos');
+  // El canvas no se dibuja en el panel: vive en su casa oculta hasta que se amplia.
+  const panel = document.getElementById('dbschema-canvas-home');
   out.abiertoAntes = modal.open;
-  out.anchoPanel = Math.round(wrap.getBoundingClientRect().width);
+  out.enSuCasa = panel.contains(wrap);
+  out.anchoPanel = Math.round(document.getElementById('xp-schema').getBoundingClientRect().width);
 
   document.getElementById('dbschema-expand').click();
   await wait(900);
@@ -91,7 +93,7 @@ const MODAL = `(async () => {
   out.cerrado = !modal.open;
   out.enElPanel = panel.contains(wrap);
   out.maximizadoAlCerrar = modal.classList.contains('preview-maximized');
-  out.anchoPanelFinal = Math.round(wrap.getBoundingClientRect().width);
+  out.anchoPanelFinal = Math.round(document.getElementById('xp-schema').getBoundingClientRect().width);
   out.desborde = document.documentElement.scrollWidth - document.documentElement.clientWidth;
   return out;
 })()`;
@@ -146,6 +148,7 @@ test(
       assert.ok(r, 'el script no devolvio resultado');
 
       assert.equal(r.abiertoAntes, false, 'el modal no deberia estar abierto de entrada');
+      assert.equal(r.enSuCasa, true, 'el canvas tendria que estar en su casa del panel derecho');
       assert.equal(r.abierto, true, 'ampliar no abrio el modal');
       assert.equal(r.enElModal, true, 'el canvas no se movio al modal');
       assert.ok(r.anchoModal > r.anchoPanel, `el modal no es mas grande: ${r.anchoModal} vs ${r.anchoPanel}`);

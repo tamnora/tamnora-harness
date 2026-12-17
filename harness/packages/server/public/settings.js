@@ -332,6 +332,53 @@ export function wireAjustesNav() {
   });
 }
 
+/* --- panel derecho: config del proyecto (memoria, skills, subagentes, mcp) -- */
+
+export const xpConfigTabs = document.querySelectorAll('.xp-config-tab');
+
+export function activateXpConfigPanel(name) {
+  const tabs = [...xpConfigTabs];
+  const current = tabs.some((tab) => tab.dataset.xpconfig === name) ? name : tabs[0]?.dataset.xpconfig;
+  tabs.forEach((tab) => {
+    const on = tab.dataset.xpconfig === current;
+    tab.classList.toggle('is-active', on);
+    tab.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  document.querySelectorAll('.xp-config-panel').forEach((panel) => {
+    const on = panel.dataset.xpconfigPanel === current;
+    panel.classList.toggle('is-active', on);
+    panel.hidden = !on;
+  });
+  return current;
+}
+
+export function activeXpConfigPanel() {
+  return [...xpConfigTabs].find((tab) => tab.classList.contains('is-active'))?.dataset.xpconfig ?? 'memoria';
+}
+
+export function refreshXpConfig() {
+  const name = activeXpConfigPanel();
+  if (name === 'memoria') refreshMemory();
+  else if (name === 'skills') {
+    refreshSkills();
+    refreshSkillCatalog();
+  } else if (name === 'agentes') refreshAgents();
+  else if (name === 'mcp') {
+    refreshMcp();
+    refreshMcpCatalog();
+    refreshExtensions();
+  }
+}
+
+export function wireXpConfig() {
+  xpConfigTabs.forEach((tab) =>
+    tab.addEventListener('click', () => {
+      activateXpConfigPanel(tab.dataset.xpconfig);
+      refreshXpConfig();
+    })
+  );
+}
+
 export const limitsRoundsEl = $('#limits-rounds');
 export const limitsTokensEl = $('#limits-tokens');
 export const limitsDurationEl = $('#limits-duration');
@@ -441,7 +488,7 @@ export async function resetPermissions() {
 }
 
 export async function refreshMcp({ connect = false } = {}) {
-  const data = await api(`/api/mcp${connect ? '?connect=1' : ''}`).catch(() => null);
+  const data = await api(withCwd(`/api/mcp${connect ? '?connect=1' : ''}`)).catch(() => null);
   if (!data) return;
   if (mcpModeEl && data.mode) mcpModeEl.value = data.mode;
   if (mcpPinnedEl && Array.isArray(data.pinned) && document.activeElement !== mcpPinnedEl) {
@@ -894,7 +941,7 @@ export async function submitAgent(event) {
 
 export async function refreshMemory() {
   if (!memoryListEl) return;
-  const data = await api('/api/memory').catch(() => null);
+  const data = await api(withCwd('/api/memory')).catch(() => null);
   if (!data) return;
   if (memoryIndexEl && document.activeElement !== memoryIndexEl) memoryIndexEl.value = data.index ?? '';
   clear(memoryListEl);
@@ -927,7 +974,7 @@ export async function openMemoryForm(name = null) {
   $('#mem-body').value = '';
   setStatus('#mem-status', '');
   if (name) {
-    const data = await api(`/api/memory/${encodeURIComponent(name)}`).catch(() => null);
+    const data = await api(withCwd(`/api/memory/${encodeURIComponent(name)}`)).catch(() => null);
     if (data?.topic) {
       $('#mem-title').value = data.topic.title ?? '';
       $('#mem-body').value = data.topic.body ?? '';
@@ -942,7 +989,7 @@ export function closeMemoryForm() {
 }
 
 export async function removeMemory(name) {
-  await deleteEntity(`/api/memory/${encodeURIComponent(name)}`, {
+  await deleteEntity(withCwd(`/api/memory/${encodeURIComponent(name)}`), {
     confirmText: `¿Borrar la memoria "${name}"?`,
     refresh: refreshMemory,
   });
@@ -954,7 +1001,7 @@ export async function submitMemory(event) {
   if (!name) return setStatus('#mem-status', 'Falta el tema.', 'err');
   const body = { title: $('#mem-title').value.trim(), body: $('#mem-body').value };
   try {
-    await api(`/api/memory/${encodeURIComponent(name)}`, { method: 'PUT', body });
+    await api(withCwd(`/api/memory/${encodeURIComponent(name)}`), { method: 'PUT', body });
   } catch (error) {
     return setStatus('#mem-status', error.message, 'err');
   }
@@ -964,7 +1011,7 @@ export async function submitMemory(event) {
 
 export async function saveMemoryIndex() {
   try {
-    await api('/api/memory', { method: 'PUT', body: { index: memoryIndexEl.value } });
+    await api(withCwd('/api/memory'), { method: 'PUT', body: { index: memoryIndexEl.value } });
   } catch (error) {
     return setStatus('#memory-status', error.message, 'err');
   }
@@ -980,11 +1027,14 @@ export const dbSchemaLinksEl = $('#dbschema-links');
 export const dbSchemaWrapEl = $('#dbschema-canvas-wrap');
 export const dbSchemaToolbarEl = $('#dbschema-toolbar');
 export const dbSchemaSummaryEl = $('#dbschema-summary');
+export const dbSchemaTableListEl = $('#dbschema-table-list');
 export const dbSchemaRelationsEl = $('#dbschema-relations');
 export const dbSchemaRelationsWrapEl = $('#dbschema-relations-wrap');
 export const dbSchemaZoomEl = $('#dbschema-zoom');
 
 const ZOOM_MIN = 0.4;
+/** Piso mas bajo solo para encuadrar: un esquema de 11 tablas no entra al 40%. */
+const ZOOM_FIT_MIN = 0.2;
 const ZOOM_MAX = 1.8;
 /** Margen del canvas alrededor de la tabla más lejana. */
 const CANVAS_PAD = 80;
@@ -992,8 +1042,42 @@ const CANVAS_PAD = 80;
 let schemaView = null;
 let schemaZoom = 1;
 let dragging = false;
+/** Alto estimado de una tarjeta (igual que `tableHeight` del core): la fila con FK ocupa dos. */
+function schemaTableHeight(table) {
+  const columns = table?.columns ?? [];
+  const rows = Math.max(1, columns.length + columns.filter((column) => column.fk).length);
+  const layout = schemaView?.layout ?? {};
+  return (layout.headHeight ?? 58) + rows * (layout.rowHeight ?? 21) + (table?.comment ? 20 : 0);
+}
+
 /** Tabla bajo el puntero: sus relaciones quedan resaltadas y el resto atenuado. */
 let schemaFocus = null;
+/** Tablas tildadas en la lista: son las unicas que se dibujan en el esquema. */
+const schemaPicked = new Set();
+/** Firma de las tablas para las que vale `schemaPicked`: si cambia el esquema, se retilda todo. */
+let schemaPickedFor = null;
+/** Tablas desplegadas en la lista: al hacer click en una se ven sus columnas. */
+const schemaExpanded = new Set();
+
+function syncSchemaPicked(view) {
+  const names = (view.tables ?? []).map((table) => table.name);
+  const firma = names.join('|');
+  if (schemaPickedFor === firma) return;
+  schemaPickedFor = firma;
+  schemaPicked.clear();
+  for (const name of names) schemaPicked.add(name);
+  schemaExpanded.clear();
+}
+
+/** El canvas (y el modal) muestran solo las tablas tildadas. */
+function isSchemaVisible(name) {
+  return schemaPicked.has(name);
+}
+
+/** Tablas que el canvas tiene que dibujar (las demas siguen en la lista). */
+function visibleSchemaTables() {
+  return (schemaView?.tables ?? []).filter((table) => isSchemaVisible(table.name));
+}
 
 function schemaStamp(iso) {
   const text = String(iso ?? '');
@@ -1011,9 +1095,9 @@ function sizeCanvas() {
   if (!dbSchemaCanvasEl) return;
   let width = 0;
   let height = 0;
-  for (const table of schemaView?.tables ?? []) {
+  for (const table of visibleSchemaTables()) {
     width = Math.max(width, (table.x ?? 0) + (schemaView.layout?.width ?? 260));
-    height = Math.max(height, (table.y ?? 0) + 240);
+    height = Math.max(height, (table.y ?? 0) + schemaTableHeight(table));
   }
   dbSchemaCanvasEl.style.width = `${Math.max(width + CANVAS_PAD, 320)}px`;
   dbSchemaCanvasEl.style.height = `${Math.max(height + CANVAS_PAD, 240)}px`;
@@ -1106,18 +1190,25 @@ export function drawSchemaLinks() {
   applySchemaFocus();
 }
 
-function applyZoom(value) {
-  schemaZoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round(value * 100) / 100));
+function applyZoom(value, min = ZOOM_MIN) {
+  schemaZoom = Math.max(min, Math.min(ZOOM_MAX, Math.round(value * 100) / 100));
   if (dbSchemaCanvasEl) dbSchemaCanvasEl.style.zoom = String(schemaZoom);
   sameText(dbSchemaZoomEl, `${Math.round(schemaZoom * 100)}%`);
 }
 
-/** Encuadra todas las tablas dentro del ancho visible. */
+/** Encuadra las tablas visibles dentro del area visible (ancho y alto). */
 function fitZoom() {
-  if (!dbSchemaWrapEl || !schemaView?.tables?.length) return;
-  const widest = Math.max(...schemaView.tables.map((t) => (t.x ?? 0) + (schemaView.layout?.width ?? 260)));
-  const available = dbSchemaWrapEl.clientWidth - 24;
-  applyZoom(available > 0 ? Math.min(1, available / Math.max(widest, 1)) : 1);
+  const tables = visibleSchemaTables();
+  if (!dbSchemaWrapEl || !tables.length) return;
+  const widest = Math.max(...tables.map((t) => (t.x ?? 0) + (schemaView.layout?.width ?? 260)));
+  const tallest = Math.max(
+    ...tables.map((table) => (table.y ?? 0) + schemaTableHeight(table))
+  );
+  const ancho = dbSchemaWrapEl.clientWidth - 24;
+  const alto = dbSchemaWrapEl.clientHeight - 24;
+  const zoomAncho = ancho > 0 ? ancho / Math.max(widest, 1) : 1;
+  const zoomAlto = alto > 0 ? alto / Math.max(tallest, 1) : 1;
+  applyZoom(Math.min(1, zoomAncho, zoomAlto), ZOOM_FIT_MIN);
   dbSchemaWrapEl.scrollTo({ left: 0, top: 0 });
 }
 
@@ -1134,10 +1225,14 @@ function mountSchemaCanvas(host) {
 }
 
 function unmountSchemaCanvas() {
-  const anchor = $('#dbschema-relations-wrap');
-  if (!anchor || !dbSchemaWrapEl) return;
-  if (anchor.parentElement?.contains(dbSchemaWrapEl)) return;
-  anchor.before(...schemaCanvasNodes());
+  const home = $('#dbschema-canvas-home');
+  if (!home || !dbSchemaWrapEl) return;
+  if (home.contains(dbSchemaWrapEl)) return;
+  const parent = home.parentElement;
+  if (dbSchemaSummaryEl && parent && !parent.contains(dbSchemaSummaryEl)) {
+    parent.insertBefore(dbSchemaSummaryEl, dbSchemaTableListEl ?? home);
+  }
+  home.append(...[dbSchemaToolbarEl, dbSchemaWrapEl].filter(Boolean));
 }
 
 /** Abre el esquema en el modal grande, con el mismo canvas arrastrable. */
@@ -1169,11 +1264,23 @@ function setSchemaMaximized(on) {
   });
 }
 
+/** Lo que el panel derecho muestra (esquema, memoria, MCP) es del proyecto de la sesion. */
+function projectCwd() {
+  return state.cwd ?? '';
+}
+
+/** Agrega el `cwd` de la sesion a la URL de un pedido del proyecto. */
+function withCwd(url) {
+  const cwd = projectCwd();
+  if (!cwd) return url;
+  return `${url}${url.includes('?') ? '&' : '?'}cwd=${encodeURIComponent(cwd)}`;
+}
+
 async function saveLayout(positions, message = 'guardado') {
   const status = $('#dbschema-save');
   setStatus(status, 'guardando…');
   try {
-    const out = await api('/api/db-schema/layout', { method: 'PUT', body: { positions } });
+    const out = await api('/api/db-schema/layout', { method: 'PUT', body: { positions, cwd: projectCwd() } });
     if (out?.view) schemaView = out.view;
     setStatus(status, message, 'ok');
     setTimeout(() => {
@@ -1240,6 +1347,7 @@ function renderSchema(view) {
   clear(dbSchemaTablesEl);
   clear(dbSchemaSummaryEl);
   clear(dbSchemaRelationsEl);
+  if (dbSchemaTableListEl) clear(dbSchemaTableListEl);
   dbSchemaRelationsWrapEl.hidden = true;
   dbSchemaToolbarEl.hidden = true;
 
@@ -1253,11 +1361,18 @@ function renderSchema(view) {
         'El agente lo arma con la herramienta db_schema (o importando un dump CREATE TABLE).'
       )
     );
+    dbSchemaTableListEl?.appendChild(
+      emptyState(
+        'Sin esquema todavía',
+        'El agente lo arma con la herramienta db_schema (o importando un dump CREATE TABLE).'
+      )
+    );
     return;
   }
 
   const columns = view.tables.reduce((total, table) => total + table.columns.length, 0);
   setStatus('#dbschema-status', `${view.tables.length} tablas · ${columns} columnas`);
+  syncSchemaPicked(view);
   dbSchemaSummaryEl.append(
     el('span', 'dbschema-chip', String(view.engine || 'mysql')),
     el('span', 'muted', schemaStamp(view.updatedAt))
@@ -1266,6 +1381,54 @@ function renderSchema(view) {
   dbSchemaToolbarEl.hidden = false;
 
   for (const table of view.tables) {
+    const row = el('li', schemaExpanded.has(table.name) ? 'dbschema-table-row open' : 'dbschema-table-row');
+    const pick = el('input', 'dbschema-table-pick');
+    pick.type = 'checkbox';
+    pick.checked = schemaPicked.has(table.name);
+    pick.title = 'tildala para verla en el esquema';
+    pick.setAttribute('aria-label', `seleccionar ${table.name}`);
+    pick.addEventListener('change', () => {
+      if (pick.checked) schemaPicked.add(table.name);
+      else schemaPicked.delete(table.name);
+      redrawSchema();
+    });
+
+    const abierto = schemaExpanded.has(table.name);
+    const toggle = el('button', 'dbschema-table-toggle');
+    toggle.type = 'button';
+    toggle.setAttribute('aria-expanded', String(abierto));
+    toggle.title = abierto ? 'ocultar las columnas' : 'ver las columnas';
+    const twisty = el('span', 'dbschema-tw');
+    twisty.appendChild(icon(abierto ? 'chevron-down' : 'chevron-right', 14));
+    toggle.append(twisty, el('b', 'dbschema-table-name', table.name));
+
+    // Un arbol: la tabla es la rama y sus columnas cuelgan de ella.
+    const columnas = el('ul', 'dbschema-columns');
+    columnas.hidden = !abierto;
+    for (const column of table.columns) columnas.appendChild(schemaColumnRow(column));
+
+    toggle.addEventListener('click', () => {
+      const abrir = !schemaExpanded.has(table.name);
+      if (abrir) schemaExpanded.add(table.name);
+      else schemaExpanded.delete(table.name);
+      columnas.hidden = !abrir;
+      row.classList.toggle('open', abrir);
+      toggle.setAttribute('aria-expanded', String(abrir));
+      toggle.title = abrir ? 'ocultar las columnas' : 'ver las columnas';
+      clear(twisty);
+      twisty.appendChild(icon(abrir ? 'chevron-down' : 'chevron-right', 14));
+    });
+
+    row.append(
+      pick,
+      toggle,
+      el('span', 'dbschema-table-cols muted', `${table.columns.length} col`),
+      columnas
+    );
+    dbSchemaTableListEl?.appendChild(row);
+
+    if (!isSchemaVisible(table.name)) continue;
+
     const card = el('article', 'dbschema-table');
     card.dataset.table = table.name;
     card.style.left = `${table.x ?? 0}px`;
@@ -1291,29 +1454,66 @@ function renderSchema(view) {
     dbSchemaTablesEl.appendChild(card);
   }
 
-  if (view.relations?.length) {
+  const visibles = visibleSchemaTables();
+  if (!visibles.length) {
+    // Sin tildes no hay nada que dibujar: se avisa en vez de dejar el canvas vacio.
+    dbSchemaTablesEl.appendChild(
+      emptyState('Ninguna tabla seleccionada', 'Tildá en la lista las tablas que quieras ver en el esquema.')
+    );
+  }
+
+  // Las relaciones son las de las tablas que quedaron: las mismas que dibuja el canvas.
+  const relaciones = (view.relations ?? []).filter(
+    (relation) => isSchemaVisible(String(relation.from).split('.')[0]) && isSchemaVisible(String(relation.to).split('.')[0])
+  );
+  if (relaciones.length) {
     dbSchemaRelationsWrapEl.hidden = false;
-    for (const relation of view.relations) {
+    for (const relation of relaciones) {
       const li = el('li', 'dbschema-relation');
       li.append(el('code', '', relation.from), el('span', 'muted', '→'), el('code', '', relation.to));
       dbSchemaRelationsEl.appendChild(li);
     }
   }
 
+  updateSchemaVisibility();
   sizeCanvas();
   drawSchemaLinks();
 }
 
+/** "3 de 11 seleccionadas" en la barra del panel; sin esquema queda vacio. */
+function updateSchemaVisibility() {
+  const total = schemaView?.tables?.length ?? 0;
+  sameText($('#dbschema-visible'), total ? `${visibleSchemaTables().length} de ${total} seleccionadas` : '');
+}
+
+/** Vuelve a dibujar el esquema con la seleccion actual (lo usan los tildes y los botones). */
+function redrawSchema() {
+  if (!schemaView?.tables?.length) return;
+  renderSchema(schemaView);
+  fitZoom();
+}
+
+/**
+ * Tilda todas las tablas (`all`) o las destilda (`none`). Las tildadas son las
+ * unicas que se dibujan: el canvas y el modal muestran la misma seleccion.
+ */
+export function setSchemaSelection(mode) {
+  if (mode === 'all') for (const table of schemaView?.tables ?? []) schemaPicked.add(table.name);
+  else schemaPicked.clear();
+  redrawSchema();
+}
+
 export async function refreshDbSchema() {
   if (!dbSchemaTablesEl) return;
-  const data = await api('/api/db-schema').catch(() => null);
+  const cwd = projectCwd();
+  const data = await api(`/api/db-schema?${new URLSearchParams({ cwd })}`).catch(() => null);
   if (!data) return setStatus('#dbschema-status', 'no se pudo leer el esquema', 'err');
   renderSchema(data);
   // Un esquema importado sin pasar por el canvas tiene todo en (0,0): se ubica
   // solo la primera vez para que se vea legible sin tocar nada.
   const amontonadas = data.tables?.length > 1 && data.tables.every((table) => !table.x && !table.y);
   if (amontonadas) {
-    const out = await api('/api/db-schema/layout', { method: 'PUT', body: { auto: true } }).catch(() => null);
+    const out = await api('/api/db-schema/layout', { method: 'PUT', body: { auto: true, cwd } }).catch(() => null);
     if (out?.view) renderSchema(out.view);
   }
   if (!dragging) fitZoom();
@@ -1323,7 +1523,7 @@ export async function autoLayoutDbSchema() {
   const status = $('#dbschema-save');
   setStatus(status, 'reubicando…');
   try {
-    const out = await api('/api/db-schema/layout', { method: 'PUT', body: { auto: true } });
+    const out = await api('/api/db-schema/layout', { method: 'PUT', body: { auto: true, cwd: projectCwd() } });
     if (out?.view) {
       renderSchema(out.view);
       if (dbSchemaWrapEl) dbSchemaWrapEl.scrollTo({ left: 0, top: 0 });
@@ -1340,6 +1540,8 @@ export async function autoLayoutDbSchema() {
 
 export function buildDbSchemaControls() {
   $('#dbschema-auto')?.addEventListener('click', autoLayoutDbSchema);
+  $('#dbschema-pick-all')?.addEventListener('click', () => setSchemaSelection('all'));
+  $('#dbschema-pick-none')?.addEventListener('click', () => setSchemaSelection('none'));
   $('#dbschema-zoom-in')?.addEventListener('click', () => applyZoom(schemaZoom + 0.1));
   $('#dbschema-zoom-out')?.addEventListener('click', () => applyZoom(schemaZoom - 0.1));
   $('#dbschema-zoom-fit')?.addEventListener('click', fitZoom);

@@ -1,5 +1,6 @@
 import { restorePreviewMax } from './app.js';
 import { panels, setStatusText } from './chrome.js';
+import { refreshDbSchema, refreshXpConfig } from './settings.js';
 import { $, api, button, clear, el, emptyState, getCsrfToken, icon, showConfirm, showPrompt, state, storage } from './core.js';
 import { fileIconMeta } from './fileIcons.js';
 import { renderGutter } from './codeView.js';
@@ -752,7 +753,14 @@ export function deleteCurrentFile() {
 
 /* --- explorer panes: estructura / preview / procs ------------------------- */
 
-export const xpPanes = { files: $('#xp-files'), preview: $('#xp-preview'), procs: $('#xp-procs'), git: $('#xp-git') };
+export const xpPanes = {
+  files: $('#xp-files'),
+  preview: $('#xp-preview'),
+  procs: $('#xp-procs'),
+  git: $('#xp-git'),
+  schema: $('#xp-schema'),
+  config: $('#xp-config'),
+};
 export let explorerMode = 'files';
 
 export function setExplorerMode(mode) {
@@ -768,6 +776,8 @@ export function refreshExplorerMode() {
   else if (explorerMode === 'procs') loadProcChips();
   else if (explorerMode === 'git') refreshGit();
   else if (explorerMode === 'preview') syncPreviewTunnel();
+  else if (explorerMode === 'schema') refreshDbSchema();
+  else if (explorerMode === 'config') refreshXpConfig();
 }
 
 /* preview: iframe del dev server (local o por tunel) */

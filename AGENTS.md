@@ -168,8 +168,9 @@ La tabla completa de tools (que hace cada una y con que permiso) esta en
   `.md` por tema). La escribe el agente con la tool `memory`
   (`read`/`write`/`search`/`list`; `write` = `ask`) y `createPromptBuilder` inyecta
   un bloque `## Memoria del proyecto` (head del índice) por workspace. Se edita en la
-  pestaña **Memoria** o con `GET/PUT/DELETE /api/memory` (y `PUT /api/memory` para el
-  índice). Config `memory.enabled` (default on).
+  pestaña **config → memoria** del panel derecho (es del proyecto, no del harness) o
+  con `GET/PUT/DELETE /api/memory` (y `PUT /api/memory` para el índice). Config
+  `memory.enabled` (default on).
 - **Esquema de la base** (`core/src/dbschema/index.js`): por **proyecto** en
   `<cwd>/.tamnora/db-schema/` (`schema.json` fuente de verdad + `schema.md` índice
   derivado). Lo escribe el agente con la tool `db_schema` (`read`/`table`/
@@ -179,13 +180,15 @@ La tabla completa de tools (que hace cada una y con que permiso) esta en
   bloque `## Esquema de la base` acotado (40 tablas, 8 columnas por tabla) por
   workspace, solo si hay esquema. El JSON usa el
   formato del diseñador visual (`tables[].{id,name,x,y,columns}`, `fk` en la
-  columna) para que se pueda abrir ahí. La pestaña **Base de datos** de Ajustes lo
-  dibuja como **canvas** (`#dbschema-canvas`): las tarjetas se arrastran y la
+  columna) para que se pueda abrir ahí. La pestaña **schema** del panel derecho
+  (al lado de *git*) resume el esquema del proyecto y el **canvas**
+  (`#dbschema-canvas`) se abre en grande en `#dbschema-modal` (botón *ampliar* y la
+  tarjeta que la tool deja en el chat): las tarjetas se arrastran y la
   posición se guarda con `PUT /api/db-schema/layout` (`positions`), que además
-  acepta `{ auto: true }` para el layout por grupos (`moveTable` /
-  `autoLayoutSchema` en el core, puros y testeados). El mismo canvas se abre en
-  grande en `#dbschema-modal` (botón *ampliar* del panel y la tarjeta que la
-  tool deja en el chat): los nodos se mudan al modal, no hay dos canvas. El comando
+  acepta `{ auto: true }` para **auto-ordenar**: una columna por nivel de
+  dependencia de las FK, sin superponer (`moveTable` / `autoLayoutSchema` en el
+  core, puros y testeados). Los nodos del canvas se mudan
+  al modal, no hay dos canvas. El comando
   `/db-structura` de la consola manda un prompt fijo para que el agente lo arme o
   lo actualice (`DB_STRUCTURE_PROMPT` en `public/chat.js`). Config
   `dbSchema.enabled` (default on).

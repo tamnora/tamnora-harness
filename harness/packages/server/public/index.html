@@ -289,6 +289,8 @@
               <button type="button" class="xtab" data-xp="preview">preview</button>
               <button type="button" class="xtab" data-xp="procs">procs</button>
               <button type="button" class="xtab" data-xp="git">git</button>
+              <button type="button" class="xtab" data-xp="schema">schema</button>
+              <button type="button" class="xtab" data-xp="config">config</button>
             </div>
             <span class="spacer"></span>
             <button id="explorer-refresh" type="button" class="btn icon" title="refrescar" aria-label="refrescar">
@@ -373,6 +375,176 @@
             </div>
             <ul id="git-list" class="git-list"></ul>
             <div id="git-status" class="explorer-status"></div>
+          </div>
+
+          <div id="xp-schema" class="xp-pane" hidden>
+            <div class="xp-bar">
+              <span id="dbschema-status" class="summary grow">cargando…</span>
+              <button id="dbschema-expand" class="btn" type="button" title="ver el esquema en un modal grande">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6" /><path d="M9 21H3v-6" /><path d="M21 3l-7 7" /><path d="M3 21l7-7" /></svg>
+                ampliar
+              </button>
+            </div>
+            <p class="muted verify-line">
+              Cómo está compuesta la base del proyecto (<code>.tamnora/db-schema/</code>). La mantiene el agente con la
+              herramienta <code>db_schema</code>.
+            </p>
+            <div id="dbschema-summary" class="dbschema-summary"></div>
+            <div class="dbschema-tables-bar">
+              <button id="dbschema-pick-all" class="btn" type="button" title="tildar todas las tablas">Seleccionar Todas</button>
+              <button id="dbschema-pick-none" class="btn" type="button" title="destildar todas las tablas">Quitar Selección</button>
+              <span id="dbschema-visible" class="summary grow"></span>
+            </div>
+            <ul id="dbschema-table-list" class="dbschema-table-list"></ul>
+            <div id="dbschema-canvas-home" hidden>
+              <div id="dbschema-toolbar" class="dbschema-toolbar" hidden>
+                <button id="dbschema-auto" class="btn" type="button" title="reubicar las tablas según sus relaciones, sin superponerlas">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>
+                  auto-ordenar
+                </button>
+                <span class="dbschema-legend" aria-hidden="true">
+                  <span class="dbschema-mark pk">PK</span>
+                  <span class="dbschema-mark">NN</span>
+                  <span class="dbschema-mark">UNIQUE</span>
+                  <span class="dbschema-mark fk">→ FK</span>
+                </span>
+                <span class="dbschema-hint muted">arrastrá las tarjetas · Ctrl+rueda hace zoom</span>
+                <div class="dbschema-zoom">
+                  <button id="dbschema-zoom-out" class="btn icon" type="button" aria-label="alejar">−</button>
+                  <span id="dbschema-zoom" class="dbschema-zoom-value">100%</span>
+                  <button id="dbschema-zoom-in" class="btn icon" type="button" aria-label="acercar">+</button>
+                  <button id="dbschema-zoom-fit" class="btn" type="button">ajustar</button>
+                </div>
+                <span id="dbschema-save" class="summary"></span>
+              </div>
+              <div id="dbschema-canvas-wrap" class="dbschema-canvas-wrap">
+                <div id="dbschema-canvas" class="dbschema-canvas">
+                  <svg id="dbschema-links" class="dbschema-links" aria-hidden="true"></svg>
+                  <div id="dbschema-tables" class="dbschema-tables"></div>
+                </div>
+              </div>
+            </div>
+            <div id="dbschema-relations-wrap" hidden>
+              <h3 class="dbschema-h3">Relaciones</h3>
+              <ul id="dbschema-relations" class="dbschema-relations"></ul>
+            </div>
+          </div>
+
+          <div id="xp-config" class="xp-pane" hidden>
+            <div class="xp-config-tabs" role="tablist" aria-label="configuración del proyecto">
+              <button type="button" class="xp-config-tab is-active" data-xpconfig="memoria" role="tab" aria-selected="true">memoria</button>
+              <button type="button" class="xp-config-tab" data-xpconfig="skills" role="tab" aria-selected="false">skills</button>
+              <button type="button" class="xp-config-tab" data-xpconfig="agentes" role="tab" aria-selected="false">subagentes</button>
+              <button type="button" class="xp-config-tab" data-xpconfig="mcp" role="tab" aria-selected="false">mcp</button>
+            </div>
+
+            <div class="xp-config-panel is-active" id="xp-config-panel-memoria" data-xpconfig-panel="memoria" role="tabpanel">
+              <div class="xp-bar">
+                <button id="memory-new" class="btn">+ tema</button>
+              </div>
+              <p class="muted verify-line">
+                Lo que el proyecto recuerda entre sesiones (<code>.tamnora/memory/</code>). El agente la mantiene con la
+                herramienta <code>memory</code>; acá la podés revisar y editar.
+              </p>
+              <label class="field"><span>índice (MEMORY.md)</span>
+                <textarea id="memory-index" rows="6" spellcheck="false" placeholder="# Memoria del proyecto"></textarea>
+              </label>
+              <div class="row between settings-actions">
+                <span id="memory-status" class="summary"></span>
+                <button id="memory-save-index" class="btn" type="button">guardar índice</button>
+              </div>
+              <ul id="memory-list" class="providers"></ul>
+            </div>
+
+            <div class="xp-config-panel" id="xp-config-panel-skills" data-xpconfig-panel="skills" role="tabpanel" hidden>
+              <div class="xp-bar">
+                <button id="skill-new" class="btn">+ nueva</button>
+              </div>
+              <p class="muted verify-line">
+                Instrucciones especializadas en la casa de Tamnora (<code>skills/</code>). Las habilitadas se inyectan al system prompt.
+              </p>
+              <div class="import-bar">
+                <input id="skill-import" aria-label="importar skill" placeholder="https://skills.sh/owner/repo/skill" spellcheck="false" />
+                <button id="skill-import-btn" class="btn" type="button">importar</button>
+              </div>
+              <div class="import-bar">
+                <input id="skill-search" aria-label="buscar skills en GitHub" placeholder="buscar skills en GitHub (ej. testing, react)" spellcheck="false" />
+                <button id="skill-search-btn" class="btn" type="button">buscar</button>
+              </div>
+              <div id="skill-import-status" class="summary"></div>
+              <div id="skill-search-status" class="summary"></div>
+              <ul id="skill-search-results" class="providers"></ul>
+              <ul id="skill-list" class="providers"></ul>
+              <details class="catalog">
+                <summary>sugeridas</summary>
+                <ul id="skill-catalog" class="providers"></ul>
+              </details>
+            </div>
+
+            <div class="xp-config-panel" id="xp-config-panel-agentes" data-xpconfig-panel="agentes" role="tabpanel" hidden>
+              <div class="xp-bar">
+                <button id="agent-new" class="btn">+ nuevo</button>
+              </div>
+              <p class="muted verify-line">
+                Subagentes definidos en <code>agents/</code> (la casa) o <code>.tamnora/agents/</code> (el proyecto).
+                El agente principal los ve como catálogo y delega con <code>task</code>; cada uno aporta su
+                modelo, modo, tools, skills y esfuerzo.
+              </p>
+              <div id="agent-status" class="summary"></div>
+              <ul id="agent-list" class="providers"></ul>
+            </div>
+
+            <div class="xp-config-panel" id="xp-config-panel-mcp" data-xpconfig-panel="mcp" role="tabpanel" hidden>
+              <div class="xp-bar">
+                <button id="mcp-reload" class="btn">recargar</button>
+                <button id="mcp-new" class="btn">+ nuevo</button>
+              </div>
+              <p class="muted verify-line">
+                Se combinan con <code>mcp[]</code> de <code>tamnora.json</code>; los guardados acá viven en la base.
+              </p>
+              <div class="import-bar">
+                <label class="field grow"><span>carga de herramientas MCP</span>
+                  <select id="mcp-mode">
+                    <option value="auto">auto (diferir si hay muchas)</option>
+                    <option value="lazy">diferido (índice + mcp_call)</option>
+                    <option value="eager">completas (todas en cada turno)</option>
+                  </select>
+                </label>
+                <span id="mcp-count" class="muted"></span>
+              </div>
+              <div class="import-bar">
+                <input id="mcp-pinned" aria-label="tools/servidores MCP fijados" placeholder="tools/servidores fijos (coma), ej. mcp__postgres__query" spellcheck="false" />
+                <button id="mcp-pinned-save" class="btn" type="button">fijar</button>
+              </div>
+              <div class="import-bar">
+                <input id="mcp-import" aria-label="importar servidor MCP" placeholder="nombre del registro oficial, URL o JSON (bloque mcpServers)" spellcheck="false" />
+                <button id="mcp-import-btn" class="btn" type="button">importar</button>
+              </div>
+              <div class="import-bar">
+                <input id="mcp-search" aria-label="buscar en el registro de MCP" placeholder="buscar en el registro oficial (ej. github, postgres)" spellcheck="false" />
+                <button id="mcp-search-btn" class="btn" type="button">buscar</button>
+              </div>
+              <div id="mcp-import-status" class="summary"></div>
+              <div id="mcp-search-status" class="summary"></div>
+              <ul id="mcp-search-results" class="providers"></ul>
+              <ul id="mcp-list" class="providers"></ul>
+              <details class="catalog">
+                <summary>sugeridos</summary>
+                <ul id="mcp-catalog" class="providers"></ul>
+              </details>
+              <details class="catalog">
+                <summary>extensiones del proyecto (plugins y hooks)</summary>
+                <p class="muted verify-line">
+                  Módulos <code>.mjs</code> propios del proyecto. El agente los puede crear con
+                  <code>install_plugin</code> / <code>install_hook</code>; quedan cargados al instante.
+                </p>
+                <div class="row">
+                  <button id="ext-reload" class="btn">recargar extensiones</button>
+                  <span id="ext-status" class="summary"></span>
+                </div>
+                <ul id="ext-list" class="providers"></ul>
+              </details>
+            </div>
           </div>
         </aside>
 
@@ -798,11 +970,6 @@
             <div class="ajustes-group" data-group="contexto" role="presentation">
               <span class="ajustes-group-title" aria-hidden="true">Contexto</span>
               <button type="button" class="ajustes-tab" id="ajustes-tab-perfil" data-panel="perfil" role="tab" aria-selected="false" aria-controls="ajustes-panel-perfil">Perfil</button>
-              <button type="button" class="ajustes-tab" id="ajustes-tab-memoria" data-panel="memoria" role="tab" aria-selected="false" aria-controls="ajustes-panel-memoria">Memoria</button>
-              <button type="button" class="ajustes-tab" id="ajustes-tab-basedatos" data-panel="basedatos" role="tab" aria-selected="false" aria-controls="ajustes-panel-basedatos">Base de datos</button>
-              <button type="button" class="ajustes-tab" id="ajustes-tab-skills" data-panel="skills" role="tab" aria-selected="false" aria-controls="ajustes-panel-skills">Skills</button>
-        <button type="button" class="ajustes-tab" id="ajustes-tab-agentes" data-panel="agentes" role="tab" aria-selected="false" aria-controls="ajustes-panel-agentes">Subagentes</button>
-              <button type="button" class="ajustes-tab" id="ajustes-tab-mcp" data-panel="mcp" role="tab" aria-selected="false" aria-controls="ajustes-panel-mcp">MCP</button>
             </div>
             <div class="ajustes-group" data-group="canales" role="presentation">
               <span class="ajustes-group-title" aria-hidden="true">Voz y canales</span>
@@ -929,167 +1096,6 @@
           </div>
         </div>
 
-        <div class="panel ajustes-panel" id="ajustes-panel-mcp" data-panel="mcp" role="tabpanel" aria-labelledby="ajustes-tab-mcp">
-          <div class="row between">
-            <h2>Servidores MCP</h2>
-            <div class="row">
-              <button id="mcp-reload" class="btn">recargar</button>
-              <button id="mcp-new" class="btn">+ nuevo</button>
-            </div>
-          </div>
-          <p class="muted verify-line">
-            Se combinan con <code>mcp[]</code> de <code>tamnora.json</code>; los guardados acá viven en la base.
-          </p>
-          <div class="import-bar">
-            <label class="field grow"><span>carga de herramientas MCP</span>
-              <select id="mcp-mode">
-                <option value="auto">auto (diferir si hay muchas)</option>
-                <option value="lazy">diferido (índice + mcp_call)</option>
-                <option value="eager">completas (todas en cada turno)</option>
-              </select>
-            </label>
-            <span id="mcp-count" class="muted"></span>
-          </div>
-          <div class="import-bar">
-            <input id="mcp-pinned" aria-label="tools/servidores MCP fijados" placeholder="tools/servidores fijos (coma), ej. mcp__postgres__query" spellcheck="false" />
-            <button id="mcp-pinned-save" class="btn" type="button">fijar</button>
-          </div>
-          <div class="import-bar">
-            <input id="mcp-import" aria-label="importar servidor MCP" placeholder="nombre del registro oficial, URL o JSON (bloque mcpServers)" spellcheck="false" />
-            <button id="mcp-import-btn" class="btn" type="button">importar</button>
-          </div>
-          <div class="import-bar">
-            <input id="mcp-search" aria-label="buscar en el registro de MCP" placeholder="buscar en el registro oficial (ej. github, postgres)" spellcheck="false" />
-            <button id="mcp-search-btn" class="btn" type="button">buscar</button>
-          </div>
-          <div id="mcp-import-status" class="summary"></div>
-          <div id="mcp-search-status" class="summary"></div>
-          <ul id="mcp-search-results" class="providers"></ul>
-          <ul id="mcp-list" class="providers"></ul>
-          <details class="catalog">
-            <summary>sugeridos</summary>
-            <ul id="mcp-catalog" class="providers"></ul>
-          </details>
-          <details class="catalog">
-            <summary>extensiones del proyecto (plugins y hooks)</summary>
-            <p class="muted verify-line">
-              Módulos <code>.mjs</code> propios del proyecto. El agente los puede crear con
-              <code>install_plugin</code> / <code>install_hook</code>; quedan cargados al instante.
-            </p>
-            <div class="row">
-              <button id="ext-reload" class="btn">recargar extensiones</button>
-              <span id="ext-status" class="summary"></span>
-            </div>
-            <ul id="ext-list" class="providers"></ul>
-          </details>
-        </div>
-
-        <div class="panel ajustes-panel" id="ajustes-panel-skills" data-panel="skills" role="tabpanel" aria-labelledby="ajustes-tab-skills">
-          <div class="row between">
-            <h2>Skills</h2>
-            <button id="skill-new" class="btn">+ nueva</button>
-          </div>
-          <p class="muted verify-line">
-            Instrucciones especializadas en la casa de Tamnora (<code>skills/</code>). Las habilitadas se inyectan al system prompt.
-          </p>
-          <div class="import-bar">
-            <input id="skill-import" aria-label="importar skill" placeholder="https://skills.sh/owner/repo/skill" spellcheck="false" />
-            <button id="skill-import-btn" class="btn" type="button">importar</button>
-          </div>
-          <div class="import-bar">
-            <input id="skill-search" aria-label="buscar skills en GitHub" placeholder="buscar skills en GitHub (ej. testing, react)" spellcheck="false" />
-            <button id="skill-search-btn" class="btn" type="button">buscar</button>
-          </div>
-          <div id="skill-import-status" class="summary"></div>
-          <div id="skill-search-status" class="summary"></div>
-          <ul id="skill-search-results" class="providers"></ul>
-          <ul id="skill-list" class="providers"></ul>
-          <details class="catalog">
-            <summary>sugeridas</summary>
-            <ul id="skill-catalog" class="providers"></ul>
-          </details>
-        </div>
-
-        <div class="panel ajustes-panel" id="ajustes-panel-agentes" data-panel="agentes" role="tabpanel" aria-labelledby="ajustes-tab-agentes">
-          <div class="row between">
-            <h2>Subagentes</h2>
-            <button id="agent-new" class="btn">+ nuevo</button>
-          </div>
-          <p class="muted verify-line">
-            Subagentes definidos en <code>agents/</code> (la casa) o <code>.tamnora/agents/</code> (el proyecto).
-            El agente principal los ve como catálogo y delega con <code>task</code>; cada uno aporta su
-            modelo, modo, tools, skills y esfuerzo.
-          </p>
-          <div id="agent-status" class="summary"></div>
-          <ul id="agent-list" class="providers"></ul>
-        </div>
-
-        <div class="panel ajustes-panel" id="ajustes-panel-memoria" data-panel="memoria" role="tabpanel" aria-labelledby="ajustes-tab-memoria">
-          <div class="row between">
-            <h2>Memoria</h2>
-            <button id="memory-new" class="btn">+ tema</button>
-          </div>
-          <p class="muted verify-line">
-            Lo que el proyecto recuerda entre sesiones (<code>.tamnora/memory/</code>). El agente la mantiene con la
-            herramienta <code>memory</code>; acá la podés revisar y editar.
-          </p>
-          <label class="field"><span>índice (MEMORY.md)</span>
-            <textarea id="memory-index" rows="6" spellcheck="false" placeholder="# Memoria del proyecto"></textarea>
-          </label>
-          <div class="row between settings-actions">
-            <span id="memory-status" class="summary"></span>
-            <button id="memory-save-index" class="btn" type="button">guardar índice</button>
-          </div>
-          <ul id="memory-list" class="providers"></ul>
-        </div>
-
-        <div class="panel ajustes-panel" id="ajustes-panel-basedatos" data-panel="basedatos" role="tabpanel" aria-labelledby="ajustes-tab-basedatos">
-          <div class="row between">
-            <h2>Base de datos</h2>
-            <span class="row">
-              <span id="dbschema-status" class="summary">cargando…</span>
-              <button id="dbschema-expand" class="btn" type="button" title="ver el esquema en un modal grande">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6" /><path d="M9 21H3v-6" /><path d="M21 3l-7 7" /><path d="M3 21l7-7" /></svg>
-                ampliar
-              </button>
-            </span>
-          </div>
-          <p class="muted verify-line">
-            Cómo está compuesta la base del proyecto (<code>.tamnora/db-schema/</code>). La mantiene el agente con la
-            herramienta <code>db_schema</code>; acá la podés revisar.
-          </p>
-          <div id="dbschema-summary" class="dbschema-summary"></div>
-          <div id="dbschema-toolbar" class="dbschema-toolbar" hidden>
-            <button id="dbschema-auto" class="btn" type="button" title="reubicar las tablas por grupos">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>
-              auto layout
-            </button>
-            <span class="dbschema-legend" aria-hidden="true">
-              <span class="dbschema-mark pk">PK</span>
-              <span class="dbschema-mark">NN</span>
-              <span class="dbschema-mark">UNIQUE</span>
-              <span class="dbschema-mark fk">→ FK</span>
-            </span>
-            <span class="dbschema-hint muted">arrastrá las tarjetas · Ctrl+rueda hace zoom</span>
-            <div class="dbschema-zoom">
-              <button id="dbschema-zoom-out" class="btn icon" type="button" aria-label="alejar">−</button>
-              <span id="dbschema-zoom" class="dbschema-zoom-value">100%</span>
-              <button id="dbschema-zoom-in" class="btn icon" type="button" aria-label="acercar">+</button>
-              <button id="dbschema-zoom-fit" class="btn" type="button">ajustar</button>
-            </div>
-            <span id="dbschema-save" class="summary"></span>
-          </div>
-          <div id="dbschema-canvas-wrap" class="dbschema-canvas-wrap">
-            <div id="dbschema-canvas" class="dbschema-canvas">
-              <svg id="dbschema-links" class="dbschema-links" aria-hidden="true"></svg>
-              <div id="dbschema-tables" class="dbschema-tables"></div>
-            </div>
-          </div>
-          <div id="dbschema-relations-wrap" hidden>
-            <h3 class="dbschema-h3">Relaciones</h3>
-            <ul id="dbschema-relations" class="dbschema-relations"></ul>
-          </div>
-        </div>
 
         <div class="panel ajustes-panel" id="ajustes-panel-telegram" data-panel="telegram" role="tabpanel" aria-labelledby="ajustes-tab-telegram">
           <div class="row between">

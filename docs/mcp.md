@@ -41,7 +41,7 @@ HTTP y stdio. `connectMcpServer` elige el transporte (`mcpTransport`): `{ "url":
 - **Webs con JavaScript/Cloudflare**: `fetch_url` es un GET crudo y no las puede
   leer, pero las tools `screenshot` / `console_errors` si (navegador headless). Para
   automatizacion de navegador mas completa, registrar un MCP (Playwright) desde
-  Ajustes → MCP o con `install_mcp` (`npx -y @playwright/mcp@latest`).
+  el panel derecho → **config → mcp** o con `install_mcp` (`npx -y @playwright/mcp@latest`).
 - **Catalogo y busqueda**: `core/src/mcp/catalog.js` trae un catalogo curado
   (`MCP_CATALOG`) que la consola muestra en **sugeridos**; se agregan
   **deshabilitados** y el usuario los prende. `GET /api/mcp/catalog` lo sirve y
@@ -65,7 +65,7 @@ HTTP y stdio. `connectMcpServer` elige el transporte (`mcpTransport`): `{ "url":
   (`auto` default | `eager` | `lazy`): `auto` difiere recien arriba de
   `MCP_AUTO_THRESHOLD` (12). `mcpPinned` fija tools por nombre
   (`mcp__postgres__query`) o por servidor (`postgres`, que fija todas las suyas).
-  Se edita en la pestaña **MCP** (modo + fijas + conteo) o con `PUT /api/settings`;
+  Se edita en el panel derecho → **config → mcp** (modo + fijas + conteo) o con `PUT /api/settings`;
   `GET /api/mcp` devuelve `mode`/`pinned`/`toolCount`/`lazy`. `buildMcpRegistry`
   ahora tambien devuelve `tools` (`name`/`server`/`serverName`/`description`) para
   armar el indice. Aplica a consola, Telegram, subagentes, `run`, `repl` y

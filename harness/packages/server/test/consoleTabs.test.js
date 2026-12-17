@@ -40,6 +40,30 @@ const RECORRIDO = `(async () => {
     const wide = document.documentElement.scrollWidth - document.documentElement.clientWidth;
     if (wide > 1) out.overflow.push({ where: 'panel:' + name, px: wide });
   }
+
+  // Panel derecho: cada pestaña (y cada sub-seccion de config) muestra su pane.
+  // El panel vive dentro del chat: hay que volver a esa vista antes de abrirlo.
+  document.querySelector('#more-menu button[data-tab="chat"]')?.click();
+  await wait(200);
+  const explorer = await import('/explorer.js');
+  explorer.setExplorerOpen(true);
+  await wait(250);
+  out.xpanes = [];
+  for (const tab of [...document.querySelectorAll('.xtab')]) {
+    tab.click();
+    await wait(200);
+    const pane = document.getElementById('xp-' + tab.dataset.xp);
+    out.xpanes.push({ name: tab.dataset.xp, visible: visible(pane) });
+    const wide = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+    if (wide > 1) out.overflow.push({ where: 'xp:' + tab.dataset.xp, px: wide });
+  }
+  out.xconfig = [];
+  for (const sub of [...document.querySelectorAll('.xp-config-tab')]) {
+    sub.click();
+    await wait(200);
+    const panel = document.querySelector('.xp-config-panel[data-xpconfig-panel="' + sub.dataset.xpconfig + '"]');
+    out.xconfig.push({ name: sub.dataset.xpconfig, visible: visible(panel) });
+  }
   return out;
 })()`;
 
@@ -68,6 +92,22 @@ for (const [label, width, height] of [['escritorio', 1280, 800], ['tablet', 820,
         assert.ok(result.panels.length >= 5, `paneles recorridos: ${JSON.stringify(result.panels)}`);
         for (const panel of result.panels) {
           assert.ok(panel.active && panel.visible, `el panel "${panel.name}" no se mostro (${label})`);
+        }
+        assert.deepEqual(
+          result.xpanes.map((pane) => pane.name),
+          ['files', 'preview', 'procs', 'git', 'schema', 'config'],
+          `pestañas del panel derecho (${label})`
+        );
+        for (const pane of result.xpanes) {
+          assert.ok(pane.visible, `la pestaña "${pane.name}" del panel derecho no se mostro (${label})`);
+        }
+        assert.deepEqual(
+          result.xconfig.map((sub) => sub.name),
+          ['memoria', 'skills', 'agentes', 'mcp'],
+          `sub-secciones de config (${label})`
+        );
+        for (const sub of result.xconfig) {
+          assert.ok(sub.visible, `la sub-seccion "${sub.name}" de config no se mostro (${label})`);
         }
         assert.deepEqual(result.overflow, [], `scroll horizontal de pagina (${label})`);
 
@@ -158,13 +198,13 @@ for (const [label, width, height] of [['escritorio', 1280, 800], ['movil', 390, 
         const r = shot.preScriptResult;
         assert.ok(r, 'el script no devolvio resultado');
 
-        assert.equal(r.todas, 13, 'sin busqueda se ven las 13 secciones');
+        assert.equal(r.todas, 8, 'sin busqueda se ven las 8 secciones de harness');
         assert.deepEqual(r.filtradoVoz, ['voz']);
         assert.deepEqual(r.gruposVoz, ['canales'], 'los grupos sin resultados se ocultan');
         assert.ok(r.filtradoTema.includes('apariencia'), 'busca por palabra clave');
         assert.deepEqual(r.sinResultados, { tabs: 0, mensaje: true, grupos: 0 });
         assert.deepEqual(r.enter, { activo: 'limites', selected: 'limites', nivel: 'panel' });
-        assert.deepEqual(r.escape, { valor: '', tabs: 13 }, 'Escape limpia la busqueda y vuelve a mostrar todo');
+        assert.deepEqual(r.escape, { valor: '', tabs: 8 }, 'Escape limpia la busqueda y vuelve a mostrar todo');
         assert.ok(r.palette.some((label) => label === 'Ajustes · Apariencia'), `la palette no encontro Apariencia: ${r.palette}`);
         assert.deepEqual(r.paletteSalto, { vista: true, panel: 'apariencia', nivel: 'panel' });
 

@@ -402,6 +402,64 @@ test('autoLayoutSchema ubica todo, no solapa y es determinista', () => {
   assert.equal(segunda, primera);
 });
 
+test('autoLayoutSchema ordena por relaciones: una columna por nivel y sin solapes', () => {
+  const schema = emptySchema();
+  for (const name of ['cuentas', 'personas', 'alumnos', 'tutores', 'pagos', 'detalle_pagos']) {
+    upsertTable(schema, { name, columns: [{ name: 'id', type: 'INT', pk: true }, { name: 'ref', type: 'INT' }] });
+  }
+  setRelation(schema, { from: 'alumnos.ref', to: 'personas.id' });
+  setRelation(schema, { from: 'alumnos.id', to: 'cuentas.id' });
+  setRelation(schema, { from: 'tutores.ref', to: 'personas.id' });
+  setRelation(schema, { from: 'detalle_pagos.ref', to: 'pagos.id' });
+  setRelation(schema, { from: 'pagos.ref', to: 'cuentas.id' });
+  autoLayoutSchema(schema);
+
+  const porNombre = new Map(schema.tables.map((table) => [table.name, table]));
+  // `cuentas` y `personas` no referencian a nadie: van a la derecha.
+  // `pagos` referencia a `cuentas` y `detalle_pagos` a `pagos`: dos niveles mas.
+  assert.ok(porNombre.get('detalle_pagos').x < porNombre.get('pagos').x, 'la hija va a la izquierda del padre');
+  assert.ok(porNombre.get('pagos').x < porNombre.get('cuentas').x);
+  assert.ok(porNombre.get('alumnos').x < porNombre.get('personas').x);
+  assert.equal(porNombre.get('cuentas').x, porNombre.get('personas').x, 'mismo nivel, misma columna');
+  assert.equal(porNombre.get('alumnos').x, porNombre.get('pagos').x);
+  assert.equal(porNombre.get('tutores').x, porNombre.get('alumnos').x);
+
+  const cajas = schema.tables.map((table) => ({
+    name: table.name,
+    x1: table.x,
+    y1: table.y,
+    x2: table.x + LAYOUT.width,
+    y2: table.y + tableHeight(table),
+  }));
+  for (let i = 0; i < cajas.length; i += 1) {
+    assert.ok(cajas[i].x1 >= 0 && cajas[i].y1 >= 0, `${cajas[i].name} quedo en negativo`);
+    for (let j = i + 1; j < cajas.length; j += 1) {
+      const a = cajas[i];
+      const b = cajas[j];
+      const solapa = a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2;
+      assert.equal(solapa, false, `${a.name} se solapa con ${b.name}`);
+    }
+  }
+  // Determinista: mismo esquema, mismas posiciones.
+  const primera = schema.tables.map((t) => `${t.name}:${t.x},${t.y}`).join('|');
+  autoLayoutSchema(schema);
+  assert.equal(schema.tables.map((t) => `${t.name}:${t.x},${t.y}`).join('|'), primera);
+});
+
+test('autoLayoutSchema corta los ciclos de FK y no se cuelga', () => {
+  const schema = emptySchema();
+  for (const name of ['a_uno', 'b_uno']) {
+    upsertTable(schema, { name, columns: [{ name: 'id', type: 'INT', pk: true }, { name: 'ref', type: 'INT' }] });
+  }
+  setRelation(schema, { from: 'a_uno.ref', to: 'b_uno.id' });
+  setRelation(schema, { from: 'b_uno.ref', to: 'a_uno.id' });
+  assert.equal(autoLayoutSchema(schema), 2);
+  const [uno, dos] = schema.tables;
+  assert.notEqual(uno.x, dos.x, 'en un ciclo las dos no pueden quedar en la misma columna');
+  assert.equal(uno.y, 0);
+  assert.equal(dos.y, 0);
+});
+
 test('autoLayoutSchema agrupa por prefijo y acepta columnas', () => {
   const schema = emptySchema();
   upsertTable(schema, { name: 'crm_clientes', columns: [{ name: 'id', type: 'INT', pk: true }] });

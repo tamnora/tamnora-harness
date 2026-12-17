@@ -215,6 +215,34 @@ test('GET /api/db-schema responde vacio cuando el proyecto no tiene esquema', as
   }
 });
 
+// El esquema es del proyecto de la sesion: la consola manda `cwd` y la ruta
+// tiene que leer el `.tamnora/db-schema` de esa carpeta, no el del server.
+test('GET /api/db-schema lee el esquema del proyecto que pide cwd', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-dbschema-cwd-'));
+  const otro = await mkdtemp(path.join(tmpdir(), 'tamnora-dbschema-otro-'));
+  await mkdir(path.join(cwd, '.tamnora', 'db-schema'), { recursive: true });
+  await writeFile(
+    path.join(cwd, '.tamnora', 'db-schema', 'schema.json'),
+    JSON.stringify({
+      version: 1,
+      engine: 'mysql',
+      tables: [{ id: 't_1', name: 'cuentas', x: 0, y: 0, columns: [{ id: 'c_1', name: 'id', type: 'INT', pk: true }] }],
+    }),
+  );
+  const { instance, base } = await startServer({ cwd });
+  try {
+    const propio = await (await fetch(`${base}/api/db-schema?cwd=${encodeURIComponent(cwd)}`)).json();
+    assert.deepEqual(propio.tables.map((t) => t.name), ['cuentas']);
+    assert.ok(propio.root.startsWith(cwd), `la ruta es de la carpeta pedida: ${propio.root}`);
+    const ajeno = await (await fetch(`${base}/api/db-schema?cwd=${encodeURIComponent(otro)}`)).json();
+    assert.deepEqual(ajeno.tables, [], 'el otro proyecto no tiene esquema');
+    const inexistente = await fetch(`${base}/api/db-schema?cwd=${encodeURIComponent(path.join(otro, 'no-existe'))}`);
+    assert.equal(inexistente.status, 400);
+  } finally {
+    await instance.close();
+  }
+});
+
 test('PUT /api/db-schema/layout guarda posiciones y hace auto layout', async () => {
   const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-dbschema-layout-'));
   await mkdir(path.join(cwd, '.tamnora', 'db-schema'), { recursive: true });

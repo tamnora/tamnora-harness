@@ -69,11 +69,64 @@ const RECORRIDO = `(async () => {
   };
   const out = {};
   out.boot = Boolean(await waitFor(() => document.documentElement.dataset.boot === 'ok'));
-  document.querySelector('#more-menu button[data-tab="ajustes"]').click();
-  document.getElementById('ajustes-tab-basedatos').click();
+  const explorer = await import('/explorer.js');
+  explorer.setExplorerOpen(true);
+  explorer.setExplorerMode('schema');
+  const resumen = await waitFor(() => {
+    const node = document.getElementById('xp-schema');
+    return !node.hidden && node.querySelectorAll('.dbschema-table-row').length === 3 && node;
+  });
+  out.filas = [...(resumen?.querySelectorAll('.dbschema-table-row') ?? [])].map((row) =>
+    [
+      row.querySelector('.dbschema-table-name')?.textContent.trim(),
+      row.querySelector('.dbschema-table-cols')?.textContent.trim(),
+    ].join(' | ')
+  );
+  // Arbol: la tabla arranca plegada y al hacer click despliega sus columnas.
+  // La fila se busca en el DOM cada vez: la lista se vuelve a dibujar cuando
+  // llega el auto-layout del esquema importado sin posiciones.
+  const filaDe = (nombre) =>
+    [...resumen.querySelectorAll('.dbschema-table-row')].find(
+      (row) => row.querySelector('.dbschema-table-name').textContent.trim() === nombre
+    );
+  const altoDe = () => Math.round(filaDe('crm_clientes').getBoundingClientRect().height);
+  const piezas = () => {
+    const fila = filaDe('crm_clientes');
+    return {
+      fila,
+      columnas: fila.querySelector('.dbschema-columns'),
+      toggle: fila.querySelector('.dbschema-table-toggle'),
+    };
+  };
+  let { columnas, toggle } = piezas();
+  out.arbol = {
+    arrancaPlegada: columnas.hidden && toggle.getAttribute('aria-expanded') === 'false',
+    filasCerradas: resumen.querySelectorAll('.dbschema-columns:not([hidden])').length,
+    altoPlegada: altoDe(),
+  };
+  toggle.click();
+  await wait(150);
+  ({ columnas, toggle } = piezas());
+  out.arbol.abierta = {
+    visible: !columnas.hidden,
+    expanded: toggle.getAttribute('aria-expanded'),
+    columnas: [...columnas.querySelectorAll('.dbschema-col-name')].map((n) => n.textContent.trim()),
+    fks: [...columnas.querySelectorAll('.dbschema-col-fk')].map((n) => n.textContent.trim()),
+    hijaDeLaFila: columnas.closest('.dbschema-table-row') === filaDe('crm_clientes'),
+    alto: altoDe(),
+  };
+  toggle.click();
+  await wait(150);
+  ({ columnas, toggle } = piezas());
+  out.arbol.cerrada = {
+    hidden: columnas.hidden,
+    expanded: toggle.getAttribute('aria-expanded'),
+    alto: altoDe(),
+  };
+  document.getElementById('dbschema-expand').click();
   const panel = await waitFor(() => {
-    const node = document.getElementById('ajustes-panel-basedatos');
-    return node.classList.contains('active') && node.querySelectorAll('.dbschema-table').length === 3 && node;
+    const body = document.getElementById('dbschema-modal-body');
+    return document.getElementById('dbschema-modal').open && body.querySelectorAll('.dbschema-table').length === 3 && body;
   });
   out.activo = Boolean(panel);
   if (!panel) return out;
@@ -83,7 +136,7 @@ const RECORRIDO = `(async () => {
   }));
   out.marcas = [...panel.querySelectorAll('.dbschema-mark.pk')].map((n) => n.textContent);
   out.fks = [...panel.querySelectorAll('.dbschema-col-fk')].map((n) => n.textContent.trim());
-  out.relaciones = [...panel.querySelectorAll('.dbschema-relation')].map((n) => n.textContent.replace(/\\s+/g, ' ').trim());
+  out.relaciones = [...document.querySelectorAll('#xp-schema .dbschema-relation')].map((n) => n.textContent.replace(/\\s+/g, ' ').trim());
   out.estado = document.getElementById('dbschema-status').textContent;
   // La fila con FK tiene que entrar en la tarjeta y el nombre no quedar cortado.
   out.desbordeColumnas = [...panel.querySelectorAll('.dbschema-table')].map((card) => {
@@ -137,6 +190,48 @@ const RECORRIDO = `(async () => {
       desvioH: Math.round(Math.abs(glifo.left - caja.left - (caja.right - glifo.right))),
     };
   });
+  // Seleccion: las tildadas son las unicas que se dibujan (canvas y modal).
+  const visibles = () => document.querySelectorAll('.dbschema-table').length;
+  const curvas = () => document.querySelectorAll('#dbschema-links path').length;
+  const tildes = () => [...document.querySelectorAll('.dbschema-table-pick')];
+  const tildadas = () => tildes().filter((p) => p.checked).length;
+  const contador = () => document.getElementById('dbschema-visible').textContent.trim();
+  document.getElementById('dbschema-modal-close').click();
+  await wait(400);
+
+  document.getElementById('dbschema-pick-none').click();
+  await wait(300);
+  out.visibilidad = { sinNinguna: visibles() + '/' + curvas(), tildadasTrasQuitar: tildadas() };
+
+  // Se tilda una sola tabla (crm_vendedores): el canvas se actualiza al tildar.
+  for (const pick of tildes()) {
+    const nombre = pick.closest('.dbschema-table-row').querySelector('.dbschema-table-name').textContent.trim();
+    pick.checked = nombre === 'crm_vendedores';
+    pick.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  await wait(300);
+  out.visibilidad.una = {
+    cards: [...document.querySelectorAll('.dbschema-table')].map((c) => c.dataset.table),
+    curvas: curvas(),
+    filas: document.querySelectorAll('.dbschema-table-row').length,
+    tildadas: tildadas(),
+    contador: contador(),
+  };
+
+  // El modal muestra solo la tabla tildada.
+  document.getElementById('dbschema-expand').click();
+  await wait(700);
+  out.visibilidad.modal = {
+    abierto: document.getElementById('dbschema-modal').open,
+    cards: [...document.querySelectorAll('#dbschema-tables .dbschema-table')].map((c) => c.dataset.table),
+  };
+  document.getElementById('dbschema-modal-close').click();
+  await wait(400);
+
+  // «Seleccionar Todas» vuelve a tildar todo (y a dibujar todo).
+  document.getElementById('dbschema-pick-all').click();
+  await wait(300);
+  out.visibilidad.todas = { cards: visibles(), curvas: curvas(), tildadas: tildadas(), contador: contador() };
   out.desborde = document.documentElement.scrollWidth - document.documentElement.clientWidth;
   return out;
 })()`;
@@ -150,7 +245,7 @@ async function proyectoConEsquema() {
 
 for (const [label, width, height] of [['escritorio', 1280, 800], ['movil', 390, 844]]) {
   test(
-    `ajustes Base de datos (${label}): tarjetas, marcas y relaciones`,
+    `panel derecho · schema (${label}): resumen de tablas y canvas en el modal`,
     { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR, timeout: 90000 },
     async () => {
       const cwd = await proyectoConEsquema();
@@ -168,6 +263,31 @@ for (const [label, width, height] of [['escritorio', 1280, 800], ['movil', 390, 
         assert.ok(r, 'el script no devolvio resultado');
         assert.equal(r.boot, true, 'la consola no termino el arranque');
         assert.equal(r.activo, true, 'el panel no quedo activo con las tarjetas dibujadas');
+        assert.equal(r.arbol.arrancaPlegada, true, 'las tablas arrancan plegadas en la lista');
+        assert.equal(r.arbol.filasCerradas, 0, 'ninguna tabla tiene las columnas desplegadas de entrada');
+        assert.equal(r.arbol.abierta.visible, true, 'el click en la tabla no desplego sus columnas');
+        assert.equal(r.arbol.abierta.expanded, 'true', 'el boton no marca aria-expanded');
+        assert.deepEqual(
+          r.arbol.abierta.columnas,
+          ['id', 'nombre', 'vendedor_id'],
+          'las columnas de la tabla van colgando de su fila'
+        );
+        assert.deepEqual(r.arbol.abierta.fks, ['→ crm_vendedores.id']);
+        assert.equal(r.arbol.abierta.hijaDeLaFila, true, 'la sublista es hija de la fila de la tabla');
+        assert.ok(
+          r.arbol.abierta.alto > r.arbol.altoPlegada,
+          `al desplegar la fila no crecio (${r.arbol.altoPlegada} → ${r.arbol.abierta.alto})`
+        );
+        assert.deepEqual(
+          r.arbol.cerrada,
+          { hidden: true, expanded: 'false', alto: r.arbol.altoPlegada },
+          'el segundo click vuelve a plegar la tabla'
+        );
+        assert.deepEqual(
+          r.filas,
+          ['crm_clientes | 3 col', 'crm_vendedores | 2 col', 'crm_cobros | 2 col'],
+          'la tab schema resume las tablas del proyecto'
+        );
         assert.deepEqual(r.tarjetas.map((t) => t.nombre), ['crm_clientes', 'crm_vendedores', 'crm_cobros']);
         assert.deepEqual(r.tarjetas[0].columnas, [
           'idINTPK',
@@ -194,6 +314,29 @@ for (const [label, width, height] of [['escritorio', 1280, 800], ['movil', 390, 
           'el hover no resalta la relacion propia ni atenua la ajena'
         );
         assert.equal(r.hoverFuera, 0, 'al salir el puntero quedan curvas resaltadas');
+        assert.equal(r.visibilidad.sinNinguna, '0/0', '«Quitar Selección» vacía el canvas');
+        assert.equal(r.visibilidad.tildadasTrasQuitar, 0, '«Quitar Selección» destilda todas las tablas');
+        assert.deepEqual(
+          r.visibilidad.una,
+          {
+            cards: ['crm_vendedores'],
+            curvas: 0,
+            filas: 3,
+            tildadas: 1,
+            contador: '1 de 3 seleccionadas',
+          },
+          'tildar una tabla la dibuja (la lista sigue entera)'
+        );
+        assert.deepEqual(
+          r.visibilidad.modal,
+          { abierto: true, cards: ['crm_vendedores'] },
+          'el modal muestra solo las tablas tildadas'
+        );
+        assert.deepEqual(
+          r.visibilidad.todas,
+          { cards: 3, curvas: 2, tildadas: 3, contador: '3 de 3 seleccionadas' },
+          '«Seleccionar Todas» tilda todas y las vuelve a dibujar'
+        );
         assert.ok(r.desborde <= 1, `la pagina desborda ${r.desborde}px`);
         assert.ok(r.ampliar.alto <= 40, `el boton "ampliar" mide ${r.ampliar.alto} px de alto (${label})`);
         assert.equal(r.ampliar.icono, '15x15', `el icono de "ampliar" mide ${r.ampliar.icono} (${label})`);

@@ -51,7 +51,7 @@ Instrucciones del subagente...
   padre** (`clampMode` en `server/src/lib/tasks.js`). Las skills declaradas
   reemplazan el bloque general (`skillsBlockFor`); `[]` no inyecta ninguna y
   ausente hereda todas. El catalogo del padre no se hereda dentro del subagente.
-- CRUD en la consola (**Ajustes → Subagentes**) y en `/api/agents`; el modal
+- CRUD en la consola (panel derecho → **config → subagentes**) y en `/api/agents`; el modal
   edita frontmatter + cuerpo. `DELETE` solo borra los de la casa (los del
   workspace se administran en el repo).
 - Tests: `core/test/agents.test.js` (parseo/registro),
