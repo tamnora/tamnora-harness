@@ -193,8 +193,9 @@ test('consola: el boton carga los mensajes anteriores sin duplicar', { skip: HAY
   }
 });
 
-// Footer compacto en movil: en reposo queda input + enviar; al escribir (o con el
-// boton de 3 puntos) se despliegan pills y estado. En escritorio nunca se colapsa
+// Footer compacto en movil: en reposo queda input + enviar, y escribir NO lo
+// despliega (las pills y el estado salen solo con el boton de 3 puntos, o cuando hay
+// algo que mostrar: adjuntos, cola, turno en curso). En escritorio nunca se colapsa
 // (el CSS vive en el breakpoint de 820 px, que es el mismo de `isMobile()`).
 const COMPACTAR = `(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -243,11 +244,12 @@ test('consola (movil): el composer se colapsa en reposo y se expande al usar', {
     assert.ok(r.reposo.alto <= 90, `el composer en reposo ocupa ${r.reposo.alto}px (se esperaba <= 90)`);
     // El foco NO despliega: desplegarse mueve la fila bajo el dedo y el click del
     // mismo toque terminaba cayendo en el statusbar o en el pill de modelo (los dos
-    // abren el modal). Se despliega al escribir o con el boton de 3 puntos.
+    // abren el modal). Tampoco despliega escribir: las herramientas salen con el
+    // boton de 3 puntos.
     assert.equal(r.conFoco.compacto, true, 'con el foco sigue compacto (no tiene que moverse)');
     assert.equal(r.conFoco.alto, r.reposo.alto, 'el foco no puede cambiar el alto del composer');
-    assert.equal(r.escribiendo.compacto, false, 'escribiendo se despliega');
-    assert.ok(r.escribiendo.alto > r.reposo.alto, 'desplegado es mas alto que en reposo');
+    assert.equal(r.escribiendo.compacto, true, 'escribiendo sigue compacto');
+    assert.equal(r.escribiendo.alto, r.reposo.alto, 'escribir no puede cambiar el alto del composer');
     assert.equal(r.vacioSinFoco.compacto, true, 'vacio y sin foco vuelve a colapsar');
     assert.equal(r.overflow, 0, `scroll horizontal de ${r.overflow}px`);
   } finally {

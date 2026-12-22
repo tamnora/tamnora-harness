@@ -320,12 +320,33 @@
   (`img-src` incluye `http:`/`https:`) para las imágenes del markdown.
 - **Composer compacto en móvil** (`syncComposerCompact` en `public/chat.js`): en
   reposo (`is-compact`, `max-width: 820px`) quedan solo input, botón de **3 puntos**
-  y enviar; se despliega al **escribir**, al adjuntar, con el turno en curso o con el
-  botón de 3 puntos. El **foco no despliega**: el composer está anclado abajo, así
-  que desplegarse empuja la fila del input ~119 px durante el mismo toque que le dio
-  el foco, y el `click` cae en `#statusbar` o en `#model-pill` (los dos abren el
-  modal) — se sentía como "tocar el input abre el modal". Lo cubre
-  `test/composerTools.test.js`.
+  y enviar; se despliega **solo** con el botón de 3 puntos o cuando hay algo que
+  mostrar (adjuntos, cola, turno en curso). Ni el **foco** ni el **texto escrito**
+  despliegan: el foco porque el composer está anclado abajo y desplegarse empuja la
+  fila del input ~119 px durante el mismo toque que le dio el foco (el `click` caía
+  en `#statusbar` o en `#model-pill`, los dos abren el modal — se sentía como "tocar
+  el input abre el modal"), y el texto porque las pills desplegadas se comían media
+  pantalla de chat mientras se escribía. Lo cubren `test/composerTools.test.js` y
+  `test/consolePanes.test.js`.
+- **Móvil limpio** (bloque *movil limpio* de `public/styles.css`, `max-width: 820px`):
+  el teléfono arranca sobre un lienzo liso: se pisan `--bg`/`--page-bg`/`--panel`/
+  `--rail`/`--theirs`/`--border` en el **tema claro** (blanco y gris muy suave; el
+  oscuro conserva su paleta), el `topbar` pierde la barra (sin fondo ni filete) y
+  sus accesos pasan a **círculos de 42 px** con relieve suave. El inicio es un
+  **saludo** centrado (`empty-brand` en sans de 30 px, `empty-sub` en `--muted`) y
+  cada sugerencia de `.empty-hints` es una **tarjeta** (borde, radio 18, sombra de
+  1 px, `kbd` como título en negrita y la descripción debajo en `--muted`). El
+  `composer` es una sola tarjeta blanca de radio 26 con el **textarea sin borde**
+  (el foco se marca en la tarjeta con `:focus-within`), el botón de 3 puntos sin
+  fondo y enviar como círculo del acento. Con las herramientas **desplegadas** (⋮) el
+  texto va primero: el composer reordena sus filas con `order` (`composer-row` 1,
+  `composer-top` 2, `composer-status` 3), así las pills de contexto (carpeta,
+  objetivo, modo) quedan debajo del texto y de los botones en vez de empujarlo.
+  Son superficies de móvil: si el usuario
+  elige colores propios, sus variables en línea (`deriveCustomVars`) ganan. El
+  escritorio no se toca (mismo `topbar`, misma marca en serif, mismo composer).
+  Lo miden `test/consoleTabs.test.js` (4 anchos, sin scroll horizontal y controles
+  ≥28 px) y `test/composerTools.test.js` / `test/composerLegibility.test.js`.
 - **Módulos de la consola** (`public/`): `app.js` es solo el **entry** (imports +
   top-level wiring + `boot()`); la lógica vive en `core.js` (DOM/HTTP/`state`),
   `chrome.js`, `chat.js`, `cards.js` (tarjetas de tools/permisos/preguntas/plan),

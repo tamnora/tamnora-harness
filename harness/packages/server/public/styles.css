@@ -3709,6 +3709,125 @@ dialog.file-modal.preview-maximized {
   }
 }
 
+/* movil limpio -----------------------------------------------------------------
+   El telefono arranca sobre un lienzo liso y sin barra: los accesos del topbar
+   pasan a ser circulos con relieve suave, el inicio se lee como un saludo con
+   tarjetas de sugerencia y el composer es una sola tarjeta blanca (el texto va
+   sin borde adentro). Solo toca el layout angosto: el escritorio no cambia.
+   Las superficies son del tema claro; el oscuro conserva su paleta. */
+@media (max-width: 820px) {
+  html[data-theme='light'] {
+    --bg: #ffffff;
+    --page-bg: #ffffff;
+    --panel: #ffffff;
+    --rail: #f5f5f6;
+    --theirs: #f4f4f5;
+    --border: rgba(18, 18, 16, 0.1);
+  }
+  .topbar {
+    background: transparent;
+    backdrop-filter: none;
+    border-bottom: 0;
+    padding: 10px 12px 4px;
+  }
+  .topbar .btn.icon,
+  .topbar .btn.topbar-new {
+    width: 42px;
+    height: 42px;
+    min-width: 42px;
+    min-height: 42px;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    box-shadow: 0 1px 2px rgba(18, 18, 16, 0.06);
+  }
+  .messages {
+    padding: 18px 16px 20px;
+  }
+
+  /* inicio: marca y subtitulo centrados, y cada sugerencia como tarjeta */
+  .empty { width: 100%; }
+  .empty-brand {
+    gap: 2px;
+    font: 700 30px / 1.12 var(--sans);
+    letter-spacing: -0.02em;
+  }
+  .empty-brand .accent { color: var(--muted); }
+  .empty-sub {
+    max-width: 32ch;
+    margin: 12px auto 0;
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  .empty-hints {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    width: 100%;
+    max-width: 380px;
+    margin-top: 28px;
+  }
+  .hint {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    padding: 13px 16px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background: var(--panel);
+    box-shadow: 0 1px 2px rgba(18, 18, 16, 0.05);
+    font-size: 13px;
+    line-height: 1.35;
+    text-align: left;
+  }
+  .hint kbd {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    font: 700 15px var(--sans);
+    color: var(--text);
+  }
+
+  /* composer: una tarjeta y el texto adentro sin borde propio */
+  .composer {
+    margin: 8px 12px 10px;
+    padding: 10px 12px;
+    border-radius: 26px;
+    box-shadow: 0 8px 26px rgba(18, 18, 16, 0.1);
+  }
+  .composer textarea {
+    padding: 9px 4px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  /* El foco se marca en la tarjeta: el textarea ya no tiene borde que encender. */
+  .composer textarea:focus {
+    border: 0;
+    box-shadow: none;
+  }
+  .composer:focus-within {
+    border-color: var(--accent);
+  }
+  .composer.is-compact .composer-actions > .composer-tools {
+    background: transparent;
+    border-color: transparent;
+  }
+  .composer-tools,
+  .send-btn {
+    width: 42px;
+    height: 42px;
+  }
+  /* Desplegado con el boton de 3 puntos, el texto va primero: las pills de
+     contexto (carpeta, objetivo, modo) pasan debajo del texto y de los botones,
+     en vez de empujar el texto hacia abajo. El estado queda al final. */
+  .composer-row { order: 1; }
+  .composer-top { order: 2; }
+  .composer-status { order: 3; }
+}
+
 @media (max-width: 480px) {
   /* Cinco elementos en una fila no entran en un movil angosto: el nombre del
      tab activo es lo unico que sobra, y el menu de puntos ya lo deja claro. */

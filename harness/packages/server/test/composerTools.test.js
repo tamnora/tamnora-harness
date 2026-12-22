@@ -158,8 +158,9 @@ test(
 // Tocar el input abria el modal. El composer esta anclado abajo, asi que expandirse
 // empujaba 119 px la fila del input DURANTE el mismo toque que le daba el foco: el
 // click caia entonces en `#model-pill` (mitad de arriba del input) o en `#statusbar`
-// (mitad de abajo), y los dos abren el modal. El arreglo es que el foco no expanda:
-// se expande al escribir, al adjuntar, con el turno en curso o con el boton de 3 puntos.
+// (mitad de abajo), y los dos abren el modal. El arreglo es que el foco no expanda,
+// y que tampoco expanda el texto escrito: las herramientas salen solo con el boton
+// de 3 puntos (o cuando hay algo que mostrar: adjuntos, cola, turno en curso).
 const GUION_FOCO = `(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const waitFor = async (fn, ms = 20000) => {
@@ -170,6 +171,7 @@ const GUION_FOCO = `(async () => {
   await waitFor(() => document.documentElement.dataset.boot === 'ok', 30000);
   const form = document.getElementById('chat-form');
   const input = document.getElementById('chat-input');
+  const btn = document.getElementById('composer-tools');
   const quien = (n) => (n ? (n.id || n.tagName) : 'nada');
   // Los que abren el modal (o un menu) si el click les cae encima.
   const ABRE_MODAL = new Set(['statusbar', 'mode-pill', 'effort-pill', 'model-pill', 'settings-toggle']);
@@ -192,12 +194,29 @@ const GUION_FOCO = `(async () => {
   out.bajoElDedo = ys.map((y) => quien(document.elementFromPoint(x, y)));
   out.abreModal = ys.map((y) => abreModal(document.elementFromPoint(x, y))).filter(Boolean);
 
-  // Escribir si expande (ya no hay click en vuelo).
+  // Escribir NO expande: con texto escrito quedan las mismas tres cosas que en
+  // reposo (input, 3 puntos y enviar) y nada se mueve bajo el dedo.
+  const altoReposo = Math.round(form.getBoundingClientRect().height);
   input.value = 'hola';
   input.dispatchEvent(new Event('input', { bubbles: true }));
   await wait(250);
-  out.expandeAlEscribir = !form.classList.contains('is-compact');
-  out.pillsVisibles = document.getElementById('cwd-pill').getBoundingClientRect().height > 0;
+  out.escribiendo = {
+    compacto: form.classList.contains('is-compact'),
+    alto: Math.round(form.getBoundingClientRect().height),
+    pills: document.getElementById('cwd-pill').getBoundingClientRect().height > 0,
+    status: document.getElementById('statusbar').getBoundingClientRect().height > 0,
+    masOpciones: document.getElementById('effort-pill').getBoundingClientRect().height > 0,
+  };
+  out.altoReposo = altoReposo;
+  // El boton de 3 puntos sigue siendo la via para desplegar, tambien con texto escrito.
+  btn?.click();
+  await wait(250);
+  out.desplegadoConTexto = {
+    compacto: form.classList.contains('is-compact'),
+    pills: document.getElementById('cwd-pill').getBoundingClientRect().height > 0,
+  };
+  btn?.click();
+  await wait(150);
   return out;
 })()`;
 
@@ -230,8 +249,17 @@ test(
         ['chat-input'],
         `debajo del dedo ya no esta el input sino: ${[...new Set(r.bajoElDedo)].join(', ')}`
       );
-      assert.equal(r.expandeAlEscribir, true, 'escribir tiene que expandir el composer');
-      assert.equal(r.pillsVisibles, true, 'con texto escrito se ven las pills');
+      assert.equal(r.escribiendo.compacto, true, 'escribir no tiene que expandir el composer');
+      assert.equal(
+        r.escribiendo.alto,
+        r.altoReposo,
+        `escribir cambio el alto del composer (${r.altoReposo} -> ${r.escribiendo.alto})`,
+      );
+      assert.equal(r.escribiendo.pills, false, 'con texto escrito no se ven las pills');
+      assert.equal(r.escribiendo.status, false, 'con texto escrito no se ve el estado del run');
+      assert.equal(r.escribiendo.masOpciones, false, 'con texto escrito no aparecen adjuntar/dictar/esfuerzo');
+      assert.equal(r.desplegadoConTexto.compacto, false, 'el boton de 3 puntos despliega aunque haya texto');
+      assert.equal(r.desplegadoConTexto.pills, true, 'desplegado con el boton se ven las pills');
     } finally {
       await instance.close();
     }
