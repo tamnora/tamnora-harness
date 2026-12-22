@@ -5,6 +5,26 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Agregado
+
+- **Consola en movil con apariencia limpia** (bloque *movil limpio* de
+  `styles.css`, `max-width: 820px`): el tema claro pasa a lienzo blanco (el oscuro
+  conserva su paleta), el topbar pierde la barra y sus accesos son circulos de
+  42 px con relieve suave, el inicio queda como un saludo centrado con las
+  sugerencias en tarjetas y el composer es una sola tarjeta blanca con el texto
+  sin borde (el foco se marca en la tarjeta). El escritorio no cambia.
+
+### Cambiado
+
+- **En movil, escribir ya no despliega el composer**: las pills y el estado
+  (carpeta, objetivo, modo, modelo, adjuntar, dictar, esfuerzo, `listo ·
+  contexto`) salen solo con el boton de 3 puntos, o cuando hay algo que mostrar
+  (adjuntos, cola, turno en curso).
+- **Con las herramientas desplegadas el texto va primero**: las pills de contexto
+  quedan debajo del texto y de los botones en vez de empujarlo hacia abajo.
+
 ## [0.30.6] - 2026-12-17
 
 ### Cambiado
