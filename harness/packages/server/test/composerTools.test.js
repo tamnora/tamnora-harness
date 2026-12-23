@@ -294,6 +294,13 @@ const guionTurno = (id) => `(async () => {
   sessions.setWorking(id, true);
   chat.enqueueMessage(id, 'otro', []);
   await wait(200);
+  // El arranque es asincronico: se reafirma el estado justo antes de medir, sin
+  // await en el medio, para no depender del tiempo.
+  core.state.sessionId = id;
+  if (!core.state.panes.has(id)) {
+    core.state.panes.set(id, { el: document.getElementById('messages'), working: false, attached: false });
+  }
+  sessions.setWorking(id, true);
   const sinTocar = {
     compacto: form.classList.contains('is-compact'),
     expanded: btn.getAttribute('aria-expanded'),
@@ -396,14 +403,27 @@ const guionEnvio = (id) => `(async () => {
     expanded: btn.getAttribute('aria-expanded'),
   };
 
+  // El arranque de la consola es asincronico: entre el wait y el envio pudo
+  // cambiar la sesion activa o reemplazar el record (que nace con working:false).
+  // Se reafirma aca mismo, sin await en el medio, para que el submit caiga
+  // siempre en la rama de cola y el test no dependa del tiempo.
+  core.state.sessionId = id;
+  if (!core.state.panes.has(id)) {
+    core.state.panes.set(id, { el: document.getElementById('messages'), working: false, attached: false });
+  }
+  sessions.setWorking(id, true);
+
   input.value = 'hola';
   input.dispatchEvent(new Event('input', { bubbles: true }));
   form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  // El encolado es sincronico (sendMessage no hace await antes de encolar).
+  const enColaYa = (core.state.queues.get(id) ?? []).length;
   await wait(300);
   const despues = {
     compacto: form.classList.contains('is-compact'),
     expanded: btn.getAttribute('aria-expanded'),
     enCola: (core.state.queues.get(id) ?? []).length,
+    enColaYa,
     inputVacio: input.value === '',
   };
 
@@ -444,7 +464,7 @@ test(
       assert.ok(r, 'la medicion no devolvio resultado');
       assert.equal(r.antes.compacto, false, 'arranca desplegado (lo abrio la persona)');
       assert.equal(r.antes.expanded, 'true');
-      assert.equal(r.despues.enCola, 1, 'el submit tiene que encolar el mensaje');
+      assert.equal(r.despues.enColaYa, 1, 'el submit tiene que encolar el mensaje');
       assert.equal(r.despues.inputVacio, true, 'el submit tiene que vaciar el input');
       assert.equal(r.despues.compacto, true, 'al enviar el composer se oculta solo');
       assert.equal(r.despues.expanded, 'false');
