@@ -5,6 +5,30 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Corregido
+
+- **El composer en movil no se podia ocultar con el agente trabajando**: el
+  despliegue automatico se sumaba con `||` al booleano del boton de 3 puntos
+  (`composerToolsOpen || busy || cola || adjuntos`), asi que con un turno en curso
+  el composer quedaba siempre abierto y tocar los 3 puntos no hacia nada. Ahora
+  `composerToolsOpen` es **tri-estado** (`null` = automatico, `true`/`false` = lo que
+  eligio la persona) y la eleccion manda siempre; la regla pura vive en
+  `composerCompact` (`public/chatFormat.js`) y el `aria-expanded` se aplica con el
+  estado efectivo.
+
+### Cambiado
+
+- **El composer en movil es un cajon manual**: lo unico que lo abre solo son los
+  **adjuntos** (es lo unico que exige una accion: ver la vista previa y sacarlos).
+  El **turno en curso** y la **cola** ya no lo despliegan: colapsado se siguen viendo
+  el boton de detener, el de interrumpir y el cartel de la cola, y abrirse solo le
+  comia la pantalla al chat justo cuando el agente trabaja. Se abre con los 3 puntos
+  (que ahora abren y cierran con el turno corriendo).
+- **Al enviar, el composer se oculta solo**: `sendMessage` (enviar y encolar) y
+  `sendInterrupt` (⚡ / Ctrl+Enter) lo cierran, asi el turno queda a la vista.
+
 ## [0.30.9] - 2026-12-23
 
 ### Agregado
