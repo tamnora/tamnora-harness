@@ -5,6 +5,12 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [0.30.11] - 2026-12-23
+
+### Cambios
+
+- test(consola): el guion del composer reafirma el estado antes de medir
+
 ## [0.30.10] - 2026-12-23
 
 ### Corregido
