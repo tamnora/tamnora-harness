@@ -5,6 +5,19 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Agregado
+
+- **Nombre de la app instalada (PWA) por PC**: `/manifest.webmanifest` ya no es un
+  archivo fijo. El server lo arma en runtime con `appName` de `app.json` o, si esta
+  vacio, con el nombre de la PC (`os.hostname()`): `name` = `Tamnora Harness · <PC>`
+  y `short_name` = `<PC>`, que es la etiqueta del icono. Asi dos PCs ya no dejan dos
+  iconos con el mismo nombre en el mismo telefono. Se sirve con `no-cache` + `ETag`
+  (con `--static` el manifest sigue siendo el del usuario).
+- **Ajustes -> Apariencia: campo "nombre de la app"** (`PUT /api/settings { appName }`)
+  para ponerle el nombre que se quiera al icono; vacio vuelve al nombre de la PC.
+
 ## [0.30.7] - 2026-12-22
 
 ### Agregado
