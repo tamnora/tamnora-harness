@@ -272,7 +272,7 @@ test(
 // forma de ocultarlo en un movil. Ahora es un cajon manual: el turno en curso y la
 // cola no lo abren (colapsado ya se ven detener, interrumpir y el cartel de la
 // cola) y el boton manda.
-const GUION_TURNO = `(async () => {
+const guionTurno = (id) => `(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const waitFor = async (fn, ms = 20000) => {
     const fin = Date.now() + ms;
@@ -288,8 +288,9 @@ const GUION_TURNO = `(async () => {
 
   // Turno en curso (y con la cola cargada), por los caminos reales de la consola:
   // el composer NO se abre solo.
-  const id = core.state.sessionId;
-  core.state.panes.set(id, { ...(core.state.panes.get(id) ?? {}), working: false, attached: false });
+  const id = '${id}';
+  core.state.panes.set(id, { el: document.getElementById('messages'), working: false, attached: false });
+  core.state.sessionId = id;
   sessions.setWorking(id, true);
   chat.enqueueMessage(id, 'otro', []);
   await wait(200);
@@ -324,13 +325,20 @@ test(
   async () => {
     const { instance, base } = await startServer();
     try {
+      const creada = await (
+        await fetch(`${base}/api/sessions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: 'turno' }),
+        })
+      ).json();
       const shot = await captureScreenshot(base, {
         allowPrivate: true,
         width: 390,
         height: 844,
         waitMs: 400,
         timeoutMs: 30000,
-        preScript: GUION_TURNO,
+        preScript: guionTurno(creada.id),
       });
       const errores = shot.consoleErrors
         .map((e) => e?.text ?? e?.message ?? String(e))
@@ -357,7 +365,7 @@ test(
 // Al enviar, el composer se oculta solo: la tarjeta desplegada se comia la
 // pantalla mientras el agente trabajaba. El envio se hace con un turno en curso
 // (`working: true`), asi el mensaje queda en cola y no hace falta red.
-const GUION_ENVIO = `(async () => {
+const guionEnvio = (id) => `(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const waitFor = async (fn, ms = 20000) => {
     const fin = Date.now() + ms;
@@ -370,10 +378,16 @@ const GUION_ENVIO = `(async () => {
   const input = document.getElementById('chat-input');
   const chat = await import('/chat.js');
   const core = await import('/core.js');
+  const sessions = await import('/sessions.js');
 
-  const id = 'envio-1';
+  // La sesion existe en el server: si fuera inventada, el reconciliador la
+  // cerraria (no esta en /api/state) y el submit no tendria donde encolar.
+  const id = '${id}';
+  core.state.panes.set(id, { el: document.getElementById('messages'), working: false, attached: false });
   core.state.sessionId = id;
-  core.state.panes.set(id, { el: document.getElementById('messages'), working: true, attached: true });
+  // Turno en curso, marcado como lo marca la consola (con su ventana de gracia:
+  // un toDetach del reconciliador no lo apaga mientras tanto).
+  sessions.setWorking(id, true);
   // La persona abre las herramientas: el composer queda desplegado.
   chat.setComposerTools(true);
   await wait(150);
@@ -406,13 +420,20 @@ test(
   async () => {
     const { instance, base } = await startServer();
     try {
+      const creada = await (
+        await fetch(`${base}/api/sessions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: 'envio' }),
+        })
+      ).json();
       const shot = await captureScreenshot(base, {
         allowPrivate: true,
         width: 390,
         height: 844,
         waitMs: 400,
         timeoutMs: 30000,
-        preScript: GUION_ENVIO,
+        preScript: guionEnvio(creada.id),
       });
       const errores = shot.consoleErrors
         .map((e) => e?.text ?? e?.message ?? String(e))
