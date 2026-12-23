@@ -320,14 +320,20 @@
   (`img-src` incluye `http:`/`https:`) para las imágenes del markdown.
 - **Composer compacto en móvil** (`syncComposerCompact` en `public/chat.js`): en
   reposo (`is-compact`, `max-width: 820px`) quedan solo input, botón de **3 puntos**
-  y enviar; se despliega **solo** con el botón de 3 puntos o cuando hay algo que
-  mostrar (adjuntos, cola, turno en curso). Ni el **foco** ni el **texto escrito**
-  despliegan: el foco porque el composer está anclado abajo y desplegarse empuja la
-  fila del input ~119 px durante el mismo toque que le dio el foco (el `click` caía
-  en `#statusbar` o en `#model-pill`, los dos abren el modal — se sentía como "tocar
-  el input abre el modal"), y el texto porque las pills desplegadas se comían media
-  pantalla de chat mientras se escribía. Lo cubren `test/composerTools.test.js` y
-  `test/consolePanes.test.js`.
+  y enviar. Es un **cajón manual**: lo abre el botón de 3 puntos y, como único
+  automático, los **adjuntos** (es lo único que exige una acción: ver la vista previa
+  y sacarlos). El **turno en curso** y la **cola no lo abren** — colapsado ya se ven
+  el botón de detener, el de interrumpir y el cartel de la cola, y desplegarse solo le
+  comía la pantalla al chat justo cuando el agente trabaja. `composerToolsOpen` es
+  **tri-estado** (`null` = automático, `true`/`false` = elección de la persona, que
+  manda; la regla pura es `composerCompact` en `public/chatFormat.js`) y
+  `sendMessage`/`sendInterrupt` lo cierran al enviar. Ni el **foco** ni el **texto
+  escrito** despliegan: el foco porque el composer está anclado abajo y desplegarse
+  empuja la fila del input ~119 px durante el mismo toque que le dio el foco (el
+  `click` caía en `#statusbar` o en `#model-pill`, los dos abren el modal — se sentía
+  como "tocar el input abre el modal"), y el texto porque las pills desplegadas se
+  comían media pantalla de chat mientras se escribía. Lo cubren
+  `test/composerTools.test.js` y `test/consolePanes.test.js`.
 - **Móvil limpio** (bloque *movil limpio* de `public/styles.css`, `max-width: 820px`):
   el teléfono arranca sobre un lienzo liso: se pisan `--bg`/`--page-bg`/`--panel`/
   `--rail`/`--theirs`/`--border` en el **tema claro** (blanco y gris muy suave; el

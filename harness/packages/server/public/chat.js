@@ -31,6 +31,7 @@ export {
 import {
   basename,
   channelLabel,
+  composerCompact,
   formatDuration,
   isFailedToolText,
   mdImageOpts,
@@ -123,47 +124,64 @@ export function autoGrowChatInput() {
 }
 
 /**
- * Composer compacto en movil: mientras no haya nada que mostrar (sin adjuntos, sin
- * turno corriendo, sin cola y sin las herramientas desplegadas) se ocultan las pills
- * y el estado, y quedan solo el input, el boton de 3 puntos y enviar. Es lo que
- * recupera el espacio que el composer se comia: 233 px de 844 (28%) porque el
- * textarea y los botones se apilaban en dos filas.
+ * Composer compacto en movil: en reposo se ocultan las pills y el estado, y quedan
+ * solo el input, el boton de 3 puntos y enviar. Es lo que recupera el espacio que el
+ * composer se comia: 233 px de 844 (28%) porque el textarea y los botones se
+ * apilaban en dos filas.
  *
  * Escribir NO despliega: con el texto escrito las pills tapaban media pantalla de
- * chat, asi que las herramientas salen solo con el boton de 3 puntos (que ademas
- * tiene que poder abrirlas sin enfocar el input: en movil enfocar abre el teclado,
- * que es justo lo que tapa lo que se quiere tocar).
+ * chat, asi que las herramientas salen con el boton de 3 puntos (que ademas tiene
+ * que poder abrirlas sin enfocar el input: en movil enfocar abre el teclado, que es
+ * justo lo que tapa lo que se quiere tocar).
+ *
+ * Es un **cajon manual**: lo unico que lo abre solo son los adjuntos, que es lo
+ * unico que exige una accion (ver la vista previa y sacarlos). El turno en curso y
+ * la cola NO lo abren: colapsado ya se ven el boton de detener, el de interrumpir y
+ * el cartel de la cola, y abrirse solo le comia la pantalla al chat justo cuando el
+ * agente trabaja. Al enviar se cierra (`setComposerTools(false)` en `sendMessage`).
+ *
+ * `composerToolsOpen` es la eleccion de la persona: `true`/`false`, o `null`
+ * cuando no eligio nada y decide lo automatico. Manda siempre: con el automatico
+ * ganando (`|| busy`), el boton de 3 puntos no hacia nada con un turno corriendo y
+ * el composer quedaba abierto sin forma de ocultarlo.
  *
  * Se llama desde los pocos puntos donde cambia alguna de esas condiciones; si no
  * hay que llamarlo en todos lados, se puede invocar sin riesgo (es idempotente).
  */
-export let composerToolsOpen = false;
+export let composerToolsOpen = null;
+
+/** Lo unico que el composer abre solo: hay adjuntos que mostrar. */
+function composerToolsAuto() {
+  return state.attachments.length > 0;
+}
+
+/** Lo que se ve: la eleccion de la persona o, si no eligio, lo automatico. */
+export function composerToolsVisible() {
+  return !composerCompact(composerToolsOpen, composerToolsAuto());
+}
 
 export function setComposerTools(open) {
   composerToolsOpen = Boolean(open);
-  const btn = $('#composer-tools');
-  if (btn) btn.setAttribute('aria-expanded', String(composerToolsOpen));
   syncComposerCompact();
 }
 
 export function toggleComposerTools() {
-  setComposerTools(!composerToolsOpen);
+  setComposerTools(!composerToolsVisible());
 }
 
 export function syncComposerCompact() {
   const form = chatForm;
   if (!form) return;
-  const busy = Boolean(state.panes.get(state.sessionId)?.working);
-  const cola = (state.queues.get(state.sessionId)?.length ?? 0) > 0;
   // Ojo: el foco NO expande. Antes lo hacia, y como el composer esta anclado abajo,
   // expandirse empujaba la fila del input 119 px hacia arriba DURANTE el mismo toque
   // que le dio el foco: el `click` caia entonces en `#statusbar` o en `#model-pill`
   // (los dos abren el modal) y tocar el input terminaba abriendo el modal.
   // Tampoco expande el texto escrito: en un movil las pills desplegadas se comian
-  // media pantalla de chat, asi que el composer se expande solo por lo que hay que
-  // mostrar —adjuntos, cola, turno corriendo— o por el boton de 3 puntos.
-  const compacto = !(composerToolsOpen || busy || cola || state.attachments.length > 0);
-  form.classList.toggle('is-compact', compacto);
+  // media pantalla de chat.
+  const abierto = composerToolsVisible();
+  const btn = $('#composer-tools');
+  if (btn) btn.setAttribute('aria-expanded', String(abierto));
+  form.classList.toggle('is-compact', !abierto);
 }
 export const submitBtn = chatForm.querySelector('button[type="submit"]');
 export const stopBtn = $('#stop-btn');
@@ -1532,6 +1550,11 @@ export async function sendMessage() {
     return;
   }
 
+  // Al enviar, el composer se oculta solo: el turno queda a la vista y, en un
+  // móvil, la tarjeta desplegada se comía la pantalla mientras el agente trabaja.
+  // Vale igual si el mensaje queda en cola. Se puede volver a abrir con los 3 puntos.
+  setComposerTools(false);
+
   // Si el agente está trabajando, el mensaje queda en cola y se envía solo.
   // Para cortarlo y mandar el mensaje ya, está el botón/atajo de interrumpir.
   if (current?.working) {
@@ -1594,6 +1617,8 @@ export function sendInterrupt() {
   renderAttachments();
   autoGrowChatInput();
   syncInterruptBtn();
+  // Igual que al enviar: el mensaje sale ya y el composer se oculta.
+  setComposerTools(false);
   interruptAndSend(state.sessionId, input, images);
 }
 

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   basename,
   channelLabel,
+  composerCompact,
   formatDuration,
   imageRef,
   imageSrc,
@@ -151,4 +152,15 @@ test('channelLabel nombra el origen y calla la consola', () => {
   assert.equal(channelLabel(''), '');
   // Un canal desconocido se muestra tal cual (no se inventa una etiqueta).
   assert.equal(channelLabel('whatsapp'), 'whatsapp');
+});
+
+test('composerCompact: la eleccion de la persona manda sobre el despliegue automatico', () => {
+  // Sin eleccion (`null`): decide lo que hay que mostrar (turno, cola, adjuntos).
+  assert.equal(composerCompact(null, false), true, 'en reposo queda colapsado');
+  assert.equal(composerCompact(null, true), false, 'con algo que mostrar se abre solo');
+  assert.equal(composerCompact(undefined, true), false);
+  // Con eleccion explicita el automatico no la pisa: antes ganaba el automatico, y
+  // con el agente trabajando el boton de 3 puntos no podia colapsar el composer.
+  assert.equal(composerCompact(false, true), true, 'se puede cerrar mientras el turno corre');
+  assert.equal(composerCompact(true, false), false, 'y abrir en reposo');
 });

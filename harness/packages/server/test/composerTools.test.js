@@ -265,3 +265,171 @@ test(
     }
   }
 );
+
+// Reportado el 2026-12-23: con el agente trabajando, tocar el boton de 3 puntos no
+// hacia nada. El despliegue automatico (`busy`, cola, adjuntos) se sumaba con `||`
+// al booleano del boton, asi que el composer quedaba siempre abierto y no habia
+// forma de ocultarlo en un movil. Ahora es un cajon manual: el turno en curso y la
+// cola no lo abren (colapsado ya se ven detener, interrumpir y el cartel de la
+// cola) y el boton manda.
+const GUION_TURNO = `(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const waitFor = async (fn, ms = 20000) => {
+    const fin = Date.now() + ms;
+    while (Date.now() < fin) { try { if (fn()) return true; } catch (e) {} await wait(50); }
+    return false;
+  };
+  await waitFor(() => document.documentElement.dataset.boot === 'ok', 30000);
+  const form = document.getElementById('chat-form');
+  const btn = document.getElementById('composer-tools');
+  const chat = await import('/chat.js');
+  const core = await import('/core.js');
+  const sessions = await import('/sessions.js');
+
+  // Turno en curso (y con la cola cargada), por los caminos reales de la consola:
+  // el composer NO se abre solo.
+  const id = core.state.sessionId;
+  core.state.panes.set(id, { ...(core.state.panes.get(id) ?? {}), working: false, attached: false });
+  sessions.setWorking(id, true);
+  chat.enqueueMessage(id, 'otro', []);
+  await wait(200);
+  const sinTocar = {
+    compacto: form.classList.contains('is-compact'),
+    expanded: btn.getAttribute('aria-expanded'),
+    detener: !document.getElementById('stop-btn')?.hidden,
+    interrumpir: !document.getElementById('interrupt-btn')?.hidden,
+  };
+
+  // El boton de 3 puntos lo abre...
+  btn.click();
+  await wait(150);
+  const trasPrimerToque = {
+    compacto: form.classList.contains('is-compact'),
+    expanded: btn.getAttribute('aria-expanded'),
+  };
+
+  // ...y lo vuelve a cerrar, con el turno todavia en curso.
+  btn.click();
+  await wait(150);
+  const trasSegundoToque = {
+    compacto: form.classList.contains('is-compact'),
+    expanded: btn.getAttribute('aria-expanded'),
+  };
+  return { sinTocar, trasPrimerToque, trasSegundoToque };
+})()`;
+
+test(
+  'consola (movil): con el turno en curso el composer no se abre solo y el boton de 3 puntos manda',
+  { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR, timeout: 90000 },
+  async () => {
+    const { instance, base } = await startServer();
+    try {
+      const shot = await captureScreenshot(base, {
+        allowPrivate: true,
+        width: 390,
+        height: 844,
+        waitMs: 400,
+        timeoutMs: 30000,
+        preScript: GUION_TURNO,
+      });
+      const errores = shot.consoleErrors
+        .map((e) => e?.text ?? e?.message ?? String(e))
+        .filter((texto) => !/favicon|ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|ERR_CONNECTION|ERR_NETWORK|Failed to load resource/i.test(texto));
+      assert.deepEqual(errores, [], 'la consola tiro errores al usar el boton con un turno en curso');
+
+      const r = shot.preScriptResult;
+      assert.ok(r, 'la medicion no devolvio resultado');
+      assert.equal(r.sinTocar.compacto, true, 'con el turno en curso el composer NO se abre solo');
+      assert.equal(r.sinTocar.expanded, 'false');
+      // Colapsado no se pierde ningun control de accion: los dos botones siguen ahi.
+      assert.equal(r.sinTocar.detener, true, 'colapsado se sigue viendo el boton de detener');
+      assert.equal(r.sinTocar.interrumpir, true, 'colapsado se sigue viendo el boton de interrumpir');
+      assert.equal(r.trasPrimerToque.compacto, false, 'el boton de 3 puntos lo abre');
+      assert.equal(r.trasPrimerToque.expanded, 'true');
+      assert.equal(r.trasSegundoToque.compacto, true, 'y lo vuelve a cerrar con el turno en curso');
+      assert.equal(r.trasSegundoToque.expanded, 'false');
+    } finally {
+      await instance.close();
+    }
+  }
+);
+
+// Al enviar, el composer se oculta solo: la tarjeta desplegada se comia la
+// pantalla mientras el agente trabajaba. El envio se hace con un turno en curso
+// (`working: true`), asi el mensaje queda en cola y no hace falta red.
+const GUION_ENVIO = `(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const waitFor = async (fn, ms = 20000) => {
+    const fin = Date.now() + ms;
+    while (Date.now() < fin) { try { if (fn()) return true; } catch (e) {} await wait(50); }
+    return false;
+  };
+  await waitFor(() => document.documentElement.dataset.boot === 'ok', 30000);
+  const form = document.getElementById('chat-form');
+  const btn = document.getElementById('composer-tools');
+  const input = document.getElementById('chat-input');
+  const chat = await import('/chat.js');
+  const core = await import('/core.js');
+
+  const id = 'envio-1';
+  core.state.sessionId = id;
+  core.state.panes.set(id, { el: document.getElementById('messages'), working: true, attached: true });
+  // La persona abre las herramientas: el composer queda desplegado.
+  chat.setComposerTools(true);
+  await wait(150);
+  const antes = {
+    compacto: form.classList.contains('is-compact'),
+    expanded: btn.getAttribute('aria-expanded'),
+  };
+
+  input.value = 'hola';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  await wait(300);
+  const despues = {
+    compacto: form.classList.contains('is-compact'),
+    expanded: btn.getAttribute('aria-expanded'),
+    enCola: (core.state.queues.get(id) ?? []).length,
+    inputVacio: input.value === '',
+  };
+
+  // Y se puede volver a abrir con el boton de 3 puntos.
+  btn.click();
+  await wait(150);
+  const reabierto = { compacto: form.classList.contains('is-compact') };
+  return { antes, despues, reabierto };
+})()`;
+
+test(
+  'consola (movil): al enviar, el composer se oculta solo',
+  { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR, timeout: 90000 },
+  async () => {
+    const { instance, base } = await startServer();
+    try {
+      const shot = await captureScreenshot(base, {
+        allowPrivate: true,
+        width: 390,
+        height: 844,
+        waitMs: 400,
+        timeoutMs: 30000,
+        preScript: GUION_ENVIO,
+      });
+      const errores = shot.consoleErrors
+        .map((e) => e?.text ?? e?.message ?? String(e))
+        .filter((texto) => !/favicon|ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|ERR_CONNECTION|ERR_NETWORK|Failed to load resource/i.test(texto));
+      assert.deepEqual(errores, [], 'la consola tiro errores al enviar');
+
+      const r = shot.preScriptResult;
+      assert.ok(r, 'la medicion no devolvio resultado');
+      assert.equal(r.antes.compacto, false, 'arranca desplegado (lo abrio la persona)');
+      assert.equal(r.antes.expanded, 'true');
+      assert.equal(r.despues.enCola, 1, 'el submit tiene que encolar el mensaje');
+      assert.equal(r.despues.inputVacio, true, 'el submit tiene que vaciar el input');
+      assert.equal(r.despues.compacto, true, 'al enviar el composer se oculta solo');
+      assert.equal(r.despues.expanded, 'false');
+      assert.equal(r.reabierto.compacto, false, 'y se puede volver a abrir');
+    } finally {
+      await instance.close();
+    }
+  }
+);

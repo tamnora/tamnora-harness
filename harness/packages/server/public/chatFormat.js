@@ -210,6 +210,21 @@ export function mentionQuery(value) {
 }
 
 /**
+ * Si el composer va colapsado (solo movil). `choice` es lo que eligio la persona
+ * con el boton de 3 puntos (`true`/`false`) o `null` si no eligio nada, y en ese
+ * caso decide `auto`: lo que hay que mostrar (turno en curso, cola, adjuntos).
+ *
+ * La eleccion de la persona manda sobre el automatico. Antes ganaba el automatico
+ * (`composerToolsOpen || busy || ...`), asi que con un turno corriendo el boton de
+ * 3 puntos no podia colapsar nada: el composer quedaba abierto y no habia forma de
+ * recuperar la pantalla.
+ */
+export function composerCompact(choice, auto) {
+  const abierto = choice === null || choice === undefined ? Boolean(auto) : Boolean(choice);
+  return !abierto;
+}
+
+/**
  * Subagentes habilitados que matchean el prefijo (id, nombre o descripcion).
  * Sin prefijo devuelve todos: es la lista que se ve al escribir solo `@`.
  */
