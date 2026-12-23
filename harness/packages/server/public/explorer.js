@@ -7,6 +7,7 @@ import { renderGutter } from './codeView.js';
 import { mdImageOpts } from './chatFormat.js';
 import { escapeHtml, highlight, renderMarkdown } from './markdown.js';
 import { defaultDiffView, parseUnifiedDiff, renderSideBySide } from './diffView.js';
+import { ansiRuns, ansiText, hasAnsi } from './ansi.js';
 
 /* --- explorer (right panel) ----------------------------------------------- */
 
@@ -1197,9 +1198,31 @@ async function pollProcLogs() {
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
   const text = (data.logs || []).map((line) => line.text).join('');
   const clean = text.trim() ? text : '(sin salida)';
-  if (box.textContent !== clean) box.textContent = clean;
+  // Se compara contra el texto ya sin secuencias: es lo que queda en textContent.
+  if (box.textContent !== ansiText(clean)) renderProcLog(box, clean);
   procsLogsState.textContent = `${data.running ? 'corriendo' : 'detenido'} · ${data.status}`;
   if (procsLogsFollow.checked && atBottom) box.scrollTop = box.scrollHeight;
+}
+
+function renderProcLog(box, text) {
+  if (!hasAnsi(text)) {
+    box.textContent = text;
+    return;
+  }
+  const fragment = document.createDocumentFragment();
+  for (const run of ansiRuns(text)) {
+    if (!run.classes.length && !run.fg && !run.bg) {
+      fragment.append(run.text);
+      continue;
+    }
+    const span = document.createElement('span');
+    if (run.classes.length) span.className = run.classes.join(' ');
+    if (run.fg) span.style.color = run.fg;
+    if (run.bg) span.style.background = run.bg;
+    span.textContent = run.text;
+    fragment.append(span);
+  }
+  box.replaceChildren(fragment);
 }
 
 procsLogsModal?.addEventListener('close', () => {

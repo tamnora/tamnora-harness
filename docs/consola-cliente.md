@@ -437,3 +437,15 @@
   completo): el resto se pide a `tool-result?callId=`. `renderStored` correlaciona
   los `role:'tool'` con sus `tool_calls` por `tool_call_id` para que el detalle
   sobreviva a un reload.
+- **Colores ANSI en el modal de logs de procs**: `npm run build` (Vite en Windows,
+  sobre todo: `picocolors` asume color en `win32` aunque el stdout sea un pipe)
+  escribe códigos de escape que en el `<pre>` se veían como `[36m`, con un `ESC`
+  suelto adelante. `public/ansi.js` los interpreta (SGR 0-9, 30-37/40-47, 90-97/
+  100-107, 256 y truecolor; el resto de las CSI y las OSC se descartan) y
+  `renderProcLog` (`explorer.js`) arma **nodos** con `textContent`, no HTML: un
+  `<span>` por tramo con la clase de su color (`ansi-fg-*`/`ansi-bg-*`, variables
+  `--ansi-*` en los dos temas) o el RGB en línea cuando el color no es de la
+  paleta de 16. El polling compara contra `ansiText(clean)` (el texto sin
+  secuencias, que es lo que queda en `textContent`) para no repintar de más. Lo
+  cubren `test/ansi.test.js` (parser y contraste de la paleta) y
+  `test/procsLogsAnsi.test.js` (proceso real → modal, en el navegador).

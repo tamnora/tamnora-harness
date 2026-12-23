@@ -39,6 +39,22 @@
   --tok-attr: #a3b981;
   --tok-selector: #d9a441;
   --tok-punct: #a8977c;
+  --ansi-black: #8a7f6d;
+  --ansi-red: #e58268;
+  --ansi-green: #9dbb7d;
+  --ansi-yellow: #d9a441;
+  --ansi-blue: #7fa8dc;
+  --ansi-magenta: #c98cc4;
+  --ansi-cyan: #74c7c0;
+  --ansi-white: #f0e5d2;
+  --ansi-bright-black: #b3a288;
+  --ansi-bright-red: #ff9b80;
+  --ansi-bright-green: #b8d896;
+  --ansi-bright-yellow: #f0be5e;
+  --ansi-bright-blue: #9cc0ef;
+  --ansi-bright-magenta: #e0a9db;
+  --ansi-bright-cyan: #8fe0d9;
+  --ansi-bright-white: #ffffff;
 }
 
 html[data-auth='pending'] body { visibility: hidden; }
@@ -115,6 +131,22 @@ html[data-theme='light'] {
   --tok-attr: #4f6b46;
   --tok-selector: #8a5a00;
   --tok-punct: #7a7669;
+  --ansi-black: #20211d;
+  --ansi-red: #934022;
+  --ansi-green: #587450;
+  --ansi-yellow: #8a5a00;
+  --ansi-blue: #3f6ea6;
+  --ansi-magenta: #8a3d7e;
+  --ansi-cyan: #1c6b66;
+  --ansi-white: #55554b;
+  --ansi-bright-black: #67675c;
+  --ansi-bright-red: #b14f2c;
+  --ansi-bright-green: #46603f;
+  --ansi-bright-yellow: #a06a00;
+  --ansi-bright-blue: #2f5a8f;
+  --ansi-bright-magenta: #a04692;
+  --ansi-bright-cyan: #14706a;
+  --ansi-bright-white: #20211d;
 }
 
 
@@ -2904,6 +2936,45 @@ dialog.modal.run-modal {
   word-break: break-word;
 }
 .procs-logs-follow { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+
+/* colores ANSI de la salida del proceso (`public/ansi.js`): un tramo por span */
+.procs-logs-body .ansi-bold { font-weight: 700; }
+.procs-logs-body .ansi-dim { opacity: 0.62; }
+.procs-logs-body .ansi-italic { font-style: italic; }
+.procs-logs-body .ansi-underline { text-decoration: underline; }
+.procs-logs-body .ansi-strike { text-decoration: line-through; }
+.procs-logs-body .ansi-fg-black { color: var(--ansi-black); }
+.procs-logs-body .ansi-fg-red { color: var(--ansi-red); }
+.procs-logs-body .ansi-fg-green { color: var(--ansi-green); }
+.procs-logs-body .ansi-fg-yellow { color: var(--ansi-yellow); }
+.procs-logs-body .ansi-fg-blue { color: var(--ansi-blue); }
+.procs-logs-body .ansi-fg-magenta { color: var(--ansi-magenta); }
+.procs-logs-body .ansi-fg-cyan { color: var(--ansi-cyan); }
+.procs-logs-body .ansi-fg-white { color: var(--ansi-white); }
+.procs-logs-body .ansi-fg-bright-black { color: var(--ansi-bright-black); }
+.procs-logs-body .ansi-fg-bright-red { color: var(--ansi-bright-red); }
+.procs-logs-body .ansi-fg-bright-green { color: var(--ansi-bright-green); }
+.procs-logs-body .ansi-fg-bright-yellow { color: var(--ansi-bright-yellow); }
+.procs-logs-body .ansi-fg-bright-blue { color: var(--ansi-bright-blue); }
+.procs-logs-body .ansi-fg-bright-magenta { color: var(--ansi-bright-magenta); }
+.procs-logs-body .ansi-fg-bright-cyan { color: var(--ansi-bright-cyan); }
+.procs-logs-body .ansi-fg-bright-white { color: var(--ansi-bright-white); }
+.procs-logs-body .ansi-bg-black { background: var(--ansi-black); }
+.procs-logs-body .ansi-bg-red { background: var(--ansi-red); }
+.procs-logs-body .ansi-bg-green { background: var(--ansi-green); }
+.procs-logs-body .ansi-bg-yellow { background: var(--ansi-yellow); }
+.procs-logs-body .ansi-bg-blue { background: var(--ansi-blue); }
+.procs-logs-body .ansi-bg-magenta { background: var(--ansi-magenta); }
+.procs-logs-body .ansi-bg-cyan { background: var(--ansi-cyan); }
+.procs-logs-body .ansi-bg-white { background: var(--ansi-white); }
+.procs-logs-body .ansi-bg-bright-black { background: var(--ansi-bright-black); }
+.procs-logs-body .ansi-bg-bright-red { background: var(--ansi-bright-red); }
+.procs-logs-body .ansi-bg-bright-green { background: var(--ansi-bright-green); }
+.procs-logs-body .ansi-bg-bright-yellow { background: var(--ansi-bright-yellow); }
+.procs-logs-body .ansi-bg-bright-blue { background: var(--ansi-bright-blue); }
+.procs-logs-body .ansi-bg-bright-magenta { background: var(--ansi-bright-magenta); }
+.procs-logs-body .ansi-bg-bright-cyan { background: var(--ansi-bright-cyan); }
+.procs-logs-body .ansi-bg-bright-white { background: var(--ansi-bright-white); }
 
 #procs-config-modal { width: min(900px, calc(100vw - 40px)); }
 .proc-rows { display: flex; flex-direction: column; gap: 8px; max-height: min(52vh, 460px); overflow-y: auto; }
