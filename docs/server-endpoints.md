@@ -6,7 +6,7 @@
 |---|---|
 | `GET /api/health`, `GET /api/providers`, `GET /api/models?provider=` | estado, proveedores y modelos |
 | `PUT /api/providers/:id`, `DELETE`, `POST /api/providers/:id/test` | alta/baja/edicion y prueba |
-| `GET/PUT /api/settings` | provider/model activos, límites (`maxRounds`/`maxTokens`/`maxDurationMs`/`maxOutputTokens`), `promptCaching` y la **política de permisos** por tool (`permissions`) |
+| `GET/PUT /api/settings` | provider/model activos, límites (`maxRounds`/`maxTokens`/`maxDurationMs`/`maxOutputTokens`), `promptCaching`, la **política de permisos** por tool (`permissions`) y `appName` (nombre del ícono de la PWA; vacío = el nombre de la PC, que se expone como `hostName`) |
 | `GET /api/auth/me`, `POST /api/auth/login`, `POST /api/auth/logout` | sesión de la consola (cookie firmada; `/api/auth/me` la consulta) |
 | `GET/POST /api/sessions`, `GET/DELETE /api/sessions/:id` | sesiones + mensajes (`POST` acepta `cwd`). `GET .../:id?limit=&before=` pagina el historial (`hasMore` + `oldestCursor`); sin `limit` devuelve todo |
 | `POST /api/sessions/:id/note` | agrega una nota al historial como mensaje `user` **sin** correr el modelo (la salida de `!` se agrega al chat con esto; `409` si hay un run en curso) |

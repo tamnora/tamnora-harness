@@ -140,6 +140,7 @@ export async function loadModes() {
     applyAppearance(appearance, { persist: true });
     renderAppearanceControls();
   }
+  renderAppNameControls(settings?.settings);
   updateStatus();
 }
 
@@ -371,6 +372,8 @@ export const chatFontOut = $('#apariencia-chat-font-out');
 export const scaleRange = $('#apariencia-scale');
 export const scaleOut = $('#apariencia-scale-out');
 export const bgMsg = $('#apariencia-bg-msg');
+export const appNameInput = $('#apariencia-app-name');
+const appNameHost = $('#apariencia-app-name-host');
 
 const COLOR_FIELDS = [
   { key: 'bg', input: $('#apariencia-color-bg'), clear: $('#apariencia-color-bg-clear'), row: $('#apariencia-color-bg-row') },
@@ -434,6 +437,28 @@ export function renderAppearanceControls() {
     const label = THEMES.find((t) => t.id === appearance.theme)?.label ?? appearance.theme;
     themeToggle.title = `tema: ${label}`;
   }
+}
+
+/**
+ * Nombre de la app instalada (el del manifiesto PWA). Va aparte de la apariencia
+ * porque se guarda en `app.json` -> `appName` y solo cambia el icono del movil.
+ */
+export function renderAppNameControls(settings = {}) {
+  if (appNameHost) appNameHost.textContent = settings.hostName || '';
+  if (!appNameInput) return;
+  if (settings.hostName) appNameInput.placeholder = settings.hostName;
+  if (document.activeElement !== appNameInput) appNameInput.value = settings.appName || '';
+}
+
+async function saveAppName() {
+  if (!appNameInput) return;
+  const value = appNameInput.value.replace(/\s+/g, ' ').trim();
+  setStatus('#apariencia-app-name-msg', 'guardando…');
+  const out = await api('/api/settings', { method: 'PUT', body: { appName: value } }).catch(() => null);
+  if (!out?.settings) return setStatus('#apariencia-app-name-msg', 'no se pudo guardar', 'err');
+  appNameInput.value = out.settings.appName || '';
+  renderAppNameControls(out.settings);
+  setStatus('#apariencia-app-name-msg', out.settings.appName ? 'guardado' : 'guardado · usa el nombre de la PC', 'ok');
 }
 
 /**
@@ -540,6 +565,8 @@ export function buildAppearanceControls() {
     persistAppearance();
     setStatus('#apariencia-msg', 'restablecido', 'ok');
   });
+  appNameInput?.addEventListener('change', saveAppName);
+  $('#apariencia-app-name-save')?.addEventListener('click', saveAppName);
   renderAppearanceControls();
 }
 

@@ -12,6 +12,8 @@ export const DEFAULT_APP = {
   tunnel: { provider: 'tailscale', domain: '' },
   authSecret: '',
   user: null,
+  // Nombre de la app instalada como PWA (vacio = el nombre de la PC).
+  appName: '',
   // Datos del usuario para que el agente lo conozca (se inyecta en el prompt).
   profile: { address: '', name: '', language: '', notes: '', fields: {} },
 };

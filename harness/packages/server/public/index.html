@@ -1359,6 +1359,20 @@
             <input id="apariencia-scale" aria-label="escala general de la interfaz" type="range" min="80" max="130" step="5" />
             <output id="apariencia-scale-out">100%</output>
           </div>
+          <div class="apariencia-name">
+            <label class="field"><span>nombre de la app</span>
+              <input id="apariencia-app-name" type="text" maxlength="60" autocomplete="off" spellcheck="false" placeholder="Tamnora" />
+            </label>
+            <div class="row">
+              <button id="apariencia-app-name-save" class="btn" type="button">guardar</button>
+              <span id="apariencia-app-name-msg" class="summary" role="status"></span>
+            </div>
+            <span class="muted verify-line">
+              Es el nombre del ícono cuando instalás la consola en el móvil; vacío usa el nombre de esta
+              PC (<span id="apariencia-app-name-host"></span>). Si el ícono ya está instalado y no se
+              renombra solo, borralo y volvé a instalarlo.
+            </span>
+          </div>
           <div class="row">
             <button id="apariencia-reset" class="btn" type="button">restablecer</button>
             <span id="apariencia-msg" class="summary"></span>

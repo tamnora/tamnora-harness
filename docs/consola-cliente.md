@@ -402,6 +402,18 @@
   en escritorio) y
   `prefers-reduced-motion` (apaga pulsos y transiciones; los loaders de progreso
   quedan).
+- **Nombre de la app instalada (PWA)**: `/manifest.webmanifest` ya no es un
+  archivo fijo. El server lo arma en runtime (`createManifestHandler` en
+  `src/server.js`) con `appName` de `app.json` o, si está vacío, con el nombre de
+  la PC (`os.hostname()`, `src/lib/appName.js`): `name` = `Tamnora Harness · <PC>`
+  y `short_name` = `<PC>`, que es la etiqueta del ícono (el launcher de Android la
+  corta, por eso el default no lleva "Tamnora" adelante). Se sirve con
+  `no-cache` + `ETag` para que el teléfono revalide y tome el nombre nuevo; con
+  `--static` el manifest lo pone el usuario y se sirve tal cual. El campo vive en
+  Ajustes → **Apariencia** ("nombre de la app", `PUT /api/settings { appName }`):
+  así dos PCs no dejan dos íconos con el mismo nombre en el mismo teléfono. Un
+  ícono ya instalado puede tardar en renombrarse: si no cambia, hay que borrarlo
+  y volver a instalarlo.
 - **UX de la consola**: las acciones destructivas (deshacer, borrar mensajes,
   eliminar entidades, actualizar) usan el modal de confirmación accesible
   `showConfirm` (`core.js`, `<dialog>` con Escape y foco inicial), no

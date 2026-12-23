@@ -10,6 +10,7 @@ import {
   normalizeEffort,
 } from '../lib/core.js';
 import { resolveAppearance, sanitizeAppearance } from '../lib/appearance.js';
+import { machineName, sanitizeAppName } from '../lib/appName.js';
 import { readJson, sendJson, sendError } from '../lib/http.js';
 
 const ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,39}$/i;
@@ -93,6 +94,8 @@ export function registerProviders(route, ctx) {
     mcpPinned: ctx.effectiveMcpPinned(),
     permissions: ctx.effectivePermissions(),
     appearance: resolveAppearance(ctx.app),
+    appName: sanitizeAppName(ctx.app?.appName),
+    hostName: machineName(),
   });
 
   route('GET', '/api/settings', ({ res }) => {
@@ -128,6 +131,12 @@ export function registerProviders(route, ctx) {
     if (body.appearance !== undefined) {
       const app = readApp();
       app.appearance = sanitizeAppearance(body.appearance, resolveAppearance(app));
+      writeApp(app);
+      ctx.app = app;
+    }
+    if (body.appName !== undefined) {
+      const app = readApp();
+      app.appName = sanitizeAppName(body.appName);
       writeApp(app);
       ctx.app = app;
     }

@@ -1,6 +1,8 @@
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   loadConfig,
@@ -39,6 +41,7 @@ import { createProcManager } from './lib/procs.js';
 import { createChannelsManager } from './lib/channels/index.js';
 import { createAgentTools } from './lib/agentTools.js';
 import { createStaticHandler } from './static.js';
+import { resolveAppName } from './lib/appName.js';
 import { requireLogin, requireCsrf } from './auth.js';
 import { registerAuth } from './routes/auth.js';
 import { registerSessions } from './routes/sessions.js';
@@ -80,6 +83,40 @@ const VERSION = readPackageVersion();
 const DEFAULT_PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 
 const AUTH_OPEN = new Set(['/api/health', '/api/auth/login', '/api/auth/me']);
+
+/**
+ * El manifest es la identidad de la app instalada: su `name` es el del icono, y
+ * servido como archivo fijo dos PCs dejan dos iconos con el mismo nombre en el
+ * mismo telefono. Armado en runtime, cada una dice cual es (`appName` en
+ * `app.json`, o el nombre de la PC). Se revalida siempre por ETag para que el
+ * telefono tome el nombre nuevo.
+ */
+function createManifestHandler(templateFile, getApp) {
+  let base = null;
+  try {
+    base = JSON.parse(readFileSync(templateFile, 'utf8'));
+  } catch {
+    return null;
+  }
+  return function serveManifest(req, res) {
+    const { name, shortName } = resolveAppName(getApp());
+    const body = Buffer.from(`${JSON.stringify({ ...base, name, short_name: shortName }, null, 2)}\n`, 'utf8');
+    const etag = `W/"${createHash('sha1').update(body).digest('base64url').slice(0, 24)}"`;
+    const headers = {
+      'Content-Type': 'application/manifest+json; charset=utf-8',
+      'Cache-Control': 'no-cache',
+      ETag: etag,
+    };
+    if (String(req.headers['if-none-match'] ?? '').trim() === etag) {
+      res.writeHead(304, headers);
+      res.end();
+      return;
+    }
+    headers['Content-Length'] = body.length;
+    res.writeHead(200, headers);
+    res.end(req.method === 'HEAD' ? undefined : body);
+  };
+}
 
 /**
  * Assets de una vista previa (`/api/preview/<id>/...`). Van exentos de login: el
@@ -511,6 +548,8 @@ export async function createTamnoraServer({
   }
 
   const serveStatic = createStaticHandler(staticDir ?? DEFAULT_PUBLIC_DIR);
+  // Con `--static` la consola la pone el usuario: su manifest se sirve tal cual.
+  const serveManifest = staticDir ? null : createManifestHandler(path.join(DEFAULT_PUBLIC_DIR, 'manifest.webmanifest'), () => ctx.app);
 
   // Los SSE (turno, stream de sesion, canal global) son conexiones que no
   // terminan solas: sin registrarlas, `server.close()` espera indefinidamente y
@@ -551,6 +590,10 @@ export async function createTamnoraServer({
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405, { 'Content-Type': 'text/plain; charset=utf-8' });
       res.end('405');
+      return;
+    }
+    if (serveManifest && url.pathname === '/manifest.webmanifest') {
+      serveManifest(req, res);
       return;
     }
     try {
