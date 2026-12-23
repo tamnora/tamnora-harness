@@ -7,12 +7,6 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
 ## [0.30.11] - 2026-12-23
 
-### Cambios
-
-- test(consola): el guion del composer reafirma el estado antes de medir
-
-## [0.30.10] - 2026-12-23
-
 ### Corregido
 
 - **El composer en movil no se podia ocultar con el agente trabajando**: el
@@ -23,6 +17,11 @@ y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
   eligio la persona) y la eleccion manda siempre; la regla pura vive en
   `composerCompact` (`public/chatFormat.js`) y el `aria-expanded` se aplica con el
   estado efectivo.
+- **Tests de consola**: el guion del composer usa una sesion real del server y
+  reafirma el estado (sesion activa + turno en curso) antes de medir, sin `await`
+  en el medio. En la suite completa —archivos en paralelo, Chrome cargado— el
+  arranque asincronico de la consola podia cambiar la sesion activa entre el
+  `setWorking` y el `submit`, y el test se caia por tiempo.
 
 ### Cambiado
 
