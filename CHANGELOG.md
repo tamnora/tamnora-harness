@@ -5,6 +5,31 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Agregado
+
+- **`read_document`: leer `.docx`, `.xlsx` y `.pdf` sin dependencias**. `read`
+  los levantaba como UTF-8 y devolvia el ZIP crudo, asi que una planilla, un
+  documento de Word o un PDF no se podian leer. Ahora una tool nueva saca el
+  texto con Node puro (`core/src/office/`): un lector ZIP propio con `zlib`, los
+  parrafos y las filas de tabla del docx, las celdas por hoja del xlsx (con las
+  **fechas** convertidas por `numFmt`) y el texto por pagina del pdf — streams
+  inflados y la CMap `/ToUnicode` de cada fuente, rearmando espacios y saltos con
+  las posiciones. `sheet` elige la hoja (por nombre o numero), `page` una pagina
+  del PDF y `limit` corta la salida. Un PDF **escaneado** (solo imagen) no tiene
+  texto: se avisa, no hay OCR. Es de **solo lectura** (`allow`), esta en los modos
+  Plan y Voz, y usa `read_outer` como `read` (puede leer un proyecto vecino).
+- **Colores ANSI en el modal de logs de `procs`**: `npm run build` (Vite) escribe
+  codigos de escape en el stdout aunque el server lo lea por un pipe — en Windows
+  siempre, porque `picocolors` asume color en `win32` sin mirar `isTTY` — y en el
+  `<pre>` se veian como `[36m` con un caracter de control adelante. `public/ansi.js`
+  los interpreta (SGR 0-9, 30-37/40-47, 90-97/100-107, **256** y **truecolor**;
+  descarta el resto de las CSI y las OSC) y `renderProcLog` (`explorer.js`) arma
+  **nodos** con `textContent`, nunca `innerHTML`: un `<span>` por tramo con la
+  clase de su color, o el RGB en linea si no es de la paleta de 16. La paleta
+  `--ansi-*` esta en los dos temas y se lee sobre el fondo de los logs.
+
 ## [0.30.11] - 2026-12-23
 
 ### Corregido
