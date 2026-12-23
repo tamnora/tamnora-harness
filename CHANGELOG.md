@@ -5,6 +5,40 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Agregado
+
+- **Canal de correo (IMAP/SMTP), sin dependencias ni URL publica**: el buzon se
+  consulta cada `pollSeconds` (default 30) y las respuestas salen por SMTP en el
+  mismo hilo (`In-Reply-To` / `References`), igual que Telegram hace long polling.
+  Lo que escribe un **remitente autorizado** (`allowedFrom`, lista blanca) crea o
+  retoma la sesion y corre un turno del agente; el agente recibe **solo lo que la
+  persona escribio** (se recorta la cita y la firma) y la respuesta llega como
+  correo con el nombre del proyecto y la linea de cierre del turno. Un remitente
+  no autorizado se ignora en silencio (no se contesta ni se ejecuta nada).
+  Clientes propios en `lib/channels/email/`: `imap.js` (LOGIN, CAPABILITY, SELECT,
+  UID SEARCH/FETCH/STORE y STARTTLS si el servidor lo anuncia), `smtp.js` (EHLO,
+  STARTTLS, AUTH LOGIN, DATA con dot-stuffing) y `mime.js` (puro: headers plegados,
+  multipart, base64/quoted-printable, RFC 2047, charset, citas y armado del
+  mensaje saliente). Se configura en Ajustes -> **Correo**
+  (`PUT /api/channels/email`) con `POST /api/channels/email/test` para probar la
+  sesion IMAP. La clave se guarda en `app.json`, se devuelve enmascarada y entra
+  en el redactado de secretos.
+- **Permisos `ask` por correo**: como el correo no tiene botones, el agente pide
+  el permiso con una frase que explica que va a hacer y la persona responde
+  **SI** o **NO** (una sola palabra en el cuerpo, vence a los 5 minutos). El turno
+  espera en el broker de aprobaciones mientras el loop sigue consultando el buzon.
+- **Canal de WhatsApp (avisos salientes)** por la Cloud API oficial de Meta:
+  token + phone number id + destinatarios (numeros solo con digitos, separados por
+  coma). No abre puertos ni tuneles; los mensajes entrantes no se reciben porque
+  Meta los entrega por un webhook HTTPS publico. Se configura en Ajustes ->
+  **WhatsApp** (`PUT /api/channels/whatsapp`, `POST /api/channels/whatsapp/test`).
+- **`GET /api/channels` devuelve los tres canales** (`telegram`, `email`,
+  `whatsapp`) y los nuevos se recargan en caliente al guardar, como Telegram.
+- Ajustes suma las secciones **Correo** y **WhatsApp** (con su lugar en la
+  busqueda y en la palette).
+
 ## [0.30.8] - 2026-12-23
 
 ### Agregado
