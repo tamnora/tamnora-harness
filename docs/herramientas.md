@@ -11,7 +11,8 @@ workspace no puede apuntar afuera) y permisos:
 | Tool | Que hace |
 |---|---|
 | `read` / `list` / `glob` / `grep` | explorar y leer el workspace |
-| `read_outer` (seudo-tool) | leer un **proyecto vecino**: un path fuera del workspace pero dentro de la carpeta que lo contiene. La consulta el registry, no el modelo: la tool real (`read`/`list`/`glob`/`grep`) pide permiso con este nombre y la ruta pedida. Default `ask`; `deny` la bloquea y `allow` la preaprueba |
+| `read_document` | texto de un documento de oficina del workspace: **`.docx`** (párrafos y filas de tabla), **`.xlsx`** (celdas por hoja, con las fechas por `numFmt`) o **`.pdf`** (texto por página: streams con zlib y la CMap `/ToUnicode` de cada fuente). `sheet` (nombre o número) para elegir hoja, `page` para una página del PDF, `limit` para el tope de líneas. Un PDF **escaneado** (solo imagen) no tiene texto: se avisa, no hay OCR. Parseo propio en `core/src/office/`, sin dependencias (`allow`) |
+| `read_outer` (seudo-tool) | leer un **proyecto vecino**: un path fuera del workspace pero dentro de la carpeta que lo contiene. La consulta el registry, no el modelo: la tool real (`read`/`read_document`/`list`/`glob`/`grep`) pide permiso con este nombre y la ruta pedida. Default `ask`; `deny` la bloquea y `allow` la preaprueba |
 | `write` / `edit` | crear/sobrescribir y reemplazo exacto (`replaceAll` opcional); devuelven un **diff** (`tools/diff.js`) que la consola colorea |
 | `bash` | comando en el root del workspace (timeout, cap de output) |
 | `fetch_url` | GET http(s) y devuelve el contenido (HTML→texto); bloquea hosts privados **y revalida en cada redirect** (IPv4/IPv6, CGNAT); `raw` para el cuerpo crudo |

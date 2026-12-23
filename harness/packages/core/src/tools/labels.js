@@ -29,6 +29,8 @@ export function summarizeToolCall(name, args = {}) {
       if (offset) return `${base}:${offset}+`;
       return base;
     }
+    case 'read_document':
+      return path(a.path) || 'documento';
     case 'write':
     case 'edit':
       return path(a.path) || 'archivo';

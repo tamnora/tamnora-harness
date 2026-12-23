@@ -26,6 +26,7 @@ test('shortText normaliza espacios y corta con punto', () => {
 
 test('isReadOnlyTool distingue las tools de lectura, tambien las MCP', () => {
   assert.ok(isReadOnlyTool('read'));
+  assert.ok(isReadOnlyTool('read_document'));
   assert.ok(isReadOnlyTool('grep'));
   assert.ok(!isReadOnlyTool('write'));
   assert.ok(!isReadOnlyTool('bash'));
@@ -39,6 +40,7 @@ test('toolSummary resume cada tool en una linea corta', () => {
   assert.equal(toolSummary('read', { path: 'src/a.js', offset: 10, limit: 5 }), 'src/a.js:10-14');
   assert.equal(toolSummary('read', { path: 'src/a.js', offset: 10 }), 'src/a.js:10+');
   assert.equal(toolSummary('read', {}), '.');
+  assert.equal(toolSummary('read_document', { path: 'docs/ventas.xlsx' }), 'docs/ventas.xlsx');
   assert.equal(toolSummary('write', { path: 'a.txt', content: 'x' }), 'a.txt');
   assert.equal(toolSummary('bash', { command: 'npm test\notra linea' }), 'npm test');
   assert.equal(toolSummary('grep', { pattern: 'foo', path: 'src' }), '"foo" en src');

@@ -6,7 +6,7 @@ import { evaluatePermission, bashGuard } from './permissions.js';
 const WRITE_TOOLS = new Set(['write', 'edit']);
 // Con `outerRoot` (los vecinos del workspace) estas tools pueden pedir permiso
 // para leer afuera; el resto sigue confinado al workspace.
-const READ_TOOLS = new Set(['read', 'list', 'glob', 'grep']);
+const READ_TOOLS = new Set(['read', 'read_document', 'list', 'glob', 'grep']);
 
 /** True si `target` es `base` o vive dentro de el. */
 function inside(base, target) {

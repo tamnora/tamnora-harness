@@ -25,6 +25,7 @@ export const MODES = {
     description: 'Solo lectura: investiga y propone un plan, sin modificar nada.',
     tools: [
       'read',
+      'read_document',
       'list',
       'glob',
       'grep',
@@ -50,6 +51,7 @@ export const MODES = {
     description: 'Conversación por voz y notas: como Plan, pero solo crea/edita .md y .json.',
     tools: [
       'read',
+      'read_document',
       'list',
       'glob',
       'grep',

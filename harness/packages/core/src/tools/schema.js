@@ -22,6 +22,24 @@ export const TOOL_DEFINITIONS = [
   {
     type: 'function',
     function: {
+      name: 'read_document',
+      description:
+        'Read the text of an office document in the workspace: .docx (paragraphs and table rows), .xlsx (cells per sheet, dates) or .pdf (text per page). A scanned PDF (images only) has no text to extract. Use read for plain text files.',
+      parameters: {
+        type: 'object',
+        properties: {
+          path: { type: 'string', description: 'Path relative to the workspace root' },
+          sheet: { type: 'string', description: 'For .xlsx: sheet name or 1-based number (default: the first one)' },
+          page: { type: 'integer', description: 'For .pdf: page number (default: all pages)' },
+          limit: { type: 'integer', description: 'Maximum number of output lines (default 2000)' },
+        },
+        required: ['path'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
       name: 'write',
       description:
         'Create or overwrite a file in the workspace. Missing parent directories are created.',

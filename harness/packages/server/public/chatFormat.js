@@ -2,6 +2,7 @@
 // tocar el DOM. Vive aparte para poder testearlo (chat.js es todo DOM).
 export const READ_ONLY_TOOLS = new Set([
   'read',
+  'read_document',
   'list',
   'glob',
   'grep',
@@ -34,6 +35,8 @@ export function toolSummary(name, args) {
       if (offset) return `${base}:${offset}+`;
       return base;
     }
+    case 'read_document':
+      return a.path ? shortText(a.path, 60) : 'documento';
     case 'write':
     case 'edit':
       return a.path ? shortText(a.path, 60) : 'archivo';

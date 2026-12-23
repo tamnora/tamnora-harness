@@ -8,6 +8,7 @@ import { captureScreenshot, readConsole } from '../browser/index.js';
 import { screenshotsDir } from '../config/home.js';
 import { scrubEnv } from '../redact.js';
 import { checkHttpUrlResolved, checkPreviewUrl } from '../net/hosts.js';
+import { readDocx, readXlsx, readPdf, DOCUMENT_EXTENSIONS } from '../office/index.js';
 
 const MAX_READ_LINES = 2000;
 const MAX_LIST = 500;
@@ -182,6 +183,99 @@ export async function readTool(root, { path: p, offset, limit } = {}, { outerRoo
     `${toRel(root, abs)} (${lines.length} líneas)\n${numbered}` +
     (truncated ? `\n[... truncado en ${start + count} de ${lines.length} líneas]` : '')
   );
+}
+
+/** Lineas numeradas como las de `read`, con tope y aviso de truncado. */
+function numberedLines(lines, limit) {
+  const count = Number.isFinite(Number(limit)) && Number(limit) > 0 ? Number(limit) : MAX_READ_LINES;
+  const slice = lines.slice(0, count);
+  const numbered = slice.map((line, i) => `${String(i + 1).padStart(5)}| ${line}`).join('\n');
+  const truncado = count < lines.length ? `\n[... truncado en ${count} de ${lines.length} líneas]` : '';
+  return numbered + truncado;
+}
+
+function formatDocx(rel, data, limit) {
+  const { lines } = readDocx(data);
+  const head = `${rel} (docx · ${lines.length} ${lines.length === 1 ? 'párrafo' : 'párrafos'})`;
+  if (!lines.some((l) => l.trim())) return `${head}\n[el documento no tiene texto]`;
+  return `${head}\n${numberedLines(lines, limit)}`;
+}
+
+function formatXlsx(rel, data, { sheet, limit }) {
+  const { sheets } = readXlsx(data);
+  if (!sheets.length) return `${rel} (xlsx · sin hojas)`;
+  const lista = sheets.map((s, i) => `${i + 1}) ${s.name}`).join(', ');
+
+  let target = sheets[0];
+  if (sheet !== undefined && sheet !== null && String(sheet).trim() !== '') {
+    const key = String(sheet).trim().toLowerCase();
+    const n = Number(sheet);
+    const found =
+      sheets.find((s) => s.name.toLowerCase() === key) ??
+      (Number.isInteger(n) && n >= 1 && n <= sheets.length ? sheets[n - 1] : null);
+    if (!found) return `${rel} (xlsx · ${sheets.length} hojas)\nNo existe la hoja "${sheet}". Hojas: ${lista}`;
+    target = found;
+  }
+
+  const rows = target.rows;
+  const cols = rows.reduce((max, r) => Math.max(max, r.length), 0);
+  const hojas = sheets.length > 1 ? ` · hojas: ${lista}` : '';
+  const head =
+    `${rel} (xlsx · hoja "${target.name}" · ${rows.length} ${rows.length === 1 ? 'fila' : 'filas'}` +
+    ` × ${cols} ${cols === 1 ? 'columna' : 'columnas'}${hojas})`;
+  if (!rows.length) return `${head}\n[la hoja está vacía]`;
+  const lines = rows.map((r) => r.map((c) => String(c).replace(/\s*\n\s*/g, ' ')).join(' | ').replace(/\s+$/, ''));
+  return `${head}\n${numberedLines(lines, limit)}`;
+}
+
+function formatPdf(rel, data, { page, limit }) {
+  const { pages } = readPdf(data);
+  const total = pages.length;
+  let elegidas = pages;
+  if (page !== undefined && page !== null && String(page).trim() !== '') {
+    const n = Number(page);
+    elegidas = pages.filter((p) => p.number === n);
+    if (!elegidas.length) {
+      return `${rel} (pdf · ${total} ${total === 1 ? 'página' : 'páginas'})\nNo existe la página ${page}.`;
+    }
+  }
+  const head = `${rel} (pdf · ${total} ${total === 1 ? 'página' : 'páginas'})`;
+  if (!elegidas.some((p) => p.text.trim())) {
+    return `${head}\n[sin texto extraíble: puede ser un PDF escaneado (solo imagen) y haría falta OCR]`;
+  }
+  const lines = [];
+  for (const p of elegidas) {
+    lines.push(`--- página ${p.number} ---`);
+    if (p.text.trim()) lines.push(...p.text.split('\n'));
+    else lines.push('[sin texto en esta página]');
+  }
+  return `${head}\n${numberedLines(lines, limit)}`;
+}
+
+/**
+ * Texto de un documento de oficina del workspace: `.docx`, `.xlsx` o `.pdf`.
+ * Los tres se leen con Node puro (`core/src/office/`), sin dependencias.
+ */
+export async function readDocumentTool(root, { path: p, sheet, page, limit } = {}, { outerRoot } = {}) {
+  const abs = resolveReadable(root, p, outerRoot);
+  const rel = toRel(root, abs);
+  const ext = path.extname(abs).toLowerCase();
+  if (!DOCUMENT_EXTENSIONS.includes(ext)) {
+    return `Error: read_document lee ${DOCUMENT_EXTENSIONS.join(', ')} (${rel} no es ninguno). Para texto plano usá read.`;
+  }
+  let data;
+  try {
+    data = await readFile(abs);
+  } catch (err) {
+    return `Error leyendo ${rel}: ${err.message}`;
+  }
+  try {
+    if (ext === '.docx') return formatDocx(rel, data, limit);
+    if (ext === '.xlsx') return formatXlsx(rel, data, { sheet, limit });
+    return formatPdf(rel, data, { page, limit });
+  } catch (err) {
+    return `Error leyendo ${rel}: ${err.message}`;
+  }
 }
 
 export async function writeTool(root, { path: p, content } = {}) {
@@ -733,6 +827,7 @@ export async function consoleTool(_root, { url, waitMs } = {}) {
 
 export const EXECUTORS = {
   read: readTool,
+  read_document: readDocumentTool,
   write: writeTool,
   edit: editTool,
   list: listTool,

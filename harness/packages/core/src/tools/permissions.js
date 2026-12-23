@@ -9,6 +9,7 @@ export const DEFAULT_PERMISSIONS = {
   // Seudo-tool: leer un proyecto vecino (fuera del workspace, dentro de la
   // carpeta que lo contiene). La consulta el registry, no el modelo.
   read_outer: 'ask',
+  read_document: 'allow',
   list: 'allow',
   glob: 'allow',
   grep: 'allow',
