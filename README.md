@@ -343,6 +343,23 @@ a una sesion y el bot soporta:
 `server/src/lib/channels/` define la interfaz (`stop`, `notify`); sumar otro
 proveedor es implementarla.
 
+### Correo (IMAP/SMTP)
+
+Canal completo **sin dependencias ni URL publica**: consulta el buzon por IMAP
+cada `pollSeconds` y contesta por SMTP en el mismo hilo (`In-Reply-To` /
+`References`). Lo que escribe un **remitente autorizado** (`allowedFrom`) corre un
+turno del agente y la respuesta llega como correo; los permisos `ask` se responden
+con **SI** / **NO**. Se configura en Ajustes -> **Correo** (o `app.json` -> `email`):
+servidores IMAP y SMTP, usuario, clave de aplicacion, remitentes autorizados,
+carpeta y avisos. La clave nunca se muestra completa.
+
+### WhatsApp
+
+Avisos salientes por la **Cloud API oficial de Meta** (token + phone number id +
+destinatarios, en Ajustes -> **WhatsApp**). No abre puertos ni tuneles. Los
+mensajes entrantes no se reciben: Meta los entrega por un webhook HTTPS publico, y
+el acceso remoto de este harness es solo por Tailscale.
+
 ## MCP
 
 Los servidores MCP se configuran en `tamnora.json` (`mcp[]`) y soportan HTTP y

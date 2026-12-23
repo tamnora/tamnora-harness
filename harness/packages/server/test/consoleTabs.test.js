@@ -198,13 +198,13 @@ for (const [label, width, height] of [['escritorio', 1280, 800], ['movil', 390, 
         const r = shot.preScriptResult;
         assert.ok(r, 'el script no devolvio resultado');
 
-        assert.equal(r.todas, 8, 'sin busqueda se ven las 8 secciones de harness');
+        assert.equal(r.todas, 10, 'sin busqueda se ven las 10 secciones de harness');
         assert.deepEqual(r.filtradoVoz, ['voz']);
         assert.deepEqual(r.gruposVoz, ['canales'], 'los grupos sin resultados se ocultan');
         assert.ok(r.filtradoTema.includes('apariencia'), 'busca por palabra clave');
         assert.deepEqual(r.sinResultados, { tabs: 0, mensaje: true, grupos: 0 });
         assert.deepEqual(r.enter, { activo: 'limites', selected: 'limites', nivel: 'panel' });
-        assert.deepEqual(r.escape, { valor: '', tabs: 8 }, 'Escape limpia la busqueda y vuelve a mostrar todo');
+        assert.deepEqual(r.escape, { valor: '', tabs: 10 }, 'Escape limpia la busqueda y vuelve a mostrar todo');
         assert.ok(r.palette.some((label) => label === 'Ajustes · Apariencia'), `la palette no encontro Apariencia: ${r.palette}`);
         assert.deepEqual(r.paletteSalto, { vista: true, panel: 'apariencia', nivel: 'panel' });
 

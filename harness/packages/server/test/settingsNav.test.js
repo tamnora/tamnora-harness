@@ -16,7 +16,7 @@ test('foldText ignora mayusculas y acentos', () => {
 test('sin consulta devuelve todas las secciones, en el orden de los grupos', () => {
   assert.deepEqual(ids(filterSettings('')), ids(SETTINGS_SECTIONS));
   assert.deepEqual(ids(filterSettings('   ')), ids(SETTINGS_SECTIONS));
-  assert.equal(SETTINGS_SECTIONS.length, 8);
+  assert.equal(SETTINGS_SECTIONS.length, 10);
 });
 
 test('busca por nombre sin importar acentos ni mayusculas', () => {
@@ -27,7 +27,7 @@ test('busca por nombre sin importar acentos ni mayusculas', () => {
 
 test('el nombre del grupo no tapa a la seccion: "voz" da Voz, no todo "Voz y canales"', () => {
   assert.deepEqual(ids(filterSettings('voz')), ['voz']);
-  assert.deepEqual(ids(filterSettings('canales')), ['voz', 'transcripcion', 'telegram']);
+  assert.deepEqual(ids(filterSettings('canales')), ['voz', 'transcripcion', 'telegram', 'email', 'whatsapp']);
 });
 
 test('busca por palabra clave y por grupo', () => {

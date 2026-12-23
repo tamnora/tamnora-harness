@@ -26,6 +26,8 @@ export const SETTINGS_GROUPS = [
       { id: 'voz', label: 'Voz', keywords: 'tts hablar narrar leer audio locucion manos libres velocidad' },
       { id: 'transcripcion', label: 'Transcripción', keywords: 'stt dictado microfono whisper google audio a texto' },
       { id: 'telegram', label: 'Telegram', keywords: 'bot mensajeria avisos notificaciones chat token' },
+      { id: 'email', label: 'Correo', keywords: 'mail imap smtp buzon bandeja email avisos notificaciones clave' },
+      { id: 'whatsapp', label: 'WhatsApp', keywords: 'whatsapp meta cloud api avisos notificaciones numero movil' },
     ],
   },
   {

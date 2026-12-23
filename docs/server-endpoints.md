@@ -58,7 +58,9 @@
 | `GET/PUT /api/imagegen/settings` | ajustes de generación de imágenes (`app.json` → `imageGen`: `provider`, `model`, `size`) |
 | `GET/PUT /api/profile` | perfil del usuario (`app.json` -> `profile`); se inyecta en el prompt |
 | `POST /api/presence` | pestañas abiertas de la consola (habilita los avisos de Telegram) |
-| `GET /api/channels`, `PUT /api/channels/telegram`, `POST /api/channels/telegram/test` | canales de mensajería (estado, ajustes de Telegram y prueba del token) |
+| `GET /api/channels`, `PUT /api/channels/telegram`, `POST /api/channels/telegram/test` | canales de mensajería (estado de los tres, ajustes de Telegram y prueba del token) |
+| `PUT /api/channels/email`, `POST /api/channels/email/test` | ajustes del canal de correo (IMAP/SMTP, remitentes autorizados, avisos) y prueba de la sesión IMAP; la clave se guarda en `app.json` y se devuelve enmascarada |
+| `PUT /api/channels/whatsapp`, `POST /api/channels/whatsapp/test` | ajustes de WhatsApp (token, phone number id, destinatarios, avisos) y prueba del número contra la Cloud API |
 | `GET /api/update` / `POST /api/update` | version nueva (cache) y actualizar con un click (`POST` solo loopback, reinicia el server) |
 | `POST /api/server/restart` | reiniciar el server (`/server-reload`; script detached que lo relanza con el mismo comando; solo loopback) |
 | `POST /api/bridge/reload` | abrir o reiniciar el puente de tailscale y devolver su URL (`/bridgereload`; solo loopback) |

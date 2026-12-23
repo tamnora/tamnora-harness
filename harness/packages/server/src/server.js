@@ -364,7 +364,13 @@ export async function createTamnoraServer({
         const key = String(provider.apiKey ?? '');
         if (key && !key.startsWith('env:')) values.push(key);
       }
-      for (const value of [app.authSecret, app.user?.password, ctx.channels?.readConfig?.().token]) {
+      for (const value of [
+        app.authSecret,
+        app.user?.password,
+        ctx.channels?.readConfig?.().token,
+        ctx.channels?.readEmailConfig?.().password,
+        ctx.channels?.readWhatsAppConfig?.().token,
+      ]) {
         if (value) values.push(String(value));
       }
       return values;

@@ -84,7 +84,7 @@ Ante la duda, leelo antes de tocar el codigo; ahi esta el porque de cada decisio
 | una tool (agregar/cambiar), un formulario `ask_user`, botones, checklist o el navegador headless | `docs/herramientas.md` |
 | MCP: transporte, entorno confinado, redaccion, catalogo, carga diferida, permisos | `docs/mcp.md` |
 | TTS, la tool `speak`, el dictado del input o manos libres | `docs/voz.md` |
-| Telegram: permisos con botones, vinculos de sesion, proyecto por chat, avisos | `docs/canales.md` |
+| canales de mensajeria: Telegram (permisos con botones, vinculos de sesion, proyecto por chat, avisos), correo (IMAP/SMTP, permisos con SI/NO) y WhatsApp (solo avisos, Cloud API) | `docs/canales.md` |
 | dev servers declarados, puertos, `/static-server` o el preview por tailscale | `docs/procs-y-preview.md` |
 | subagentes (`lib/tasks.js`, `core/src/agents/**`) | `docs/subagentes.md` |
 | proveedores, modelos, capacidades, API keys o esfuerzo de razonamiento | `docs/proveedores.md` |

@@ -232,6 +232,32 @@ export const tgNotifyErrorEl = $('#tg-notify-error');
 export const tgNotifyPermissionEl = $('#tg-notify-permission');
 export const tgNotifyAgentEl = $('#tg-notify-agent');
 export const tgStatusEl = $('#tg-status');
+export const mailStatusEl = $('#mail-status');
+export const mailImapHostEl = $('#mail-imap-host');
+export const mailImapPortEl = $('#mail-imap-port');
+export const mailImapSecureEl = $('#mail-imap-secure');
+export const mailSmtpHostEl = $('#mail-smtp-host');
+export const mailSmtpPortEl = $('#mail-smtp-port');
+export const mailSmtpSecureEl = $('#mail-smtp-secure');
+export const mailUserEl = $('#mail-user');
+export const mailPasswordEl = $('#mail-password');
+export const mailAllowedEl = $('#mail-allowed');
+export const mailFolderEl = $('#mail-folder');
+export const mailPollEl = $('#mail-poll');
+export const mailNotifyEl = $('#mail-notify');
+export const mailNotifyDoneEl = $('#mail-notify-done');
+export const mailNotifyErrorEl = $('#mail-notify-error');
+export const mailNotifyPermissionEl = $('#mail-notify-permission');
+export const mailNotifyAgentEl = $('#mail-notify-agent');
+export const waStatusEl = $('#wa-status');
+export const waTokenEl = $('#wa-token');
+export const waPhoneIdEl = $('#wa-phone-id');
+export const waToEl = $('#wa-to');
+export const waNotifyEl = $('#wa-notify');
+export const waNotifyDoneEl = $('#wa-notify-done');
+export const waNotifyErrorEl = $('#wa-notify-error');
+export const waNotifyPermissionEl = $('#wa-notify-permission');
+export const waNotifyAgentEl = $('#wa-notify-agent');
 export const vozEnabledEl = $('#voz-enabled');
 export const vozVoiceEl = $('#voz-voice');
 export const vozRateEl = $('#voz-rate');
@@ -2271,6 +2297,8 @@ export async function refreshChannels() {
     tgTokenEl.value = '';
     tgTokenEl.placeholder = tg.tokenHint ? `${tg.tokenHint} (dejar vacío para no cambiar)` : '123456:ABC…';
   }
+  applyEmailStatus(data.email);
+  applyWhatsappStatus(data.whatsapp);
 }
 
 export async function submitChannel() {
@@ -2305,6 +2333,139 @@ export async function testChannel() {
   }).catch((e) => ({ ok: false, error: e.message }));
   if (data?.ok) setStatus('#tg-msg', `token OK${data.username ? ` · @${data.username}` : ''}`, 'ok');
   else setStatus('#tg-msg', data?.error || 'token inválido', 'err');
+}
+
+/** Pinta un input sin pisar lo que la persona está escribiendo. */
+function setInput(el, value) {
+  if (el && document.activeElement !== el) el.value = value ?? '';
+}
+
+function applyEmailStatus(email) {
+  if (!mailStatusEl || !email) return;
+  mailStatusEl.className = `summary${email.running ? ' ok' : ''}`;
+  mailStatusEl.textContent = email.running
+    ? `consultando el buzón${email.lastError ? ` · último error: ${email.lastError}` : ''}`
+    : email.configured
+      ? 'configurado (canal detenido)'
+      : 'sin configurar';
+  setInput(mailImapHostEl, email.imapHost ?? '');
+  setInput(mailImapPortEl, email.imapPort ?? 993);
+  if (mailImapSecureEl) mailImapSecureEl.checked = email.imapSecure !== false;
+  setInput(mailSmtpHostEl, email.smtpHost ?? '');
+  setInput(mailSmtpPortEl, email.smtpPort ?? 465);
+  if (mailSmtpSecureEl) mailSmtpSecureEl.checked = email.smtpSecure !== false;
+  setInput(mailUserEl, email.user ?? '');
+  setInput(mailAllowedEl, (email.allowedFrom ?? []).join(', '));
+  setInput(mailFolderEl, email.folder ?? 'INBOX');
+  setInput(mailPollEl, email.pollSeconds ?? 30);
+  const notify = email.notify ?? {};
+  if (mailNotifyEl) mailNotifyEl.checked = notify.enabled === true;
+  if (mailNotifyDoneEl) mailNotifyDoneEl.checked = notify.done !== false;
+  if (mailNotifyErrorEl) mailNotifyErrorEl.checked = notify.error !== false;
+  if (mailNotifyPermissionEl) mailNotifyPermissionEl.checked = notify.permission !== false;
+  if (mailNotifyAgentEl) mailNotifyAgentEl.checked = notify.agent !== false;
+  if (mailPasswordEl && document.activeElement !== mailPasswordEl) {
+    mailPasswordEl.value = '';
+    mailPasswordEl.placeholder = email.passwordHint ? `${email.passwordHint} (dejar vacío para no cambiar)` : 'clave de aplicación';
+  }
+}
+
+function applyWhatsappStatus(wa) {
+  if (!waStatusEl || !wa) return;
+  waStatusEl.className = `summary${wa.running ? ' ok' : ''}`;
+  waStatusEl.textContent = wa.running ? 'avisos activos' : wa.tokenSet ? 'configurado (canal detenido)' : 'sin configurar';
+  setInput(waPhoneIdEl, wa.phoneNumberId ?? '');
+  setInput(waToEl, (wa.to ?? []).join(', '));
+  const notify = wa.notify ?? {};
+  if (waNotifyEl) waNotifyEl.checked = notify.enabled === true;
+  if (waNotifyDoneEl) waNotifyDoneEl.checked = notify.done !== false;
+  if (waNotifyErrorEl) waNotifyErrorEl.checked = notify.error !== false;
+  if (waNotifyPermissionEl) waNotifyPermissionEl.checked = notify.permission !== false;
+  if (waNotifyAgentEl) waNotifyAgentEl.checked = notify.agent !== false;
+  if (waTokenEl && document.activeElement !== waTokenEl) {
+    waTokenEl.value = '';
+    waTokenEl.placeholder = wa.tokenHint ? `${wa.tokenHint} (dejar vacío para no cambiar)` : 'EAAG…';
+  }
+}
+
+export async function submitEmailChannel() {
+  if (!mailImapHostEl) return;
+  setStatus('#mail-msg', 'guardando…');
+  const body = {
+    imapHost: mailImapHostEl.value.trim(),
+    imapPort: mailImapPortEl?.value.trim() ?? '',
+    imapSecure: mailImapSecureEl?.checked !== false,
+    smtpHost: mailSmtpHostEl?.value.trim() ?? '',
+    smtpPort: mailSmtpPortEl?.value.trim() ?? '',
+    smtpSecure: mailSmtpSecureEl?.checked !== false,
+    user: mailUserEl?.value.trim() ?? '',
+    allowedFrom: mailAllowedEl?.value ?? '',
+    folder: mailFolderEl?.value.trim() || 'INBOX',
+    pollSeconds: mailPollEl?.value.trim() ?? '',
+    notify: {
+      enabled: mailNotifyEl?.checked === true,
+      done: mailNotifyDoneEl?.checked !== false,
+      error: mailNotifyErrorEl?.checked !== false,
+      permission: mailNotifyPermissionEl?.checked !== false,
+      agent: mailNotifyAgentEl?.checked !== false,
+    },
+  };
+  const password = mailPasswordEl?.value.trim();
+  if (password) body.password = password;
+  const data = await api('/api/channels/email', { method: 'PUT', body }).catch((e) => ({ error: e.message }));
+  if (data?.error) return setStatus('#mail-msg', data.error, 'err');
+  setStatus('#mail-msg', data.email?.running ? 'guardado · canal activo' : 'guardado', 'ok');
+  refreshChannels();
+}
+
+export async function testEmailChannel() {
+  if (!mailImapHostEl) return;
+  setStatus('#mail-msg', 'probando…');
+  const data = await api('/api/channels/email/test', {
+    method: 'POST',
+    body: {
+      imapHost: mailImapHostEl.value.trim(),
+      imapPort: mailImapPortEl?.value.trim() ?? '',
+      imapSecure: mailImapSecureEl?.checked !== false,
+      user: mailUserEl?.value.trim() ?? '',
+      password: mailPasswordEl?.value.trim() ?? '',
+    },
+  }).catch((e) => ({ ok: false, error: e.message }));
+  if (data?.ok) setStatus('#mail-msg', `IMAP OK · ${data.exists ?? 0} mensajes en la carpeta`, 'ok');
+  else setStatus('#mail-msg', data?.error || 'no se pudo conectar', 'err');
+}
+
+export async function submitWhatsappChannel() {
+  if (!waPhoneIdEl) return;
+  setStatus('#wa-msg', 'guardando…');
+  const body = {
+    phoneNumberId: waPhoneIdEl.value.trim(),
+    to: waToEl?.value ?? '',
+    notify: {
+      enabled: waNotifyEl?.checked === true,
+      done: waNotifyDoneEl?.checked !== false,
+      error: waNotifyErrorEl?.checked !== false,
+      permission: waNotifyPermissionEl?.checked !== false,
+      agent: waNotifyAgentEl?.checked !== false,
+    },
+  };
+  const token = waTokenEl?.value.trim();
+  if (token) body.token = token;
+  const data = await api('/api/channels/whatsapp', { method: 'PUT', body }).catch((e) => ({ error: e.message }));
+  if (data?.error) return setStatus('#wa-msg', data.error, 'err');
+  setStatus('#wa-msg', data.whatsapp?.running ? 'guardado · avisos activos' : 'guardado', 'ok');
+  refreshChannels();
+}
+
+export async function testWhatsappChannel() {
+  if (!waPhoneIdEl) return;
+  setStatus('#wa-msg', 'probando…');
+  const data = await api('/api/channels/whatsapp/test', {
+    method: 'POST',
+    body: { token: waTokenEl?.value.trim() ?? '', phoneNumberId: waPhoneIdEl.value.trim() },
+  }).catch((e) => ({ ok: false, error: e.message }));
+  if (data?.ok) setStatus('#wa-msg', `número OK${data.phone ? ` · ${data.phone}` : ''}`, 'ok');
+  else setStatus('#wa-msg', data?.error || 'token o número inválido', 'err');
 }
 
 

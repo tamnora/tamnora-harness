@@ -976,6 +976,8 @@
               <button type="button" class="ajustes-tab" id="ajustes-tab-voz" data-panel="voz" role="tab" aria-selected="false" aria-controls="ajustes-panel-voz">Voz</button>
               <button type="button" class="ajustes-tab" id="ajustes-tab-transcripcion" data-panel="transcripcion" role="tab" aria-selected="false" aria-controls="ajustes-panel-transcripcion">Transcripción</button>
               <button type="button" class="ajustes-tab" id="ajustes-tab-telegram" data-panel="telegram" role="tab" aria-selected="false" aria-controls="ajustes-panel-telegram">Telegram</button>
+              <button type="button" class="ajustes-tab" id="ajustes-tab-email" data-panel="email" role="tab" aria-selected="false" aria-controls="ajustes-panel-email">Correo</button>
+              <button type="button" class="ajustes-tab" id="ajustes-tab-whatsapp" data-panel="whatsapp" role="tab" aria-selected="false" aria-controls="ajustes-panel-whatsapp">WhatsApp</button>
             </div>
             <div class="ajustes-group" data-group="interfaz" role="presentation">
               <span class="ajustes-group-title" aria-hidden="true">Interfaz</span>
@@ -1154,6 +1156,142 @@
             <button id="tg-save" class="btn primary" type="button">guardar</button>
             <button id="tg-test" class="btn" type="button">probar token</button>
             <span id="tg-msg" class="summary"></span>
+          </div>
+        </div>
+
+        <div class="panel ajustes-panel" id="ajustes-panel-email" data-panel="email" role="tabpanel" aria-labelledby="ajustes-tab-email">
+          <div class="row between">
+            <h2>Correo</h2>
+            <span id="mail-status" class="summary">cargando…</span>
+          </div>
+          <p class="muted verify-line">
+            Buzón por IMAP y respuestas por SMTP (sin URL pública). El remitente autorizado le
+            escribe y el agente contesta el mismo hilo; los permisos se responden con
+            <b>SI</b> / <b>NO</b>. La clave vive en <code>app.json</code> y nunca se muestra completa.
+          </p>
+          <label class="field"><span>servidor IMAP</span>
+            <input id="mail-imap-host" spellcheck="false" placeholder="imap.gmail.com" />
+          </label>
+          <label class="field"><span>puerto IMAP</span>
+            <input id="mail-imap-port" type="number" placeholder="993" />
+          </label>
+          <label class="check" title="TLS directo en el 993; desmarcalo para STARTTLS (143)">
+            <input id="mail-imap-secure" type="checkbox" checked /> IMAP con TLS directo (desmarcar para STARTTLS)
+          </label>
+          <label class="field"><span>servidor SMTP</span>
+            <input id="mail-smtp-host" spellcheck="false" placeholder="smtp.gmail.com" />
+          </label>
+          <label class="field"><span>puerto SMTP</span>
+            <input id="mail-smtp-port" type="number" placeholder="465" />
+          </label>
+          <label class="check" title="TLS directo en el 465; desmarcalo para STARTTLS (587)">
+            <input id="mail-smtp-secure" type="checkbox" checked /> SMTP con TLS directo (desmarcar para STARTTLS)
+          </label>
+          <label class="field"><span>usuario (la cuenta del bot)</span>
+            <input id="mail-user" spellcheck="false" placeholder="bot@empresa.com" />
+          </label>
+          <label class="field"><span>clave (contraseña de aplicación)</span>
+            <input id="mail-password" type="password" autocomplete="off" spellcheck="false"
+              placeholder="dejar vacío para no cambiar" />
+          </label>
+          <label class="field"><span>remitentes autorizados (separados por coma)</span>
+            <input id="mail-allowed" spellcheck="false" placeholder="jefe@empresa.com, ana@empresa.com" />
+          </label>
+          <label class="field"><span>carpeta a leer</span>
+            <input id="mail-folder" spellcheck="false" placeholder="INBOX" />
+          </label>
+          <label class="field"><span>cada cuántos segundos consulta el buzón</span>
+            <input id="mail-poll" type="number" placeholder="30" />
+          </label>
+          <label class="check" title="avisar y pedir permisos por correo de los proyectos abiertos en la consola">
+            <input id="mail-notify" type="checkbox" /> Avisar por correo (proyectos abiertos en la consola)
+          </label>
+          <div class="voz-announce">
+            <span class="muted">qué avisa (siempre con el nombre del proyecto):</span>
+            <label class="check" title="resumen al terminar un turno">
+              <input id="mail-notify-done" type="checkbox" /> el fin de turno
+            </label>
+            <label class="check" title="cuando un run falla">
+              <input id="mail-notify-error" type="checkbox" /> los errores
+            </label>
+            <label class="check" title="cuando el agente pide una aprobación">
+              <input id="mail-notify-permission" type="checkbox" /> los permisos
+            </label>
+            <label class="check" title="resultado de subagentes (tool task)">
+              <input id="mail-notify-agent" type="checkbox" /> los subagentes
+            </label>
+          </div>
+          <details class="tg-help">
+            <summary>¿Cómo lo dejo andando?</summary>
+            <ol>
+              <li>Creá una <b>contraseña de aplicación</b> en tu proveedor (Gmail: Cuenta → Seguridad →
+                2 pasos → Contraseñas de aplicaciones; Microsoft 365 suele necesitar OAuth o un
+                buzón con IMAP/SMTP habilitado).</li>
+              <li>Poné el servidor IMAP y SMTP, el usuario y la clave, y guardá.</li>
+              <li>Agregá tu dirección en <strong>remitentes autorizados</strong>: los correos de
+                cualquier otra dirección se ignoran (no se contesta ni se ejecuta nada).</li>
+              <li>Mandale un correo al bot y esperá la respuesta en el mismo hilo.</li>
+            </ol>
+          </details>
+          <div class="row">
+            <button id="mail-save" class="btn primary" type="button">guardar</button>
+            <button id="mail-test" class="btn" type="button">probar IMAP</button>
+            <span id="mail-msg" class="summary"></span>
+          </div>
+        </div>
+
+        <div class="panel ajustes-panel" id="ajustes-panel-whatsapp" data-panel="whatsapp" role="tabpanel" aria-labelledby="ajustes-tab-whatsapp">
+          <div class="row between">
+            <h2>WhatsApp</h2>
+            <span id="wa-status" class="summary">cargando…</span>
+          </div>
+          <p class="muted verify-line">
+            Avisos salientes por la <b>Cloud API oficial de Meta</b>. Solo necesita token y número:
+            no abre túneles ni puertos. Los mensajes <b>entrantes</b> no se reciben, porque Meta los
+            entrega por un webhook HTTPS público (ver <code>docs/canales.md</code>).
+          </p>
+          <label class="field"><span>token de acceso (Meta)</span>
+            <input id="wa-token" type="password" autocomplete="off" spellcheck="false"
+              placeholder="EAAG… (dejar vacío para no cambiar)" />
+          </label>
+          <label class="field"><span>phone number id</span>
+            <input id="wa-phone-id" spellcheck="false" placeholder="1234567890" />
+          </label>
+          <label class="field"><span>destinatarios (separados por coma, con código de país)</span>
+            <input id="wa-to" spellcheck="false" placeholder="5491155550000, 5491122222222" />
+          </label>
+          <label class="check" title="avisar de lo que pasa en la consola">
+            <input id="wa-notify" type="checkbox" /> Avisar por WhatsApp
+          </label>
+          <div class="voz-announce">
+            <span class="muted">qué avisa (siempre con el nombre del proyecto):</span>
+            <label class="check" title="resumen al terminar un turno">
+              <input id="wa-notify-done" type="checkbox" /> el fin de turno
+            </label>
+            <label class="check" title="cuando un run falla">
+              <input id="wa-notify-error" type="checkbox" /> los errores
+            </label>
+            <label class="check" title="cuando el agente pide una aprobación">
+              <input id="wa-notify-permission" type="checkbox" /> los permisos
+            </label>
+            <label class="check" title="resultado de subagentes (tool task)">
+              <input id="wa-notify-agent" type="checkbox" /> los subagentes
+            </label>
+          </div>
+          <details class="tg-help">
+            <summary>¿Cómo habilito los avisos?</summary>
+            <ol>
+              <li>Creá una app en <b>Meta for Developers</b> con el producto WhatsApp y agregá tu
+                número de teléfono.</li>
+              <li>Copiá el <b>token de acceso</b> y el <b>phone number id</b> a estos campos.</li>
+              <li>Poné tu número en <strong>destinatarios</strong> (solo dígitos, con código de país).</li>
+              <li>Marcá <b>Avisar por WhatsApp</b> y guardá. Los permisos se aprueban en la consola.</li>
+            </ol>
+          </details>
+          <div class="row">
+            <button id="wa-save" class="btn primary" type="button">guardar</button>
+            <button id="wa-test" class="btn" type="button">probar número</button>
+            <span id="wa-msg" class="summary"></span>
           </div>
         </div>
 

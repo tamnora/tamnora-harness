@@ -197,6 +197,8 @@ import {
   skillModal,
   submitAgent,
   submitChannel,
+  submitEmailChannel,
+  submitWhatsappChannel,
   submitMcp,
   submitMemory,
   submitProfile,
@@ -206,6 +208,8 @@ import {
   submitSkill,
   syncMcpFormFields,
   testChannel,
+  testEmailChannel,
+  testWhatsappChannel,
   testProvider,
   vozPitchEl,
   vozRateEl,
@@ -699,6 +703,10 @@ if (mcpListEl) {
     }
   });
   $('#tg-save')?.addEventListener('click', submitChannel);
+$('#mail-save')?.addEventListener('click', submitEmailChannel);
+$('#mail-test')?.addEventListener('click', testEmailChannel);
+$('#wa-save')?.addEventListener('click', submitWhatsappChannel);
+$('#wa-test')?.addEventListener('click', testWhatsappChannel);
   $('#tg-test')?.addEventListener('click', testChannel);
 $('#voz-save')?.addEventListener('click', submitVoz);
 $('#voz-test')?.addEventListener('click', testVoz);

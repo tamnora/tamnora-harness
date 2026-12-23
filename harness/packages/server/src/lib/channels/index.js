@@ -1,8 +1,11 @@
-// Capa de canales de mensajeria. Hoy implementa Telegram; la interfaz comun
-// (`stop`, `notify`) permite sumar otros proveedores mas adelante. El manager
-// permite recargar los canales en caliente tras cambiar la configuracion.
+// Capa de canales de mensajeria. Hoy implementa Telegram (long polling), correo
+// (IMAP/SMTP) y WhatsApp (solo avisos, Cloud API). La interfaz comun (`stop`,
+// `notify`) permite sumar otros proveedores mas adelante. El manager permite
+// recargar los canales en caliente tras cambiar la configuracion.
 
 import { startTelegramChannel } from './telegram.js';
+import { startEmailChannel } from './email.js';
+import { startWhatsAppChannel } from './whatsapp.js';
 
 function tokenHint(token) {
   const value = String(token ?? '');
@@ -51,6 +54,29 @@ export function createChannelsManager(ctx, { log = () => {}, enabled = true } = 
     return tg;
   };
 
+  const readEmailConfig = () => {
+    const app = ctx.app?.email ?? {};
+    const cfg = ctx.config?.email ?? {};
+    const email = { ...app };
+    for (const field of ['user', 'password', 'from', 'folder', 'allowedFrom', 'notify']) {
+      if (cfg[field] !== undefined && cfg[field] !== '' && cfg[field] !== null) email[field] = cfg[field];
+    }
+    if (cfg.pollSeconds) email.pollSeconds = cfg.pollSeconds;
+    if (cfg.imap?.host) email.imap = { ...(email.imap ?? {}), ...cfg.imap };
+    if (cfg.smtp?.host) email.smtp = { ...(email.smtp ?? {}), ...cfg.smtp };
+    return email;
+  };
+
+  const readWhatsAppConfig = () => {
+    const app = ctx.app?.whatsapp ?? {};
+    const cfg = ctx.config?.whatsapp ?? {};
+    const whatsapp = { ...app };
+    for (const field of ['token', 'phoneNumberId', 'to', 'notify']) {
+      if (cfg[field] !== undefined && cfg[field] !== '' && cfg[field] !== null) whatsapp[field] = cfg[field];
+    }
+    return whatsapp;
+  };
+
   function effective() {
     const tg = readConfig();
     const token = tg.token || process.env.TAMNORA_TELEGRAM_TOKEN || '';
@@ -61,6 +87,33 @@ export function createChannelsManager(ctx, { log = () => {}, enabled = true } = 
       transcribeModel: tg.transcribeModel,
       transcribeProvider: tg.transcribeProvider,
       notify: sanitizeNotify(tg.notify),
+    };
+  }
+
+  function effectiveEmail() {
+    const email = readEmailConfig();
+    const password = email.password || process.env.TAMNORA_EMAIL_PASSWORD || '';
+    const user = email.user || process.env.TAMNORA_EMAIL_USER || '';
+    return {
+      imap: { host: email.imap?.host ?? '', port: Number(email.imap?.port) || 993, secure: email.imap?.secure !== false },
+      smtp: { host: email.smtp?.host ?? '', port: Number(email.smtp?.port) || 0, secure: email.smtp?.secure !== false },
+      user,
+      password,
+      from: email.from ?? '',
+      allowedFrom: parseAllowed(email.allowedFrom ?? process.env.TAMNORA_EMAIL_ALLOWED ?? []),
+      folder: email.folder || 'INBOX',
+      pollSeconds: Number(email.pollSeconds) || 30,
+      notify: sanitizeNotify(email.notify),
+    };
+  }
+
+  function effectiveWhatsApp() {
+    const wa = readWhatsAppConfig();
+    return {
+      token: wa.token || process.env.TAMNORA_WHATSAPP_TOKEN || '',
+      phoneNumberId: wa.phoneNumberId || process.env.TAMNORA_WHATSAPP_PHONE_ID || '',
+      to: parseAllowed(wa.to ?? process.env.TAMNORA_WHATSAPP_TO ?? []),
+      notify: sanitizeNotify(wa.notify),
     };
   }
 
@@ -85,6 +138,10 @@ export function createChannelsManager(ctx, { log = () => {}, enabled = true } = 
       log,
     });
     if (telegram) channels.push(telegram);
+    const email = startEmailChannel(ctx, { ...effectiveEmail(), log });
+    if (email) channels.push(email);
+    const whatsapp = startWhatsAppChannel(ctx, { ...effectiveWhatsApp(), log });
+    if (whatsapp) channels.push(whatsapp);
     const unsubscribe = ctx.runs?.subscribeAll?.((sessionId, event) => {
       for (const channel of channels) {
         try {
@@ -99,18 +156,53 @@ export function createChannelsManager(ctx, { log = () => {}, enabled = true } = 
     return { enabled: ctx.telegram, channels };
   }
 
+  function running(id) {
+    return Boolean(active?.channels?.some((channel) => channel.id === id));
+  }
+
   function status() {
     const { token, allowedChatIds, transcribeModel, transcribeProvider, notify } = effective();
+    const email = effectiveEmail();
+    const wa = effectiveWhatsApp();
     return {
-      tokenSet: Boolean(token),
-      tokenHint: tokenHint(token),
-      allowedChatIds,
-      transcribeModel: transcribeModel || 'whisper-1',
-      transcribeProvider: transcribeProvider || '',
-      notify,
-      running: Boolean(active && active.channels.length),
+      telegram: {
+        tokenSet: Boolean(token),
+        tokenHint: tokenHint(token),
+        allowedChatIds,
+        transcribeModel: transcribeModel || 'whisper-1',
+        transcribeProvider: transcribeProvider || '',
+        notify,
+        running: running('telegram'),
+      },
+      email: {
+        configured: Boolean(email.imap.host && email.user && email.password),
+        user: email.user,
+        imapHost: email.imap.host,
+        imapPort: email.imap.port,
+        imapSecure: email.imap.secure,
+        smtpHost: email.smtp.host,
+        smtpPort: email.smtp.port || (email.smtp.secure ? 465 : 587),
+        smtpSecure: email.smtp.secure,
+        from: email.from,
+        passwordSet: Boolean(email.password),
+        passwordHint: tokenHint(email.password),
+        allowedFrom: email.allowedFrom,
+        folder: email.folder,
+        pollSeconds: email.pollSeconds,
+        notify: email.notify,
+        running: running('email'),
+        lastError: active?.channels?.find((channel) => channel.id === 'email')?.lastError ?? '',
+      },
+      whatsapp: {
+        tokenSet: Boolean(wa.token),
+        tokenHint: tokenHint(wa.token),
+        phoneNumberId: wa.phoneNumberId,
+        to: wa.to,
+        notify: wa.notify,
+        running: running('whatsapp'),
+      },
     };
   }
 
-  return { load, stop, status, readConfig };
+  return { load, stop, status, readConfig, readEmailConfig, readWhatsAppConfig };
 }
