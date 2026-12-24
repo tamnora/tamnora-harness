@@ -18,6 +18,23 @@ const HTML = '<h1 id="t">hola</h1>';
 // Un xlsx de verdad: cabecera zip con bytes nulos que el server no lee como texto.
 const XLSX = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00, 0x08, 0x00]);
 
+// Un PDF de una pagina con texto: el visor no lo parsea, lo dibuja el lector del
+// navegador, asi que alcanza con que sea un PDF valido.
+function pdfMinimo() {
+  const contenido = 'BT /F1 24 Tf 72 720 Td (Hola PDF) Tj ET';
+  const objetos = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+    `<< /Length ${contenido.length} >>\nstream\n${contenido}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ];
+  const partes = ['%PDF-1.4\n'];
+  objetos.forEach((cuerpo, i) => partes.push(`${i + 1} 0 obj\n${cuerpo}\nendobj\n`));
+  partes.push('trailer\n<< /Root 1 0 R /Size 6 >>\n%%EOF\n');
+  return Buffer.from(partes.join(''), 'latin1');
+}
+
 function proyecto() {
   const cwd = mkdtempSync(path.join(tmpdir(), 'tamnora-print-'));
   writeFileSync(path.join(cwd, 'nota.md'), MD);
@@ -199,6 +216,61 @@ test('el PDF sale en A4 (210x297 mm)', async (t) => {
     assert.ok(caja, 'el PDF declara su MediaBox');
     assert.ok(Math.abs(Number(caja[1]) - 595.28) < 2, `ancho A4: ${caja[1]} pt`);
     assert.ok(Math.abs(Number(caja[2]) - 841.89) < 2, `alto A4: ${caja[2]} pt`);
+  } finally {
+    await instance.close();
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+test('un pdf abre el visor con el lector del navegador', async (t) => {
+  if (!HAY_NAVEGADOR) return t.skip(SIN_NAVEGADOR);
+  const cwd = proyecto();
+  writeFileSync(path.join(cwd, 'manual.pdf'), pdfMinimo());
+  const { instance, base } = await startServer({ cwd });
+  try {
+    const r = await medir(
+      base,
+      `(async () => {
+        const ex = await import('/explorer.js');
+        await ex.openFilePreview('manual.pdf', 'manual.pdf', 0);
+        await new Promise((r) => setTimeout(r, 1200));
+        const frame = document.querySelector('#file-pdf-frame');
+        const res = await fetch(frame.getAttribute('src'));
+        return {
+          abierto: Boolean(document.querySelector('#file-modal')?.open),
+          titulo: document.querySelector('#file-title')?.textContent ?? '',
+          meta: document.querySelector('#file-meta')?.textContent ?? '',
+          src: frame.getAttribute('src'),
+          sandbox: frame.hasAttribute('sandbox'),
+          stage: !document.querySelector('#file-pdf-stage').hidden,
+          alto: frame.getBoundingClientRect().height,
+          codeOculto: document.querySelector('#file-code').hidden,
+          tabsOcultas: document.querySelector('#file-tabs').hidden,
+          descargar: !document.querySelector('#file-download').hidden,
+          imprimirOculto: document.querySelector('#file-print').hidden,
+          pdfOculto: document.querySelector('#file-pdf').hidden,
+          status: res.status,
+          tipo: res.headers.get('content-type'),
+          disposicion: res.headers.get('content-disposition'),
+        };
+      })()`
+    );
+    assert.equal(r.abierto, true, 'el visor se abre para un pdf');
+    assert.equal(r.titulo, 'manual.pdf');
+    assert.match(r.meta, /pdf/);
+    assert.match(r.src, /^\/api\/files\/raw\?/, 'el pdf se pide al endpoint de archivos');
+    assert.match(r.src, /manual\.pdf/, 'y es el archivo abierto');
+    assert.equal(r.sandbox, false, 'el marco del pdf no lleva sandbox (el lector no dibuja ahi)');
+    assert.equal(r.stage, true, 'el marco del pdf esta a la vista');
+    assert.ok(r.alto > 50, `el marco tiene alto de verdad: ${r.alto}`);
+    assert.equal(r.codeOculto, true, 'la pestaña de codigo no aplica a un pdf');
+    assert.equal(r.tabsOcultas, true);
+    assert.equal(r.descargar, true, 'descargar sigue a mano');
+    assert.equal(r.imprimirOculto, true, 'un pdf no se imprime desde la vista previa');
+    assert.equal(r.pdfOculto, true, 'ni se exporta a pdf');
+    assert.equal(r.status, 200, 'el server sirve el pdf inline');
+    assert.equal(r.tipo, 'application/pdf');
+    assert.equal(r.disposicion, 'inline; filename="manual.pdf"');
   } finally {
     await instance.close();
     rmSync(cwd, { recursive: true, force: true });

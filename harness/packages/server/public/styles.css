@@ -3232,6 +3232,11 @@ details.tg-help > summary {
 
 .file-frame { border: 0; background: #fff; height: 100%; width: 100%; }
 
+/* El lector de PDF necesita alto de verdad: el `flex: 1` del stage, en un modal
+   de alto automatico, lo dejaba en los 150px que mide el <iframe> por defecto.
+   Mismo alto que la imagen y el markdown del visor (`62vh`). */
+.file-stage.file-pdf-stage { height: 62vh; flex: 0 0 auto; }
+
 /* Marco que imprime la vista previa (imprimir / PDF): mide una hoja A4 y vive
    fuera de la pantalla, asi el navegador lo dibuja pero nadie lo ve. */
 .print-frame {

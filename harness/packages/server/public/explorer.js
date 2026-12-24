@@ -316,6 +316,7 @@ export const filePreviewTools = setupPreviewTools({
 
 export function filePreviewKind(name) {
   if (/\.(png|jpe?g|gif|webp|avif|svg)$/i.test(name)) return 'image';
+  if (/\.pdf$/i.test(name)) return 'pdf';
   if (/\.(html?)$/i.test(name)) return 'frame';
   if (/\.(md|markdown)$/i.test(name)) return 'markdown';
   return null;
@@ -368,7 +369,8 @@ export function renderCodeView(content, lang) {
 /** Estado de los botones de acción del visor (`editable`: el archivo es texto). */
 function setFileActions(editable) {
   // Imprimir y PDF necesitan una vista previa: un .js o un binario no la tienen.
-  const printable = Boolean(filePreviewState.kind);
+  // Un pdf ya es un pdf: no se imprime ni se exporta a si mismo.
+  const printable = Boolean(filePreviewState.kind) && filePreviewState.kind !== 'pdf';
   $('#file-edit').hidden = !editable;
   $('#file-save').hidden = true;
   $('#file-print').hidden = !printable;
@@ -386,6 +388,7 @@ export function isEditableImage(name) {
 export async function openFilePreview(relPath, name, size = 0) {
   const kind = filePreviewKind(name);
   if (kind === 'image' && !isEditableImage(name)) return openImagePreview(relPath, name, size, '');
+  if (kind === 'pdf') return openPdfPreview(relPath, name, size);
   const params = new URLSearchParams({ root: state.cwd, path: relPath });
   const data = await api(`/api/files/content?${params}`).catch((error) => ({ error }));
   if (data?.error) {
@@ -427,6 +430,7 @@ export async function openFilePreview(relPath, name, size = 0) {
   device.value = 'auto';
   maxButton.hidden = false;
   $('#file-frame').src = 'about:blank';
+  resetPdfStage();
   $('#file-stage').hidden = true;
   $('#file-render').hidden = true;
   $('#file-render').innerHTML = '';
@@ -471,6 +475,7 @@ export function openImagePreview(relPath, name, size = 0, content = '') {
   $('#file-device').hidden = true;
   $('#file-max').hidden = false;
   $('#file-frame').src = 'about:blank';
+  resetPdfStage();
   $('#file-stage').hidden = true;
   $('#file-render').hidden = true;
   $('#file-render').innerHTML = '';
@@ -511,10 +516,57 @@ export function openBinaryPreview(relPath, name, size = 0, message = '') {
   $('#file-device').hidden = true;
   $('#file-max').hidden = false;
   $('#file-frame').src = 'about:blank';
+  resetPdfStage();
   $('#file-stage').hidden = true;
   $('#file-render').hidden = true;
   $('#file-render').innerHTML = '';
   $('#file-image').hidden = true;
+  $('#file-editor').hidden = true;
+  setFileActions(false);
+  filePreviewTools.setMax(false);
+  filePreviewTools.applyDevice();
+  modal.showModal();
+}
+
+/** Apaga el marco del PDF: al abrir otro archivo no tiene que quedar pegado. */
+function resetPdfStage() {
+  const stage = $('#file-pdf-stage');
+  if (stage) stage.hidden = true;
+  const frame = $('#file-pdf-frame');
+  if (frame) frame.src = 'about:blank';
+}
+
+/**
+ * PDF del workspace: lo dibuja el lector del navegador dentro del visor, con el
+ * archivo servido inline por `/api/files/raw` (el preview de texto responde
+ * 415). El marco no lleva sandbox: Chrome no dibuja un PDF en un iframe aislado.
+ */
+export function openPdfPreview(relPath, name, size = 0) {
+  const modal = $('#file-modal');
+  filePreviewState.current = { relPath, name };
+  filePreviewState.kind = 'pdf';
+  filePreviewState.lang = null;
+  filePreviewState.loaded = true;
+  filePreviewState.open = false;
+  filePreviewState.content = '';
+  filePreviewState.truncated = false;
+
+  $('#file-title').textContent = name;
+  $('#file-meta').textContent = `${size ? `${size} bytes · ` : ''}pdf`;
+  $('#file-pdf-frame').src = rawFileUrl(relPath);
+
+  const tabs = $('#file-tabs');
+  if (tabs) tabs.hidden = true;
+  setFileTabUi('preview');
+  $('#file-device').hidden = true;
+  $('#file-max').hidden = false;
+  $('#file-frame').src = 'about:blank';
+  $('#file-stage').hidden = true;
+  $('#file-pdf-stage').hidden = false;
+  $('#file-render').hidden = true;
+  $('#file-render').innerHTML = '';
+  $('#file-image').hidden = true;
+  $('#file-code').hidden = true;
   $('#file-editor').hidden = true;
   setFileActions(false);
   filePreviewTools.setMax(false);

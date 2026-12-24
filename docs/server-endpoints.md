@@ -28,7 +28,7 @@
 | `GET /api/hooks`, `GET /api/plugins`, `POST /api/hooks/reload`, `POST /api/plugins/reload` | hooks y plugins locales cargados (solo lectura) y recarga en caliente |
 | `GET /api/search?q=` | busca en titulos de sesion y contenido de mensajes (para la command palette) |
 | `GET /api/folders` / `POST /api/folders` | navegador y creacion de carpetas (solo loopback) |
-| `GET /api/files`, `GET /api/files/dirs`, `GET /api/files/content`, `GET /api/files/raw` | explorador del workspace: listado, **árbol de carpetas** (para `/static-server`), preview de texto y archivo en crudo (imágenes y svg inline, con CSP propia; `download=1` para bajar cualquier tipo) |
+| `GET /api/files`, `GET /api/files/dirs`, `GET /api/files/content`, `GET /api/files/raw` | explorador del workspace: listado, **árbol de carpetas** (para `/static-server`), preview de texto y archivo en crudo (imágenes, svg inline con CSP propia y **pdf** inline para verlo en el visor; `download=1` para bajar cualquier tipo) |
 | `POST /api/files/create`, `PUT /api/files/content`, `POST /api/files/rename`, `DELETE /api/files`, `POST /api/files/upload` | CRUD del explorador: crear, editar, renombrar, eliminar y subir (base64); confinado al workspace, protege `.git`/`.tamnora` (solo loopback) |
 | `POST /api/files/preview` | prepara la vista previa de un archivo arrancando un **dev server** estático en procs (exige `processes.enabled`; solo loopback) |
 | `POST /api/files/preview-inline` | vista previa de un archivo **sin dev server**: devuelve la URL bajo `/api/preview/:id/*` (solo loopback) |

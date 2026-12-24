@@ -177,9 +177,15 @@
 - **Administración de archivos** (panel *estructura*): toolbar para **crear
   archivo/carpeta y subir**, menú `⋮` por carpeta (crear/subir adentro,
   renombrar, eliminar) y en el visor **editar/guardar, descargar, renombrar y
-  eliminar**. Un archivo **binario** (xlsx, pdf, zip…: el server responde 415)
+  eliminar**. Un archivo **binario** (xlsx, zip…: el server responde 415)
   igual **abre el visor** (`openBinaryPreview`), con el aviso en lugar del texto y
   el botón **descargar**, así no hay que buscarlo por fuera.
+  El **PDF** sí se ve: `openPdfPreview` lo muestra con el lector del navegador en
+  un `<iframe id="file-pdf-frame">` propio, sin `sandbox` (Chrome no dibuja un PDF
+  en un marco aislado) y con el alto de las otras vistas previas
+  (`.file-pdf-stage`, 62vh); el archivo lo sirve **inline** `GET /api/files/raw`.
+  Ahí no hay pestañas (no hay código que mirar) y no se ofrece imprimir ni exportar
+  a PDF, porque el archivo ya es un PDF.
   Los botones del visor (las pestañas, ajustar, editar/guardar, imprimir, pdf,
   descargar, renombrar y eliminar) son **iconos** (`.btn.icon`, 30 px, glifo
   centrado): el texto quedó en el `title`/`aria-label`. `.file-actions .btn.icon`
@@ -213,7 +219,8 @@
   usa `--info` (azul), la configuración queda neutra (`--muted`) y las carpetas
   conservan el icono de carpeta.
   Las imágenes (incluido el svg, que además queda **editable** con su código a un
-  click) se ven inline y contenidas (`GET /api/files/raw`); el resto solo se baja
+  click) se ven inline y contenidas (`GET /api/files/raw`), y los **PDF** también
+  (inline, con su nombre en el `Content-Disposition`); el resto solo se baja
   (`download=1`). Eliminar carpetas es recursivo, y el server protege
   `.git`/`.tamnora` y la raíz. El modal **maximizado** se ancla con `inset: 0` y
   la tarjeta mide `100%`, **no** `100vw`/`100dvh`: la consola aplica `zoom` al

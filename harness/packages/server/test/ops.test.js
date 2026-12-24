@@ -396,11 +396,13 @@ test('un archivo de mas de 200 KB se sirve parcial en vez de rechazarse', async 
   }
 });
 
-test('sirve archivos del workspace en crudo: imágenes inline, el resto como descarga', async () => {
+test('sirve archivos del workspace en crudo: imágenes y pdf inline, el resto como descarga', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'tamnora-raw-'));
   await writeFile(path.join(root, 'cap.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
   await writeFile(path.join(root, 'nota.txt'), 'hola');
   await writeFile(path.join(root, 'logo.svg'), '<svg xmlns="http://www.w3.org/2000/svg"><script>x</script></svg>');
+  const PDF = Buffer.from('%PDF-1.4\n%prueba\n');
+  await writeFile(path.join(root, 'manual.pdf'), PDF);
 
   const { instance, base } = await startServer();
   const raw = (params) => fetch(`${base}/api/files/raw?${new URLSearchParams(params)}`);
@@ -418,7 +420,20 @@ test('sirve archivos del workspace en crudo: imágenes inline, el resto como des
     assert.match(svg.headers.get('content-security-policy'), /sandbox/);
     assert.match(svg.headers.get('content-security-policy'), /default-src 'none'/);
 
-    // Un texto sin download=1 no se sirve inline (solo las imágenes).
+    // El pdf se sirve inline para que el visor lo muestre con el lector del
+    // navegador, con su nombre (sin el, el lector propone el de la URL).
+    const pdf = await raw({ root, path: 'manual.pdf' });
+    assert.equal(pdf.status, 200);
+    assert.equal(pdf.headers.get('content-type'), 'application/pdf');
+    assert.equal(pdf.headers.get('content-disposition'), 'inline; filename="manual.pdf"');
+    assert.equal(pdf.headers.get('content-security-policy'), null, 'el pdf no lleva la CSP del svg');
+    assert.equal((await pdf.arrayBuffer()).byteLength, PDF.length);
+
+    // El pdf tambien se puede bajar a mano.
+    const pdfDown = await raw({ root, path: 'manual.pdf', download: '1' });
+    assert.equal(pdfDown.headers.get('content-disposition'), 'attachment; filename="manual.pdf"');
+
+    // Un texto sin download=1 no se sirve inline (solo las imágenes y los pdf).
     assert.equal((await raw({ root, path: 'nota.txt' })).status, 415);
 
     const down = await raw({ root, path: 'nota.txt', download: '1' });

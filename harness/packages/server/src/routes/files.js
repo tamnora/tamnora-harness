@@ -22,6 +22,15 @@ const IMAGE_MIME = {
   // documento podria ejecutar scripts en el origen del server.
   svg: 'image/svg+xml',
 };
+// Lo que se sirve **en linea** para verlo dentro de la consola: las imagenes y
+// el pdf. El pdf lo dibuja el lector del navegador (Chrome no lo hace en un
+// <iframe sandbox>, por eso el visor usa un marco propio sin sandbox); el pdf
+// corre en el visor de PDF del navegador, que no ejecuta scripts en el origen
+// del server, asi que no necesita la CSP del svg.
+const INLINE_MIME = {
+  ...IMAGE_MIME,
+  pdf: 'application/pdf',
+};
 const DOWNLOAD_MIME = {
   ...IMAGE_MIME,
   svg: 'image/svg+xml',
@@ -356,9 +365,9 @@ export function registerFiles(route, ctx) {
 
     const ext = path.extname(resolved.target).slice(1).toLowerCase();
     const download = query.get('download') === '1';
-    const inlineImage = IMAGE_MIME[ext];
-    if (!inlineImage && !download) {
-      return sendError(res, 415, 'Solo las imágenes se sirven en línea; pedí el archivo con download=1.');
+    const inline = INLINE_MIME[ext];
+    if (!inline && !download) {
+      return sendError(res, 415, 'Solo las imágenes y los PDF se sirven en línea; pedí el archivo con download=1.');
     }
     const mime = DOWNLOAD_MIME[ext] ?? 'application/octet-stream';
     const headers = { 'Content-Type': mime, 'Content-Length': info.size, 'Cache-Control': 'no-store' };
@@ -367,9 +376,13 @@ export function registerFiles(route, ctx) {
       // inerte (además, como <img> nunca ejecuta scripts).
       headers['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
     }
-    if (!inlineImage || download) {
+    if (!inline || download) {
       const fallback = path.basename(resolved.target).replace(/["\\\r\n]/g, '_');
       headers['Content-Disposition'] = `attachment; filename="${fallback}"`;
+    } else if (ext === 'pdf') {
+      // Sin nombre, el lector propone el de la URL (`/api/files/raw?...`).
+      const name = path.basename(resolved.target).replace(/["\\\r\n]/g, '_');
+      headers['Content-Disposition'] = `inline; filename="${name}"`;
     }
     res.writeHead(200, headers);
     if (req.method === 'HEAD') {
