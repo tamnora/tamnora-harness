@@ -30,7 +30,7 @@ async function startServer(overrides = {}) {
 }
 
 test('resolveProfile y sanitizeProfile normalizan los datos', () => {
-  assert.deepEqual(resolveProfile({}), { address: '', name: '', language: '', notes: '', fields: {} });
+  assert.deepEqual(resolveProfile({}), { address: '', assistant: '', name: '', language: '', notes: '', fields: {} });
   const next = sanitizeProfile({
     address: '  Amo  ',
     name: 'Daniel',
@@ -52,6 +52,11 @@ test('profilePrompt arma el bloque solo con lo que hay', () => {
   assert.match(block, /Notas: Preferí respuestas cortas\./);
   assert.match(block, /Empresa: Tamnora/);
   assert.ok(!block.includes('Idioma preferido'));
+  assert.ok(!block.includes('## Cómo te llaman'));
+  const named = profilePrompt({ assistant: 'Tammy', address: '', name: '', language: '', notes: '', fields: {} });
+  assert.equal(named, '## Cómo te llaman\n- El usuario te llama "Tammy".');
+  const both = profilePrompt({ assistant: 'Tammy', address: 'Señor', name: '', language: '', notes: '', fields: {} });
+  assert.ok(both.indexOf('## Cómo te llaman') < both.indexOf('## Sobre el usuario'));
 });
 
 test('el perfil se guarda en app.json y se inyecta en el system prompt', async () => {

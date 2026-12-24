@@ -2473,6 +2473,7 @@ export async function testWhatsappChannel() {
 
 export const perfil = {
   address: $('#perfil-address'),
+  assistant: $('#perfil-assistant'),
   name: $('#perfil-name'),
   language: $('#perfil-language'),
   notes: $('#perfil-notes'),
@@ -2520,6 +2521,7 @@ export async function refreshProfile() {
   if (!data?.profile) return;
   const p = data.profile;
   perfil.address.value = p.address ?? '';
+  perfil.assistant.value = p.assistant ?? '';
   perfil.name.value = p.name ?? '';
   perfil.language.value = p.language ?? '';
   perfil.notes.value = p.notes ?? '';
@@ -2532,6 +2534,7 @@ export async function submitProfile() {
   setStatus('#perfil-msg', 'guardando…');
   const body = {
     address: perfil.address.value.trim(),
+    assistant: perfil.assistant.value.trim(),
     name: perfil.name.value.trim(),
     language: perfil.language.value.trim(),
     notes: perfil.notes.value.trim(),

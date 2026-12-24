@@ -203,8 +203,10 @@ La tabla completa de tools (que hace cada una y con que permiso) esta en
 ## Perfil del usuario
 
 Datos que el agente conoce de la persona, guardados como JSON en `app.json` ->
-`profile` (`{ address, name, language, notes, fields }`; `lib/profile.js`). `address`
-es como hay que dirigirse ("Señor", "Amo", "Daniel"…); `fields` son pares libres para
+`profile` (`{ address, assistant, name, language, notes, fields }`; `lib/profile.js`). `address`
+es como hay que dirigirse ("Señor", "Amo", "Daniel"…); `assistant` es como el
+usuario llama al agente (va en el bloque `## Cómo te llaman`, arriba del de usuario);
+`fields` son pares libres para
 lo que se agregue. Se editan en la pestaña **Perfil** de la consola o con
 `GET/PUT /api/profile`, y `createPromptBuilder` los inyecta como bloque
 `## Sobre el usuario` en el system prompt de **todas** las corridas del server
