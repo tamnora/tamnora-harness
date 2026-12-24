@@ -5,6 +5,25 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Agregado
+
+- **Ver los PDF en el visor de archivos**. Un `.pdf` caía en el aviso de binario
+  (el server respondía 415 en el preview de texto) y solo se podía **descargar**.
+  Ahora `GET /api/files/raw` sirve los PDF **inline**, con su nombre en el
+  `Content-Disposition`, y el visor los muestra con el lector del navegador en un
+  `<iframe>` propio, sin `sandbox` (Chrome no dibuja un PDF en un marco aislado) y
+  con el alto de las demás vistas previas. Ahí no hay pestañas de código ni
+  imprimir/exportar a PDF, porque el archivo ya es un PDF. Anda igual en local y
+  por el túnel de tailscale (el `serve` entra por loopback, así que el guard local
+  sigue confiando).
+- **El perfil guarda cómo llamás al agente** (`assistant`). Se edita en
+  Ajustes → Perfil (primer campo, *cómo querés que me llame*) y se inyecta en un
+  bloque propio `## Cómo te llaman`, **arriba** de `## Sobre el usuario`, en el
+  system prompt de todas las corridas. Viaja por el `GET/PUT /api/profile` de
+  siempre, así que no hace falta recargar nada.
+
 ## [0.30.12] - 2026-12-23
 
 ### Agregado
