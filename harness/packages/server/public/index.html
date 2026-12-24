@@ -671,8 +671,24 @@
             <div id="file-stage" class="preview-stage" data-device="auto" hidden>
               <iframe id="file-frame" class="file-frame" title="vista previa del archivo" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer"></iframe>
             </div>
-            <div id="file-pdf-stage" class="preview-stage file-stage file-pdf-stage" hidden>
-              <iframe id="file-pdf-frame" class="file-frame" title="documento PDF" referrerpolicy="no-referrer"></iframe>
+            <div id="file-pdf-stage" class="file-pdf-stage" hidden>
+              <div class="pdf-bar">
+                <button id="pdf-prev" type="button" class="btn icon" title="página anterior" aria-label="página anterior">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m15 18-6-6 6-6" />
+                  </svg>
+                </button>
+                <span id="pdf-page" class="summary" aria-live="polite">1 / 1</span>
+                <button id="pdf-next" type="button" class="btn icon" title="página siguiente" aria-label="página siguiente">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m9 18 6-6-6-6" />
+                  </svg>
+                </button>
+                <span id="pdf-status" class="summary"></span>
+              </div>
+              <div id="pdf-scroll" class="pdf-scroll">
+                <canvas id="pdf-canvas" class="pdf-canvas" aria-label="documento PDF"></canvas>
+              </div>
             </div>
           </div>
         </dialog>

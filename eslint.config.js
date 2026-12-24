@@ -3,7 +3,7 @@ import globals from 'globals'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist', '.playwright-mcp', '.tamnora']),
+  globalIgnores(['dist', '.playwright-mcp', '.tamnora', 'harness/packages/server/public/vendor']),
   {
     files: ['harness/packages/server/public/**/*.js'],
     extends: [js.configs.recommended],

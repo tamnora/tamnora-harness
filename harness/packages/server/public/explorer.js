@@ -528,21 +528,110 @@ export function openBinaryPreview(relPath, name, size = 0, message = '') {
   modal.showModal();
 }
 
-/** Apaga el marco del PDF: al abrir otro archivo no tiene que quedar pegado. */
+/* visor de PDF: pdf.js vendorizado en /vendor/pdfjs -------------------------- */
+
+const pdfState = { doc: null, page: 1, pages: 0, token: 0 };
+let pdfjsListo = null;
+
+/**
+ * pdf.js vendorizado (no es dependencia de `package.json`): se importa la primera
+ * vez que se abre un PDF. El worker se sirve del mismo origen (la CSP lo permite).
+ */
+function loadPdfJs() {
+  if (!pdfjsListo) {
+    pdfjsListo = import('/vendor/pdfjs/pdf.min.mjs').then((pdfjs) => {
+      pdfjs.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.mjs';
+      return pdfjs;
+    });
+  }
+  return pdfjsListo;
+}
+
+/** Apaga el visor de PDF y suelta el documento: al abrir otro archivo no queda pegado. */
 function resetPdfStage() {
   const stage = $('#file-pdf-stage');
   if (stage) stage.hidden = true;
-  const frame = $('#file-pdf-frame');
-  if (frame) frame.src = 'about:blank';
+  // Un render en vuelo (getPage/render son asincronicos) ya no toca el canvas.
+  pdfState.token += 1;
+  const doc = pdfState.doc;
+  pdfState.doc = null;
+  pdfState.page = 1;
+  pdfState.pages = 0;
+  if (doc) Promise.resolve(doc.destroy?.()).catch(() => {});
+  const canvas = $('#pdf-canvas');
+  if (canvas) {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+  const status = $('#pdf-status');
+  if (status) status.textContent = '';
+}
+
+/** Dibuja la pagina en el canvas, al ancho del visor (con la densidad de la pantalla). */
+async function renderPdfPage(pageNo) {
+  const doc = pdfState.doc;
+  if (!doc) return;
+  const token = pdfState.token;
+  const scroll = $('#pdf-scroll');
+  const canvas = $('#pdf-canvas');
+  const status = $('#pdf-status');
+  if (status) status.textContent = 'dibujando…';
+  try {
+    const page = await doc.getPage(pageNo);
+    if (token !== pdfState.token) return;
+    const ancho = Math.max(280, (scroll?.clientWidth ?? 640) - 24);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const base = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: (ancho / base.width) * dpr });
+    canvas.width = Math.floor(viewport.width);
+    canvas.height = Math.floor(viewport.height);
+    canvas.style.width = `${Math.floor(viewport.width / dpr)}px`;
+    await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+    if (token !== pdfState.token) return;
+    pdfState.page = pageNo;
+    $('#pdf-page').textContent = `${pageNo} / ${pdfState.pages}`;
+    $('#pdf-prev').disabled = pageNo <= 1;
+    $('#pdf-next').disabled = pageNo >= pdfState.pages;
+    if (status) status.textContent = '';
+    if (scroll) scroll.scrollTop = 0;
+  } catch (error) {
+    if (status) status.textContent = `no se pudo dibujar la pagina: ${error.message}`;
+  }
+}
+
+/** Baja el PDF y lo abre con pdf.js (el fetch es del mismo origen: lleva la cookie). */
+async function loadPdfDocument(relPath) {
+  const token = pdfState.token;
+  const status = $('#pdf-status');
+  if (status) status.textContent = 'cargando…';
+  try {
+    const res = await fetch(rawFileUrl(relPath));
+    if (!res.ok) throw new Error(`el server respondio ${res.status}`);
+    const data = new Uint8Array(await res.arrayBuffer());
+    const pdfjs = await loadPdfJs();
+    const doc = await pdfjs.getDocument({ data }).promise;
+    if (token !== pdfState.token) {
+      Promise.resolve(doc.destroy?.()).catch(() => {});
+      return;
+    }
+    pdfState.doc = doc;
+    pdfState.pages = doc.numPages;
+    $('#pdf-page').textContent = `1 / ${doc.numPages}`;
+    await renderPdfPage(1);
+  } catch (error) {
+    if (status) status.textContent = `no se pudo abrir el PDF: ${error.message}`;
+  }
 }
 
 /**
- * PDF del workspace: lo dibuja el lector del navegador dentro del visor, con el
- * archivo servido inline por `/api/files/raw` (el preview de texto responde
- * 415). El marco no lleva sandbox: Chrome no dibuja un PDF en un iframe aislado.
+ * PDF del workspace: lo dibuja pdf.js en un `<canvas>` dentro del visor. No se usa
+ * el visor del navegador porque **Chrome en Android no tiene**: un `<iframe>` con
+ * `application/pdf` queda en "este contenido esta bloqueado". El archivo lo sirve
+ * `/api/files/raw` (el preview de texto responde 415).
  */
 export function openPdfPreview(relPath, name, size = 0) {
   const modal = $('#file-modal');
+  resetPdfStage();
   filePreviewState.current = { relPath, name };
   filePreviewState.kind = 'pdf';
   filePreviewState.lang = null;
@@ -553,7 +642,7 @@ export function openPdfPreview(relPath, name, size = 0) {
 
   $('#file-title').textContent = name;
   $('#file-meta').textContent = `${size ? `${size} bytes · ` : ''}pdf`;
-  $('#file-pdf-frame').src = rawFileUrl(relPath);
+  $('#pdf-page').textContent = '1 / 1';
 
   const tabs = $('#file-tabs');
   if (tabs) tabs.hidden = true;
@@ -572,7 +661,16 @@ export function openPdfPreview(relPath, name, size = 0) {
   filePreviewTools.setMax(false);
   filePreviewTools.applyDevice();
   modal.showModal();
+  void loadPdfDocument(relPath);
 }
+
+$('#pdf-prev')?.addEventListener('click', () => {
+  if (pdfState.page > 1) void renderPdfPage(pdfState.page - 1);
+});
+$('#pdf-next')?.addEventListener('click', () => {
+  if (pdfState.page < pdfState.pages) void renderPdfPage(pdfState.page + 1);
+});
+$('#file-modal')?.addEventListener('close', () => resetPdfStage());
 
 /* editar / guardar / descargar desde el visor */
 

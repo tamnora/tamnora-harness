@@ -18,20 +18,23 @@ const HTML = '<h1 id="t">hola</h1>';
 // Un xlsx de verdad: cabecera zip con bytes nulos que el server no lee como texto.
 const XLSX = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00, 0x08, 0x00]);
 
-// Un PDF de una pagina con texto: el visor no lo parsea, lo dibuja el lector del
-// navegador, asi que alcanza con que sea un PDF valido.
+// Un PDF de dos paginas con texto: lo dibuja pdf.js en un canvas, asi que alcanza
+// con que sea un PDF valido. La segunda pagina dice otra cosa, para ver que la
+// navegacion cambia el dibujo.
 function pdfMinimo() {
-  const contenido = 'BT /F1 24 Tf 72 720 Td (Hola PDF) Tj ET';
+  const paginas = ['BT /F1 24 Tf 72 720 Td (Hola PDF) Tj ET', 'BT /F1 24 Tf 72 720 Td (Segunda pagina) Tj ET'];
   const objetos = [
     '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>',
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
-    `<< /Length ${contenido.length} >>\nstream\n${contenido}\nendstream`,
+    `<< /Length ${paginas[0].length} >>\nstream\n${paginas[0]}\nendstream`,
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 7 0 R >>',
+    `<< /Length ${paginas[1].length} >>\nstream\n${paginas[1]}\nendstream`,
   ];
   const partes = ['%PDF-1.4\n'];
   objetos.forEach((cuerpo, i) => partes.push(`${i + 1} 0 obj\n${cuerpo}\nendobj\n`));
-  partes.push('trailer\n<< /Root 1 0 R /Size 6 >>\n%%EOF\n');
+  partes.push('trailer\n<< /Root 1 0 R /Size 8 >>\n%%EOF\n');
   return Buffer.from(partes.join(''), 'latin1');
 }
 
@@ -222,7 +225,7 @@ test('el PDF sale en A4 (210x297 mm)', async (t) => {
   }
 });
 
-test('un pdf abre el visor con el lector del navegador', async (t) => {
+test('un pdf se dibuja con pdf.js y se pasan las paginas', async (t) => {
   if (!HAY_NAVEGADOR) return t.skip(SIN_NAVEGADOR);
   const cwd = proyecto();
   writeFileSync(path.join(cwd, 'manual.pdf'), pdfMinimo());
@@ -232,45 +235,88 @@ test('un pdf abre el visor con el lector del navegador', async (t) => {
       base,
       `(async () => {
         const ex = await import('/explorer.js');
+        const canvas = document.querySelector('#pdf-canvas');
+        const status = document.querySelector('#pdf-status');
+        // Espera a que el canvas tenga dibujo (pdf.js es asincronico).
+        const listo = async () => {
+          for (let i = 0; i < 100; i += 1) {
+            if (canvas.width > 0 && canvas.height > 0 && status.textContent !== 'cargando…' && status.textContent !== 'dibujando…') return true;
+            await new Promise((r) => setTimeout(r, 100));
+          }
+          return false;
+        };
+        // Pixeles oscuros del canvas: el texto de la pagina (hoja blanca + tinta).
+        const tinta = () => {
+          const datos = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+          let oscuros = 0;
+          let total = 0;
+          for (let i = 0; i < datos.length; i += 4) {
+            total += 1;
+            if (datos[i] < 100 && datos[i + 1] < 100 && datos[i + 2] < 100) oscuros += 1;
+          }
+          return { oscuros, total, muestra: oscuros / total };
+        };
         await ex.openFilePreview('manual.pdf', 'manual.pdf', 0);
-        await new Promise((r) => setTimeout(r, 1200));
-        const frame = document.querySelector('#file-pdf-frame');
-        const res = await fetch(frame.getAttribute('src'));
+        const dibujada = await listo();
+        const primera = { pagina: document.querySelector('#pdf-page').textContent, ...tinta() };
+        const prevDeshabilitado = document.querySelector('#pdf-prev').disabled;
+        const vendor = await fetch('/vendor/pdfjs/pdf.min.mjs');
+        const worker = await fetch('/vendor/pdfjs/pdf.worker.min.mjs');
+        // Pasar de pagina: cambia el renglon dibujado y el contador.
+        canvas.getContext('2d').fillStyle = '#fff';
+        document.querySelector('#pdf-next').click();
+        await new Promise((r) => setTimeout(r, 300));
+        const cambio = await listo();
+        const segunda = { pagina: document.querySelector('#pdf-page').textContent, ...tinta() };
         return {
           abierto: Boolean(document.querySelector('#file-modal')?.open),
           titulo: document.querySelector('#file-title')?.textContent ?? '',
           meta: document.querySelector('#file-meta')?.textContent ?? '',
-          src: frame.getAttribute('src'),
-          sandbox: frame.hasAttribute('sandbox'),
           stage: !document.querySelector('#file-pdf-stage').hidden,
-          alto: frame.getBoundingClientRect().height,
+          alto: Math.round(document.querySelector('#file-pdf-stage').getBoundingClientRect().height),
+          canvasAlto: canvas.height,
+          canvasAncho: canvas.width,
+          dibujada,
+          cambio,
+          status: status.textContent,
+          primera,
+          segunda,
+          prevDeshabilitado,
+          nextDeshabilitado: document.querySelector('#pdf-next').disabled,
           codeOculto: document.querySelector('#file-code').hidden,
           tabsOcultas: document.querySelector('#file-tabs').hidden,
           descargar: !document.querySelector('#file-download').hidden,
           imprimirOculto: document.querySelector('#file-print').hidden,
           pdfOculto: document.querySelector('#file-pdf').hidden,
-          status: res.status,
-          tipo: res.headers.get('content-type'),
-          disposicion: res.headers.get('content-disposition'),
+          vendorTipo: vendor.headers.get('content-type'),
+          vendorStatus: vendor.status,
+          workerStatus: worker.status,
         };
       })()`
     );
     assert.equal(r.abierto, true, 'el visor se abre para un pdf');
     assert.equal(r.titulo, 'manual.pdf');
     assert.match(r.meta, /pdf/);
-    assert.match(r.src, /^\/api\/files\/raw\?/, 'el pdf se pide al endpoint de archivos');
-    assert.match(r.src, /manual\.pdf/, 'y es el archivo abierto');
-    assert.equal(r.sandbox, false, 'el marco del pdf no lleva sandbox (el lector no dibuja ahi)');
-    assert.equal(r.stage, true, 'el marco del pdf esta a la vista');
-    assert.ok(r.alto > 50, `el marco tiene alto de verdad: ${r.alto}`);
+    assert.equal(r.stage, true, 'el visor del pdf esta a la vista');
+    assert.ok(r.alto > 200, `el visor tiene alto de verdad: ${r.alto}`);
+    assert.equal(r.dibujada, true, 'pdf.js termina de dibujar (no queda en "cargando")');
+    assert.equal(r.status, '', `sin error en la barra: ${r.status}`);
+    assert.ok(r.canvasAncho > 200 && r.canvasAlto > 200, `el canvas tiene tamaño: ${r.canvasAncho}x${r.canvasAlto}`);
+    assert.ok(r.primera.muestra > 0.0005, `la pagina 1 dibuja tinta (${(r.primera.muestra * 100).toFixed(2)}%)`);
+    assert.equal(r.primera.pagina, '1 / 2', 'el contador arranca en la pagina 1 de 2');
+    assert.equal(r.prevDeshabilitado, true, 'no hay pagina anterior en la 1');
+    assert.equal(r.cambio, true, 'la segunda pagina se dibuja');
+    assert.equal(r.segunda.pagina, '2 / 2', 'el contador avanza');
+    assert.ok(r.segunda.muestra > 0.0005, `la pagina 2 dibuja tinta (${(r.segunda.muestra * 100).toFixed(2)}%)`);
+    assert.equal(r.nextDeshabilitado, true, 'no hay pagina siguiente en la ultima');
     assert.equal(r.codeOculto, true, 'la pestaña de codigo no aplica a un pdf');
     assert.equal(r.tabsOcultas, true);
     assert.equal(r.descargar, true, 'descargar sigue a mano');
     assert.equal(r.imprimirOculto, true, 'un pdf no se imprime desde la vista previa');
     assert.equal(r.pdfOculto, true, 'ni se exporta a pdf');
-    assert.equal(r.status, 200, 'el server sirve el pdf inline');
-    assert.equal(r.tipo, 'application/pdf');
-    assert.equal(r.disposicion, 'inline; filename="manual.pdf"');
+    assert.equal(r.vendorStatus, 200, 'el server sirve pdf.js vendorizado');
+    assert.match(r.vendorTipo ?? '', /javascript/, 'y con su MIME de modulo');
+    assert.equal(r.workerStatus, 200, 'y tambien el worker');
   } finally {
     await instance.close();
     rmSync(cwd, { recursive: true, force: true });

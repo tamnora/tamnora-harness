@@ -180,10 +180,22 @@
   eliminar**. Un archivo **binario** (xlsx, zip…: el server responde 415)
   igual **abre el visor** (`openBinaryPreview`), con el aviso en lugar del texto y
   el botón **descargar**, así no hay que buscarlo por fuera.
-  El **PDF** sí se ve: `openPdfPreview` lo muestra con el lector del navegador en
-  un `<iframe id="file-pdf-frame">` propio, sin `sandbox` (Chrome no dibuja un PDF
-  en un marco aislado) y con el alto de las otras vistas previas
-  (`.file-pdf-stage`, 62vh); el archivo lo sirve **inline** `GET /api/files/raw`.
+  El **PDF** sí se ve: `openPdfPreview` lo dibuja con **pdf.js**, no con el visor
+  del navegador — **Chrome en Android no tiene visor de PDF** y un `<iframe>` con
+  `application/pdf` quedaba en «este contenido está bloqueado» en la tablet y el
+  móvil. pdf.js está **vendorizado** en `public/vendor/pdfjs/` (ver su `README.md`:
+  no es dependencia de `package.json`, `script-src 'self'` y `worker-src 'self'` de
+  la CSP ya lo permiten) y se importa en diferido la primera vez que se abre un
+  PDF. Las páginas van a un `<canvas id="pdf-canvas">` dentro de
+  `#file-pdf-stage` (62vh, mismo alto que la imagen y el markdown; entra también en
+  el maximizado), al ancho del visor y con la densidad de la pantalla
+  (`devicePixelRatio`, tope 2); la barra `.pdf-bar` trae **‹ página / total ›**
+  (`#pdf-prev` / `#pdf-next`, deshabilitados en los extremos). Los bytes se bajan
+  con `fetch` del mismo origen desde `GET /api/files/raw` (así viaja la cookie con
+  el login activo) y se le pasan como `data`: nada de `?url=` con el worker.
+  El documento se destruye al cerrar el modal o abrir otro archivo (`resetPdfStage`,
+  con un `token` que invalida el dibujo en vuelo). No se copiaron `cmaps/` ni
+  `standard_fonts/` (1,5 MB; las fuentes base-14 salen del sistema).
   Ahí no hay pestañas (no hay código que mirar) y no se ofrece imprimir ni exportar
   a PDF, porque el archivo ya es un PDF.
   Los botones del visor (las pestañas, ajustar, editar/guardar, imprimir, pdf,
