@@ -5,6 +5,24 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Corregido
+
+- **El PDF no se veía en la tablet ni en el móvil**: el visor lo mostraba en un
+  `<iframe>` con `application/pdf`, que en escritorio dibuja el lector del
+  navegador, pero **Chrome en Android no tiene visor de PDF** y ahí quedaba en
+  «este contenido está bloqueado» (el archivo llegaba bien: se veía el nombre y el
+  tamaño). Ahora lo dibuja **pdf.js** en un `<canvas>`, así que se ve en cualquier
+  dispositivo, también entrando por el túnel. La librería va **vendorizada** en
+  `public/vendor/pdfjs/` (4.10.38, Apache-2.0, `pdf.min.mjs` + `pdf.worker.min.mjs`,
+  ~490 KB comprimidos): no se agrega ninguna dependencia a `package.json` y la CSP
+  de la consola ya la permite. El visor suma una barra con **‹ página / total ›**
+  (`#pdf-prev` / `#pdf-next`), dibuja al ancho del visor con la densidad de la
+  pantalla y libera el documento al cerrar el modal. Los bytes se bajan con `fetch`
+  del mismo origen desde `GET /api/files/raw` (el PDF se sigue sirviendo inline,
+  con su nombre).
+
 ## [0.30.13] - 2026-12-24
 
 ### Agregado
