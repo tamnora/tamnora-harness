@@ -62,9 +62,11 @@ Requiere **Node.js >= 22.13** (por `node:sqlite`).
 El harness corre **en la tablet**, sin servidor en otra maquina: Termux trae Node
 para Android y el server escucha en `127.0.0.1`. Instalar [Termux desde
 F-Droid](https://f-droid.org/packages/com.termux/) (o los APK de sus releases de
-GitHub; el de Play Store esta abandonado) y correr:
+GitHub; el de Play Store esta abandonado) y correr el instalador:
 
 ```bash
+sh harness/scripts/install-termux.sh      # desde un clon del repo
+# o, con el repo publicado:
 curl -fsSL https://raw.githubusercontent.com/tamnora/tamnora-harness/main/harness/scripts/install-termux.sh | sh
 tamnora server --init
 ```
