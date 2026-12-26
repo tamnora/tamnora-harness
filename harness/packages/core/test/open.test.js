@@ -10,6 +10,11 @@ test('usa el abridor nativo de cada plataforma', () => {
   ]);
   assert.deepEqual(openerFor('http://127.0.0.1:4517', 'darwin'), ['open', ['http://127.0.0.1:4517']]);
   assert.deepEqual(openerFor('http://127.0.0.1:4517', 'linux'), ['xdg-open', ['http://127.0.0.1:4517']]);
+  // En Android (Termux) el abridor es `termux-open-url`, no `xdg-open`.
+  assert.deepEqual(openerFor('http://127.0.0.1:4517', 'android'), [
+    'termux-open-url',
+    ['http://127.0.0.1:4517'],
+  ]);
 });
 
 test('mantiene la query string intacta', () => {

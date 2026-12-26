@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
-import { CdpConnection, findBrowserPath } from '../src/browser/index.js';
+import { browserCandidates, CdpConnection, findBrowserPath } from '../src/browser/index.js';
 
 test('findBrowserPath respeta TAMNORA_BROWSER cuando el archivo existe', () => {
   const self = fileURLToPath(import.meta.url);
@@ -15,6 +15,17 @@ test('findBrowserPath respeta TAMNORA_BROWSER cuando el archivo existe', () => {
     if (previous === undefined) delete process.env.TAMNORA_BROWSER;
     else process.env.TAMNORA_BROWSER = previous;
   }
+});
+
+test('en Android busca el chromium de Termux', () => {
+  // Sin candidatos para `android`, `screenshot`/`console_errors` no encontraban
+  // navegador aunque estuviera instalado con `pkg install x11-repo chromium`.
+  const candidatos = browserCandidates('android');
+  assert.ok(candidatos.length > 0, 'android tiene candidatos');
+  assert.ok(
+    candidatos.some((ruta) => ruta.endsWith('/bin/chromium')),
+    `candidatos: ${candidatos.join(', ')}`
+  );
 });
 
 // WebSocket de mentira: anota lo enviado y contesta lo que le diga la prueba.

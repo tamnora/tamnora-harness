@@ -57,6 +57,38 @@ npm i -g @danieltmn/tamnora
 
 Requiere **Node.js >= 22.13** (por `node:sqlite`).
 
+### Android (Termux)
+
+El harness corre **en la tablet**, sin servidor en otra maquina: Termux trae Node
+para Android y el server escucha en `127.0.0.1`. Instalar [Termux desde
+F-Droid](https://f-droid.org/packages/com.termux/) (o los APK de sus releases de
+GitHub; el de Play Store esta abandonado) y correr:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/tamnora/tamnora-harness/main/harness/scripts/install-termux.sh | sh
+tamnora server --init
+```
+
+El script instala `nodejs-lts`, `git` y `openssl`, verifica el piso de Node,
+instala el paquete y corre `tamnora doctor`. Despues la consola se abre en el
+Chrome de la tablet en `http://127.0.0.1:4517` (es origen seguro: se instala como
+app, y el manifest toma el nombre de Ajustes -> **Apariencia**). `tamnora server
+--web` abre el navegador con `termux-open-url`.
+
+Limites de Android:
+
+- **Sin acceso remoto**: `tamnora bridge` necesita el binario `tailscale serve`,
+  que la app de Tailscale de Android no trae. Para entrar desde otra maquina,
+  `tamnora server --host 0.0.0.0` y la IP del tailnet (HTTP plano, sin PWA).
+- **Navegador headless**: `screenshot`/`console_errors` usan el `chromium` de
+  Termux (`pkg install x11-repo chromium`); ahi se lanza con `--no-sandbox`.
+- **Arranque automatico**: `tamnora autostart install` deja
+  `~/.termux/boot/tamnora.sh` (`termux-wake-lock` + `server --stream`) y requiere
+  el complemento **Termux:Boot**. El bridge no tiene entrada (no hay tailscale).
+- La **casa** queda en `~/.config/tamnora` (Termux): es otra base, con sus
+  claves. `tamnora config export` / `import` pasa proveedores y ajustes entre
+  equipos.
+
 ## Uso rapido
 
 ```bash

@@ -5,7 +5,7 @@
 // systemd): instalar de verdad escribe en el Startup de la maquina.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { launchAgentPlist, launcherVbs, remoteAccessEnabled, systemdUnit } from '../src/commands/autostart.js';
+import { launchAgentPlist, launcherVbs, remoteAccessEnabled, systemdUnit, termuxBootScript } from '../src/commands/autostart.js';
 
 const NODE = 'C:\\Program Files\\nodejs\\node.exe';
 const BIN = 'C:\\tamnora\\bin\\tamnora.mjs';
@@ -59,6 +59,19 @@ test('la unit del server no cambia y la del bridge espera entre reintentos', () 
   });
   assert.match(bridge, /ExecStart=\/usr\/bin\/node \/casa\/tamnora\.mjs bridge --stream\n/);
   assert.match(bridge, /RestartSec=30\n/, 'si Tailscale no esta listo en el boot, no reintenta en bucle');
+});
+
+test('el script de Termux:Boot arranca el server en primer plano', () => {
+  const script = termuxBootScript({
+    node: '/data/data/com.termux/files/usr/bin/node',
+    bin: '/casa/bin/tamnora.mjs',
+    homeArg: ' --home "/casa"',
+  });
+  const lineas = script.trim().split('\n');
+  assert.equal(lineas[0], '#!/data/data/com.termux/files/usr/bin/sh');
+  assert.equal(lineas[1], 'termux-wake-lock', 'sin wake-lock Android congela el proceso');
+  assert.match(lineas[2], /server --stream --home "\/casa"$/);
+  assert.ok(script.endsWith('\n'));
 });
 
 test('remoteAccessEnabled respeta tunnel.provider none', () => {

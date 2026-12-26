@@ -66,7 +66,8 @@ El harness es CLI-first, pero la consola puede responder con **UI interactiva**
 `core/src/browser/` maneja el Chrome/Edge/Chromium del sistema por el protocolo
 DevTools (CDP) sobre el **WebSocket global de Node 22+** (sin dependencias,
 `findBrowserPath`; `TAMNORA_BROWSER` forca la ruta). `fetch_url` es un GET crudo y
-no ejecuta JS; esto cubre las webs con JavaScript.
+no ejecuta JS; esto cubre las webs con JavaScript. En Android (`browserCandidates('android')`)
+busca el `chromium` de Termux en `$PREFIX/bin` y lo lanza con `--no-sandbox`.
 
 - `screenshot` guarda el PNG en la casa (`screenshots/`), devuelve los errores de
   consola vistos al cargar y adjunta `meta.screenshot` (`name`, `url`, `width`,

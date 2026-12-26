@@ -26,6 +26,13 @@ function winPaths() {
   return out;
 }
 
+function androidPaths() {
+  // Termux (Android) instala chromium en $PREFIX/bin (`pkg install x11-repo chromium`).
+  // Rutas POSIX fijas: no van por `path.join`, que en Windows las vuelve `\\`.
+  const prefix = String(process.env.PREFIX || '/data/data/com.termux/files/usr').replace(/\/+$/, '');
+  return [`${prefix}/bin/chromium`, `${prefix}/bin/chromium-browser`];
+}
+
 const CANDIDATES = {
   win32: winPaths(),
   darwin: [
@@ -41,13 +48,19 @@ const CANDIDATES = {
     '/usr/bin/microsoft-edge',
     '/snap/bin/chromium',
   ],
+  android: androidPaths(),
 };
+
+/** Candidatos a binario del navegador para una plataforma (Android = Termux). */
+export function browserCandidates(platform = process.platform) {
+  return CANDIDATES[platform] ?? [];
+}
 
 /** Ruta al navegador headless, o null. `TAMNORA_BROWSER` la forca. */
 export function findBrowserPath() {
   const override = process.env.TAMNORA_BROWSER;
   if (override && existsSync(override)) return override;
-  for (const candidate of CANDIDATES[process.platform] ?? []) {
+  for (const candidate of browserCandidates()) {
     if (existsSync(candidate)) return candidate;
   }
   return null;
@@ -97,6 +110,8 @@ function launchBrowser(bin) {
       '--disable-background-networking',
       '--remote-debugging-port=0',
       `--user-data-dir=${profile}`,
+      // En Android (Termux) no hay sandbox de Chrome ni /dev/shm util.
+      ...(process.platform === 'android' ? ['--no-sandbox', '--disable-dev-shm-usage'] : []),
       'about:blank',
     ];
     let child;

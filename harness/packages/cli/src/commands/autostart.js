@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +18,10 @@ export function autostartPath() {
   if (process.platform === 'darwin') {
     return path.join(os.homedir(), 'Library', 'LaunchAgents', 'net.tamnora.server.plist');
   }
+  // Android (Termux): los scripts de `~/.termux/boot/` los corre el complemento Termux:Boot.
+  if (process.platform === 'android') {
+    return path.join(os.homedir(), '.termux', 'boot', 'tamnora.sh');
+  }
   return path.join(os.homedir(), '.config', 'systemd', 'user', 'tamnora.service');
 }
 
@@ -31,6 +35,8 @@ export function bridgeAutostartPath() {
   if (process.platform === 'darwin') {
     return path.join(os.homedir(), 'Library', 'LaunchAgents', 'net.tamnora.bridge.plist');
   }
+  // En Android no hay `tailscale serve` (el bridge necesita el binario): no hay entrada.
+  if (process.platform === 'android') return null;
   return path.join(os.homedir(), '.config', 'systemd', 'user', 'tamnora-bridge.service');
 }
 
@@ -81,6 +87,19 @@ export function systemdUnit({ description, execStart, workdir, restartSec = 0 })
     `WorkingDirectory=${workdir}\nRestart=on-failure\n` +
     (restartSec ? `RestartSec=${restartSec}\n` : '') +
     '\n[Install]\nWantedBy=default.target\n'
+  );
+}
+
+/**
+ * Script de arranque para Termux:Boot (Android): corre el server en primer plano y
+ * mantiene el lock de CPU, si no Doze lo congela. Termux:Boot ejecuta `*.sh` de
+ * `~/.termux/boot/` al iniciar el dispositivo.
+ */
+export function termuxBootScript({ node, bin, homeArg = '' }) {
+  return (
+    '#!/data/data/com.termux/files/usr/bin/sh\n' +
+    'termux-wake-lock\n' +
+    `${node} ${bin} server --stream${homeArg}\n`
   );
 }
 
@@ -204,6 +223,13 @@ export async function autostartCommand(argv) {
       const bridgeArgs = [node, bin, 'bridge', '--stream', ...homeFlag];
       writeFileSync(remoto, launchAgentPlist({ label: 'net.tamnora.bridge', args: bridgeArgs, workdir }));
     }
+  } else if (process.platform === 'android') {
+    writeFileSync(target, termuxBootScript({ node, bin, homeArg }));
+    // Termux:Boot solo corre los scripts ejecutables.
+    chmodSync(target, 0o700);
+    console.log(`autostart instalado: ${target}`);
+    console.log('  (requiere el complemento Termux:Boot para correr al iniciar Android)');
+    return 0;
   } else {
     writeFileSync(
       target,

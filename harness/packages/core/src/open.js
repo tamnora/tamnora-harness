@@ -39,5 +39,7 @@ export function openBrowser(url, { platform = process.platform, log = console.wa
 export function openerFor(url, platform = process.platform) {
   if (platform === 'win32') return ['rundll32.exe', ['url.dll,FileProtocolHandler', url]];
   if (platform === 'darwin') return ['open', [url]];
+  // Termux (Android) trae `termux-open-url` en termux-tools: abre el navegador del sistema.
+  if (platform === 'android') return ['termux-open-url', [url]];
   return ['xdg-open', [url]];
 }

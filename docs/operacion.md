@@ -32,6 +32,10 @@
   todavia no esta conectado en el boot). `remove` (y `tamnora uninstall`) borra las
   dos. Ojo: una instalacion anterior al cambio no se actualiza sola; hay que
   reinstalar (`tamnora autostart install` o `/inicio-automatico`).
+- **Android (Termux)**: no hay systemd. `autostart install` escribe
+  `~/.termux/boot/tamnora.sh` (`termux-wake-lock` + `server --stream`, chmod 700),
+  que es lo que corre el complemento **Termux:Boot** al iniciar el dispositivo; el
+  bridge no tiene entrada porque en Android no hay `tailscale serve`.
 - `tamnora uninstall [--yes] [--purge] [--keep-server]`: deshace lo instalado.
   Detiene el server y quita el arranque automatico; **no** borra la casa (tiene el
   historial y las API keys) salvo `--purge`, y **no** corre `npm uninstall -g` por su
