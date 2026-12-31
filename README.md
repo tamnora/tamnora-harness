@@ -91,6 +91,8 @@ Limites de Android:
   claves. `tamnora config export` / `import` pasa proveedores y ajustes entre
   equipos.
 
+Paso a paso completo (tablet nueva, Termux:Boot y demas): [`docs/android-termux.md`](docs/android-termux.md).
+
 ## Uso rapido
 
 ```bash

@@ -5,6 +5,23 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Agregado
+
+- **Tamnora corriendo en una tablet Android (Termux)**, sin servidor en otra
+  maquina: `harness/scripts/install-termux.sh` lo instala en un comando
+  (`nodejs-lts`, `git` y `openssl`, verifica el piso de Node >= 22.13, corre
+  `npm i -g @danieltmn/tamnora` y `tamnora doctor`). El paso a paso, los limites y
+  que falta confirmar estan en [`docs/android-termux.md`](docs/android-termux.md).
+- **Soporte Android en el codigo**: `openerFor` usa `termux-open-url` en Android
+  (`tamnora server --web` abre Chrome); `browserCandidates('android')` busca el
+  `chromium` de Termux en `$PREFIX/bin` y se lanza con `--no-sandbox
+  --disable-dev-shm-usage`; `tamnora autostart install` deja
+  `~/.termux/boot/tamnora.sh` (`termux-wake-lock` + `server --stream`, chmod 700),
+  que corre el complemento Termux:Boot (el bridge no tiene entrada: en Android no
+  hay `tailscale serve`).
+
 ## [0.30.14] - 2026-12-24
 
 ### Corregido

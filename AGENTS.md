@@ -92,7 +92,7 @@ Ante la duda, leelo antes de tocar el codigo; ahi esta el porque de cada decisio
 | el CLI (`run`, `repl`, flags) | `docs/cli.md` |
 | persistencia, mantenimiento de la base, release o update | `docs/operacion.md` |
 | el agente por objetivo (criterios, intentos, verificacion) | `docs/agente-por-objetivo.md` |
-| Android/Termux (correr el harness en la tablet, instalar en un comando y limites de la plataforma) | `README.md` -> *Android (Termux)* y `harness/scripts/install-termux.sh` |
+| Android/Termux (correr el harness en la tablet, instalar en un comando y limites de la plataforma) | `docs/android-termux.md` (y `harness/scripts/install-termux.sh`) |
 
 Regla: si un cambio **agrega o borra** una ruta `/api/*`, tiene que quedar en
 `docs/server-endpoints.md` — `test/docsSync.test.js` cruza las rutas del server
