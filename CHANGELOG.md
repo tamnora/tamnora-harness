@@ -5,6 +5,22 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Agregado
+
+- **Fecha y hora en cada mensaje del chat**: la fila de la etiqueta (`.msg-label`)
+  lleva el sello `.msg-time` a la derecha —`31/12 15:29`, en 24 h y con dos
+  dígitos— y la fecha completa con año y segundos en el `title`. Sale de
+  `messageTime` / `messageTimeTitle` (`public/chatFormat.js`, puro y testeado: se
+  arma a mano porque `es-AR` daba `5/1` y «p. m.»). El historial usa el
+  `createdAt` de la fila (`getMessagesPage` lo incluye y `GET /api/sessions/:id`
+  pide `withDates: true`; el historial que va al modelo **no** lo lleva) y lo que
+  se dibuja en el turno usa la hora del momento; un mensaje sin fecha (historial
+  viejo) queda **sin sello**. Lo miden `test/chatFormat.test.js`,
+  `test/consolePanes.test.js` y una aserción de `createdAt` en
+  `core/test/storage.test.js`.
+
 ## [0.30.20] - 2026-12-31
 
 ### Agregado
