@@ -70,6 +70,10 @@ capturas/*
 para_uso_temporal/*
 !para_uso_temporal/.gitkeep
 
+# Adjuntos que el chat sube al workspace (`adjuntos/<nombre>`): son documentos
+# de la persona, no del repo.
+adjuntos/
+
 # Restos de trabajo con prefijo tmp- (capturas, dumps, pruebas sueltas).
 # Van ignorados para no ensuciar el arbol ni bloquear un `release`, que aborta
 # si queda algo sin commitear.

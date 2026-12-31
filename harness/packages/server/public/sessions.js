@@ -222,7 +222,8 @@ export function syncInterruptBtn() {
   if (!interruptBtn) return;
   const record = state.panes.get(state.sessionId);
   const working = Boolean(record?.working);
-  const hasInput = Boolean(chatInput.value.trim()) || state.attachments.length > 0;
+  const hasInput =
+    Boolean(chatInput.value.trim()) || state.attachments.length > 0 || state.fileAttachments.length > 0;
   interruptBtn.hidden = !working;
   interruptBtn.disabled = !working || !hasInput;
 }

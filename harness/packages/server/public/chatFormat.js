@@ -244,3 +244,48 @@ export function mentionMatches(agents, query) {
       );
     });
 }
+
+/* --- adjuntos que no son imagen ------------------------------------------- */
+
+/** Documentos de oficina que el agente sabe leer con `read_document`. */
+export const READABLE_DOCS = ['pdf', 'docx', 'xlsx'];
+
+/** Extension corta de un archivo (`pdf`, `docx`, …) o `archivo` si no tiene. */
+export function docKind(name) {
+  const ext = String(name ?? '')
+    .replace(/[\\/]+$/, '')
+    .split('.')
+    .pop()
+    .toLowerCase();
+  if (!ext || ext === String(name ?? '').toLowerCase()) return 'archivo';
+  return ext.slice(0, 8);
+}
+
+/** Tamaño legible: `940 B`, `240 KB`, `3.1 MB`. */
+export function humanBytes(bytes) {
+  const value = Math.max(0, Number(bytes) || 0);
+  if (value < 1024) return `${value} B`;
+  if (value < 1024 * 1024) return `${(value / 1024).toFixed(value < 10240 ? 1 : 0)} KB`;
+  return `${(value / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/**
+ * Aviso que se agrega al mensaje para que el agente sepa **que archivos** le
+ * quedaron en el workspace: el chat solo manda imagenes como datos, lo demas va
+ * al disco (`adjuntos/`) y lo lee con `read_document` o `read`.
+ */
+export function attachmentNote(files = []) {
+  const list = (files ?? []).filter((file) => file?.path);
+  if (!list.length) return '';
+  const lineas = list.map((file) => `- ${file.path}${file.kind ? ` (${file.kind})` : ''}`);
+  const legibles = list.some((file) => READABLE_DOCS.includes(String(file.kind ?? '').toLowerCase()));
+  const ayuda = legibles ? 'Leelos con read_document.' : 'Usá read (o la tool que corresponda) para leerlos.';
+  return `Adjunté ${list.length === 1 ? 'este archivo' : 'estos archivos'} al workspace:\n${lineas.join('\n')}\n${ayuda}`;
+}
+
+/** Texto del mensaje con el aviso de adjuntos al final (sin adjuntos no cambia). */
+export function withAttachmentNote(text, files = []) {
+  const note = attachmentNote(files);
+  if (!note) return text;
+  return text ? `${text}\n\n${note}` : note;
+}

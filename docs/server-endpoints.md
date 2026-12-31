@@ -30,7 +30,7 @@
 | `GET /api/search?q=` | busca en titulos de sesion y contenido de mensajes (para la command palette) |
 | `GET /api/folders` / `POST /api/folders` | navegador y creacion de carpetas (solo loopback) |
 | `GET /api/files`, `GET /api/files/dirs`, `GET /api/files/content`, `GET /api/files/raw` | explorador del workspace: listado, **árbol de carpetas** (para `/static-server`), preview de texto y archivo en crudo (imágenes, svg inline con CSP propia y **pdf** inline para verlo en el visor; `download=1` para bajar cualquier tipo) |
-| `POST /api/files/create`, `PUT /api/files/content`, `POST /api/files/rename`, `DELETE /api/files`, `POST /api/files/upload` | CRUD del explorador: crear, editar, renombrar, eliminar y subir (base64); confinado al workspace, protege `.git`/`.tamnora` (solo loopback) |
+| `POST /api/files/create`, `PUT /api/files/content`, `POST /api/files/rename`, `DELETE /api/files`, `POST /api/files/upload` | CRUD del explorador: crear, editar, renombrar, eliminar y subir (base64; la subida crea la carpeta destino si no existe, y el chat la usa para los adjuntos en `adjuntos/`); confinado al workspace, protege `.git`/`.tamnora` (solo loopback) |
 | `POST /api/files/preview` | prepara la vista previa de un archivo arrancando un **dev server** estático en procs (exige `processes.enabled`; solo loopback) |
 | `POST /api/files/preview-inline` | vista previa de un archivo **sin dev server**: devuelve la URL bajo `/api/preview/:id/*` (solo loopback) |
 | `POST /api/files/pdf` | exporta a un **PDF A4** el documento imprimible que manda la consola: lo imprime con el Chrome/Edge headless y lo devuelve como archivo (`application/pdf`, con `Content-Disposition`) (solo loopback) |

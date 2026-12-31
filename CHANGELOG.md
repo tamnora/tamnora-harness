@@ -5,6 +5,39 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Agregado
+
+- **Adjuntos que no son imagen en el chat** (pdf, docx, xlsx, zip…): el chat
+  solo podía mandar imágenes como datos, así que el resto se **sube al
+  workspace** con `POST /api/files/upload` a `adjuntos/<nombre>`
+  (`uploadAttachment` en `public/chat.js`; si el nombre está tomado suma `-2`,
+  `-3`…). El composer los muestra como **chip** (tipo, nombre, tamaño, ✕) y el
+  mensaje lleva el aviso de `attachmentNote`/`withAttachmentNote`
+  (`public/chatFormat.js`, puro y testeado): la lista de rutas y «Leelos con
+  read_document». El `<input id="image-input">` ya no filtra por `accept`, y
+  pegar o arrastrar atiende cualquier archivo. La subida crea la carpeta destino
+  si no existe (`routes/files.js`).
+- **El scroll del chat sigue al final sólo si la persona está al final**:
+  mientras sube a leer, los mensajes que llegan **no le mueven la vista** (antes
+  cada token la devolvía al final). El `scroll` de los paneles anota si quedó
+  pegada abajo (`trackScrollFollow`), `scrollMessages` respeta ese estado y se
+  reengancha al volver al final, con el botón *ir al final*, con su propio
+  mensaje o con la respuesta de un comando (`{ force: true }`). Al abrir una
+  sesión se mide con el panel ya visible (`showPane`). Lo mide
+  `test/consolePanes.test.js`.
+
+### Corregido
+
+- **En móvil los textos largos ya no se pasan del viewport**: los botones de las
+  tarjetas de opciones (`offer_choices`, `.choice-btn`) heredaban el
+  `white-space: nowrap` de `.btn` y una opción larga medía 432 px en 390; ahora
+  el texto envuelve y el botón no pasa el ancho de la tarjeta. El nombre de una
+  tool MCP larga (`.tool-name`) tampoco empuja la fila: se recorta con elipsis.
+- Los adjuntos que sube el chat (`adjuntos/`) quedan fuera de git: son
+  documentos de la persona, no del repo.
+
 ## [0.30.19] - 2026-12-31
 
 ### Agregado

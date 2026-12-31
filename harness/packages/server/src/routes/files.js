@@ -484,6 +484,9 @@ export function registerFiles(route, ctx) {
     }
     const buffer = Buffer.from(data, 'base64');
     try {
+      // La carpeta destino puede no existir todavia: el chat sube los adjuntos a
+      // `adjuntos/`, que se crea ahi mismo en la primera subida.
+      await fsp.mkdir(path.dirname(resolved.target), { recursive: true });
       await fsp.writeFile(resolved.target, buffer);
     } catch (error) {
       return sendError(res, 500, error.message);

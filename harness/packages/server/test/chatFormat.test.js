@@ -1,10 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  attachmentNote,
   basename,
   channelLabel,
   composerCompact,
+  docKind,
   formatDuration,
+  humanBytes,
   imageRef,
   imageSrc,
   isFailedToolText,
@@ -16,6 +19,7 @@ import {
   toolSummary,
   userImages,
   userText,
+  withAttachmentNote,
 } from '../public/chatFormat.js';
 
 test('shortText normaliza espacios y corta con punto', () => {
@@ -165,4 +169,47 @@ test('composerCompact: la eleccion de la persona manda sobre el despliegue autom
   // con el agente trabajando el boton de 3 puntos no podia colapsar el composer.
   assert.equal(composerCompact(false, true), true, 'se puede cerrar mientras el turno corre');
   assert.equal(composerCompact(true, false), false, 'y abrir en reposo');
+});
+
+test('docKind y humanBytes describen el adjunto que no es imagen', () => {
+  assert.equal(docKind('informe.pdf'), 'pdf');
+  assert.equal(docKind('Planilla.XLSX'), 'xlsx');
+  assert.equal(docKind('sin-extension'), 'archivo');
+  assert.equal(docKind('carpeta/'), 'carpeta');
+  assert.equal(docKind(''), 'archivo');
+
+  assert.equal(humanBytes(940), '940 B');
+  assert.equal(humanBytes(240 * 1024), '240 KB');
+  assert.equal(humanBytes(1024), '1.0 KB');
+  assert.equal(humanBytes(3.1 * 1024 * 1024), '3.1 MB');
+  assert.equal(humanBytes(null), '0 B');
+});
+
+test('attachmentNote nombra los archivos del workspace y como leerlos', () => {
+  assert.equal(attachmentNote([]), '', 'sin adjuntos no ensucia el mensaje');
+  assert.equal(attachmentNote([{}]), '');
+
+  const uno = attachmentNote([{ path: 'adjuntos/informe.pdf', kind: 'pdf' }]);
+  assert.match(uno, /Adjunté este archivo al workspace:/);
+  assert.match(uno, /- adjuntos\/informe\.pdf \(pdf\)/);
+  assert.match(uno, /read_document/, 'el pdf/docx/xlsx se lee con read_document');
+
+  const dos = attachmentNote([
+    { path: 'adjuntos/a.pdf', kind: 'pdf' },
+    { path: 'adjuntos/b.zip', kind: 'zip' },
+  ]);
+  assert.match(dos, /Adjunté estos archivos al workspace:/);
+  assert.match(dos, /- adjuntos\/a\.pdf \(pdf\)/);
+  assert.match(dos, /- adjuntos\/b\.zip \(zip\)/);
+  assert.match(dos, /read_document/);
+
+  // Lo que no es documento de oficina no promete read_document.
+  const zip = attachmentNote([{ path: 'adjuntos/b.zip', kind: 'zip' }]);
+  assert.match(zip, /read/);
+  assert.doesNotMatch(zip, /read_document/);
+
+  // El texto del mensaje queda con el aviso al final; sin adjuntos no cambia.
+  assert.equal(withAttachmentNote('mirá esto', []), 'mirá esto');
+  assert.equal(withAttachmentNote('', [{ path: 'adjuntos/a.pdf', kind: 'pdf' }]).startsWith('Adjunté este archivo'), true);
+  assert.match(withAttachmentNote('mirá esto', [{ path: 'adjuntos/a.pdf', kind: 'pdf' }]), /^mirá esto\n\nAdjunté/);
 });

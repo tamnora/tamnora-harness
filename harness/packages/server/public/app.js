@@ -15,6 +15,7 @@ import {
   renderFooterActivity,
   scheduleScrollNav,
   scrollDownBtn,
+  scrollMessages,
   scrollTopBtn,
   sendInterrupt,
   sendMessage,
@@ -22,6 +23,7 @@ import {
   stopBtn,
   syncComposerCompact,
   toggleComposerTools,
+  trackScrollFollow,
 } from './chat.js';
 import {
   activateTab,
@@ -441,11 +443,19 @@ modelSelect.addEventListener('change', () => persistAgent({ model: modelSelect.v
 export let restorePreviewMax = null;
 
 scrollTopBtn.addEventListener('click', () => activePane?.scrollTo({ top: 0, behavior: scrollBehavior() }));
-scrollDownBtn.addEventListener('click', () =>
-  activePane?.scrollTo({ top: activePane.scrollHeight, behavior: scrollBehavior() })
-);
+// "Ir al final" es pedir el final: se reengancha el seguimiento en el acto.
+scrollDownBtn.addEventListener('click', () => scrollMessages(activePane, { force: true }));
 // `scroll` no burbujea: se escucha en captura desde el contenedor de los panes.
-panesEl.addEventListener('scroll', scheduleScrollNav, true);
+// Ademas de los saltos de scroll, aca se anota si el panel quedo pegado al
+// final: si la persona subio a leer, los mensajes nuevos no la mueven.
+panesEl.addEventListener(
+  'scroll',
+  (event) => {
+    trackScrollFollow(event.target);
+    scheduleScrollNav();
+  },
+  true
+);
 window.addEventListener('resize', scheduleScrollNav);
 new MutationObserver(scheduleScrollNav).observe(panesEl, {
   childList: true,
@@ -541,7 +551,7 @@ attachInput.addEventListener('change', () => {
   attachInput.value = '';
 });
 chatInput.addEventListener('paste', (event) => {
-  const files = [...(event.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'));
+  const files = [...(event.clipboardData?.files ?? [])];
   if (!files.length) return;
   event.preventDefault();
   addImageFiles(files);
@@ -552,7 +562,9 @@ chatForm.addEventListener('dragover', (event) => {
 });
 chatForm.addEventListener('dragleave', () => chatForm.classList.remove('dragging'));
 chatForm.addEventListener('drop', (event) => {
-  const files = [...(event.dataTransfer?.files ?? [])].filter((f) => f.type.startsWith('image/'));
+  // Cualquier archivo (no solo imagenes): si no se atiende aca, el navegador
+  // navega al archivo y la consola se va de la pantalla.
+  const files = [...(event.dataTransfer?.files ?? [])];
   if (!files.length) return;
   event.preventDefault();
   chatForm.classList.remove('dragging');

@@ -35,6 +35,9 @@ export const state = {
   permissionCards: new Map(),
   questionCards: new Map(),
   attachments: [],
+  // Documentos (pdf/docx/xlsx/…) que ya se subieron al workspace para adjuntar:
+  // `{ path, name, size, kind }`. Las imagenes siguen en `attachments`.
+  fileAttachments: [],
   home: null,
   cwd: '',
   // Objetivo con criterios verificables de la sesion activa (modo Autónomo).

@@ -32,13 +32,16 @@ import {
   basename,
   channelLabel,
   composerCompact,
+  docKind,
   formatDuration,
+  humanBytes,
   isFailedToolText,
   mdImageOpts,
   parseToolArgs,
   previewText,
   userImages,
   userText,
+  withAttachmentNote,
 } from './chatFormat.js';
 
 import { $, api, button, clear, el, icon, openStream, showConfirm, state, storage, streamPost } from './core.js';
@@ -152,7 +155,7 @@ export let composerToolsOpen = null;
 
 /** Lo unico que el composer abre solo: hay adjuntos que mostrar. */
 function composerToolsAuto() {
-  return state.attachments.length > 0;
+  return state.attachments.length > 0 || state.fileAttachments.length > 0;
 }
 
 /** Lo que se ve: la eleccion de la persona o, si no eligio, lo automatico. */
@@ -198,8 +201,52 @@ export let activePane = blankPane;
 
 export const paneOf = (message) => message?.bubble?.closest('.messages') ?? activePane;
 
-export const scrollMessages = (pane = activePane) => {
-  if (pane) pane.scrollTop = pane.scrollHeight;
+// Distancia al fondo (px) que todavia cuenta como "estar al final": la misma
+// tolerancia que los saltos de scroll.
+export const PEGADO_PX = 40;
+// Paneles pegados al final. Sin dato (panel recien abierto) se lo sigue: es el
+// comportamiento de siempre hasta que la persona se va a leer mas arriba.
+const pegadosAlFinal = new WeakMap();
+// Ultimo `scrollTop` que puso la consola (`scrollMessages`). El evento `scroll`
+// llega despues, cuando el texto pudo seguir creciendo: si la posicion sigue
+// siendo la nuestra, no es que la persona haya subido, es nuestro scroll.
+const scrollPropio = new WeakMap();
+
+/**
+ * Anota si el panel quedo pegado al final. Lo llama el listener de `scroll` de
+ * los paneles (`app.js`) y `showPane` al mostrar uno (ahi con `medir: true`: el
+ * panel se renderizo oculto y su `scrollTop` no dice nada de la persona).
+ */
+export function trackScrollFollow(pane, { medir = false } = {}) {
+  if (!pane?.classList?.contains('messages')) return;
+  if (pane.scrollHeight - pane.scrollTop - pane.clientHeight <= PEGADO_PX) {
+    pegadosAlFinal.set(pane, true);
+    return;
+  }
+  // Lejos del final: si la posicion sigue siendo la que pusimos nosotros, no
+  // se movio la persona (el texto crecio despues de que bajamos). Si es otra,
+  // subio a leer y ahi se queda.
+  const propio = scrollPropio.get(pane);
+  if (!medir && propio !== undefined && Math.abs(pane.scrollTop - propio) <= 1) return;
+  pegadosAlFinal.set(pane, false);
+}
+
+/** Si el panel sigue el final (lo que se ve mas arriba en la conversacion). */
+export function followsBottom(pane = activePane) {
+  return pegadosAlFinal.get(pane) !== false;
+}
+
+/**
+ * Baja el chat al final. Si la persona subio a leer, no se la mueve de donde
+ * esta: antes cada mensaje que llegaba la devolvia al final. `force` baja igual
+ * (su propio mensaje, la respuesta de un comando).
+ */
+export const scrollMessages = (pane = activePane, { force = false } = {}) => {
+  if (!pane) return;
+  if (!force && !followsBottom(pane)) return;
+  pane.scrollTop = pane.scrollHeight;
+  scrollPropio.set(pane, pane.scrollTop);
+  pegadosAlFinal.set(pane, true);
 };
 
 export const scrollNav = $('#scroll-nav');
@@ -770,6 +817,9 @@ export function showPane(id) {
   for (const item of state.panes.values()) item.el.hidden = item.id !== id;
   blankPane.hidden = Boolean(record);
   activePane = record ? record.el : blankPane;
+  // Se mide con el panel ya visible: una sesion vieja arranca arriba (leyendo)
+  // y los mensajes que lleguen no tienen que arrastrarla al final.
+  trackScrollFollow(activePane, { medir: true });
   renderFooterActivity(record?.working ? 'thinking' : null);
   scheduleScrollNav();
 }
@@ -1267,6 +1317,8 @@ export function contextTokensForRequest() {
 export async function startTurn(sessionKey, pane, input, images, opts = {}) {
   const user = addMessage('user', input || `(${images.length} imagen${images.length > 1 ? 'es' : ''})`, pane);
   appendImages(user, images);
+  // Su propio mensaje: baja al final aunque estuviera leyendo mas arriba.
+  scrollMessages(pane, { force: true });
   const turn = createChatTurn(pane, sessionKey);
   // Lo dibujamos nosotros, asi que el evento `user` del server no lo repite.
   turn.sawUser = true;
@@ -1520,19 +1572,21 @@ export async function sendMessage() {
   hideSlashMenu();
   let input = chatInput.value.trim();
   const images = state.attachments.slice();
+  const files = state.fileAttachments.slice();
 
   // "!" ejecuta un comando de shell directo, sin pasar por el modelo.
   if (input.startsWith('!')) {
     const command = input.slice(1).trim();
     chatInput.value = '';
     state.attachments = [];
+    state.fileAttachments = [];
     renderAttachments();
     autoGrowChatInput();
     if (command) runShell(command);
     return;
   }
 
-  if (input.startsWith('/') && !images.length) {
+  if (input.startsWith('/') && !images.length && !files.length) {
     const name = input.slice(1).split(/\s+/)[0].toLowerCase();
     const arg = input.slice(1 + name.length).trim();
     // Limpiamos el input de una: hay comandos lentos (compactar, resumir) y no
@@ -1543,12 +1597,16 @@ export async function sendMessage() {
     if (!outcome || outcome.handled) return;
     input = outcome.input ?? input;
   }
-  if (!input && !images.length) return;
+  if (!input && !images.length && !files.length) return;
   if (!state.sessionId) {
     state.pendingInput = input;
     openFolderPicker();
     return;
   }
+
+  // Los documentos ya estan en el workspace: el mensaje dice cuales son para que
+  // el agente los lea (`read_document` / `read`).
+  const texto = withAttachmentNote(input, files);
 
   // Al enviar, el composer se oculta solo: el turno queda a la vista y, en un
   // móvil, la tarjeta desplegada se comía la pantalla mientras el agente trabaja.
@@ -1558,9 +1616,10 @@ export async function sendMessage() {
   // Si el agente está trabajando, el mensaje queda en cola y se envía solo.
   // Para cortarlo y mandar el mensaje ya, está el botón/atajo de interrumpir.
   if (current?.working) {
-    enqueueMessage(state.sessionId, input, images);
+    enqueueMessage(state.sessionId, texto, images);
     chatInput.value = '';
     state.attachments = [];
+    state.fileAttachments = [];
     renderAttachments();
     autoGrowChatInput();
     syncInterruptBtn();
@@ -1578,9 +1637,10 @@ export async function sendMessage() {
 
   chatInput.value = '';
   state.attachments = [];
+  state.fileAttachments = [];
   renderAttachments();
   autoGrowChatInput();
-  await startTurn(state.sessionId, activePane, input, images);
+  await startTurn(state.sessionId, activePane, texto, images);
 }
 
 /**
@@ -1611,15 +1671,17 @@ export function sendInterrupt() {
   // Los comandos (`/…`, `!…`) se resuelven por su camino normal, no interrumpen.
   if (input.startsWith('/') || input.startsWith('!')) return sendMessage();
   const images = state.attachments.slice();
-  if (!input && !images.length) return;
+  const files = state.fileAttachments.slice();
+  if (!input && !images.length && !files.length) return;
   chatInput.value = '';
   state.attachments = [];
+  state.fileAttachments = [];
   renderAttachments();
   autoGrowChatInput();
   syncInterruptBtn();
   // Igual que al enviar: el mensaje sale ya y el composer se oculta.
   setComposerTools(false);
-  interruptAndSend(state.sessionId, input, images);
+  interruptAndSend(state.sessionId, withAttachmentNote(input, files), images);
 }
 
 /* --- image attachments ---------------------------------------------------- */
@@ -1629,7 +1691,7 @@ export const attachPreview = $('#attach-preview');
 
 export function renderAttachments() {
   clear(attachPreview);
-  attachPreview.hidden = !state.attachments.length;
+  attachPreview.hidden = !state.attachments.length && !state.fileAttachments.length;
   state.attachments.forEach((url, index) => {
     const thumb = el('div', 'attach-thumb');
     const img = el('img');
@@ -1642,6 +1704,26 @@ export function renderAttachments() {
     remove.appendChild(icon('x', 12));
     thumb.append(img, remove);
     attachPreview.appendChild(thumb);
+  });
+  // Los documentos ya estan en el workspace: un chip con el tipo, el nombre y el
+  // tamaño (mas el boton para soltarlo antes de enviar).
+  state.fileAttachments.forEach((doc, index) => {
+    const chip = el('div', 'attach-doc');
+    chip.title = doc.path;
+    chip.append(
+      el('span', 'attach-doc-kind', doc.kind || 'archivo'),
+      el('span', 'attach-doc-name', doc.name || basename(doc.path)),
+      el('span', 'attach-doc-size', humanBytes(doc.size))
+    );
+    const remove = button('', () => {
+      state.fileAttachments.splice(index, 1);
+      renderAttachments();
+    }, 'attach-remove');
+    remove.title = `quitar ${doc.name || doc.path}`;
+    remove.setAttribute('aria-label', `quitar ${doc.name || doc.path}`);
+    remove.appendChild(icon('x', 12));
+    chip.appendChild(remove);
+    attachPreview.appendChild(chip);
   });
 }
 
@@ -1672,13 +1754,68 @@ export async function fileToDataUrl(file) {
   });
 }
 
+/** Nombre libre dentro de `adjuntos/`: `informe-2.pdf`, `informe-3.pdf`, … */
+function freeName(name, n) {
+  if (n <= 1) return name;
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? `${name.slice(0, dot)}-${n}${name.slice(dot)}` : `${name}-${n}`;
+}
+
+/** Primer nombre libre en `adjuntos/` desde `desde` (si la carpeta no existe, cualquiera). */
+async function freeAttachmentName(base, desde = 2) {
+  const listing = await api(`/api/files?${new URLSearchParams({ root: state.cwd || '', path: 'adjuntos' })}`).catch(
+    () => null
+  );
+  const used = new Set((listing?.entries ?? []).map((entry) => entry.name));
+  for (let n = desde; n < 100; n += 1) {
+    const candidate = freeName(base, n);
+    if (!used.has(candidate)) return candidate;
+  }
+  return freeName(base, desde);
+}
+
+/**
+ * Sube un documento al workspace (`adjuntos/<nombre>`) y devuelve la ficha que
+ * viaja al mensaje. El agente lo lee despues con `read_document` (pdf/docx/xlsx)
+ * o `read`: el chat solo puede mandar imagenes como datos.
+ */
+export async function uploadAttachment(file) {
+  const data = await readAsDataUrl(file).then((url) => String(url).replace(/^data:[^,]*,/, ''));
+  const base = String(file.name || 'adjunto').replace(/[\\/]/g, '_');
+  let name = base;
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const path = `adjuntos/${name}`;
+    try {
+      const done = await api('/api/files/upload', {
+        method: 'POST',
+        body: { root: state.cwd, path, data },
+      });
+      return { path: done.path ?? path, name, size: done.size ?? file.size ?? 0, kind: docKind(name) };
+    } catch (error) {
+      // 409 = ya hay un archivo con ese nombre: buscamos el primero libre.
+      if (error.status !== 409) throw error;
+      name = await freeAttachmentName(base, attempt + 2);
+    }
+  }
+  throw new Error(`no encontré un nombre libre en adjuntos/ para ${base}`);
+}
+
+/** Adjunta imagenes (como datos) y documentos (subidos al workspace). */
 export async function addImageFiles(files) {
   for (const file of files) {
-    if (!file?.type?.startsWith('image/')) continue;
+    if (!file) continue;
+    if (file?.type?.startsWith('image/')) {
+      try {
+        state.attachments.push(await fileToDataUrl(file));
+      } catch {
+        // skip unreadable files
+      }
+      continue;
+    }
     try {
-      state.attachments.push(await fileToDataUrl(file));
-    } catch {
-      // skip unreadable files
+      state.fileAttachments.push(await uploadAttachment(file));
+    } catch (error) {
+      toast(`No se pudo adjuntar ${file.name || 'el archivo'}: ${error.message}`);
     }
   }
   renderAttachments();

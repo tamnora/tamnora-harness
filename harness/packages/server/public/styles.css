@@ -850,7 +850,17 @@ body.resizing * { cursor: col-resize !important; }
 .tool-card.running .tool-glyph { color: var(--accent); animation: pulse 1s steps(2, start) infinite; }
 .tool-card.done .tool-glyph { color: var(--ok); }
 .tool-card.failed .tool-glyph { color: var(--danger); }
-.tool-card .tool-name { color: var(--accent); font-weight: 700; flex: 0 0 auto; white-space: nowrap; }
+/* Un nombre de tool MCP largo (`mcp__x__y`) no puede empujar la fila fuera del
+   viewport: se encoge con elipsis cuando no entra (antes era `flex: 0 0 auto`). */
+.tool-card .tool-name {
+  color: var(--accent);
+  font-weight: 700;
+  flex: 0 1 auto;
+  white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .tool-card .tool-args {
   color: var(--muted);
   flex: 1 1 auto;
@@ -1068,7 +1078,17 @@ body.resizing * { cursor: col-resize !important; }
 }
 .choice-question { margin-bottom: 8px; }
 .choice-options { display: flex; flex-wrap: wrap; gap: 6px; }
-.choice-btn { border-radius: 999px; padding: 5px 12px; }
+/* Una opcion larga no puede salirse del panel: `.btn` trae `nowrap` y en un
+   movil el texto de la opcion se pasaba del viewport (432 px en 390). El texto
+   envuelve y el boton no pasa el ancho de la tarjeta. */
+.choice-btn {
+  border-radius: 999px;
+  padding: 5px 12px;
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
 
 /* plan card (show_plan) ---------------------------------------------------- */
 .plan-card {
@@ -1545,6 +1565,33 @@ details.reasoning .body { color: var(--muted); white-space: pre-wrap; margin-top
 .perm-banner-row > .btn { align-self: flex-start; }
 .attach-thumb { position: relative; }
 .attach-thumb img { height: 64px; border-radius: 6px; border: 1px solid var(--border); display: block; }
+/* Adjunto que no es imagen: un chip con el tipo, el nombre y el tamaño. */
+.attach-doc {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 260px;
+  padding: 6px 26px 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--theirs);
+  color: var(--text);
+  font: 500 12px var(--sans);
+}
+.attach-doc-kind {
+  flex: 0 0 auto;
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: 700 9.5px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.attach-doc-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attach-doc-size { flex: 0 0 auto; color: var(--muted); font: 500 10.5px var(--mono); }
+.attach-doc > .attach-remove { top: 50%; right: 4px; transform: translateY(-50%); }
 .attach-remove {
   position: absolute;
   top: -6px;

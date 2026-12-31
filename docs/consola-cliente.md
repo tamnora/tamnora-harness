@@ -302,7 +302,15 @@
   `mdImageOpts(cwd)` en los callers);
   los paneles de chat muestran **saltos de scroll** flotantes (`#scroll-nav`,
   `scheduleScrollNav` con `requestAnimationFrame`) cuando hay contenido para
-  desplazar.
+  desplazar. **El scroll sigue al final sólo si la persona está al final**
+  (`trackScrollFollow`/`scrollMessages` en `public/chat.js`): el `scroll` de los
+  paneles (en captura, `app.js`) anota si quedó pegada abajo, y mientras esté
+  arriba leyendo los mensajes que llegan **no le mueven la vista** — antes cada
+  token la devolvía al final. Al volver al final (o con el botón *ir al final*,
+  su propio mensaje o la respuesta de un comando: `scrollMessages(pane, {
+  force: true })`) se reengancha. Al abrir una sesión se mide con el panel ya
+  visible (`showPane`), así una sesión vieja que arranca arriba no se arrastra.
+  Lo mide `test/consolePanes.test.js`.
 - **URLs clickeables**: el renderer convierte las URLs sueltas (`http://`,
   `https://`, `www.`) en enlaces, **también dentro de un span de código**
   (`\`http://127.0.0.1:8000/x\``), con `target="_blank"` +
@@ -351,6 +359,18 @@
   **delegación** en el documento, así que las imágenes que llegan después
   (streaming, historial de SQLite, historial de la sesión) funcionan igual; antes
   la captura abría la imagen en otra pestaña (`window.open`).
+- **Adjuntos que no son imagen** (pdf, docx, xlsx, zip…): el chat solo puede mandar
+  **imágenes** como datos (`body.images` acepta `data:image/`), así que el resto se
+  **sube al workspace** con `POST /api/files/upload` a `adjuntos/<nombre>`
+  (`uploadAttachment` en `public/chat.js`; si el nombre está tomado suma `-2`, `-3`…).
+  El composer los muestra como **chip** (tipo, nombre, tamaño, ✕) en
+  `#attach-preview`, y al enviar el mensaje lleva el aviso de
+  `attachmentNote`/`withAttachmentNote` (`public/chatFormat.js`, puro y testeado):
+  la lista de rutas y «Leelos con read_document» para pdf/docx/xlsx — el agente los
+  lee con `read_document` o `read`. El `<input id="image-input">` ya no filtra por
+  `accept="image/*"`, y pegar/arrastrar atiende **cualquier** archivo (antes, soltar
+  un PDF no hacía `preventDefault` y el navegador se iba al archivo). La carpeta
+  destino se crea en la subida (`routes/files.js` hace `mkdir` del padre).
 - **Gráficos de datos**: la tool `show_chart` se dibuja como **SVG propio**
   (`public/chart.js`, puro y testeado: barras, líneas y torta con paleta fija y
   todo el texto escapado) en una tarjeta `.chart-card`; se reconstruye al

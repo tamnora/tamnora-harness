@@ -209,7 +209,8 @@ export function notify(markdown, kind = 'notice') {
   for (const cls of String(kind).split(/\s+/).filter(Boolean)) message.textEl.classList.add(cls);
   setMarkdown(message.textEl, markdown, mdImageOpts(state.cwd));
   enhanceArtifacts(message.textEl);
-  scrollMessages();
+  // La respuesta de un comando se ve siempre, aunque estuviera leyendo arriba.
+  scrollMessages(activePane, { force: true });
   return message;
 }
 
@@ -427,7 +428,7 @@ export async function runCommand(name, arg) {
       // Animación en el pane: el corte queda a la vista con un loader mientras
       // el modelo resume (puede tardar), y se completa con el resumen.
       const card = addCompactCard(activePane, { running: true });
-      scrollMessages();
+      scrollMessages(activePane, { force: true });
       const out = await api(`/api/sessions/${state.sessionId}/compact`, { method: 'POST' }).catch((error) => ({
         error: error.message,
       }));
@@ -439,7 +440,7 @@ export async function runCommand(name, arg) {
       // No borramos el pane: el historial queda a la vista y marcamos el corte
       // con la línea + el resumen que ahora ve el modelo.
       finishCompactCard(card, out.summary);
-      scrollMessages();
+      scrollMessages(activePane, { force: true });
       refreshSessions();
       return { handled: true };
     }

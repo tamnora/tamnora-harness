@@ -435,3 +435,67 @@ test('consola: un turno sin stream se apaga cuando /api/state dice que ya no cor
     await instance.close();
   }
 });
+
+// Mientras el agente trabaja, subir a leer tiene que quedarse donde la persona
+// esta mirando: antes cada mensaje que llegaba devolvia el scroll al final.
+const SCROLL_LEYENDO = `(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (let i = 0; i < 60; i++) {
+    if (document.querySelector('.session-item')) break;
+    await wait(100);
+  }
+  document.querySelector('.group-head')?.click();
+  await wait(200);
+  document.querySelector('.session-item')?.click();
+  await wait(1200);
+  const pane = document.querySelector('#panes > .messages:not([hidden])');
+  const chat = await import('/chat.js');
+  const medir = () => ({ top: Math.round(pane.scrollTop), alto: pane.scrollHeight, caja: pane.clientHeight });
+  const alFinal = () => pane.scrollHeight - pane.scrollTop - pane.clientHeight <= 1;
+  const out = { alAbrir: medir() };
+
+  // Sube a leer y llega contenido nuevo mientras el agente trabaja.
+  pane.scrollTop = 0;
+  await wait(200);
+  const msg = chat.addMessage('assistant', 'mientras lees', pane);
+  chat.setText(msg, 'mientras lees\\n\\n' + 'linea\\n'.repeat(40));
+  await wait(200);
+  out.leyendo = medir();
+
+  // Vuelve al final: ahi se mantiene el comportamiento de siempre.
+  pane.scrollTop = pane.scrollHeight;
+  await wait(200);
+  const msg2 = chat.addMessage('assistant', 'estando al final', pane);
+  chat.setText(msg2, 'estando al final\\n\\n' + 'linea\\n'.repeat(20));
+  await wait(200);
+  out.siguiendo = medir();
+  out.quedoAlFinal = alFinal();
+  return out;
+})()`;
+
+test('consola (movil): si la persona sube a leer, los mensajes nuevos no le mueven el scroll', { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR, timeout: 90000 }, async () => {
+  const { instance, base } = await startServer();
+  try {
+    const id = instance.store.createSession({ title: 'larga', provider: 'p', model: 'm', cwd: process.cwd() });
+    for (let i = 0; i < 12; i += 1) {
+      instance.store.addMessage(id, { role: 'user', content: `pregunta ${i}` });
+      instance.store.addMessage(id, { role: 'assistant', content: `respuesta ${i}\n\n${'detalle\n'.repeat(8)}` });
+    }
+    const shot = await captureScreenshot(base, {
+      allowPrivate: true,
+      width: 390,
+      height: 844,
+      waitMs: 400,
+      timeoutMs: 30000,
+      preScript: SCROLL_LEYENDO,
+    });
+    const r = shot.preScriptResult;
+    assert.ok(r, 'el recorrido no devolvio resultado');
+    assert.equal(r.leyendo.top, 0, `leyendo arriba, el mensaje nuevo no mueve la vista (quedo en ${r.leyendo.top})`);
+    assert.ok(r.leyendo.alto > r.leyendo.caja, 'el contenido crecio de verdad: si no, la prueba no dice nada');
+    assert.equal(r.quedoAlFinal, true, `de vuelta en el final, el mensaje nuevo la acompania (top ${r.siguiendo.top} de ${r.siguiendo.alto - r.siguiendo.caja})`);
+  } finally {
+    await instance.close();
+  }
+});
+
