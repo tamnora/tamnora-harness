@@ -3,6 +3,7 @@ import { toast } from './commands.js';
 import { $, api, openStream, showConfirm, state, storage } from './core.js';
 import { diffState, localState, pollDelayMs } from './reconcile.js';
 import { followRun } from './runStream.js';
+import { renderJobs } from './jobs.js';
 import { closeTab, renderTabs, setWorking, showStandalonePermission } from './sessions.js';
 
 /* --- reconciliacion: la verdad no depende del canal ------------------------ */
@@ -103,6 +104,7 @@ export function applyState(diff) {
     if (record && !livePermission(askId)) showStandalonePermission(record, ask);
   }
   state.remoteActive = new Set(diff.remoteActive);
+  renderJobs(diff.jobs ?? [], state.sessionId);
   renderSessions(diff.sessions);
   renderTabs();
   renderAlertSignals();
@@ -179,7 +181,8 @@ export function renderAlertSignals() {
 export function handleGlobalEvent(event) {
   // No decide nada: solo pide el estado fresco. El diff es el unico que sabe
   // que hay que hacer.
-  if (event === 'run_start' || event === 'run_end' || event === 'permission' || event === 'permission_resolved' || event === 'snapshot') {
+  const refresca = ['run_start', 'run_end', 'permission', 'permission_resolved', 'job_start', 'job_end', 'snapshot'];
+  if (refresca.includes(event)) {
     reconcile({ immediate: true });
   }
 }

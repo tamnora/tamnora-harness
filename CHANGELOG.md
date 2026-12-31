@@ -5,6 +5,21 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Agregado
+
+- **Barra de trabajos en la consola** (tanda 2 del coordinador, ver
+  [`docs/coordinador.md`](docs/coordinador.md)): sobre el composer sale un renglón
+  por trabajo en segundo plano activo — título, tiempo, agente y si escribe o solo
+  lee — con su botón **detener** y uno de **detener todos**. Se pinta con
+  `/api/state` (campo nuevo `jobs`, así se recupera si la tablet se durmió) y al
+  instante con los eventos `job_start`/`job_end` del canal global; muestra los
+  trabajos de la pestaña activa. El texto puro vive en `public/jobsFormat.js`
+  (`jobElapsed`, `jobText`, `jobsReport`), testeado sin DOM.
+- **`/jobs` y `/jobs stop`**: lista los trabajos activos, los últimos terminados y
+  los topes vigentes; con `stop` los detiene a todos (el kill switch desde el chat).
+
 ## [0.30.16] - 2026-12-31
 
 ### Agregado

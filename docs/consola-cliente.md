@@ -158,7 +158,17 @@
   chat no se llena de salidas. “agregar al chat” guarda la salida como nota con
   `POST /api/sessions/:id/note` (mensaje `user`, sin correr el modelo);
   `/port <puerto>` dice si un puerto está activo y `/portkill <puerto>` mata el
-  proceso que escucha en él. `/static-server` abre un formulario (runtime,
+  proceso que escucha en él.
+  **Trabajos en segundo plano** (`public/jobs.js` + `jobsFormat.js`, ver
+  `docs/coordinador.md`): sobre el composer sale una **barra** con un renglón por
+  job activo (título, tiempo, agente y si escribe o solo lee), su botón
+  **detener** y uno de **detener todos**. Se repinta desde `/api/state` (así se
+  recupera si la tablet se durmió) y al instante con los eventos globales
+  `job_start`/`job_end`; los jobs se filtran por la pestaña activa
+  (`rerenderJobs` al cambiar de sesión). El texto puro (`jobElapsed`, `jobText`,
+  `jobsReport`) se testea sin DOM en `test/jobsFormat.test.js`. `/jobs` lista
+  activos, últimos terminados y topes, y `/jobs stop` los detiene a todos.
+  `/static-server` abre un formulario (runtime,
   carpeta del proyecto y puerto) y sirve esa carpeta con Node, Python o PHP;
   sugiere 8000 y, si está ocupado, 8080, y deja el proceso en **procs**.
   `/instrucciones` (alias `/init`) le pide al modelo analizar el proyecto y

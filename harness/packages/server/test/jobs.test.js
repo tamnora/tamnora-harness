@@ -121,6 +121,59 @@ test('los eventos del job sobreviven al turno siguiente (clearSessionEvents)', a
   }
 });
 
+test('/api/state trae los trabajos activos (la consola pinta la barra con eso)', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-bg3-'));
+  const provider = {
+    id: 'multi',
+    async streamChat(_config, { messages }) {
+      const isSub = messages.some((m) => m.role === 'system' && /Sos el subagente/.test(String(m.content)));
+      if (isSub) {
+        await new Promise((resolve) => setTimeout(resolve, 900));
+        return { content: 'ok', reasoning: '', toolCalls: [] };
+      }
+      const done = messages.some((m) => m.role === 'tool' && m.name === 'task');
+      if (done) return { content: 'listo', reasoning: '', toolCalls: [] };
+      return {
+        content: '',
+        reasoning: '',
+        toolCalls: [
+          {
+            id: 't1',
+            function: {
+              name: 'task',
+              arguments: JSON.stringify({ description: 'en curso', prompt: 'algo', background: true }),
+            },
+          },
+        ],
+      };
+    },
+  };
+  const { instance, base } = await startServer({ cwd, resolveProvider: () => ({ provider, config: {} }) });
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    await (
+      await fetch(`${base}/api/chat`, {
+        method: 'POST',
+        headers: json,
+        body: JSON.stringify({ input: 'arrancá', model: 'm' }),
+      })
+    ).text();
+
+    const state = await (await fetch(`${base}/api/state`)).json();
+    assert.ok(Array.isArray(state.jobs), '/api/state tiene que traer `jobs`');
+    const job = state.jobs.find((j) => j.title === 'en curso');
+    assert.ok(job, `el trabajo activo tiene que estar en el estado: ${JSON.stringify(state.jobs)}`);
+    assert.equal(job.status, 'running');
+    assert.ok(job.startedAt > 0);
+    assert.equal(typeof job.mode, 'string');
+
+    // La consola filtra por sesion: el job trae su sessionId.
+    assert.ok(job.sessionId, 'sin sessionId la barra no puede filtrar por pestaña');
+  } finally {
+    await instance.close();
+  }
+});
+
 test('se puede seguir conversando con el mismo job activo (no hay 409)', async () => {
   const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-bg2-'));
   const provider = {

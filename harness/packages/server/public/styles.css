@@ -1457,6 +1457,16 @@ details.reasoning .body { color: var(--muted); white-space: pre-wrap; margin-top
 .queue-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12.5px var(--sans); }
 .queue-remove { flex: 0 0 auto; width: 20px; height: 20px; padding: 0; line-height: 1; border-radius: 50%; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
 .queue-remove:hover { color: var(--danger); background: var(--theirs); }
+/* Trabajos en segundo plano: barra sobre el composer (ver docs/coordinador.md) */
+.jobs-bar { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--theirs); }
+.jobs-bar[hidden] { display: none; }
+.jobs-label { color: var(--muted); font: 600 10.5px var(--mono); text-transform: uppercase; letter-spacing: 0.05em; }
+.job-row { display: flex; align-items: center; gap: 8px; }
+.job-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 12.5px var(--sans); }
+.job-meta { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font: 500 11.5px var(--mono); }
+.job-stop, .job-stop-all { flex: 0 0 auto; min-height: 28px; padding: 3px 9px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--muted); font: 600 11px var(--sans); cursor: pointer; }
+.job-stop:hover, .job-stop-all:hover { color: var(--danger); border-color: var(--danger); }
+.job-stop-all { align-self: flex-end; }
 .shell-out { margin: 0; padding: 8px 10px; max-height: 320px; overflow: auto; background: var(--theirs); border: 1px solid var(--border); border-radius: 8px; font: 11.5px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word; }
 .attach-preview { display: flex; gap: 8px; flex-wrap: wrap; padding-bottom: 2px; }
 .sb-channel {

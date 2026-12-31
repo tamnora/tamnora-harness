@@ -15,6 +15,7 @@ import {
   syncComposerCompact,
 } from './chat.js';
 import { agentsReportMarkdown, agentsSplitPrompt } from './agentsReport.js';
+import { jobsReport } from './jobsFormat.js';
 import {
   activateTab,
   createSessionIn,
@@ -189,6 +190,7 @@ export const COMMANDS = [
   ['/port <puerto>', 'ver si un puerto está activo (y qué PID lo usa)'],
   ['/portkill <puerto>', 'matar el proceso que escucha en un puerto'],
   ['/procs-init', 'crear o editar los dev servers del proyecto (sin tocar el JSON)'],
+  ['/jobs [stop]', 'trabajos en segundo plano activos (con `stop` los detiene a todos)'],
   ['/static-server', 'servir una carpeta con Node, Python o PHP (elige puerto)'],
   ['/server-reload', 'reiniciar el servidor (la consola se reconecta sola)'],
   ['/reiniciar-pc', 'reiniciar la máquina (pide confirmación)'],
@@ -312,6 +314,27 @@ export async function runCommand(name, arg) {
       if (out.error) notify(`No se pudo consultar el puerto ${port}: ${out.error}`, 'notice err');
       else if (out.listening) notify(`Puerto ${port}: **activo** (PID ${out.pids.join(', ')}).`);
       else notify(`Puerto ${port}: nada escuchando.`);
+      return { handled: true };
+    }
+    case 'jobs':
+    case 'trabajos': {
+      const sub = String(arg || '').trim().toLowerCase();
+      const query = state.sessionId ? `?sessionId=${encodeURIComponent(state.sessionId)}` : '';
+      if (sub === 'stop' || sub === 'parar' || sub === 'detener') {
+        const out = await api('/api/jobs/stop-all', {
+          method: 'POST',
+          body: { sessionId: state.sessionId || null },
+        }).catch((error) => ({ error: error.message }));
+        if (out.error) notify(`No se pudieron detener los trabajos: ${out.error}`, 'notice err');
+        else notify(out.stopped ? `Detuve ${out.stopped} trabajo(s).` : 'No hay trabajos activos.');
+        return { handled: true };
+      }
+      const out = await api(`/api/jobs${query}`).catch((error) => ({ error: error.message }));
+      if (out.error) {
+        notify(`No pude leer los trabajos: ${out.error}`, 'notice err');
+        return { handled: true };
+      }
+      notify(jobsReport(out));
       return { handled: true };
     }
     case 'procs-init':

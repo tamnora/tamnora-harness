@@ -33,6 +33,7 @@ import {
 import { notify } from './commands.js';
 import { $, api, clear, el, icon, state, storage } from './core.js';
 import { renderAlertSignals } from './system.js';
+import { rerenderJobs } from './jobs.js';
 
 /* --- session tabs --------------------------------------------------------- */
 
@@ -202,6 +203,7 @@ export function activateSession(id) {
   renderTokens();
   applySessionAgent(record);
   renderQueue(id);
+  rerenderJobs(id);
   renderTabs();
   refreshSessions();
   persistTabs();

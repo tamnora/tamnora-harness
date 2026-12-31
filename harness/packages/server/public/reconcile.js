@@ -69,6 +69,8 @@ export function diffState(local, remote) {
     pending: permissions,
     // Para repintar insignias sin volver a pegarle al server.
     sessions,
+    // Trabajos en segundo plano activos: la barra del composer se repinta con esto.
+    jobs: remote?.jobs ?? [],
     remoteActive: sessions.filter((session) => session.running || session.awaiting > 0).map((session) => session.id),
   };
 }

@@ -144,3 +144,18 @@ test('humanSize usa la unidad que corresponde', () => {
   assert.equal(humanSize('x'.repeat(2048)), '2.0 kB');
   assert.equal(humanSize('x'.repeat(3 * 1024 * 1024)), '3.0 MB');
 });
+
+test('el diff trae los trabajos en segundo plano para pintar la barra', () => {
+  const jobs = [{ id: 'j1', sessionId: 's1', title: 'revisar', status: 'running' }];
+  const diff = diffState(
+    { panes: [{ id: 's1', working: false, attached: false }], asks: [] },
+    { sessions: [{ id: 's1', running: false, awaiting: 0 }], permissions: [], jobs }
+  );
+  assert.deepEqual(diff.jobs, jobs);
+  // Un server viejo (sin `jobs`) no rompe la consola.
+  const viejo = diffState(
+    { panes: [], asks: [] },
+    { sessions: [], permissions: [] }
+  );
+  assert.deepEqual(viejo.jobs, []);
+});

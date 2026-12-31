@@ -1,11 +1,12 @@
 # Agente coordinador y trabajos en segundo plano
 
-> **Estado**: la **tanda 1 (server)** está implementada: `task({ background: true })`,
+> **Estado**: **tandas 1 y 2 implementadas**. Tanda 1 (server): `task({ background: true })`,
 > `server/src/lib/jobs.js` con los topes, columnas nuevas de `agents`, los eventos
-> `job_start`/`job_end` en el canal global y las rutas `/api/jobs`. Falta la tanda 2
-> (barra de trabajos en la consola), la 3 (auto-turno del coordinador) y la 4
-> (ajustes). Lo implementado esta marcado como **hecho** mas abajo; el resto es el
-> contrato a seguir.
+> `job_start`/`job_end` en el canal global y las rutas `/api/jobs`. Tanda 2
+> (consola): la **barra de trabajos** sobre el composer con detener y detener todos,
+> `/jobs` y `/jobs stop`, y los jobs en `/api/state`. Faltan la 3 (auto-turno del
+> coordinador al terminar un job) y la 4 (los topes en Ajustes; hoy se editan en
+> `tamnora.json` → `jobs`).
 
 ## El pedido
 
@@ -234,9 +235,16 @@ nuevas de `agents` (`background`, `stop_reason`, `tokens_in/out`, `finished_at`,
 `server/test/jobs.test.js`; al terminar, el resumen queda como mensaje `name: 'job'`
 en la sesión (la consola lo muestra y el coordinador lo ve en su próximo turno).
 
-**Tanda 2 — consola**
-Barra de trabajos (renglón por job, detener, detener todos), `/jobs`, permisos
-fuera del turno con su cuenta regresiva. Tests de UI con el navegador headless.
+**Tanda 2 — consola** — **hecho**
+La barra de trabajos (`public/jobs.js`, texto puro en `public/jobsFormat.js`)
+sobre el composer: renglón por job con tiempo, agente y modo, botón **detener** y
+**detener todos**. Se repinta con `/api/state` (nuevo campo `jobs`, y `diffState`
+lo pasa al diff) y con los eventos globales `job_start`/`job_end`; se filtra por
+la pestaña activa (`rerenderJobs` al cambiar de sesión). `/jobs` y `/jobs stop` en
+`public/commands.js`. Tests: `test/jobsFormat.test.js`, el `diffState` de
+`reconcile.test.js`, `/api/state` en `jobs.test.js` y el grafo de imports en
+`consoleModules.test.js`. Falta (tanda 2.5) la tarjeta de **permisos fuera del
+turno** con cuenta regresiva.
 
 **Tanda 3 — reporte**
 Auto-turno del coordinador al terminar un job (`jobs.report: 'auto' | 'manual'`,

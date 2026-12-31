@@ -32,6 +32,9 @@ export function registerState(route, ctx) {
         title,
         requestedAt,
       })),
+      // Trabajos en segundo plano: la consola pinta la barra con esto (y se
+      // recupera sola tras dormirse la tablet). Ver `docs/coordinador.md`.
+      jobs: ctx.jobs?.list?.() ?? [],
       // Para que el cliente pueda detectar que el server va en otro reloj.
       now: Date.now(),
     });
