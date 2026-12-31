@@ -1,6 +1,6 @@
 {
   "name": "@danieltmn/tamnora",
-  "version": "0.30.17",
+  "version": "0.30.18",
   "description": "Harness local para IAs: agente CLI-first con REPL y consola web. Node puro, sin dependencias.",
   "type": "module",
   "packageManager": "pnpm@11.25.0",
