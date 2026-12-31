@@ -289,3 +289,32 @@ export function withAttachmentNote(text, files = []) {
   if (!note) return text;
   return text ? `${text}\n\n${note}` : note;
 }
+
+/* --- fecha y hora de cada mensaje ----------------------------------------- */
+
+function whenOf(ms) {
+  const value = Number(ms);
+  if (!Number.isFinite(value) || value <= 0) return null;
+  const when = new Date(value);
+  return Number.isNaN(when.getTime()) ? null : when;
+}
+
+const dos = (n) => String(n).padStart(2, '0');
+
+/**
+ * Fecha y hora del mensaje tal como se ve en el chat: `31/12 15:29`, en 24 h y
+ * con dos digitos siempre (`es-AR` daria `5/1` y «p. m.»).
+ */
+export function messageTime(ms) {
+  const when = whenOf(ms);
+  if (!when) return '';
+  return `${dos(when.getDate())}/${dos(when.getMonth() + 1)} ${dos(when.getHours())}:${dos(when.getMinutes())}`;
+}
+
+/** Fecha y hora completa (con año y segundos) para el `title` del sello. */
+export function messageTimeTitle(ms) {
+  const when = whenOf(ms);
+  if (!when) return '';
+  const fecha = `${dos(when.getDate())}/${dos(when.getMonth() + 1)}/${when.getFullYear()}`;
+  return `${fecha} ${dos(when.getHours())}:${dos(when.getMinutes())}:${dos(when.getSeconds())}`;
+}

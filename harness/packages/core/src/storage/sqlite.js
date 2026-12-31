@@ -599,7 +599,9 @@ export class Store {
     const hasMore = rows.length > size;
     const page = rows.slice(0, size).reverse();
     return {
-      messages: page.map(toMessage),
+      // `createdAt` es lo unico que la consola necesita de la fila para fechar
+      // cada mensaje; la pagina no va al modelo, asi que no ensucia el cuerpo.
+      messages: page.map((row) => ({ ...toMessage(row), createdAt: row.created_at })),
       hasMore,
       oldestCursor: page.length ? page[0]._cursor : null,
     };

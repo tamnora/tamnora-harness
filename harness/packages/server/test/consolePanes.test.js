@@ -385,6 +385,51 @@ test('consola: el mensaje de Telegram lleva el chip de origen y el de la consola
   }
 });
 
+// Cada mensaje lleva su fecha y hora en la fila de la etiqueta (`31/12 15:29`),
+// con la fecha completa en el `title`. El historial se dibuja con `renderStored`,
+// igual que al abrir una sesion.
+const SELLO_HORA = `(async () => {
+  const chat = await import('/chat.js');
+  const pane = document.getElementById('messages');
+  const cuando = new Date(2026, 11, 31, 15, 29, 7).getTime();
+  chat.renderStored({ role: 'user', content: 'hola', createdAt: cuando }, pane);
+  chat.renderStored({ role: 'assistant', content: 'buenas', createdAt: cuando }, pane);
+  const sellos = [...pane.querySelectorAll(':scope > .msg .msg-time')];
+  const out = {
+    textos: sellos.map((n) => n.textContent.trim()),
+    titles: sellos.map((n) => n.title),
+    dentro: sellos.every((n) => n.getBoundingClientRect().right <= window.innerWidth + 1),
+    overflow: pane.scrollWidth - pane.clientWidth,
+  };
+  // Un mensaje sin fecha no inventa la de ahora.
+  chat.renderStored({ role: 'user', content: 'sin fecha' }, pane);
+  out.sinFecha = pane.querySelectorAll(':scope > .msg .msg-time').length;
+  return out;
+})()`;
+
+test('consola: cada mensaje lleva su fecha y hora', { skip: HAY_NAVEGADOR ? false : SIN_NAVEGADOR, timeout: 90000 }, async () => {
+  const { instance, base } = await startServer();
+  try {
+    const shot = await captureScreenshot(base, {
+      allowPrivate: true,
+      width: 390,
+      height: 844,
+      waitMs: 400,
+      timeoutMs: 30000,
+      preScript: SELLO_HORA,
+    });
+    const r = shot.preScriptResult;
+    assert.ok(r, 'el recorrido no devolvio resultado');
+    assert.deepEqual(r.textos, ['31/12 15:29', '31/12 15:29'], 'fecha y hora del mensaje, en 24 h');
+    assert.match(r.titles[0], /31\/12\/2026/, 'el title trae la fecha completa');
+    assert.equal(r.dentro, true, 'el sello no se sale del viewport');
+    assert.equal(r.overflow, 0, 'el sello no desborda el pane');
+    assert.equal(r.sinFecha, 2, 'sin fecha el mensaje queda sin sello');
+  } finally {
+    await instance.close();
+  }
+});
+
 // Regresion del bug del spinner infinito: si el stream del run se pierde (red,
 // tunel, la pestana en background) el `finally` que apaga el turno nunca corre y
 // la pestaña de la sesion se quedaba con el `.tab-spinner` girando para siempre,

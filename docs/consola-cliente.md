@@ -311,6 +311,15 @@
   force: true })`) se reengancha. Al abrir una sesión se mide con el panel ya
   visible (`showPane`), así una sesión vieja que arranca arriba no se arrastra.
   Lo mide `test/consolePanes.test.js`.
+- **Fecha y hora de cada mensaje**: la fila de la etiqueta (`.msg-label`) lleva el
+  sello `.msg-time` a la derecha —`31/12 15:29`, en 24 h y con dos dígitos— con la
+  fecha completa (año y segundos) en el `title`. Sale de `messageTime` /
+  `messageTimeTitle` (`public/chatFormat.js`, puro y testeado). El historial usa
+  el `createdAt` de la fila (`getMessagesPage` lo incluye y `GET /api/sessions/:id`
+  pide `withDates: true`; el historial que va al modelo **no** lo lleva) y lo que
+  se dibuja en el turno usa la hora del momento; un mensaje sin fecha (historial
+  viejo) queda **sin sello**, no se le inventa la de ahora. Lo miden
+  `test/chatFormat.test.js` y `test/consolePanes.test.js`.
 - **URLs clickeables**: el renderer convierte las URLs sueltas (`http://`,
   `https://`, `www.`) en enlaces, **también dentro de un span de código**
   (`\`http://127.0.0.1:8000/x\``), con `target="_blank"` +

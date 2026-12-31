@@ -56,6 +56,7 @@ test('getMessagesPage devuelve la ultima pagina y el cursor para las anteriores'
   // Las ultimas, y en orden cronologico.
   assert.equal(ultima.messages[0].content, 'm20');
   assert.equal(ultima.messages[9].content, 'm29');
+  assert.equal(typeof ultima.messages[0].createdAt, 'number', 'la pagina trae la fecha de cada mensaje');
 
   const anteriores = store.getMessagesPage(sessionId, { limit: 10, before: ultima.oldestCursor });
   assert.equal(anteriores.messages.length, 10);

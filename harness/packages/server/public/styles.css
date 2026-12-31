@@ -701,6 +701,16 @@ body.resizing * { cursor: col-resize !important; }
   margin-bottom: 5px;
 }
 .msg.user .msg-label { color: var(--mine); }
+/* Fecha y hora del mensaje, al final de la fila: discreta y sin competir con el
+   nombre. El `title` trae la fecha completa con año y segundos. */
+.msg-time {
+  margin-left: auto;
+  flex: 0 0 auto;
+  font: 500 9.5px var(--mono);
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  white-space: nowrap;
+}
 .msg-mode {
   font: 500 9px var(--mono);
   line-height: 1.5;

@@ -13,6 +13,8 @@ import {
   isFailedToolText,
   isReadOnlyTool,
   mdImageOpts,
+  messageTime,
+  messageTimeTitle,
   parseToolArgs,
   previewText,
   shortText,
@@ -213,3 +215,22 @@ test('attachmentNote nombra los archivos del workspace y como leerlos', () => {
   assert.equal(withAttachmentNote('', [{ path: 'adjuntos/a.pdf', kind: 'pdf' }]).startsWith('Adjunté este archivo'), true);
   assert.match(withAttachmentNote('mirá esto', [{ path: 'adjuntos/a.pdf', kind: 'pdf' }]), /^mirá esto\n\nAdjunté/);
 });
+
+test('messageTime arma la fecha y la hora del mensaje (24 h)', () => {
+  // Se arma con la hora local para que la prueba no dependa del uso horario.
+  const cuando = new Date(2026, 11, 31, 15, 29, 7).getTime();
+  assert.equal(messageTime(cuando), '31/12 15:29', 'dd/mm y hora en 24 h, sin «p. m.»');
+  assert.equal(messageTime(new Date(2026, 0, 5, 9, 4).getTime()), '05/01 09:04', 'siempre con dos digitos');
+
+  // El `title` trae el año y los segundos.
+  assert.match(messageTimeTitle(cuando), /31\/12\/2026/);
+  assert.match(messageTimeTitle(cuando), /15:29:07/);
+
+  // Sin fecha (o con basura) el mensaje queda sin sello.
+  assert.equal(messageTime(0), '');
+  assert.equal(messageTime(null), '');
+  assert.equal(messageTime('mañana'), '');
+  assert.equal(messageTime(undefined), '');
+  assert.equal(messageTimeTitle(null), '');
+});
+

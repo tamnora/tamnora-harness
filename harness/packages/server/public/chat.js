@@ -37,6 +37,8 @@ import {
   humanBytes,
   isFailedToolText,
   mdImageOpts,
+  messageTime,
+  messageTimeTitle,
   parseToolArgs,
   previewText,
   userImages,
@@ -273,18 +275,27 @@ export function scheduleScrollNav() {
   });
 }
 
-export function addMessage(role, text = '', pane = activePane) {
+export function addMessage(role, text = '', pane = activePane, { createdAt = Date.now() } = {}) {
   pane.querySelector('.empty')?.remove();
   const wrap = el('div', `msg ${role}`);
   const label = el('div', 'msg-label');
   let modeEl = null;
   if (role === 'user') {
-    label.textContent = '❯ vos';
+    label.appendChild(el('span', 'msg-who', '❯ vos'));
   } else {
     label.appendChild(el('span', 'msg-name', 'tamnora'));
     modeEl = el('span', 'msg-mode');
     modeEl.hidden = true;
     label.appendChild(modeEl);
+  }
+  // Fecha y hora del mensaje: la del historial cuando viene de la base y la del
+  // momento en que se dibuja si es de este turno (`null` explicito = sin fecha:
+  // un mensaje viejo no se sella con la hora de ahora).
+  const sellado = messageTime(createdAt);
+  if (sellado) {
+    const timeEl = el('span', 'msg-time', sellado);
+    timeEl.title = messageTimeTitle(createdAt);
+    label.appendChild(timeEl);
   }
   const bubble = el('div', 'bubble');
   const textEl = el('div', 'text');
@@ -601,7 +612,7 @@ export function renderStored(message, pane) {
     return;
   }
   if (message.role === 'user') {
-    const bubble = addMessage('user', userText(message.content), pane);
+    const bubble = addMessage('user', userText(message.content), pane, { createdAt: message.createdAt ?? null });
     // Origen: Telegram / terminal / tarea programada. Sin `channel` (historial
     // viejo) no se marca nada.
     setMessageChannel(bubble, message.channel);
@@ -611,7 +622,9 @@ export function renderStored(message, pane) {
     }
     appendImages(bubble, userImages(message.content));
   } else if (message.role === 'assistant') {
-    const bubble = addMessage('assistant', typeof message.content === 'string' ? message.content : '', pane);
+    const bubble = addMessage('assistant', typeof message.content === 'string' ? message.content : '', pane, {
+      createdAt: message.createdAt ?? null,
+    });
     // El replay de la sesion no tiene eventos: los artefactos (svg/html) se
     // dibujan aca, cuando el mensaje ya esta completo.
     enhanceArtifacts(bubble.textEl);

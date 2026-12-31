@@ -93,7 +93,9 @@ export function registerSessions(route, ctx) {
     sendJson(res, 200, {
       session: sessionView(session),
       tokens: ctx.store.sessionTokens(params.id),
-      messages: page ? page.messages : ctx.store.getMessages(params.id),
+      // `withDates`: la consola fecha cada mensaje con su `createdAt`. Es el
+      // unico lugar que lo pide: el historial que va al modelo no lo lleva.
+      messages: page ? page.messages : ctx.store.getMessages(params.id, { withDates: true }),
       // Solo con paginacion: si quedan mensajes mas viejos y el cursor para
       // pedirlos (rowid del mas viejo de esta pagina).
       ...(page ? { hasMore: page.hasMore, oldestCursor: page.oldestCursor } : {}),
