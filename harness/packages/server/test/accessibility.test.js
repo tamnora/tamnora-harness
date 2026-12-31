@@ -70,3 +70,13 @@ test('las regiones que cambian solas se anuncian a lectores de pantalla', () => 
   assert.ok(/id="toasts"[^>]*aria-live="polite"/.test(html), 'los avisos (toasts) deberian ser aria-live');
   assert.ok(/id="sb-activity"[^>]*(role="status"|aria-live)/.test(html), 'la actividad del agente deberia ser un status');
 });
+
+test('en movil la version del harness se ve en el menu de 3 puntos', () => {
+  const html = readFileSync(new URL('index.html', PUBLIC), 'utf8');
+  // Con 360-390 px la cabecera no tiene lugar para la version: vive en el menu.
+  assert.match(html, /id="menu-ver"/, 'falta el lugar de la version en el menu');
+  // La de la cabecera se oculta en pantalla chica y la del menu se muestra.
+  assert.match(css, /\.brand \.ver \{\s*display: none;/, 'en movil la version de la cabecera se oculta');
+  assert.match(css, /\.menu-ver \{[^}]*display: flex/, 'y la del menu se muestra');
+  assert.match(css, /\.menu-ver \{[^}]*display: none/, 'en escritorio no se repite (ya esta en la cabecera)');
+});

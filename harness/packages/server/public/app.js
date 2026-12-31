@@ -155,6 +155,8 @@ import {
   closeSkillForm,
   importMcp,
   importSkill,
+  jobsLimitsEls,
+  jobsReportEl,
   limitsCachingEl,
   limitsDurationEl,
   limitsOutputEl,
@@ -226,6 +228,7 @@ import {
   refreshUpdate,
   renderAlertSignals,
   runUpdate,
+  setVersionLabel,
   watchLifecycle,
 } from './system.js';
 import {
@@ -633,6 +636,28 @@ $('#limits-save')?.addEventListener('click', async () => {
   }
 });
 
+$('#jobs-limits-save')?.addEventListener('click', async () => {
+  const value = (node) => Math.max(0, Number(node?.value) || 0);
+  const body = {
+    jobs: {
+      maxActive: value(jobsLimitsEls.maxActive),
+      maxActiveTotal: value(jobsLimitsEls.maxActiveTotal),
+      maxPerTurn: value(jobsLimitsEls.maxPerTurn),
+      maxPerSession: value(jobsLimitsEls.maxPerSession),
+      maxDurationMs: Math.round(value(jobsLimitsEls.maxMinutes) * 60000),
+      maxTokensPerSession: value(jobsLimitsEls.maxTokensPerSession),
+      report: jobsReportEl?.value === 'manual' ? 'manual' : 'auto',
+    },
+  };
+  try {
+    await api('/api/settings', { method: 'PUT', body });
+    refreshLimits();
+    setStatus('#jobs-limits-msg', 'guardado', 'ok');
+  } catch (error) {
+    setStatus('#jobs-limits-msg', error.message, 'err');
+  }
+});
+
 $('#tr-save')?.addEventListener('click', submitTranscribe);
 trModeEl?.addEventListener('change', syncTranscribeMode);
 
@@ -1027,10 +1052,7 @@ async function boot() {
     }
   }
   if (health?.home) state.home = health.home;
-  if (health?.version) {
-    const ver = document.querySelector('.brand .ver');
-    if (ver) ver.textContent = `v${health.version}`;
-  }
+  if (health?.version) setVersionLabel(health.version);
   refreshUpdate();
   await refreshProviders();
   await refreshPermissions();

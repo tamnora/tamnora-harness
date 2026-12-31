@@ -42,6 +42,9 @@ export const DEFAULT_CONFIG = {
     maxPerSession: 20,
     maxDurationMs: 15 * 60 * 1000,
     maxTokensPerSession: 0,
+    // Al terminar un trabajo: `auto` = el agente avisa solo en la conversacion;
+    // `manual` = el resumen queda en el hilo y lo lee cuando le escribas.
+    report: 'auto',
   },
   objective: { attemptBackoffMs: ATTEMPT_BACKOFF_MS, verifyBackoffMs: VERIFY_BACKOFF_MS },
 };

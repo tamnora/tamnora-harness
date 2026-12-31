@@ -411,6 +411,17 @@ export const limitsDurationEl = $('#limits-duration');
 export const limitsOutputEl = $('#limits-output');
 export const limitsCachingEl = $('#limits-caching');
 
+/** Topes de los trabajos en segundo plano (ver `docs/coordinador.md`). */
+export const jobsLimitsEls = {
+  maxActive: $('#jobs-max-active'),
+  maxActiveTotal: $('#jobs-max-total'),
+  maxPerTurn: $('#jobs-max-turn'),
+  maxPerSession: $('#jobs-max-session'),
+  maxMinutes: $('#jobs-max-minutes'),
+  maxTokensPerSession: $('#jobs-max-tokens'),
+};
+export const jobsReportEl = $('#jobs-report');
+
 export async function refreshLimits() {
   const data = await api('/api/settings').catch(() => null);
   const settings = data?.settings;
@@ -420,6 +431,14 @@ export async function refreshLimits() {
   if (limitsDurationEl) limitsDurationEl.value = Math.round((settings.maxDurationMs ?? 0) / 1000);
   if (limitsOutputEl) limitsOutputEl.value = settings.maxOutputTokens ?? 0;
   if (limitsCachingEl) limitsCachingEl.checked = settings.promptCaching === true;
+  const jobs = settings.jobs ?? {};
+  if (jobsLimitsEls.maxActive) jobsLimitsEls.maxActive.value = jobs.maxActive ?? 0;
+  if (jobsLimitsEls.maxActiveTotal) jobsLimitsEls.maxActiveTotal.value = jobs.maxActiveTotal ?? 0;
+  if (jobsLimitsEls.maxPerTurn) jobsLimitsEls.maxPerTurn.value = jobs.maxPerTurn ?? 0;
+  if (jobsLimitsEls.maxPerSession) jobsLimitsEls.maxPerSession.value = jobs.maxPerSession ?? 0;
+  if (jobsLimitsEls.maxMinutes) jobsLimitsEls.maxMinutes.value = Math.round((jobs.maxDurationMs ?? 0) / 60000);
+  if (jobsLimitsEls.maxTokensPerSession) jobsLimitsEls.maxTokensPerSession.value = jobs.maxTokensPerSession ?? 0;
+  if (jobsReportEl) jobsReportEl.value = jobs.report === 'manual' ? 'manual' : 'auto';
 }
 
 export function setStatus(node, text, cls = '') {

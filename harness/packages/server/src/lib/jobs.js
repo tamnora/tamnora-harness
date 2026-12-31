@@ -54,7 +54,20 @@ function publicJob(job) {
 }
 
 export function createJobs({ config = {}, store = null } = {}) {
-  const limits = resolveJobLimits(config.jobs);
+  // Los topes se leen en vivo: `tamnora.json` (config.jobs) y encima lo guardado
+  // desde Ajustes (setting `jobLimits`), para que cambiarlos no pida reiniciar.
+  const storedLimits = () => {
+    const value = store?.getSetting?.('jobLimits');
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  };
+  const currentLimits = () => resolveJobLimits({ ...(config.jobs ?? {}), ...storedLimits() });
+
+  /** Cuando termina un trabajo: `auto` = el agente avisa solo; `manual` = espera. */
+  const reportMode = () => {
+    const stored = store?.getSetting?.('jobReport');
+    const value = String(stored ?? config.jobs?.report ?? 'auto').toLowerCase();
+    return value === 'manual' ? 'manual' : 'auto';
+  };
   const active = new Map(); // agentId -> job
   const listeners = new Set();
   const createdBySession = new Map(); // sessionId -> cuantos se crearon (vida del server)
@@ -90,6 +103,7 @@ export function createJobs({ config = {}, store = null } = {}) {
    * `turn` es un contador por turno (`{ count }`) que el llamador crea y descarta.
    */
   function canStart({ sessionId, turn = null, cwd = '', writable = false } = {}) {
+    const limits = currentLimits();
     const mismaSesion = activeFor(sessionId);
     if (limits.maxActive > 0 && mismaSesion.length >= limits.maxActive) {
       const titulos = mismaSesion.map((job) => `"${job.title}"`).join(', ');
@@ -226,7 +240,10 @@ export function createJobs({ config = {}, store = null } = {}) {
   }
 
   return {
-    limits,
+    get limits() {
+      return currentLimits();
+    },
+    reportMode,
     list,
     recent,
     get,

@@ -121,6 +121,239 @@ test('los eventos del job sobreviven al turno siguiente (clearSessionEvents)', a
   }
 });
 
+test('un permiso pedido por un trabajo (sin turno abierto) se ve en /api/state y se aprueba', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-bg7-'));
+  let ronda = 0;
+  const provider = {
+    id: 'multi',
+    async streamChat(_config, { messages, tools = [] }) {
+      const isSub = messages.some((m) => m.role === 'system' && /Sos el subagente/.test(String(m.content)));
+      if (isSub) {
+        // El job pide escribir: con la politica default eso es `ask`.
+        const hecho = messages.some((m) => m.role === 'tool' && m.name === 'write');
+        if (hecho) return { content: 'escrito', reasoning: '', toolCalls: [] };
+        return {
+          content: '',
+          reasoning: '',
+          toolCalls: [
+            { id: 'w1', function: { name: 'write', arguments: JSON.stringify({ path: 'nota.txt', content: 'hola' }) } },
+          ],
+        };
+      }
+      ronda += 1;
+      const done = messages.some((m) => m.role === 'tool' && m.name === 'task');
+      if (done) return { content: 'delegué', reasoning: '', toolCalls: [] };
+      return {
+        content: '',
+        reasoning: '',
+        toolCalls: [
+          {
+            id: 't1',
+            function: {
+              name: 'task',
+              arguments: JSON.stringify({ description: 'escribir', prompt: 'escribí', mode: 'agent', background: true }),
+            },
+          },
+        ],
+      };
+    },
+  };
+  const { instance, base } = await startServer({ cwd, resolveProvider: () => ({ provider, config: {} }) });
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    await (
+      await fetch(`${base}/api/chat`, {
+        method: 'POST',
+        headers: json,
+        body: JSON.stringify({ input: 'escribí algo', model: 'm' }),
+      })
+    ).text();
+    const id = (await (await fetch(`${base}/api/sessions`)).json()).sessions[0].id;
+
+    // El turno ya cerro; el job sigue vivo y pide permiso.
+    let ask = null;
+    for (let i = 0; i < 80; i += 1) {
+      const state = await (await fetch(`${base}/api/state`)).json();
+      ask = (state.permissions ?? []).find((p) => p.sessionId === id && p.name === 'write');
+      if (ask) break;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    assert.ok(ask, 'el permiso del trabajo tiene que aparecer en /api/state sin turno abierto');
+    assert.equal(ronda >= 1, true);
+
+    // Se aprueba desde la consola (el mismo endpoint de siempre) y el job sigue.
+    const ok = await fetch(`${base}/api/permissions/${ask.askId}`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ allow: true }),
+    });
+    assert.equal(ok.status, 200);
+
+    let jobs = null;
+    for (let i = 0; i < 80; i += 1) {
+      jobs = await (await fetch(`${base}/api/jobs?sessionId=${id}`)).json();
+      if (!jobs.active.length && jobs.recent.length) break;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    assert.equal(jobs.recent[0].status, 'done', 'el trabajo termino despues de la aprobacion');
+  } finally {
+    await instance.close();
+  }
+});
+
+test('al terminar un trabajo, el agente avisa solo (auto-turno del coordinador)', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-bg4-'));
+  const provider = {
+    id: 'multi',
+    async streamChat(_config, { messages }) {
+      const isSub = messages.some((m) => m.role === 'system' && /Sos el subagente/.test(String(m.content)));
+      if (isSub) return { content: 'terminé la revisión', reasoning: '', toolCalls: [] };
+      const aviso = messages.some(
+        (m) => m.role === 'user' && typeof m.content === 'string' && m.content.includes('Aviso automático')
+      );
+      if (aviso) return { content: 'El trabajo terminó: revisé todo y no hay problemas.', reasoning: '', toolCalls: [] };
+      const done = messages.some((m) => m.role === 'tool' && m.name === 'task');
+      if (done) return { content: 'delegué, sigo acá', reasoning: '', toolCalls: [] };
+      return {
+        content: '',
+        reasoning: '',
+        toolCalls: [
+          {
+            id: 't1',
+            function: {
+              name: 'task',
+              arguments: JSON.stringify({ description: 'revisar', prompt: 'revisá', background: true }),
+            },
+          },
+        ],
+      };
+    },
+  };
+  const { instance, base } = await startServer({ cwd, resolveProvider: () => ({ provider, config: {} }) });
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    await (
+      await fetch(`${base}/api/chat`, {
+        method: 'POST',
+        headers: json,
+        body: JSON.stringify({ input: 'delegá', model: 'm' }),
+      })
+    ).text();
+    const id = (await (await fetch(`${base}/api/sessions`)).json()).sessions[0].id;
+
+    // El trabajo termina y, sin que nadie escriba, el agente avisa en la sesión.
+    let aviso = null;
+    for (let i = 0; i < 80; i += 1) {
+      const detail = await (await fetch(`${base}/api/sessions/${id}`)).json();
+      aviso = detail.messages.find(
+        (m) => m.role === 'assistant' && String(m.content ?? '').includes('El trabajo terminó')
+      );
+      if (aviso) break;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    assert.ok(aviso, 'tiene que aparecer el aviso del coordinador sin que la persona escriba');
+    // Y queda el rastro del trabajo y del aviso en el historial.
+    const detail = await (await fetch(`${base}/api/sessions/${id}`)).json();
+    assert.ok(detail.messages.some((m) => m.name === 'job'), 'el resumen del trabajo sigue en el hilo');
+    assert.ok(
+      detail.messages.some((m) => m.channel === 'job' && m.role === 'user'),
+      'el disparo del aviso queda marcado con su canal'
+    );
+  } finally {
+    await instance.close();
+  }
+});
+
+test('con report=manual no hay auto-turno: el resumen espera en el hilo', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-bg5-'));
+  const provider = {
+    id: 'multi',
+    async streamChat(_config, { messages }) {
+      const isSub = messages.some((m) => m.role === 'system' && /Sos el subagente/.test(String(m.content)));
+      if (isSub) return { content: 'terminé', reasoning: '', toolCalls: [] };
+      const aviso = messages.some(
+        (m) => m.role === 'user' && typeof m.content === 'string' && m.content.includes('Aviso automático')
+      );
+      if (aviso) return { content: 'NO DEBERIA APARECER', reasoning: '', toolCalls: [] };
+      const done = messages.some((m) => m.role === 'tool' && m.name === 'task');
+      if (done) return { content: 'listo', reasoning: '', toolCalls: [] };
+      return {
+        content: '',
+        reasoning: '',
+        toolCalls: [
+          { id: 't1', function: { name: 'task', arguments: JSON.stringify({ description: 'algo', prompt: 'x', background: true }) } },
+        ],
+      };
+    },
+  };
+  const { instance, base } = await startServer({ cwd, resolveProvider: () => ({ provider, config: {} }) });
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    await fetch(`${base}/api/settings`, {
+      method: 'PUT',
+      headers: json,
+      body: JSON.stringify({ jobs: { report: 'manual' } }),
+    });
+    const ajustes = await (await fetch(`${base}/api/settings`)).json();
+    assert.equal(ajustes.settings.jobs.report, 'manual');
+
+    await (
+      await fetch(`${base}/api/chat`, {
+        method: 'POST',
+        headers: json,
+        body: JSON.stringify({ input: 'delegá', model: 'm' }),
+      })
+    ).text();
+    const id = (await (await fetch(`${base}/api/sessions`)).json()).sessions[0].id;
+    for (let i = 0; i < 60; i += 1) {
+      const jobs = await (await fetch(`${base}/api/jobs?sessionId=${id}`)).json();
+      if (!jobs.active.length && jobs.recent.length) break;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const detail = await (await fetch(`${base}/api/sessions/${id}`)).json();
+    assert.ok(!detail.messages.some((m) => String(m.content ?? '').includes('NO DEBERIA APARECER')));
+    assert.ok(detail.messages.some((m) => m.name === 'job'), 'el resumen del trabajo igual queda en el hilo');
+  } finally {
+    await instance.close();
+  }
+});
+
+test('los topes de trabajos se editan desde Ajustes y se aplican en el acto', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-bg6-'));
+  const { instance, base } = await startServer({ cwd });
+  const json = { 'Content-Type': 'application/json' };
+  try {
+    const antes = await (await fetch(`${base}/api/settings`)).json();
+    assert.equal(antes.settings.jobs.maxActive, 2, 'los defaults viajan en /api/settings');
+    assert.equal(antes.settings.jobs.report, 'auto');
+
+    await fetch(`${base}/api/settings`, {
+      method: 'PUT',
+      headers: json,
+      body: JSON.stringify({ jobs: { maxActive: 1, maxPerTurn: 5, maxMinutes: 99 } }),
+    });
+    const despues = await (await fetch(`${base}/api/settings`)).json();
+    assert.equal(despues.settings.jobs.maxActive, 1);
+    assert.equal(despues.settings.jobs.maxPerTurn, 5, 'lo que no se manda no se pisa');
+
+    // El gestor aplica el tope nuevo sin reiniciar.
+    const jobs = await (await fetch(`${base}/api/jobs`)).json();
+    assert.equal(jobs.limits.maxActive, 1);
+
+    // Un valor basura no rompe: pasa a 0 (sin tope) como documenta la UI.
+    await fetch(`${base}/api/settings`, {
+      method: 'PUT',
+      headers: json,
+      body: JSON.stringify({ jobs: { maxActive: 'muchos' } }),
+    });
+    const final = await (await fetch(`${base}/api/settings`)).json();
+    assert.equal(final.settings.jobs.maxActive, 0);
+  } finally {
+    await instance.close();
+  }
+});
+
 test('/api/state trae los trabajos activos (la consola pinta la barra con eso)', async () => {
   const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-bg3-'));
   const provider = {

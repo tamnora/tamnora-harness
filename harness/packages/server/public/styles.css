@@ -328,6 +328,10 @@ html[data-scheme='dark'] #theme-toggle .ico-moon { display: none; }
 .menu-pop button:hover { background: var(--theirs); }
 .menu-pop button.active { background: var(--theirs); color: var(--accent); }
 .menu-pop .menu-divider { height: 1px; margin: 3px 4px; background: var(--border); }
+/* Version del harness en el menu: en movil la de la cabecera se oculta. */
+.menu-ver { display: none; align-items: center; justify-content: space-between; gap: 10px; margin-top: 2px; padding: 7px 10px 3px; border-top: 1px solid var(--border); color: var(--muted); font: 500 10.5px var(--mono); letter-spacing: 0.04em; }
+.menu-ver b { color: var(--text); font-weight: 600; }
+.menu-ver.has-update b { color: var(--accent); }
 .menu > .btn.icon.active { color: var(--accent); border-color: var(--accent); }
 .settings { grid-column: 2; justify-self: end; display: flex; align-items: center; gap: 8px; }
 .settings select { max-width: 220px; }
@@ -3580,6 +3584,8 @@ dialog.file-modal.preview-maximized {
   .brand .ver {
     display: none;
   }
+  /* En movil la version vive en el menu de 3 puntos (la cabecera no da el alto). */
+  .menu-ver { display: flex; }
   .menu-pop {
     top: calc(100% + 2px);
     min-width: 200px;

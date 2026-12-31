@@ -5,6 +5,36 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Agregado
+
+- **El coordinador avisa solo cuando termina un trabajo** (tanda 3, ver
+  [`docs/coordinador.md`](docs/coordinador.md)): al cerrar un trabajo en segundo
+  plano, si la sesión quedó libre, el agente corre un **turno corto** con el
+  resumen como disparador y lo cuenta en la conversación. Es acotado a propósito:
+  no puede lanzar trabajos nuevos (si no, sería un bucle) y tiene tope de rondas.
+  Con `jobs.report: 'manual'` (Ajustes → Límites) no hay auto-turno: el resumen
+  espera en el hilo. Si el trabajo termina mientras el turno del coordinador sigue,
+  espera a que la sesión quede libre.
+- **Topes de los trabajos en Ajustes** (tanda 4): bloque **Trabajos en segundo
+  plano** en Ajustes → Límites con los seis topes (activos por sesión, en todo el
+  harness, por turno, por sesión, duración en minutos y tokens por sesión) y el
+  modo de reporte. Se guardan en `jobLimits` / `jobReport`
+  (`PUT /api/settings { jobs }`), pisan a `config.jobs` y se aplican **en el acto**
+  (`jobs.limits` se lee en vivo, sin reiniciar). `0` = sin tope.
+- **Versión del harness en móvil**: en pantallas angostas la versión de la cabecera
+  se ocultaba y no había forma de verla. Ahora aparece en el menú de ⋮
+  (`versión vX.Y.Z`), y se mantiene al día con `/api/health` y con el chequeo
+  manual (`forceUpdateCheck`).
+
+### Corregido
+
+- Los **permisos `ask` de un trabajo en segundo plano** ya se ven y se aprueban sin
+  turno abierto: quedan en `/api/state` (`permissions`), la consola cuelga la
+  tarjeta del pane de la sesión y se resuelven con `POST /api/permissions/:id`
+  (mismo endpoint). Lo cubre un test nuevo.
+
 ## [0.30.17] - 2026-12-31
 
 ### Agregado

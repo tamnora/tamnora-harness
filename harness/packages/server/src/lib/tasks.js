@@ -368,4 +368,21 @@ function finishJob({ ctx, jobs, sessionId, agentId, description, out }) {
     /* nada: son eventos efimeros */
   }
   jobs.finish(agentId, { status, stopReason: out?.stopReason ?? null });
+  // Auto-turno del coordinador: el agente retoma la palabra y le cuenta a la
+  // persona que paso (`docs/coordinador.md`, tanda 3). Va por `ctx` para no
+  // importar `jobReport.js` (que a su vez usa `createSubagentTool` de aca).
+  Promise.resolve()
+    .then(() =>
+      ctx.reportJobTurn?.({
+        sessionId,
+        title: description,
+        status,
+        summary: out?.summary ?? '',
+        stopReason: out?.stopReason ?? null,
+        agentId,
+      })
+    )
+    .catch((error) => {
+      process.stderr.write(`tamnora: no se pudo avisar del trabajo terminado: ${error?.message ?? error}\n`);
+    });
 }

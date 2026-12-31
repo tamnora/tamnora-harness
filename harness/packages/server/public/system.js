@@ -316,7 +316,8 @@ export async function forceUpdateCheck() {
   const original = ver?.textContent;
   if (ver) ver.textContent = '…';
   const info = await api('/api/update?force=1').catch(() => null);
-  if (ver) ver.textContent = info?.current ? `v${info.current}` : original;
+  if (info?.current) setVersionLabel(info.current);
+  else if (ver) ver.textContent = original;
   if (!info) return toast('No pude consultar la versión.');
   if (info.updateAvailable) {
     showUpdateBanner(info, { force: true });
@@ -375,3 +376,12 @@ export async function runUpdate() {
 }
 
 export const brandVerEl = document.querySelector('.brand .ver');
+/** La misma version en el menu de 3 puntos: en movil `.brand .ver` se oculta. */
+export const menuVerEl = document.querySelector('#menu-ver');
+
+/** Pinta la version en los dos lugares (cabecera y menu) a partir de `/api/health`. */
+export function setVersionLabel(version) {
+  const text = version ? `v${version}` : '';
+  if (brandVerEl && text) brandVerEl.textContent = text;
+  if (menuVerEl) menuVerEl.textContent = text;
+}

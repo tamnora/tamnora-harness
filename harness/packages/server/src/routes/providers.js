@@ -15,6 +15,16 @@ import { readJson, sendJson, sendError } from '../lib/http.js';
 
 const ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,39}$/i;
 
+/** Topes de los trabajos en segundo plano que se editan desde Ajustes. */
+const JOB_LIMIT_KEYS = [
+  'maxActive',
+  'maxActiveTotal',
+  'maxPerTurn',
+  'maxPerSession',
+  'maxDurationMs',
+  'maxTokensPerSession',
+];
+
 /** Merge built-in metadata with stored overrides into the provider view. */
 export function providerList(ctx) {
   const stored = new Map(ctx.store.listProviders().map((p) => [p.id, p]));
@@ -94,6 +104,7 @@ export function registerProviders(route, ctx) {
     mcpPinned: ctx.effectiveMcpPinned(),
     permissions: ctx.effectivePermissions(),
     appearance: resolveAppearance(ctx.app),
+    jobs: ctx.jobs ? { ...ctx.jobs.limits, report: ctx.jobs.reportMode?.() ?? 'auto' } : null,
     appName: sanitizeAppName(ctx.app?.appName),
     hostName: machineName(),
   });
@@ -122,6 +133,22 @@ export function registerProviders(route, ctx) {
         ? body.mcpPinned.map((v) => String(v).trim()).filter(Boolean)
         : String(body.mcpPinned).split(/[\s,]+/).map((v) => v.trim()).filter(Boolean);
       ctx.store.setSetting('mcpPinned', list);
+    }
+    if (body.jobs !== undefined) {
+      // Topes de los trabajos en segundo plano (`docs/coordinador.md`): `0` = sin
+      // tope. Se guardan como un objeto aparte para que `config.jobs` siga siendo
+      // la base y lo de Ajustes la pise.
+      const raw = body.jobs && typeof body.jobs === 'object' && !Array.isArray(body.jobs) ? body.jobs : {};
+      const clean = {};
+      for (const key of JOB_LIMIT_KEYS) {
+        if (raw[key] === undefined) continue;
+        const value = Number(raw[key]);
+        clean[key] = Number.isFinite(value) && value > 0 ? Math.round(value) : 0;
+      }
+      if (Object.keys(clean).length) ctx.store.setSetting('jobLimits', clean);
+      if (raw.report !== undefined) {
+        ctx.store.setSetting('jobReport', String(raw.report) === 'manual' ? 'manual' : 'auto');
+      }
     }
     for (const key of ['maxRounds', 'maxTokens', 'maxDurationMs', 'maxOutputTokens']) {
       if (body[key] === undefined) continue;

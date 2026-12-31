@@ -1,12 +1,13 @@
 # Agente coordinador y trabajos en segundo plano
 
-> **Estado**: **tandas 1 y 2 implementadas**. Tanda 1 (server): `task({ background: true })`,
+> **Estado**: **completo (tandas 1, 2, 2.5, 3 y 4)**. Tanda 1 (server): `task({ background: true })`,
 > `server/src/lib/jobs.js` con los topes, columnas nuevas de `agents`, los eventos
 > `job_start`/`job_end` en el canal global y las rutas `/api/jobs`. Tanda 2
 > (consola): la **barra de trabajos** sobre el composer con detener y detener todos,
-> `/jobs` y `/jobs stop`, y los jobs en `/api/state`. Faltan la 3 (auto-turno del
-> coordinador al terminar un job) y la 4 (los topes en Ajustes; hoy se editan en
-> `tamnora.json` → `jobs`).
+> `/jobs` y `/jobs stop`, y los jobs en `/api/state`. Tanda 2.5: los permisos de un
+> trabajo se ven y se aprueban sin turno abierto. Tanda 3: al terminar un trabajo el
+> agente **avisa solo** (`jobs.report: 'auto' | 'manual'`). Tanda 4: los topes y el
+> modo de reporte se editan en Ajustes → Límites.
 
 ## El pedido
 
@@ -243,16 +244,38 @@ lo pasa al diff) y con los eventos globales `job_start`/`job_end`; se filtra por
 la pestaña activa (`rerenderJobs` al cambiar de sesión). `/jobs` y `/jobs stop` en
 `public/commands.js`. Tests: `test/jobsFormat.test.js`, el `diffState` de
 `reconcile.test.js`, `/api/state` en `jobs.test.js` y el grafo de imports en
-`consoleModules.test.js`. Falta (tanda 2.5) la tarjeta de **permisos fuera del
-turno** con cuenta regresiva.
+`consoleModules.test.js`.
 
-**Tanda 3 — reporte**
-Auto-turno del coordinador al terminar un job (`jobs.report: 'auto' | 'manual'`,
-default `'auto'`), con el resumen como disparador. Precedente: el scheduler.
+**Tanda 2.5 — permisos fuera del turno** — **hecho**
+Un trabajo que pide un `ask` con el turno ya cerrado aparece en `/api/state`
+(`permissions`) y la consola lo muestra: la tarjeta se cuelga del pane de la
+sesión (`showStandalonePermission`) y se aprueba con `POST /api/permissions/:id`
+(el mismo endpoint de siempre). Vence por el broker de aprobaciones (`deny`).
+Si la sesión está en **full autónomo**, el job aprueba solo (`isAutoApprove`).
+Lo cubre el test *«un permiso pedido por un trabajo …»* en
+`server/test/jobs.test.js`.
 
-**Tanda 4 — ajustes y prompt**
-Ajustes → Agente: los límites (`jobs.*`). Prompt del coordinador con la
-instrucción de coordinar y su tope.
+**Tanda 3 — reporte** — **hecho**
+`server/src/lib/jobReport.js` (`reportJobTurn`): al terminar un trabajo, si
+`jobs.report` es `'auto'` (default) y la sesión quedó libre, corre un **turno
+corto** del agente en la misma sesión con el resumen como disparador
+(`Aviso automático: el trabajo … terminó`) y su respuesta queda en el hilo. Es
+acotado a propósito: **no puede lanzar trabajos nuevos** (se le pasa `jobs: null`
+a `task`, así un reporte que lanza un trabajo no arma un bucle) y tiene tope de
+rondas (`REPORT_MAX_ROUNDS = 4`). Si el trabajo termina mientras el turno del
+coordinador sigue (lo normal), espera a que la sesión quede libre con tope de
+reintentos; si sigue ocupada, el resumen ya está en el historial. Con
+`'manual'` no hay auto-turno. Tests: los dos de auto-reporte en
+`server/test/jobs.test.js`.
+
+**Tanda 4 — ajustes** — **hecho**
+Ajustes → **Límites** tiene el bloque **Trabajos en segundo plano** con los seis
+topes (`maxActive`, `maxActiveTotal`, `maxPerTurn`, `maxPerSession`,
+`maxDurationMs` en minutos, `maxTokensPerSession`) y **al terminar un trabajo**
+(`auto` / `manual`). Se guardan en el setting `jobLimits` / `jobReport`
+(`PUT /api/settings { jobs }`), pisan a `config.jobs` de `tamnora.json` y se leen
+**en vivo** (`jobs.limits` es un getter): cambiarlos no pide reiniciar. `0` = sin
+tope. Test: *«los topes de trabajos se editan desde Ajustes …»*.
 
 ## Preguntas abiertas (a decidir antes de la tanda 1)
 

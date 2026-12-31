@@ -38,6 +38,7 @@ import { createQuestionBroker } from './lib/questions.js';
 import { createPresence } from './lib/presence.js';
 import { createRunManager } from './lib/runManager.js';
 import { createJobs } from './lib/jobs.js';
+import { reportJobTurn } from './lib/jobReport.js';
 import { createProcManager } from './lib/procs.js';
 import { createChannelsManager } from './lib/channels/index.js';
 import { createAgentTools } from './lib/agentTools.js';
@@ -339,6 +340,9 @@ export async function createTamnoraServer({
     presence,
     runs,
     jobs,
+    // Auto-turno del coordinador al terminar un trabajo en segundo plano.
+    // Lazy: `reportJobTurn` recibe este mismo `ctx`.
+    reportJobTurn: (info) => reportJobTurn(ctx, info),
     isAutoApprove,
     setAutoApprove,
     yes,
