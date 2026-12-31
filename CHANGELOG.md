@@ -5,6 +5,34 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Agregado
+
+- **Trabajos en segundo plano: un agente coordina y otros trabajan** (ver
+  [`docs/coordinador.md`](docs/coordinador.md)). `task` suma `background: true`:
+  arranca el subagente, devuelve su id **al instante** y la sesión queda libre, así
+  se puede seguir conversando mientras el trabajo avanza. El job tiene su **propio
+  `AbortController`** (si heredara el del turno padre, cerrar la ronda lo mataría),
+  su tope de tiempo y su presupuesto. Al terminar, el **resumen entra a la sesión
+  como mensaje** (`name: 'job'`), el coordinador lo ve en su próximo turno y la
+  consola lo muestra. Sin `background`, `task` sigue síncrono como siempre.
+- **Barandas contra la multiplicación de agentes** (`server/src/lib/jobs.js`): sin
+  anidamiento (un job no tiene `task`), topes de **activos por sesión** (2), **en
+  todo el harness** (4), **por turno** (3), **por sesión** (20), **duración máxima**
+  (15 min) y **tokens** por sesión (0 = sin tope), **un solo job escribiendo por
+  workspace** y kill switch. Los topes **rechazan con texto para el modelo** («tope
+  alcanzado: 2 activos…»), no encolan en silencio: el coordinador lo lee, lo explica
+  y sigue la conversación. Ajustables en `tamnora.json` → `jobs`.
+- **Rutas de trabajos**: `GET /api/jobs` (`active` + `recent` + topes),
+  `POST /api/jobs/:id/stop` y `POST /api/jobs/stop-all` (kill switch). El canal
+  global (`/api/events`) suma `job_start`/`job_end` y `snapshot.jobs`, y al apagar
+  el server los jobs se detienen y se espera su cierre como con los runs.
+- `agents` suma columnas (`background`, `stop_reason`, `tokens_in/out`,
+  `finished_at`, `meta`), con migración aditiva para las bases existentes, y
+  `clearSessionEvents` borra solo los eventos del turno (`agent_id IS NULL`) para
+  que los de un job sobrevivan al turno siguiente.
+
 ## [0.30.15] - 2026-12-31
 
 ### Agregado

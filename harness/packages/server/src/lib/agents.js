@@ -42,7 +42,17 @@ export function enabledAgents(ctx, cwd = ctx.cwd) {
 }
 
 export function agentsIndexPrompt(ctx, cwd = ctx.cwd) {
-  return buildAgentsIndex(enabledAgents(ctx, cwd));
+  const index = buildAgentsIndex(enabledAgents(ctx, cwd));
+  const limits = ctx.jobs?.limits;
+  // El coordinador sabe que puede delegar en segundo plano y cual es su tope
+  // antes de pedirlo (ver `docs/coordinador.md`).
+  const background = limits
+    ? [
+        'Para trabajo largo podés delegar en segundo plano con `task({ prompt: "...", background: true })` (con `agent` si querés un subagente del catálogo): devuelve el id al instante, seguís conversando y el resumen del trabajo queda en la conversación cuando termina.',
+        `Topes de trabajos: ${limits.maxActive || 'sin tope'} activos por sesión y ${limits.maxPerTurn || 'sin tope'} por turno. Si se alcanza un tope, esperá a que terminen o pedile a la persona que detenga alguno.`,
+      ]
+    : [];
+  return [index, ...background].filter(Boolean).join('\n');
 }
 
 export async function writeAgent(id, data) {

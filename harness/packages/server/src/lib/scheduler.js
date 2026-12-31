@@ -131,6 +131,9 @@ async function runAgentSchedule(ctx, schedule) {
     maxTokens: ctx.effectiveMaxTokens?.() || 0,
     maxDurationMs: ctx.effectiveMaxDurationMs?.() || 0,
     stallWarnMs: ctx.config.stallWarnMs,
+    // Una tarea programada tambien puede delegar en segundo plano (mismos topes).
+    jobs: ctx.jobs,
+    turn: { count: 0 },
   });
   const { definitions, execute } = combineToolset({
     local,

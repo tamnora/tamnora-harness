@@ -362,6 +362,10 @@ export function registerChat(route, ctx) {
       maxTokens: Number(body.maxTokens) || ctx.effectiveMaxTokens?.() || 0,
       maxDurationMs: Number(body.maxDurationMs) || ctx.effectiveMaxDurationMs?.() || 0,
       stallWarnMs: body.stallWarnMs ?? ctx.config.stallWarnMs,
+      // Trabajos en segundo plano: el coordinador delega con `background: true` y
+      // sigue conversando. `turn` cuenta los de este turno (`maxPerTurn`).
+      jobs: ctx.jobs,
+      turn: { count: 0 },
     });
     const approve = autoApprove ? async () => true : (name, args) => onAsk(name, args);
     const { definitions, execute } = combineToolset({

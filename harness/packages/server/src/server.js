@@ -37,6 +37,7 @@ import { createApprovalBroker } from './lib/approvals.js';
 import { createQuestionBroker } from './lib/questions.js';
 import { createPresence } from './lib/presence.js';
 import { createRunManager } from './lib/runManager.js';
+import { createJobs } from './lib/jobs.js';
 import { createProcManager } from './lib/procs.js';
 import { createChannelsManager } from './lib/channels/index.js';
 import { createAgentTools } from './lib/agentTools.js';
@@ -69,6 +70,7 @@ import { registerShell } from './routes/shell.js';
 import { registerSystem } from './routes/system.js';
 import { registerPreview } from './routes/preview.js';
 import { registerChat } from './routes/chat.js';
+import { registerJobs } from './routes/jobs.js';
 import { registerEvents } from './routes/events.js';
 import { registerState } from './routes/state.js';
 import { registerSummary } from './routes/summary.js';
@@ -163,6 +165,7 @@ export async function createTamnoraServer({
   const questions = createQuestionBroker({ timeoutMs: config.questionTimeoutMs });
   const presence = createPresence();
   const runs = createRunManager({ store });
+  const jobs = createJobs({ config, store });
   const procs = createProcManager({ allow: config.processes?.allow });
   const procsEnabled = config.processes?.enabled !== false;
   const autoApproved = new Set();
@@ -335,6 +338,7 @@ export async function createTamnoraServer({
     questions,
     presence,
     runs,
+    jobs,
     isAutoApprove,
     setAutoApprove,
     yes,
@@ -495,6 +499,7 @@ export async function createTamnoraServer({
   registerSystem(route, ctx);
   const preview = registerPreview(route, ctx);
   registerChat(route, ctx);
+  registerJobs(route, ctx);
   registerEvents(route, ctx);
   registerState(route, ctx);
   registerSummary(route, ctx);
@@ -642,6 +647,10 @@ export async function createTamnoraServer({
     // antes, el run que sigue vivo escribe sobre una base cerrada
     // ("database is not open"). Se espera a que todos terminen.
     const idle = runs.cancelAll();
+    // Los jobs en segundo plano tienen su propio signal: se cortan aparte y su
+    // cierre se espera con el mismo tope que los runs.
+    jobs.stopAll();
+    const jobsIdle = jobs.waitForIdle();
     ctx.scheduler?.stop();
     channels.stop();
     preview.close();
@@ -658,7 +667,7 @@ export async function createTamnoraServer({
     await new Promise((resolve) => server.close(() => resolve()));
     // Con tope: si un run no se desenrolla, el cierre no puede quedar colgado.
     await Promise.race([
-      Promise.all(idle),
+      Promise.all([...idle, jobsIdle]),
       new Promise((resolve) => setTimeout(resolve, 3000)),
     ]);
     await new Promise((resolve) => setTimeout(resolve, 50));

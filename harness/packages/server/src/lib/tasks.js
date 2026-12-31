@@ -96,6 +96,11 @@ export function createSubagentTool(ctx, options) {
     maxTokens = 0,
     maxDurationMs = 0,
     stallWarnMs = 90000,
+    // Trabajos en segundo plano (`docs/coordinador.md`): el gestor aplica los
+    // topes y guarda el `AbortController` de cada job. Sin `jobs` no hay background.
+    jobs = null,
+    // Contador de jobs creados en este turno (`{ count }`), para `maxPerTurn`.
+    turn = null,
   } = options;
 
   const available = new Map(agents.map((agent) => [agent.id, agent]));
@@ -117,6 +122,11 @@ export function createSubagentTool(ctx, options) {
         agent: agentParam,
         mode: { type: 'string', enum: ['plan', 'agent'], description: 'plan (solo lectura, default) o agent' },
         tools: { type: 'array', items: { type: 'string' }, description: 'Limitar las tools del subagente' },
+        background: {
+          type: 'boolean',
+          description:
+            'true = corre en segundo plano y devuelve el id al instante (seguís conversando mientras trabaja; el resumen queda en la sesión). Hay topes de trabajos activos.',
+        },
       },
       ['prompt']
     ),
@@ -151,8 +161,25 @@ export function createSubagentTool(ctx, options) {
     else if (!enabled && mode.tools) enabled = [...mode.tools];
     if (!enabled) enabled = undefined;
 
+    // Un job en segundo plano necesita su lugar: si el tope no da, no se crea
+    // nada y el modelo recibe el motivo para explicarselo al usuario.
+    const background = args.background === true;
+    const writable = !Array.isArray(mode.tools) || mode.tools.includes('write');
+    if (background) {
+      if (!jobs) return 'Los trabajos en segundo plano no están disponibles en este contexto.';
+      const verdict = jobs.canStart({ sessionId, turn, cwd, writable });
+      if (!verdict.ok) return `No se pudo lanzar el trabajo: ${verdict.reason}`;
+    }
+
     const title = spec ? spec.name || spec.id : description;
-    const agentId = ctx.store.createAgent({ sessionId, kind: 'task', title, model: subModel });
+    const agentId = ctx.store.createAgent({
+      sessionId,
+      kind: 'task',
+      title,
+      model: subModel,
+      background,
+      meta: { agent: spec?.id ?? null, mode: mode.id, cwd, tools: enabled ?? null },
+    });
     emit('agent_start', { agentId, description, mode: mode.id, model: subModel, agent: spec?.id ?? null }, agentId);
 
     const local = createTools({
@@ -198,73 +225,147 @@ export function createSubagentTool(ctx, options) {
       apiKey: ctx.apiKeyFor(subProviderId),
     });
 
-    try {
-      const result = await runAgent({
-        provider,
-        config,
-        model: subModel,
-        messages,
-        tools: local.definitions,
-        execute: local.execute,
-        redactExtra: ctx.secretExtra?.() ?? [],
-        signal,
-        maxRounds: resolveMaxRounds(spec?.maxRounds, ctx.config.agents?.maxRounds),
-        maxTokens,
-        maxDurationMs,
-        stallWarnMs,
-        maxOutputTokens: ctx.config.agents?.maxOutputTokens ?? ctx.config.maxOutputTokens ?? 0,
-        promptCaching: ctx.effectivePromptCaching?.() ?? ctx.config.promptCaching === true,
-        reasoningEffort: subEffort,
-        onEvent(event) {
-          if (event.type === 'text') emit('text', { full: event.full, agentId }, agentId);
-          else if (event.type === 'reasoning') emit('reasoning', { full: event.full, agentId }, agentId);
-          else if (event.type === 'tool_call') {
-            emit('tool_call', { ...toolCallPayload(event), agentId }, agentId);
-          } else if (event.type === 'tool_result') {
-            emit('tool_result', { id: event.id, name: event.name, ...toolResultPayload(event), agentId }, agentId);
-          }
-          // Sin esto un subagente colgado (90 s sin output) o reintentando no
-          // avisaba nada: la consola mostraba una tarjeta quieta.
-          else if (event.type === 'stall') emit('stall', { ...event, agentId }, agentId);
-          else if (event.type === 'retry') emit('retry', { ...event, agentId }, agentId);
-        },
-      });
+    // Un turno del subagente, igual para el sincrono y para el job: cambia el
+    // signal (el del turno padre o el propio del job) y el tope de tiempo.
+    const runSubagent = async (runSignal, { isJob = false } = {}) => {
+      try {
+        const result = await runAgent({
+          provider,
+          config,
+          model: subModel,
+          messages,
+          tools: local.definitions,
+          execute: local.execute,
+          redactExtra: ctx.secretExtra?.() ?? [],
+          signal: runSignal,
+          maxRounds: resolveMaxRounds(spec?.maxRounds, ctx.config.agents?.maxRounds),
+          maxTokens,
+          // Un job tiene su propio tope de tiempo: no puede quedar colgado toda la noche.
+          maxDurationMs: isJob ? maxDurationMs || jobs.limits.maxDurationMs : maxDurationMs,
+          stallWarnMs,
+          maxOutputTokens: ctx.config.agents?.maxOutputTokens ?? ctx.config.maxOutputTokens ?? 0,
+          promptCaching: ctx.effectivePromptCaching?.() ?? ctx.config.promptCaching === true,
+          reasoningEffort: subEffort,
+          onEvent(event) {
+            if (event.type === 'text') emit('text', { full: event.full, agentId }, agentId);
+            else if (event.type === 'reasoning') emit('reasoning', { full: event.full, agentId }, agentId);
+            else if (event.type === 'tool_call') {
+              emit('tool_call', { ...toolCallPayload(event), agentId }, agentId);
+            } else if (event.type === 'tool_result') {
+              emit('tool_result', { id: event.id, name: event.name, ...toolResultPayload(event), agentId }, agentId);
+            }
+            // Sin esto un subagente colgado (90 s sin output) o reintentando no
+            // avisaba nada: la consola mostraba una tarjeta quieta.
+            else if (event.type === 'stall') emit('stall', { ...event, agentId }, agentId);
+            else if (event.type === 'retry') emit('retry', { ...event, agentId }, agentId);
+          },
+        });
 
-      ctx.store.addMessages(
-        sessionId,
-        result.messages.slice(messages.length).map((message) => ({ ...message, agent_id: agentId }))
-      );
-      const summary = (result.content ?? '').trim() || '(sin resumen)';
-      const stopReason = String(result.stopReason ?? '');
-      const status = stopReason === 'aborted' ? 'aborted' : 'done';
-      const reason = CUT_REASONS[stopReason] ?? '';
-      ctx.store.finishAgent(agentId, { status, summary });
-      emit(
-        'agent_end',
-        {
-          agentId,
+        ctx.store.addMessages(
+          sessionId,
+          result.messages.slice(messages.length).map((message) => ({ ...message, agent_id: agentId }))
+        );
+        const summary = (result.content ?? '').trim() || '(sin resumen)';
+        const stopReason = String(result.stopReason ?? '');
+        const status = stopReason === 'aborted' ? 'aborted' : 'done';
+        const reason = CUT_REASONS[stopReason] ?? '';
+        ctx.store.finishAgent(agentId, { status, summary, stopReason: stopReason || null, tokens: result.usage ?? null });
+        emit(
+          'agent_end',
+          {
+            agentId,
+            status,
+            reason,
+            stopReason,
+            wrappedUp: Boolean(result.wrappedUp),
+            rounds: result.rounds,
+            content: summary,
+            tokens: result.usage ?? null,
+          },
+          agentId
+        );
+        // Un corte se dice: sin esto el padre recibe un "done" y da por bueno un
+        // trabajo que quedo a medias.
+        const corte = reason ? ` — ${reason} a las ${result.rounds} rondas` : '';
+        return {
+          text: `Subagente "${description}" (${status}${corte}):\n\n${summary}`,
           status,
-          reason,
-          stopReason,
-          wrappedUp: Boolean(result.wrappedUp),
-          rounds: result.rounds,
-          content: summary,
-          tokens: result.usage ?? null,
-        },
-        agentId
-      );
-      // Un corte se dice: sin esto el padre recibe un "done" y da por bueno un
-      // trabajo que quedo a medias.
-      const corte = reason ? ` — ${reason} a las ${result.rounds} rondas` : '';
-      return `Subagente "${description}" (${status}${corte}):\n\n${summary}`;
-    } catch (error) {
-      const status = error?.name === 'AbortError' ? 'aborted' : 'error';
-      const message = String(error?.message ?? error);
-      ctx.store.finishAgent(agentId, { status, summary: message });
-      emit('agent_end', { agentId, status, content: message }, agentId);
-      return `Subagente "${description}" falló (${status}): ${message}`;
+          summary,
+          stopReason: stopReason || null,
+        };
+      } catch (error) {
+        const status = error?.name === 'AbortError' ? 'aborted' : 'error';
+        const message = String(error?.message ?? error);
+        ctx.store.finishAgent(agentId, { status, summary: message, stopReason: status });
+        emit('agent_end', { agentId, status, content: message }, agentId);
+        return {
+          text: `Subagente "${description}" falló (${status}): ${message}`,
+          status,
+          summary: message,
+          stopReason: status,
+        };
+      }
+    };
+
+    if (!background) {
+      const out = await runSubagent(signal);
+      return out.text;
     }
+
+    // Job en segundo plano: se devuelve el id ya y el trabajo sigue solo, con su
+    // propio signal (si heredara el del turno padre, cerrar la ronda lo mataria).
+    const job = jobs.start({
+      sessionId,
+      agentId,
+      title,
+      agent: spec?.id ?? null,
+      model: subModel,
+      mode: mode.id,
+      cwd,
+      writable,
+      turn,
+    });
+    void (async () => {
+      try {
+        const out = await runSubagent(job.controller.signal, { isJob: true });
+        finishJob({ ctx, jobs, sessionId, agentId, description, out });
+      } catch (error) {
+        // Ultimo recurso: el job siempre libera su lugar, aunque falle el cierre.
+        const message = String(error?.message ?? error);
+        emit('agent_end', { agentId, status: 'error', content: message }, agentId);
+        jobs.finish(agentId, { status: 'error', stopReason: 'error' });
+      }
+    })();
+    const activos = jobs.activeFor(sessionId).length;
+    const tope = jobs.limits.maxActive || 'sin tope';
+    return `Trabajo "${description}" iniciado en segundo plano (id ${String(agentId).slice(0, 8)}, agente ${spec?.id ?? 'ad-hoc'}, modo ${mode.id}). Podés seguir conversando: el resumen de este trabajo queda en la conversación cuando termine. Trabajos activos en la sesión: ${activos}/${tope}.`;
   }
 
   return { definitions, handles, execute };
+}
+
+/**
+ * Cierra un job en segundo plano: guarda el resumen como mensaje de la sesion
+ * (el coordinador lo ve en su proximo turno, y la consola lo muestra), poda sus
+ * eventos efimeros y avisa al gestor para liberar el lugar (`job_end`).
+ */
+function finishJob({ ctx, jobs, sessionId, agentId, description, out }) {
+  const status = out?.status ?? 'done';
+  const detalle = out?.stopReason === 'aborted' ? ' · detenido' : '';
+  try {
+    ctx.store.addMessage(sessionId, {
+      role: 'assistant',
+      content: `Trabajo "${description}" — ${status}${detalle}\n\n${out?.summary ?? ''}`.trim(),
+      name: 'job',
+      agent_id: agentId,
+    });
+  } catch {
+    /* si la base ya no acepta escrituras, el job igual libera su lugar */
+  }
+  try {
+    ctx.store.clearAgentEvents(agentId);
+  } catch {
+    /* nada: son eventos efimeros */
+  }
+  jobs.finish(agentId, { status, stopReason: out?.stopReason ?? null });
 }

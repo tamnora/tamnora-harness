@@ -33,6 +33,16 @@ export const DEFAULT_CONFIG = {
   preview: { provider: 'tailscale', tailscalePort: 8443, tailscalePorts: [8443, 10000] },
   telegram: { token: '', allowedChatIds: [] },
   agents: { maxRounds: 6 },
+  // Trabajos en segundo plano (coordina mientras otros agentes trabajan). Los
+  // topes son la baranda contra la multiplicacion de agentes: `0` = sin tope.
+  jobs: {
+    maxActive: 2,
+    maxActiveTotal: 4,
+    maxPerTurn: 3,
+    maxPerSession: 20,
+    maxDurationMs: 15 * 60 * 1000,
+    maxTokensPerSession: 0,
+  },
   objective: { attemptBackoffMs: ATTEMPT_BACKOFF_MS, verifyBackoffMs: VERIFY_BACKOFF_MS },
 };
 

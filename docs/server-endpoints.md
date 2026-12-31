@@ -25,6 +25,7 @@
 | `POST /api/autoskill` | corre el CLI oficial `npx autoskills` en la carpeta de la sesión: sin `yes` va con `--dry-run` y devuelve lo que instalaría (`?cwd=` acota) |
 | `GET /api/agents`, `GET/PUT/DELETE /api/agents/:id`, `POST /api/agents/:id/toggle` | subagentes (CRUD, on/off; `AGENT.md` en la casa o en `.tamnora/agents`; `?cwd=` acota al proyecto) |
 | `GET /api/mcp`, `PUT/DELETE /api/mcp/servers/:id`, `POST /api/mcp/reload` | servidores MCP guardados (editar/borrar y recargar; `?cwd=` acota a los que aplican a esa carpeta) |
+| `GET /api/jobs`, `POST /api/jobs/:id/stop`, `POST /api/jobs/stop-all` | trabajos en segundo plano: `active` + `recent` (y los topes vigentes) por `?sessionId=`; parar uno o todos (kill switch). El alta no es una ruta: es `task({ background: true })` desde el turno (ver `docs/coordinador.md`) |
 | `GET /api/hooks`, `GET /api/plugins`, `POST /api/hooks/reload`, `POST /api/plugins/reload` | hooks y plugins locales cargados (solo lectura) y recarga en caliente |
 | `GET /api/search?q=` | busca en titulos de sesion y contenido de mensajes (para la command palette) |
 | `GET /api/folders` / `POST /api/folders` | navegador y creacion de carpetas (solo loopback) |

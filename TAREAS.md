@@ -2,6 +2,10 @@
 
 ## Pendientes
 
+- [ ] **Coordinador + trabajos en segundo plano** (`docs/coordinador.md`): charlar con el agente principal mientras otros agentes trabajan. **Tanda 1 (server) hecha** (2026-12-31): `task({ background: true })`, `lib/jobs.js` con las barandas, columnas nuevas de `agents`, eventos `job_start`/`job_end`, rutas `/api/jobs` y el mensaje `job` con el resumen; tests en `server/test/jobs.test.js`. Faltan las tandas 2 (barra de trabajos en la consola), 3 (auto-turno del coordinador) y 4 (ajustes en la consola).
+  - Nudo: `task` es síncrono (`await runAgent` en `lib/tasks.js`) y el subagente hereda el `signal` del turno; `clearSessionEvents` borra todo al arrancar el turno siguiente. El diseño propone `task({ background: true })`, `server/src/lib/jobs.js`, eventos `job_start`/`job_end` y `clearSessionEvents` filtrando por `agent_id IS NULL`.
+  - **Barandas obligatorias** (lo que pidió Daniel): que los agentes **no se multipliquen** ni terminen 150 agentes sueltos. Sin anidamiento (profundidad 1), topes de jobs activos (sesión y global), por turno y por sesión, tope de duración y de tokens, un solo job escribiendo por workspace, kill switch (`/jobs stop all` + botón) y **rechazo visible al modelo** (no cola silenciosa). La tabla completa está en «Barandas» del diseño.
+
 - [x] Terminar de leer `cli/src/commands/server.js` y `cli/src/commands/bridge.js` para describir con exactitud flags y flujo (URL + QR, Tailscale).
   - Leídos completos (server.js 322 líneas, bridge.js 256) más `core/src/tunnel.js` y `cli/src/lib/qr.js`.
   - `server`: `--init` | `--stop` | `--reload` | `--status` | `--logs [-f/--follow]` | `--stream`/`--foreground`; opciones `--port` (4517), `--host` (127.0.0.1), `--dir`, `--home`, `--force`, `--web` (opt-in), `-y/--yes`. En segundo plano hace `spawnDetached` del mismo bin con `--stream` y escribe `runtime.json` + `.tamnora.pid`; espera el arranque 30 s (tick 400 ms) y si falla muestra las últimas 8 líneas del log. `--web` viaja al hijo porque el hijo es quien hace `listen()`.

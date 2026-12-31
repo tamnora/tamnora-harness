@@ -21,6 +21,9 @@ import { openSse } from '../lib/http.js';
  * corta y vuelve, el snapshot le dice al cliente que se quedo a medio camino.
  */
 const GLOBAL_EVENTS = new Set(['run_start', 'run_end', 'permission', 'permission_resolved']);
+// Los trabajos en segundo plano no viven en el stream de la sesion (que se cierra
+// cuando no hay turno), asi que su ciclo de vida viaja por el canal global.
+const JOB_EVENTS = new Set(['job_start', 'job_end']);
 
 export function registerEvents(route, ctx) {
   route('GET', '/api/events', ({ req, res }) => {
@@ -29,7 +32,19 @@ export function registerEvents(route, ctx) {
       if (!GLOBAL_EVENTS.has(event.type)) return;
       sse.event(event.type, event.data);
     });
-    sse.event('snapshot', { active: ctx.runs.activeSessions(), permissions: ctx.approvals.list() });
-    req.on('close', unsubscribe);
+    const unsubscribeJobs =
+      ctx.jobs?.subscribe?.((sessionId, event) => {
+        if (!JOB_EVENTS.has(event.type)) return;
+        sse.event(event.type, event.data);
+      }) ?? (() => {});
+    sse.event('snapshot', {
+      active: ctx.runs.activeSessions(),
+      permissions: ctx.approvals.list(),
+      jobs: ctx.jobs?.list?.() ?? [],
+    });
+    req.on('close', () => {
+      unsubscribe();
+      unsubscribeJobs();
+    });
   });
 }

@@ -87,6 +87,7 @@ Ante la duda, leelo antes de tocar el codigo; ahi esta el porque de cada decisio
 | canales de mensajeria: Telegram (permisos con botones, vinculos de sesion, proyecto por chat, avisos), correo (IMAP/SMTP, permisos con SI/NO) y WhatsApp (solo avisos, Cloud API) | `docs/canales.md` |
 | dev servers declarados, puertos, `/static-server` o el preview por tailscale | `docs/procs-y-preview.md` |
 | subagentes (`lib/tasks.js`, `core/src/agents/**`) | `docs/subagentes.md` |
+| el agente coordinador y los trabajos en segundo plano (`task` en background, jobs, topes de agentes) | `docs/coordinador.md` |
 | proveedores, modelos, capacidades, API keys o esfuerzo de razonamiento | `docs/proveedores.md` |
 | skills, hooks, plugins o las tools de administracion (`install_*`) | `docs/extensiones.md` |
 | el CLI (`run`, `repl`, flags) | `docs/cli.md` |

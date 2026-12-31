@@ -58,6 +58,12 @@ CREATE TABLE IF NOT EXISTS agents (
   status TEXT,
   model TEXT,
   summary TEXT,
+  background INTEGER DEFAULT 0,
+  stop_reason TEXT,
+  tokens_in INTEGER,
+  tokens_out INTEGER,
+  finished_at INTEGER,
+  meta TEXT,
   created_at INTEGER,
   updated_at INTEGER
 );
@@ -174,6 +180,15 @@ function migrate(db) {
   const mcp = db.prepare('PRAGMA table_info(mcp_servers)').all().map((c) => c.name);
   if (!mcp.includes('scope')) db.exec("ALTER TABLE mcp_servers ADD COLUMN scope TEXT DEFAULT 'global'");
   if (!mcp.includes('cwd')) db.exec('ALTER TABLE mcp_servers ADD COLUMN cwd TEXT');
+
+  // Trabajos en segundo plano: lo que el panel necesita para listar y medir.
+  const agents = db.prepare('PRAGMA table_info(agents)').all().map((c) => c.name);
+  if (!agents.includes('background')) db.exec('ALTER TABLE agents ADD COLUMN background INTEGER DEFAULT 0');
+  if (!agents.includes('stop_reason')) db.exec('ALTER TABLE agents ADD COLUMN stop_reason TEXT');
+  if (!agents.includes('tokens_in')) db.exec('ALTER TABLE agents ADD COLUMN tokens_in INTEGER');
+  if (!agents.includes('tokens_out')) db.exec('ALTER TABLE agents ADD COLUMN tokens_out INTEGER');
+  if (!agents.includes('finished_at')) db.exec('ALTER TABLE agents ADD COLUMN finished_at INTEGER');
+  if (!agents.includes('meta')) db.exec('ALTER TABLE agents ADD COLUMN meta TEXT');
 }
 
 const now = () => Date.now();
@@ -600,22 +615,47 @@ export class Store {
 
   // --- Agents (subagentes) ------------------------------------------------
 
-  createAgent({ sessionId, parentAgentId = null, kind = 'task', title, model } = {}) {
+  createAgent({ sessionId, parentAgentId = null, kind = 'task', title, model, background = false, meta = null } = {}) {
     const id = randomUUID();
     const ts = now();
     this.db
       .prepare(
-        `INSERT INTO agents (id, session_id, parent_agent_id, kind, title, status, model, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO agents (id, session_id, parent_agent_id, kind, title, status, model, background, meta, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
-      .run(id, sessionId, parentAgentId, kind, title ?? null, 'running', model ?? null, ts, ts);
+      .run(
+        id,
+        sessionId,
+        parentAgentId,
+        kind,
+        title ?? null,
+        'running',
+        model ?? null,
+        background ? 1 : 0,
+        json(meta),
+        ts,
+        ts
+      );
     return id;
   }
 
-  finishAgent(id, { status = 'done', summary } = {}) {
+  finishAgent(id, { status = 'done', summary, stopReason = null, tokens = null } = {}) {
+    const ts = now();
     this.db
-      .prepare(`UPDATE agents SET status = ?, summary = ?, updated_at = ? WHERE id = ?`)
-      .run(status, summary ?? null, now(), id);
+      .prepare(
+        `UPDATE agents SET status = ?, summary = ?, stop_reason = ?, tokens_in = ?, tokens_out = ?, finished_at = ?, updated_at = ?
+         WHERE id = ?`
+      )
+      .run(
+        status,
+        summary ?? null,
+        stopReason ?? null,
+        Number.isFinite(tokens?.input) ? tokens.input : null,
+        Number.isFinite(tokens?.output) ? tokens.output : null,
+        ts,
+        ts,
+        id
+      );
   }
 
   getAgent(id) {
@@ -628,6 +668,22 @@ export class Store {
       .prepare(`SELECT * FROM agents WHERE session_id = ? ORDER BY created_at ASC`)
       .all(sessionId)
       .map(toAgent);
+  }
+
+  /** Trabajos en segundo plano terminados, del mas nuevo al mas viejo. */
+  listJobs({ sessionId = null, limit = 20 } = {}) {
+    const max = Math.max(1, Math.min(200, Number(limit) || 20));
+    const rows = sessionId
+      ? this.db
+          .prepare(`SELECT * FROM agents WHERE background = 1 AND session_id = ? ORDER BY created_at DESC LIMIT ?`)
+          .all(sessionId, max)
+      : this.db.prepare(`SELECT * FROM agents WHERE background = 1 ORDER BY created_at DESC LIMIT ?`).all(max);
+    return rows.map(toAgent);
+  }
+
+  /** Borra los eventos de un agente (al terminar un job, despues del resumen). */
+  clearAgentEvents(agentId) {
+    this.db.prepare(`DELETE FROM session_events WHERE agent_id = ?`).run(agentId);
   }
 
   // --- Session events (run log for reconnection) --------------------------
@@ -658,7 +714,9 @@ export class Store {
   }
 
   clearSessionEvents(sessionId) {
-    this.db.prepare(`DELETE FROM session_events WHERE session_id = ?`).run(sessionId);
+    // Solo los eventos del turno (sin agente): los de un trabajo en segundo plano
+    // (`agent_id` no nulo) tienen que sobrevivir al turno siguiente.
+    this.db.prepare(`DELETE FROM session_events WHERE session_id = ? AND agent_id IS NULL`).run(sessionId);
   }
 
   // --- MCP servers --------------------------------------------------------
@@ -968,6 +1026,14 @@ function toAgent(row) {
     status: row.status ?? 'running',
     model: row.model ?? null,
     summary: row.summary ?? null,
+    background: Boolean(row.background),
+    stopReason: row.stop_reason ?? null,
+    tokens: {
+      input: row.tokens_in ?? null,
+      output: row.tokens_out ?? null,
+    },
+    finishedAt: row.finished_at ?? null,
+    meta: parseJson(row.meta) ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
