@@ -843,6 +843,7 @@ export async function refreshAgents() {
       agent.model || 'modelo heredado',
       agent.mode || 'modo heredado',
       agent.effort ? `esfuerzo ${agent.effort}` : '',
+      agent.background ? 'en segundo plano' : '',
       Array.isArray(agent.skills) ? `${agent.skills.length} skill(s)` : 'todas las skills',
     ].filter(Boolean);
     main.append(
@@ -903,6 +904,7 @@ export async function openAgentForm(id = null) {
   $('#af-description').value = '';
   $('#af-model').value = '';
   $('#af-rounds').value = '';
+  $('#af-background').checked = false;
   $('#af-tools').value = '';
   $('#af-body').value = '';
   setStatus('#af-status', '');
@@ -927,6 +929,7 @@ export async function openAgentForm(id = null) {
       $('#af-mode').value = agent.mode ?? '';
       $('#af-effort').value = agent.effort ?? '';
       $('#af-rounds').value = agent.maxRounds || '';
+      $('#af-background').checked = Boolean(agent.background);
       $('#af-tools').value = (agent.tools ?? []).join(', ');
       fillAgentSkills(agent.skills ?? null);
       $('#af-body').value = agent.body ?? '';
@@ -969,6 +972,7 @@ export async function submitAgent(event) {
     mode: $('#af-mode').value,
     effort: $('#af-effort').value,
     maxRounds: Number($('#af-rounds').value) || 0,
+    background: Boolean($('#af-background').checked),
     tools: $('#af-tools').value.split(',').map((item) => item.trim()).filter(Boolean),
     skills: selectedSkills.length ? selectedSkills : null,
     body: $('#af-body').value,

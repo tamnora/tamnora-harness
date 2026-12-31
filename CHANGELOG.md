@@ -5,6 +5,38 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto usa [Versionado Semantico](https://semver.org/lang/es/).
 
+## [No publicado]
+
+### Agregado
+
+- **`background: true` en el `AGENT.md` de un subagente**: ese subagente va
+  **siempre** en segundo plano (job) cuando el `task` no trae `background`, así
+  delegarle no bloquea la conversación (`docs/coordinador.md`,
+  `docs/subagentes.md`). El argumento se normaliza (`asBool`): `true`, `"true"`,
+  `1`, `"si"`, `"yes"`, `"on"` son segundo plano; lo que no se reconoce es `false`.
+  El argumento explícito de la llamada manda sobre la declaración.
+- **Tilde «en segundo plano» en el modal de subagentes** (panel derecho → config →
+  subagentes): el campo se carga, se guarda en el `AGENT.md` y la lista lo muestra.
+  `PUT /api/agents/:id` lo conserva cuando el cuerpo no lo trae (antes guardar desde
+  la consola lo borraba).
+- **Visor de imágenes del chat** (`public/imageViewer.js`, `#image-modal`): toda
+  imagen de la conversación —adjunto del usuario, imagen del markdown del agente y
+  captura o imagen generada por una tool— se abre en un modal con **zoom** (±,
+  rueda, doble clic, teclas `+`/`-`/`0`, 1:1), **maximizar** y **arrastre** para
+  moverla ampliada. Antes la captura abría la imagen en otra pestaña.
+- **Iconos en el menú de ⋮** (chat · resumen · proveedores · tareas · ajustes) y en
+  las **pestañas de Ajustes** (Agente, Sesiones, Límites, Perfil, Voz,
+  Transcripción, Telegram, Correo, WhatsApp, Apariencia).
+- El botón de **⋮** queda pegado al de **tema** en la cabecera (orden: buscar ·
+  sliders · ⋮ · tema).
+
+### Corregido
+
+- La descripción del parámetro `background` de la tool `task` dice que omitirlo
+  hereda lo que declare el `AGENT.md` del subagente (antes el modelo no tenía cómo
+  saberlo).
+- `jobs.test.js`: parámetro sin usar que rompía `pnpm lint`.
+
 ## [0.30.18] - 2026-12-31
 
 ### Agregado

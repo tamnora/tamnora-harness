@@ -16,7 +16,7 @@ import {
 
 test('parseAgentMarkdown reads frontmatter, lists and the body', () => {
   const parsed = parseAgentMarkdown(
-    '---\nname: Revisor\ndescription: Busca bugs\nmodel: claude\nprovider: anthropic\nmode: plan\neffort: high\nmaxRounds: 4\ntools: read, grep\nskills: [code-review, tests]\n---\n\n# Rol\nMirá el diff.',
+    '---\nname: Revisor\ndescription: Busca bugs\nmodel: claude\nprovider: anthropic\nmode: plan\neffort: high\nmaxRounds: 4\nbackground: true\ntools: read, grep\nskills: [code-review, tests]\n---\n\n# Rol\nMirá el diff.',
     'revisor'
   );
   assert.equal(parsed.id, 'revisor');
@@ -27,12 +27,14 @@ test('parseAgentMarkdown reads frontmatter, lists and the body', () => {
   assert.equal(parsed.mode, 'plan');
   assert.equal(parsed.effort, 'high');
   assert.equal(parsed.maxRounds, 4);
+  assert.equal(parsed.background, true);
   assert.deepEqual(parsed.tools, ['read', 'grep']);
   assert.deepEqual(parsed.skills, ['code-review', 'tests']);
   assert.match(parsed.body, /Mirá el diff/);
 
   const plain = parseAgentMarkdown('Solo cuerpo.', 'x');
   assert.equal(plain.name, 'x');
+  assert.equal(plain.background, false, 'sin declarar, el subagente es sincrono');
   assert.equal(plain.tools, null);
   assert.equal(plain.skills, null);
   assert.equal(plain.body, 'Solo cuerpo.');
@@ -94,6 +96,7 @@ test('writeAgentFile round-trips through parseAgentMarkdown', async () => {
     mode: 'plan',
     effort: 'low',
     maxRounds: 3,
+    background: true,
     tools: ['read'],
     skills: null,
     body: '# Rol\nMirá el diff.',
@@ -103,6 +106,7 @@ test('writeAgentFile round-trips through parseAgentMarkdown', async () => {
   assert.equal(parsed.name, 'Revisor');
   assert.equal(parsed.effort, 'low');
   assert.equal(parsed.maxRounds, 3);
+  assert.equal(parsed.background, true, 'el background declarado sobrevive al round-trip');
   assert.deepEqual(parsed.tools, ['read']);
   assert.equal(parsed.skills, null);
   assert.match(parsed.body, /Mirá el diff/);

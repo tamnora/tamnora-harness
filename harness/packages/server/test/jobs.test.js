@@ -126,7 +126,7 @@ test('un permiso pedido por un trabajo (sin turno abierto) se ve en /api/state y
   let ronda = 0;
   const provider = {
     id: 'multi',
-    async streamChat(_config, { messages, tools = [] }) {
+    async streamChat(_config, { messages }) {
       const isSub = messages.some((m) => m.role === 'system' && /Sos el subagente/.test(String(m.content)));
       if (isSub) {
         // El job pide escribir: con la politica default eso es `ask`.

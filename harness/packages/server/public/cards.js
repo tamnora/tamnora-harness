@@ -51,7 +51,8 @@ export function showScreenshot(entry, ref, toolName) {
   img.loading = 'lazy';
   img.alt = toolName === 'generate_image' ? 'imagen generada' : 'captura de pantalla';
   img.src = imageSrc(ref, state.cwd);
-  img.addEventListener('click', () => window.open(img.src, '_blank'));
+  // El clic lo atiende `imageViewer.js`: abre la imagen en el visor con zoom.
+  img.title = 'clic para ampliar';
   const host = entry.card.parentElement ?? entry.card;
   host.insertBefore(img, entry.card);
 }

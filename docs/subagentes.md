@@ -16,6 +16,7 @@ model: gpt-...               # opcional
 mode: plan                   # plan | agent | voice
 effort: high                 # opcional
 maxRounds: 6
+background: true             # opcional: siempre en segundo plano (job), sin pedirlo en el task
 tools: read, grep, glob
 skills: code-review, tests   # ausente/null = todas; [] = ninguna
 ---
@@ -51,9 +52,15 @@ Instrucciones del subagente...
   padre** (`clampMode` en `server/src/lib/tasks.js`). Las skills declaradas
   reemplazan el bloque general (`skillsBlockFor`); `[]` no inyecta ninguna y
   ausente hereda todas. El catalogo del padre no se hereda dentro del subagente.
+- **`background: true`** en el frontmatter hace que ese subagente vaya **siempre**
+  en segundo plano (job, ver `docs/coordinador.md`) cuando el `task` no trae
+  `background`; un `background` explicito en la llamada manda. El argumento se
+  normaliza (`asBool`: `true`/`"true"`/`1`/`"yes"`), porque los modelos mandan
+  strings aunque el schema pida boolean.
 - CRUD en la consola (panel derecho → **config → subagentes**) y en `/api/agents`; el modal
-  edita frontmatter + cuerpo. `DELETE` solo borra los de la casa (los del
-  workspace se administran en el repo).
+  edita frontmatter + cuerpo, con el tilde **en segundo plano** (`background`).
+  Guardar sin el campo conserva el que ya tenia el AGENT.md. `DELETE` solo borra
+  los de la casa (los del workspace se administran en el repo).
 - Tests: `core/test/agents.test.js` (parseo/registro),
   `server/test/agents.test.js` (CRUD y resolucion del subagente) y
   `server/test/subagentRuntime.test.js` (frenos, reporte del corte, permisos y

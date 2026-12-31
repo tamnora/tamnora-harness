@@ -138,6 +138,8 @@ import {
   uploadFiles,
 } from './explorer.js';
 import { lineFromHash, setupCodeView } from './codeView.js';
+// El visor de imagenes del chat se engancha solo (delegacion de clic + modal).
+import './imageViewer.js';
 import { setMarkdown } from './markdown.js';
 import { wireModelPicker } from './models.js';
 import { restoreTabs, startNewSession } from './sessions.js';

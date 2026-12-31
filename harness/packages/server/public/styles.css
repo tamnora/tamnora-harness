@@ -320,11 +320,16 @@ html[data-scheme='dark'] #theme-toggle .ico-moon { display: none; }
   border: 0;
   color: var(--text);
   text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 9px;
   padding: 7px 10px;
   border-radius: 6px;
   cursor: pointer;
   font: inherit;
 }
+.menu-pop button > .menu-ico { width: 15px; height: 15px; flex: 0 0 auto; opacity: 0.8; }
+.menu-pop button > .menu-label { flex: 1 1 auto; min-width: 0; }
 .menu-pop button:hover { background: var(--theirs); }
 .menu-pop button.active { background: var(--theirs); color: var(--accent); }
 .menu-pop .menu-divider { height: 1px; margin: 3px 4px; background: var(--border); }
@@ -1782,11 +1787,14 @@ pre.code code { background: none; border: 0; padding: 0; font-size: 0.92em; }
 }
 .ajustes-tab {
   appearance: none; background: none; border: 0; border-radius: 8px;
-  display: flex; align-items: center; justify-content: space-between; text-align: left;
+  display: flex; align-items: center; justify-content: flex-start; gap: 9px; text-align: left;
   padding: 7px 10px; color: var(--muted); cursor: pointer;
   font: 600 13px var(--serif); letter-spacing: 0.01em;
   transition: background 0.12s ease, color 0.12s ease;
 }
+.ajustes-tab > .ajustes-tab-ico { width: 15px; height: 15px; flex: 0 0 auto; opacity: 0.85; }
+/* La etiqueta ocupa el resto: el chevron de movil (`::after`) queda pegado al borde. */
+.ajustes-tab-label { flex: 1 1 auto; min-width: 0; }
 .ajustes-tab:hover { color: var(--text); background: var(--theirs); }
 .ajustes-tab.active { color: var(--text); background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
 .ajustes-empty { margin: 0; padding: 0 10px; font-size: 12px; }
@@ -3326,6 +3334,52 @@ details.tg-help > summary {
   tab-size: 2;
 }
 .file-editor:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+/* Visor de imagenes del chat (adjunto, markdown o captura): modal con zoom --- */
+.msg-image, .md-img { cursor: zoom-in; }
+dialog.image-modal { width: min(1000px, calc(100vw - 40px)); }
+.image-modal .modal-card { gap: 10px; }
+.image-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 220px;
+  max-height: 68vh;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--theirs);
+  touch-action: none;
+}
+.image-stage.zoomed { cursor: grab; }
+.image-stage.zoomed.dragging { cursor: grabbing; }
+.image-full {
+  display: block;
+  max-width: 100%;
+  max-height: 68vh;
+  object-fit: contain;
+  transform-origin: center center;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.image-zoom-level { min-width: 44px; text-align: right; color: var(--muted); font: 500 11px var(--mono); }
+/* Maximizado: se ancla con `inset` y no con `vw/vh`, que la consola escala el
+   <html> segun la apariencia (misma razon que el visor de archivos). */
+dialog.image-modal.preview-maximized {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+.image-modal.preview-maximized .modal-card { box-sizing: border-box; height: 100%; max-height: 100%; overflow: hidden; }
+.image-modal.preview-maximized .image-stage { flex: 1; min-height: 0; max-height: none; }
+.image-modal.preview-maximized .image-full { max-height: 100%; }
 
 /* Visor de artefactos: pestañas código / vista previa dentro del modal. */
 .viewer-tabs {

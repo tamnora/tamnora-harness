@@ -34,6 +34,7 @@ export function registerAgents(route, ctx) {
         mode: agent.mode || '',
         effort: agent.effort || '',
         maxRounds: agent.maxRounds || 0,
+        background: Boolean(agent.background),
         tools: agent.tools,
         skills: agent.skills,
         body: agent.body,
@@ -51,6 +52,10 @@ export function registerAgents(route, ctx) {
     }
     const mode = body.mode ? resolveMode(String(body.mode)).id : '';
     const maxRounds = Number(body.maxRounds);
+    // El formulario de la consola no manda `background`: si el cuerpo no lo trae,
+    // se conserva el que ya tenia el AGENT.md (si no, guardar lo borraria).
+    const background =
+      body.background === undefined ? Boolean(findAgent(ctx, id)?.background) : Boolean(body.background);
     try {
       await writeAgent(id, {
         name: String(body.name ?? id).trim() || id,
@@ -60,6 +65,7 @@ export function registerAgents(route, ctx) {
         mode,
         effort: normalizeEffort(body.effort),
         maxRounds: Number.isFinite(maxRounds) && maxRounds > 0 ? Math.round(maxRounds) : 0,
+        background,
         tools: cleanList(body.tools),
         skills: cleanList(body.skills),
         body: String(body.body ?? ''),

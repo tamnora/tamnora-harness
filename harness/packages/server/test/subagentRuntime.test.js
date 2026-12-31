@@ -10,6 +10,7 @@ import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createSubagentTool } from '../src/lib/tasks.js';
+import { createJobs } from '../src/lib/jobs.js';
 
 // Provider con guion: cada ronda devuelve la proxima respuesta de la lista.
 function scriptedProvider(rounds) {
@@ -30,6 +31,7 @@ function fakeCtx({ provider, config = {}, finished = [] } = {}) {
   return {
     config: { agents: { maxRounds: 2 }, maxOutputTokens: 0, promptCaching: false, ...config },
     store: {
+      getSetting: () => null,
       createAgent: () => 7,
       addMessages: () => {},
       finishAgent: (id, info) => finished.push(info),
@@ -160,4 +162,48 @@ test('el estancamiento de un subagente se reenvia', async () => {
   const stall = events.find((e) => e.type === 'stall');
   assert.ok(stall, `tiene que reenviarse el stall (eventos: ${events.map((e) => e.type).join(', ')})`);
   assert.equal(stall.data.agentId, 7, 'y llevar el agentId para anidarlo en la consola');
+});
+
+test('un AGENT.md con background: true delega en segundo plano sin pedirlo', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-sub-'));
+  const ctx = fakeCtx({ provider: scriptedProvider([FINAL, FINAL]), finished: [] });
+  // El cierre de un job deja el resumen como mensaje y poda sus eventos efimeros.
+  ctx.store.addMessage = () => {};
+  ctx.store.clearAgentEvents = () => {};
+  const jobs = createJobs({ config: {} });
+  const tool = makeTool({
+    cwd,
+    ctx,
+    options: { agents: [{ id: 'luke', name: 'Luke', mode: 'plan', background: true }], jobs },
+  });
+
+  // Sin `background` en la llamada manda lo que declara el AGENT.md: el turno
+  // padre recupera el control al instante en vez de esperar al subagente.
+  const report = await tool.execute('task', { prompt: 'revisá', agent: 'luke' });
+  assert.match(report, /iniciado en segundo plano/, `el AGENT.md manda: ${report}`);
+  await jobs.waitForIdle();
+
+  // Y un `background: false` explicito lo vuelve sincrono.
+  const sincrono = await tool.execute('task', { prompt: 'revisá', agent: 'luke', background: false });
+  assert.match(sincrono, /^Subagente "revisá" \(done\)/, `el explicito manda: ${sincrono}`);
+});
+
+test('el background de la llamada aguanta que el modelo mande "true" o 1', async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'tamnora-sub-'));
+  const ctx = fakeCtx({ provider: scriptedProvider([FINAL, FINAL]), finished: [] });
+  ctx.store.addMessage = () => {};
+  ctx.store.clearAgentEvents = () => {};
+  const jobs = createJobs({ config: {} });
+  // El AGENT.md no declara background: el valor sale de la llamada.
+  const tool = makeTool({ cwd, ctx, options: { agents: [{ id: 'luke', name: 'Luke', mode: 'plan' }], jobs } });
+
+  // El schema pide boolean pero los modelos mandan strings: sin normalizar, el
+  // supuesto segundo plano caeria a sincrono y bloquearia el turno.
+  const conString = await tool.execute('task', { prompt: 'revisá', agent: 'luke', background: 'true' });
+  assert.match(conString, /iniciado en segundo plano/, `"true" es segundo plano: ${conString}`);
+  await jobs.waitForIdle();
+
+  const conUno = await tool.execute('task', { prompt: 'revisá', agent: 'luke', background: 1 });
+  assert.match(conUno, /iniciado en segundo plano/, `1 es segundo plano: ${conUno}`);
+  await jobs.waitForIdle();
 });

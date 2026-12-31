@@ -39,6 +39,17 @@ function intersect(list, allowed) {
 }
 
 /**
+ * Verdadero tolerante para los argumentos del modelo: el schema pide `boolean`,
+ * pero muchos modelos mandan `"true"` o `1`. Misma lista que el frontmatter del
+ * AGENT.md; lo que no se reconoce es `false`.
+ */
+function asBool(value) {
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'number') return value !== 0;
+  return ['true', '1', 'si', 'sí', 'yes', 'on'].includes(String(value ?? '').trim().toLowerCase());
+}
+
+/**
  * Techo de rondas del subagente.
  *
  * Ojo con el `0`: `parseAgentMarkdown` normaliza "no declarado" a `0` y
@@ -125,7 +136,7 @@ export function createSubagentTool(ctx, options) {
         background: {
           type: 'boolean',
           description:
-            'true = corre en segundo plano y devuelve el id al instante (seguís conversando mientras trabaja; el resumen queda en la sesión). Hay topes de trabajos activos.',
+            'true = corre en segundo plano y devuelve el id al instante (seguís conversando mientras trabaja; el resumen queda en la sesión). Si lo omitís, manda lo que declare el AGENT.md del subagente. Hay topes de trabajos activos.',
         },
       },
       ['prompt']
@@ -163,7 +174,10 @@ export function createSubagentTool(ctx, options) {
 
     // Un job en segundo plano necesita su lugar: si el tope no da, no se crea
     // nada y el modelo recibe el motivo para explicarselo al usuario.
-    const background = args.background === true;
+    // `background: true` en el AGENT.md es el default de ese subagente; lo que
+    // diga la llamada manda (`docs/coordinador.md`).
+    const background =
+      args.background === undefined || args.background === null ? spec?.background === true : asBool(args.background);
     const writable = !Array.isArray(mode.tools) || mode.tools.includes('write');
     if (background) {
       if (!jobs) return 'Los trabajos en segundo plano no están disponibles en este contexto.';

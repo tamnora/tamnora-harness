@@ -43,6 +43,34 @@ test('manages subagents from the console (CRUD + toggle)', async () => {
     const detail = await (await fetch(`${base}/api/agents/revisor`)).json();
     assert.match(detail.agent.body, /Mirá el diff/);
 
+    // `background` viaja en el AGENT.md. El formulario de la consola no manda el
+    // campo: guardar sin el no puede borrarlo.
+    res = await fetch(`${base}/api/agents/revisor`, {
+      method: 'PUT',
+      headers: json,
+      body: JSON.stringify({ description: 'Busca bugs', body: '# Rol\nMirá el diff.', background: true }),
+    });
+    data = await res.json();
+    assert.equal(data.agents.find((item) => item.id === 'revisor').background, true);
+
+    res = await fetch(`${base}/api/agents/revisor`, {
+      method: 'PUT',
+      headers: json,
+      body: JSON.stringify({ description: 'Busca bugs', body: '# Rol\nMirá el diff.' }),
+    });
+    data = await res.json();
+    assert.equal(data.agents.find((item) => item.id === 'revisor').background, true, 'guardar sin el campo no lo borra');
+    const conBackground = await (await fetch(`${base}/api/agents/revisor`)).json();
+    assert.equal(conBackground.agent.background, true, 'y el detalle lo informa');
+
+    res = await fetch(`${base}/api/agents/revisor`, {
+      method: 'PUT',
+      headers: json,
+      body: JSON.stringify({ description: 'Busca bugs', body: '# Rol\nMirá el diff.', background: false }),
+    });
+    data = await res.json();
+    assert.equal(data.agents.find((item) => item.id === 'revisor').background, false);
+
     res = await fetch(`${base}/api/agents/revisor/toggle`, { method: 'POST' });
     data = await res.json();
     assert.equal(data.enabled, false);

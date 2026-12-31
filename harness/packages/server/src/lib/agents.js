@@ -25,6 +25,7 @@ export function agentsView(ctx, cwd = ctx.cwd) {
     mode: agent.mode || '',
     effort: agent.effort || '',
     maxRounds: agent.maxRounds || 0,
+    background: Boolean(agent.background),
     tools: agent.tools,
     skills: agent.skills,
     enabled: !disabled.has(agent.id),

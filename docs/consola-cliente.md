@@ -342,6 +342,15 @@
 - **Las imágenes de las tools se ven**: la imagen de `screenshot` /
   `generate_image` se inserta **fuera** de la tarjeta (que es un `<details>`
   colapsado: una imagen escondida ahí es una imagen que el usuario no ve).
+- **Visor de imágenes del chat** (`public/imageViewer.js`, `#image-modal`): toda
+  imagen de la conversación —el adjunto del usuario (`msg-image`), la del markdown
+  (`md-img`) y la de una tool (`tool-shot`)— es **clickeable** y se abre en un
+  modal con **zoom** (±, rueda, doble clic, teclas `+`/`-`/`0`, 1:1), **maximizar**
+  (misma clase `preview-maximized` que el visor de archivos, anclada con `inset`) y
+  **arrastre** para moverla cuando está ampliada. El clic se atiende por
+  **delegación** en el documento, así que las imágenes que llegan después
+  (streaming, historial de SQLite, historial de la sesión) funcionan igual; antes
+  la captura abría la imagen en otra pestaña (`window.open`).
 - **Gráficos de datos**: la tool `show_chart` se dibuja como **SVG propio**
   (`public/chart.js`, puro y testeado: barras, líneas y torta con paleta fija y
   todo el texto escapado) en una tarjeta `.chart-card`; se reconstruye al
@@ -388,6 +397,7 @@
   `chatFormat.js` (formato puro, testeado), `artifacts.js` (svg/html renderizados
   en el mensaje), `objective.js` (chip, formulario y tarjeta del objetivo),
   `agentsReport.js` (informe y prompt de `/evaluar-agents`, puro y testeado),
+  `imageViewer.js` (visor de imágenes del chat: modal con zoom y maximizar),
   `sessions.js`, `commands.js`,
   `voice.js`, `settings.js`, `settingsNav.js` (mapa de secciones de ajustes, puro),
   `explorer.js`, `staticServer.js` (formulario de `/static-server`) y `system.js`;

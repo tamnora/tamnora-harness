@@ -21,6 +21,7 @@ export function parseAgentMarkdown(text, fallbackId = '') {
     mode: fields.mode || '',
     effort: fields.effort || fields.reasoning || fields.reasoning_effort || '',
     maxRounds: Number(fields.maxrounds || fields.max_rounds) || 0,
+    background: ['true', '1', 'si', 'sí', 'yes'].includes(String(fields.background ?? '').trim().toLowerCase()),
     tools: fields.tools === undefined ? null : parseListValue(fields.tools),
     skills: fields.skills === undefined ? null : parseListValue(fields.skills),
     body,
@@ -104,6 +105,7 @@ export async function writeAgentFile(dir, agent) {
   if (agent.mode) lines.push(`mode: ${agent.mode}`);
   if (agent.effort) lines.push(`effort: ${agent.effort}`);
   if (agent.maxRounds > 0) lines.push(`maxRounds: ${Math.round(agent.maxRounds)}`);
+  if (agent.background) lines.push('background: true');
   if (Array.isArray(agent.tools)) lines.push(`tools: ${agent.tools.join(', ')}`);
   if (Array.isArray(agent.skills)) lines.push(`skills: ${agent.skills.join(', ')}`);
   lines.push('---', '', String(agent.body ?? '').trim(), '');

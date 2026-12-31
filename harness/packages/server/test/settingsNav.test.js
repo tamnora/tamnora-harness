@@ -75,7 +75,10 @@ test('el menu de index.html respeta los grupos y el nombre de cada seccion', () 
     const block = html.match(new RegExp(`<div class="ajustes-group" data-group="${group.id}"[^>]*>([\\s\\S]*?)\\n            </div>`));
     assert.ok(block, `falta el grupo ${group.id}`);
     assert.ok(block[1].includes(`>${group.label}</span>`), `titulo del grupo ${group.id}`);
-    const inBlock = [...block[1].matchAll(/data-panel="([a-z]+)"[^>]*>([^<]+)<\/button>/g)].map((m) => [m[1], m[2]]);
+    // Cada boton lleva su icono y la etiqueta en un `<span class="ajustes-tab-label">`.
+    const inBlock = [...block[1].matchAll(/data-panel="([a-z]+)"[\s\S]*?<span class="ajustes-tab-label">([^<]+)<\/span>/g)].map(
+      (m) => [m[1], m[2]]
+    );
     assert.deepEqual(
       inBlock,
       group.sections.map((section) => [section.id, section.label]),
